@@ -1,0 +1,49 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'electron/**', 'app/build.gradle', '.github/workflows/build-windows.yml']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write   # needed only to attach the installer to a release on v* tags
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run the tests
+        run: node tests/schedule.test.js
+
+      - name: Install the packager
+        working-directory: electron
+        run: npm install
+
+      - name: Build the installer
+        working-directory: electron
+        run: npm run dist
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ConstructionPM-windows
+          path: electron/dist/ConstructionPM-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Attach installer to release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: electron/dist/ConstructionPM-Setup-*.exe

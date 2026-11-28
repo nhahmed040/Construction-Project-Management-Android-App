@@ -1,0 +1,36 @@
+{
+  "name": "construction-pm-desktop",
+  "version": "2.25.2",
+  "description": "Construction Project Management for Windows",
+  "author": "nhahmed040",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "node copy-web.js && electron .",
+    "dist": "node copy-web.js && electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "31.7.7",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "com.nhahmed.constructionpm",
+    "productName": "Construction PM",
+    "directories": { "buildResources": "assets", "output": "dist" },
+    "files": ["main.js", "package.json", "assets/icon.png", "web/**/*"],
+    "asar": false,
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "assets/icon.png",
+      "artifactName": "ConstructionPM-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Construction PM"
+    }
+  }
+}

@@ -5,3 +5,6 @@ local.properties
 *.apk
 *.iml
 .idea/
+electron/node_modules/
+electron/dist/
+electron/web/

@@ -118,3 +118,12 @@ Earthworks follow the BoQ wording: bulk, pit or trench, depth up to 1.5 m or 1.5
 
 **Concrete order (trade strategy).** Structure follows a fixed ladder: lean concrete under footings → footings → footing columns → lean concrete under the stone foundation → stone foundation (below, then above NGL) → grade beams (with their bedding) → ground slab → elevation columns → top tie beams and lintels → blockwork. Lean concrete is placed by its stated purpose (footing, masonry foundation, grade beam, slab). Inside each step rebar starts first, formwork follows a day later (and after the previous pour), concrete starts when formwork and rebar are done. Rebar lines have no element, so they take the step of the concrete and formwork under the same heading. Blockwork starts after the top tie-beam concrete plus the days set in Productivity (*curing and formwork removal*, default 7 days). Lines under a "formwork" heading stay formwork even when their own words say "concrete bedding"; capital-letter section titles no longer give their words to the lines below; truss timber (chords, diagonals) comes before the roof covering even in another section; fire extinguishers go in at the end.
 
+## Windows app
+
+The Windows version is the same `web/` app inside a small Electron wrapper (`electron/`). Nothing in `web/` is copied by hand: the build copies it, so a change made once is in both the Android app and the Windows installer. The installer takes the Android version number.
+
+- **Build:** the *Build Windows installer* workflow (GitHub → Actions, runs on a push that touches `web/` or `electron/`, on `v*` tags, or by hand) makes `ConstructionPM-Setup-<version>.exe`; download it from the run's *ConstructionPM-windows* artifact (or from the release for a `v*` tag). Locally: `cd electron && npm install && npm start` (test) or `npm run dist` (installer).
+- **Data:** kept on that PC (localStorage and photos in the user's profile), separate from the phone. Move a project with *Backup* → *Restore*, or use *Online backup* (email and password sign-in; Google sign-in is the Android app only).
+- **Files and printing:** exports open the normal *Save as* box; print uses the Windows print dialog (choose *Microsoft Print to PDF* for a PDF). Phone-only parts (contact picker, reminders) are hidden.
+- The installer is not code-signed, so Windows SmartScreen shows "Unknown publisher": *More info → Run anyway*.
+
