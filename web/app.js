@@ -64,6 +64,9 @@
     if (window.__scheduleSync) window.__scheduleSync();
   }
   function canEdit(b) { return !b.sync || b.sync.role !== 'view'; }
+  /* role of the person in a shared project (the owner when it is not shared) */
+  function curRole(p) { return p && p.sync ? p.sync.role : 'owner'; }
+  function seesCosts(p) { return L.roleSeesCosts(curRole(p)); }
 
   function book() {
     for (var i = 0; i < state.books.length; i++) if (state.books[i].id === state.current) return state.books[i];
@@ -905,7 +908,7 @@
     var topRow = el('div', 'btnrow');
     topRow.appendChild(btn('＋ ' + t('new_project'), 'primary', newProject));
     topRow.appendChild(btn('📥 ' + t('new_from_boq'), '', newProjectFromBoq));
-    if (state.projects.length) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
+    if (state.projects.length && state.projects.every(seesCosts)) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
     list.appendChild(topRow);
     if (!state.projects.length) { list.appendChild(el('p', 'empty', t('no_projects'))); return; }
     state.projects.forEach(function (p) {
@@ -916,7 +919,12 @@
       card.appendChild(el('h3', null, (window.__projIcon ? window.__projIcon(p) : '') + p.name + (p.status === 'completed' ? ' ✔' : '')));
       if (p.status === 'completed') card.appendChild(el('div', 'muted small', t('proj_completed') + (p.defectsEnd ? ' · ' + t('defects_end') + ' ' + fmtDate(p.defectsEnd) : '')));
       if (p.client || p.location) card.appendChild(el('div', 'muted small', [p.client, p.location].filter(Boolean).join(' · ')));
-      card.appendChild(kv(t('contract_sum'), money(s.contractSum)));
+      if (!seesCosts(p)) {
+        var bs0 = L.boqSummary(p);
+        card.appendChild(kv(t('physical_pct'), pct(bs0.pct)));
+        card.appendChild(budgetBar(bs0.pct, 100));
+      } else card.appendChild(kv(t('contract_sum'), money(s.contractSum)));
+      if (!seesCosts(p)) { /* no money for this role */ } else {
       card.appendChild(kv(t('due_from_client'), money(s.clientOutstanding)));
       if (s.budgetTotal > 0) {
         card.appendChild(kv(t('actual_cost') + ' / ' + t('budget'), money(s.costTotal) + ' / ' + money(s.budgetTotal), s.costTotal > s.budgetTotal ? 'neg' : ''));
@@ -926,6 +934,7 @@
       }
       if (s.owed > 0) card.appendChild(kv(t('owed'), money(s.owed), 'neg'));
       if (s.certified > 0 || s.costTotal > 0) { var pfc = L.profitOutlook(state, p.id); card.appendChild(kv(t('pf_profit_now'), money(pfc.profitNow), pfc.profitNow < 0 ? 'neg' : 'pos')); }
+      }
       var open = function () {
         ui.projectId = p.id; ui.listOpen = '';
         ui.lastSec = ui.lastSec || {};
@@ -962,9 +971,11 @@
       var certified = L.round2(p.certs.reduce(function (a, c) { return a + c.gross; }, 0));
       return { period: L.round2(period), toDate: L.round2(toDate), total: L.round2(total), certified: certified };
     }
+    var noCost = !seesCosts(p), canCert = L.roleCanWrite(curRole(p), 'c');
     function drawSummary() {
-      var T = totals();
       summaryBox.textContent = '';
+      if (noCost) { var bs = L.boqSummary(p); summaryBox.appendChild(kv(t('physical_pct'), pct(bs.pct))); return; }
+      var T = totals();
       summaryBox.appendChild(kv(t('pg_total'), money(T.total)));
       summaryBox.appendChild(kv(t('pg_certified'), money(T.certified)));
       summaryBox.appendChild(kv(t('pg_period'), money(T.period), T.period > 0 ? 'pos' : ''));
@@ -1035,11 +1046,11 @@
       var n = apply();
       if (!n) { toast(t('pg_none')); return; }
       save(); renderAll(); close();
-      var dr = L.draftCert(p);
+      var dr = canCert ? L.draftCert(p) : null;
       if (dr) toast(t('pg_saved', { n: n }), { label: t('cert_refresh'), run: function () { refreshDraftCert(p, dr, true); } });
       else toast(t('pg_saved', { n: n }));
     }));
-    foot.appendChild(btn(t('pg_save_cert'), 'primary', function () {
+    if (canCert) foot.appendChild(btn(t('pg_save_cert'), 'primary', function () {
       var n = apply();
       if (n) { save(); }
       var dr2 = L.draftCert(p);
@@ -1307,6 +1318,7 @@
   function schedHelpers() {
     return {
       t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save,
+      noCost: function (p) { return !seesCosts(p); },
       cal: cal, lang: function () { return state.settings.lang; }, saveWorkbook: saveWorkbook, safeName: safeName,
       rerender: function () {   // redraw, then put the page and the Gantt back where they were
         var y = window.pageYOffset, g = document.querySelector('.gantt'), gl = g ? g.scrollLeft : 0, gt = g ? g.scrollTop : 0;
@@ -1351,11 +1363,14 @@
   function renderProjectDetail(root) {
     var p = currentProject();
     root.textContent = '';
+    var allow = L.roleSections(curRole(p));
+    if (allow && allow.indexOf(ui.section) < 0) ui.section = allow[0];
     var grp = groupOf(ui.section);
     ui.lastSec = ui.lastSec || {}; ui.lastSec[grp.id] = ui.section;
-    if (grp.secs.length > 1) {
+    var gsecs = allow ? grp.secs.filter(function (s) { return allow.indexOf(s) >= 0; }) : grp.secs;
+    if (gsecs.length > 1) {
       var seg = el('div', 'seg subseg');
-      grp.secs.forEach(function (sec) {
+      gsecs.forEach(function (sec) {
         var label = SCHED_SECTIONS.indexOf(sec) >= 0 ? t('sec_' + sec) : t(sec);
         seg.appendChild(btn(label, ui.section === sec ? 'active' : '', function () { ui.section = sec; renderProjects(); }));
       });
@@ -1367,16 +1382,22 @@
     ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, labour: secLabour, diary: secDiary, books: secBooks })[ui.section](body, p);
   }
 
-  /* projects shared "view only": block every edit action, keep reading, printing and exporting */
+  /* shared projects: block the edit actions of the section a role may not change; reading, printing and exporting stay */
+  var SEC_AREAS = { overview: ['info'], boq: ['b'], budget: ['info'], bills: ['l'], client: ['c', 'info'], labour: ['w', 'a'], diary: ['d'], books: ['info'], schedule: ['info'], gantt: ['info'], manpower: ['info'], equipment: ['info'], cashflow: ['info'] };
+  function sectionWritable(p, sec) {
+    var role = curRole(p);
+    if (role === 'owner') return true;
+    return (SEC_AREAS[sec] || ['info']).some(function (k) { return L.roleCanWrite(role, k); });
+  }
   document.addEventListener('click', function (ev) {
     var p = currentProject();
-    if (!p || !p.sync || p.sync.role !== 'view' || !$('projDetail').contains(ev.target)) return;
+    if (!p || !p.sync || !$('projDetail').contains(ev.target) || sectionWritable(p, ui.section)) return;
     var tg = ev.target.closest && ev.target.closest('button, .boqrow, .pay, input, select, textarea, label, [role=button]');
     if (!tg) return;
     var safe = ['print_statement', 'export_report', 'export_boq', 'export_boq_xlsx', 'print', 'export_cert_xlsx', 'stmt_print', 'stmt_csv', 'diary_report', 'supplier_stmt', 'worker_stmt'].map(function (k) { return t(k); });
     if (tg.closest('.seg') || tg.classList.contains('backlink') || tg.closest('[data-ro]') || safe.indexOf((tg.textContent || '').trim()) >= 0) return;
     ev.stopPropagation(); ev.preventDefault();
-    toast(t('proj_view_only'));
+    toast(t(p.sync.role === 'view' ? 'proj_view_only' : 'role_no_access'));
   }, true);
 
   function panel(title) {
@@ -1487,7 +1508,32 @@
   var boqTarget = null;
   var boqNew = null;   // a project that is only added once its BoQ import is confirmed
 
+  /* site staff: quantities and progress only, no rates or amounts */
+  function secBoqSimple(body, p) {
+    var s = L.boqSummary(p);
+    var pn = panel(t('boq_title'));
+    pn.appendChild(kv(t('physical_pct'), pct(s.pct)));
+    pn.appendChild(budgetBar(s.pct, 100));
+    body.appendChild(pn);
+    if (L.roleCanWrite(curRole(p), 'g') && p.boq.some(function (i) { return L.isItemRow(i); })) {
+      var pb = btn('📏 ' + t('progress_btn'), 'primary block', function () { openProgress(p); });
+      pb.setAttribute('data-ro', '1');
+      body.appendChild(pb);
+    }
+    if (!p.boq.length) { body.appendChild(el('p', 'empty', t('no_items'))); return; }
+    var list = panel(null);
+    p.boq.forEach(function (it) {
+      if (L.isGroupRow(it) || L.isLineRow(it) || L.isSumRow(it)) { list.appendChild(el('div', 'progHead', (it.no ? it.no + ' ' : '') + it.desc)); return; }
+      var pc = it.qty > 0 ? Math.round(it.done / it.qty * 100) : 0;
+      var row = el('div', 'boqrow');
+      row.appendChild(el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));
+      row.appendChild(el('div', 'detail', it.unit + ' · BoQ ' + it.qty + ' · ' + t('pg_upto') + ' ' + it.done + ' (' + pc + '%)'));
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+  }
   function secBoq(body, p) {
+    if (!seesCosts(p)) { secBoqSimple(body, p); return; }
     var s = L.boqSummary(p);
     var sm = L.projectSummary(state, p.id);
     var differs = s.total > 0 && Math.abs(s.total - p.contractSum) >= 0.01;
@@ -1501,7 +1547,11 @@
     if (differs && p.contractSum > 0) pn.appendChild(kv(t('boq_vs_contract'), money(L.round2(s.total - p.contractSum)), 'neg'));
     body.appendChild(pn);
 
-    if (p.boq.some(function (i) { return L.isItemRow(i); })) body.appendChild(btn('📏 ' + t('progress_btn'), 'block', function () { openProgress(p); }));
+    if (p.boq.some(function (i) { return L.isItemRow(i); })) {
+      var pgb = btn('📏 ' + t('progress_btn'), 'block', function () { openProgress(p); });
+      if (L.roleCanWrite(curRole(p), 'g')) pgb.setAttribute('data-ro', '1');   // supervisors enter progress even where the rest of the BoQ is read-only
+      body.appendChild(pgb);
+    }
     body.appendChild(btn(t('cert_from_progress'), 'primary block', function () {
       var proposed = L.proposeCertGross(p);
       if (s.total <= 0 || proposed <= 0) { toast(t('nothing_to_certify')); return; }
@@ -2534,7 +2584,7 @@
       var line = el('div', 'attrow');
       var meta = el('div', 'meta');
       meta.appendChild(el('div', 'title', w.name));
-      meta.appendChild(el('div', 'detail', (w.role ? w.role + ' · ' : '') + money(row ? row.rate : w.rate)));
+      meta.appendChild(el('div', 'detail', (w.role ? w.role + ' · ' : '') + (seesCosts(p) ? money(row ? row.rate : w.rate) : '')));
       meta.style.cursor = 'pointer';
       meta.addEventListener('click', function () { editWorker(p, w); });
       line.appendChild(meta);
@@ -2559,6 +2609,7 @@
     });
     body.appendChild(pn);
 
+    if (!seesCosts(p)) return;
     var pr = L.payroll(p, wk.from, wk.to);
     var sum = panel(t('unpaid_wages'));
     if (!pr.rows.length) sum.appendChild(el('p', 'muted small', t('no_unpaid')));
@@ -2578,15 +2629,15 @@
       fields: [
         { key: 'name', label: t('worker_name'), type: 'text', value: x.name, required: true },
         { key: 'role', label: t('role'), type: 'text', value: x.role, max: 40 },
-        { key: 'rate', label: t('daily_rate'), type: 'number', min: 0, value: x.rate }
-      ],
+        { key: 'rate', label: t('daily_rate'), type: 'number', min: 0, value: x.rate, hidden: !seesCosts(p) }
+      ].filter(function (f) { return !f.hidden; }),
       onSubmit: function (v) {
         if (isNew) {
-          var nw = L.sanitizeWorker({ name: v.name, role: v.role, rate: v.rate });
+          var nw = L.sanitizeWorker({ name: v.name, role: v.role, rate: seesCosts(p) ? v.rate : 0 });
           if (!nw) return t('required');
           p.workers.push(nw);
         } else {
-          w.name = v.name.slice(0, 60); w.role = v.role.slice(0, 40); w.rate = Math.max(0, L.round2(v.rate));
+          w.name = v.name.slice(0, 60); w.role = v.role.slice(0, 40); if (seesCosts(p)) w.rate = Math.max(0, L.round2(v.rate));
         }
         save(); renderAll();
         return null;
@@ -3761,7 +3812,9 @@
     function ready() { return cloud.signedIn(); }
     function linkedBooks() { return state.books.filter(function (b) { return !!b.sync; }); }
     function stamp(ms) { return ms ? new Date(ms).toLocaleString() : t('never'); }
-    function roleName(r) { return t(r === 'owner' ? 'role_owner' : r === 'edit' ? 'role_edit' : 'view' === r ? 'role_view' : 'role_view'); }
+    function roleName(r) { return t(r === 'owner' ? 'role_owner' : r === 'edit' ? 'role_edit' : r === 'engineer' || r === 'supervisor' || r === 'site' || r === 'accountant' ? 'prole_' + r : 'role_view'); }
+    var PROJECT_ROLES = ['view', 'engineer', 'supervisor', 'site', 'accountant', 'edit'];
+    function projectRoleSelect(sel) { PROJECT_ROLES.forEach(function (r) { sel.appendChild(option(r, roleName(r))); }); return sel; }
     function roleOf(data) {
       var me = cloud.cfg().uid;
       if (!data || !data.meta) return null;
@@ -3932,7 +3985,7 @@
           var role = projectRoleOf(data);
           if (!role) return { gone: true };
           pinfo[sy.id] = { meta: data.meta, members: data.members || {} };
-          var r = CS.mergeRecs({ local: recs, S: sy.S, U: sy.U, remote: data.rec || null, canWrite: role !== 'view', now: Date.now() });
+          var r = CS.mergeRecs({ local: recs, S: sy.S, U: sy.U, remote: data.rec || null, canWrite: role !== 'view', canWriteKey: function (k) { return L.roleCanWrite(role, k); }, now: Date.now() });
           var chain = cloud.pushRecs(sy.id, r.push), pushed = Object.keys(r.push).length > 0;
           if (!sy.ix) chain = chain.then(function () { return cloud.pIndexPut(sy.id, p.name, role); });
           return chain.then(function () {
@@ -4092,7 +4145,7 @@
     window.__projIcon = function (p) {
       if (!p.sync) return '';
       if (p.sync.role === 'view') return '👁 ';
-      if (p.sync.role === 'edit') return '👥 ';
+      if (p.sync.role !== 'owner') return '👥 ';
       var i = pinfo[p.sync.id];
       return i && Object.keys(i.members || {}).length ? '👥 ' : '☁️ ';
     };
@@ -4114,15 +4167,15 @@
       if (sy.role === 'view') {
         P.appendChild(el('p', 'muted small', t('proj_view_only')));
         P.appendChild(btn(t('leave_proj'), 'block danger', function () { leaveProject(p); }));
-      } else if (sy.role === 'edit') {
-        P.appendChild(el('p', 'muted small', t('proj_edit_note')));
+      } else if (sy.role !== 'owner') {
+        P.appendChild(el('p', 'muted small', t(sy.role === 'edit' ? 'proj_edit_note' : 'proj_role_note')));
         P.appendChild(btn(t('leave_proj'), 'block danger', function () { leaveProject(p); }));
       }
       if (sy.role === 'owner') {
         P.appendChild(el('p', 'muted small', t('proj_edit_note')));
         var ir = el('label', 'field'); ir.appendChild(el('span', null, t('invite_as')));
         var rs = document.createElement('select');
-        rs.appendChild(option('view', t('role_view'))); rs.appendChild(option('edit', t('role_edit')));
+        projectRoleSelect(rs);
         rs.value = pRoleOpen; rs.addEventListener('change', function () { pRoleOpen = this.value; });
         ir.appendChild(rs); P.appendChild(ir);
         function rerender() { renderProjects(); }
@@ -4150,7 +4203,7 @@
             r2.appendChild(el('span', 'mname', m.name ? m.name + ' (' + (m.email || '') + ')' : (m.email || uid)));
             var acts = el('div', 'acts');
             var sel = document.createElement('select');
-            sel.appendChild(option('view', t('role_view'))); sel.appendChild(option('edit', t('role_edit'))); sel.value = m.role;
+            projectRoleSelect(sel); sel.value = m.role;
             sel.addEventListener('change', function () { cloud.setPRole(sy.id, uid, this.value).then(function () { m.role = sel.value; }, fail); });
             acts.appendChild(sel);
             acts.appendChild(btn(t('remove'), 'danger', function () {

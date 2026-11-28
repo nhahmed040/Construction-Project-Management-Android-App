@@ -127,3 +127,21 @@ The Windows version is the same `web/` app inside a small Electron wrapper (`ele
 - **Files and printing:** exports open the normal *Save as* box; print uses the Windows print dialog (choose *Microsoft Print to PDF* for a PDF). Phone-only parts (contact picker, reminders) are hidden.
 - The installer is not code-signed, so Windows SmartScreen shows "Unknown publisher": *More info → Run anyway*.
 
+## Roles in shared projects
+
+When you share a project (Project overview → *Share this project online*) you invite each person with a role. The role decides which records the person can change; it is checked in the app and by the database rules (`firebase-rules.json`).
+
+| Role | Can change | Costs |
+|---|---|---|
+| Owner | everything, members and roles | seen |
+| Editor (older role) | everything | seen |
+| Engineer | project details, BoQ, schedule, progress, diary, labour | seen |
+| Supervisor | progress, diary, labour (the rest is read-only) | seen |
+| Site / Foreman | progress, diary, labour | **hidden** (no rates, amounts, payments, bills, cash flow, wages, Excel/PDF of money) |
+| Accountant | certificates, bills, project details | seen |
+| Viewer | nothing | seen |
+
+- Progress is its own record per BoQ row, so site staff enter progress without touching rates, and an engineer editing a rate does not clash with it. Projects shared before this change are converted the first time they sync.
+- Hiding costs is done in the app, not in the database: a technical person with the Firebase login could still read the rates. If that matters, ask for the cost records to be split out.
+- **After updating the app, publish `firebase-rules.json`** (Firebase → Realtime Database → Rules). The old rules reject the new roles. If CashBook uses the same Firebase project, compare the file with the rules published there first, because publishing replaces all of them.
+

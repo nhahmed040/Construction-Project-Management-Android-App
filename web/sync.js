@@ -161,7 +161,8 @@
           U[key] = ru;
         }
       }
-      if (localChanged && !a.canWrite) { takeRemote(); return; }                 // view only: this phone's edits are dropped
+      var may = a.canWriteKey ? !!a.canWriteKey(key) : !!a.canWrite;
+      if (localChanged && !may) { takeRemote(); return; }                 // view only: this phone's edits are dropped
       if (localChanged) {
         if (remoteNew) conflicts++;
         push[key] = L === undefined ? { u: a.now, x: 1 } : { u: a.now, d: JSON.stringify(L) };
@@ -179,11 +180,13 @@
   }
   function newProjectId() { return 'sp' + randomString(12, 'abcdefghjkmnpqrstuvwxyz23456789'); }
   function newBookId() { return 'sb' + randomString(12, 'abcdefghjkmnpqrstuvwxyz23456789'); }
-  function newInviteCode(role) { return (role === 'edit' ? 'E' : 'V') + randomString(7, CODE_ALPHABET.replace(/[EV]/g, '')); }
+  var CODE_LETTER = { edit: 'E', view: 'V', engineer: 'G', supervisor: 'R', site: 'F', accountant: 'A' };
+  var LETTER_ROLE = { E: 'edit', V: 'view', G: 'engineer', R: 'supervisor', F: 'site', A: 'accountant' };
+  function newInviteCode(role) { return (CODE_LETTER[role] || 'V') + randomString(7, CODE_ALPHABET.replace(/[EVGRFA]/g, '')); }
   function parseShare(text) {
     var m = /^\s*([a-z0-9]{6,20})[.\-\s]+([A-Za-z0-9]{6,12})\s*$/.exec(String(text || ''));
     var code = m ? m[2].toUpperCase() : '';
-    return m && (code.charAt(0) === 'E' || code.charAt(0) === 'V') ? { bookId: m[1], code: code, role: code.charAt(0) === 'E' ? 'edit' : 'view' } : null;
+    return m && LETTER_ROLE[code.charAt(0)] ? { bookId: m[1], code: code, role: LETTER_ROLE[code.charAt(0)] } : null;
   }
 
   function CloudError(code, message) {
@@ -349,8 +352,9 @@
     function pIndexGet() { return db('GET', 'users/' + cfg().uid + '/projects'); }
     function pIndexDelete(id) { return db('DELETE', 'users/' + cfg().uid + '/projects/' + id); }
     function createPInvite(id, role) {
+      role = CODE_LETTER[role] ? role : 'view';
       var code = newInviteCode(role);
-      return db('PUT', 'pinvites/' + id + '/' + code, role === 'edit' ? 'edit' : 'view').then(function () { return code; });
+      return db('PUT', 'pinvites/' + id + '/' + code, role).then(function () { return code; });
     }
     function revokePInvites(id) { return db('DELETE', 'pinvites/' + id); }
     function joinProject(id, code, role) {
@@ -358,7 +362,7 @@
       return db('PUT', 'projects/' + id + '/members/' + me.uid, { role: role, code: code, email: me.email || '', name: (me.profile && me.profile.name) || '' });
     }
     function setPRole(id, uid, role) {
-      return db('PUT', 'projects/' + id + '/members/' + uid + '/role', role === 'edit' ? 'edit' : 'view').then(function () { return bumpProject(id); });
+      return db('PUT', 'projects/' + id + '/members/' + uid + '/role', CODE_LETTER[role] ? role : 'view').then(function () { return bumpProject(id); });
     }
     function removePMember(id, uid, isOwner) {
       return db('DELETE', 'projects/' + id + '/members/' + uid).then(function () { return isOwner ? bumpProject(id) : null; });
@@ -378,6 +382,9 @@
     };
   }
 
+  var P_OWNER = "root.child('projects/'+$p+'/meta/owner').val() === auth.uid";
+  var P_ROLE = "root.child('projects/'+$p+'/members/'+auth.uid+'/role').val()";
+  var PROLE_OK = "(newData.child('role').val() === 'edit' || newData.child('role').val() === 'view' || newData.child('role').val() === 'engineer' || newData.child('role').val() === 'supervisor' || newData.child('role').val() === 'site' || newData.child('role').val() === 'accountant')";
   /* The database rules to paste into the Firebase console (also in README). */
   var RULES = {
     rules: {
@@ -400,13 +407,16 @@
         },
         members: { '$u': {
           '.write': "auth != null && (root.child('projects/'+$p+'/meta/owner').val() === auth.uid || ($u === auth.uid && !newData.exists()) || ($u === auth.uid && !data.exists() && root.child('pinvites/'+$p+'/'+newData.child('code').val()).val() === newData.child('role').val()))",
-          '.validate': "newData.hasChildren(['role']) && (newData.child('role').val() === 'edit' || newData.child('role').val() === 'view')"
+          '.validate': "newData.hasChildren(['role']) && " + PROLE_OK
         } },
         stamp: {
-          '.write': "auth != null && (root.child('projects/'+$p+'/meta/owner').val() === auth.uid || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'edit')"
+          '.write': "auth != null && (" + P_OWNER + " || " + P_ROLE + " === 'edit' || " + P_ROLE + " === 'engineer' || " + P_ROLE + " === 'supervisor' || " + P_ROLE + " === 'site' || " + P_ROLE + " === 'accountant')"
         },
         rec: { '$k': {
-          '.write': "auth != null && (root.child('projects/'+$p+'/meta/owner').val() === auth.uid || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'edit')"
+          '.write': "auth != null && (" + P_OWNER + " || " + P_ROLE + " === 'edit'" +
+            " || (" + P_ROLE + " === 'engineer' && $k.matches(/^(info|ord|[bgdwa][0-9]+)$/))" +
+            " || ((" + P_ROLE + " === 'supervisor' || " + P_ROLE + " === 'site') && $k.matches(/^[gdwa][0-9]+$/))" +
+            " || (" + P_ROLE + " === 'accountant' && $k.matches(/^(info|[cl][0-9]+)$/)))"
         } }
       } },
       books: { '$b': {

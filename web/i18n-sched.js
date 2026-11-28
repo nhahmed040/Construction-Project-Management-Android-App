@@ -82,6 +82,8 @@
     sch_d_short: 'd',
     sch_fit: 'Fit', sch_name_width: 'Names ↔',
     sch_prod_parallel: 'Same work in different top-level groups at the same time', sch_prod_parallel_note: 'Off: the same kind of work is done by one crew, one task after the other, through the whole BoQ. On: each top-level group (for example Block A and Block B) has its own crew, so groups can run side by side. Use it only when the groups are separate buildings or blocks, not for Substructure then Superstructure.',
+    prole_engineer: 'Engineer (BoQ, schedule, progress, diary, labour)', prole_supervisor: 'Supervisor (progress, diary, labour)', prole_site: 'Site / Foreman (progress, diary, labour; costs hidden)', prole_accountant: 'Accountant (certificates, bills, project details)',
+    role_no_access: 'Your role cannot change this. Ask the project owner.', proj_role_note: 'You can change only the parts your role allows; everything else is read-only. Ask the owner to change your role.',
     sch_prod_cure: 'Days before blockwork starts after the top tie-beam concrete (curing and formwork removal)', sch_prod_cure_note: 'Rule: lean concrete → footings → footing columns → stone foundation → grade beams → slab → columns → tie beams → blockwork. Rebar starts before formwork, formwork before concrete.',
     sch_prod_maxpeople: 'Warn when people on site go above (0 = no limit)', sch_peak_warn: '⚠ Peak people on site is {n}, above your limit of {m}. Reduce the gangs of the busiest tasks or let the finish date move.',
     sch_export_pdf_gantt: 'Gantt PDF', sch_pdf_big: 'This PDF is big (about {n} MB) and may not open on the phone. OK = only the schedule and the Gantt (small), Cancel = everything.',

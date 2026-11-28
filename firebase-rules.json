@@ -35,15 +35,15 @@
         "members": {
           "$u": {
             ".write": "auth != null && (root.child('projects/'+$p+'/meta/owner').val() === auth.uid || ($u === auth.uid && !newData.exists()) || ($u === auth.uid && !data.exists() && root.child('pinvites/'+$p+'/'+newData.child('code').val()).val() === newData.child('role').val()))",
-            ".validate": "newData.hasChildren(['role']) && (newData.child('role').val() === 'edit' || newData.child('role').val() === 'view')"
+            ".validate": "newData.hasChildren(['role']) && (newData.child('role').val() === 'edit' || newData.child('role').val() === 'view' || newData.child('role').val() === 'engineer' || newData.child('role').val() === 'supervisor' || newData.child('role').val() === 'site' || newData.child('role').val() === 'accountant')"
           }
         },
         "stamp": {
-          ".write": "auth != null && (root.child('projects/'+$p+'/meta/owner').val() === auth.uid || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'edit')"
+          ".write": "auth != null && (root.child('projects/'+$p+'/meta/owner').val() === auth.uid || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'edit' || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'engineer' || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'supervisor' || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'site' || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'accountant')"
         },
         "rec": {
           "$k": {
-            ".write": "auth != null && (root.child('projects/'+$p+'/meta/owner').val() === auth.uid || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'edit')"
+            ".write": "auth != null && (root.child('projects/'+$p+'/meta/owner').val() === auth.uid || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'edit' || (root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'engineer' && $k.matches(/^(info|ord|[bgdwa][0-9]+)$/)) || ((root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'supervisor' || root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'site') && $k.matches(/^[gdwa][0-9]+$/)) || (root.child('projects/'+$p+'/members/'+auth.uid+'/role').val() === 'accountant' && $k.matches(/^(info|[cl][0-9]+)$/)))"
           }
         }
       }

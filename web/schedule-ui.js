@@ -90,14 +90,17 @@
     A.save(); A.rerender();
     A.toast(t('sch_imported') + (d.stretched ? ' · ' + t('sch_stretched', { n: d.stretched }) : ''));
   }
+  var NOCOST = false;   // site staff do not see money (set by render)
   function exportExcel(c) {
     var p = c.p;
+    if (NOCOST) { c.A.toast(c.A.t('role_no_access')); return; }
     c.A.saveWorkbook('Schedule-' + c.A.safeName(p.name), window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel }));
   }
 
   /* PDF (print): every sheet of the Excel export, A3 landscape */
   function exportPdf(c, mode) {
     var p = c.p, A = c.A;
+    if (NOCOST && mode !== 'gantt') { A.toast(A.t('role_no_access')); return; }
     var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel }), t = c.t, sc = c.sc, asOf = asOfDate();
     /* the Gantt pages are drawn as vector graphics, the same chart as on screen (folded sections stay folded) */
     var gg = sc.sd == null ? null : { S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title') + ' - ' + (p.name || ''),
@@ -133,10 +136,12 @@
       var b = c.el('div', 'pbar'), f = c.el('i', x[0]); f.style.width = Math.min(100, Math.round(x[1] * 100)) + '%'; b.appendChild(f); bars.appendChild(b);
     });
     pn.appendChild(bars);
-    pn.appendChild(c.kv(t('sch_planned_value'), money(L.round2(g.plannedValue))));
-    pn.appendChild(c.kv(t('sch_actual_value'), money(L.round2(g.actualValue))));
     var gap = L.round2(g.gapValue);
-    pn.appendChild(c.kv(gap >= 0 ? t('sch_ahead_by') : t('sch_behind_by'), money(Math.abs(gap)), gap >= 0 ? 'pos' : 'neg', true));
+    if (!NOCOST) {
+      pn.appendChild(c.kv(t('sch_planned_value'), money(L.round2(g.plannedValue))));
+      pn.appendChild(c.kv(t('sch_actual_value'), money(L.round2(g.actualValue))));
+      pn.appendChild(c.kv(gap >= 0 ? t('sch_ahead_by') : t('sch_behind_by'), money(Math.abs(gap)), gap >= 0 ? 'pos' : 'neg', true));
+    }
     if (g.ratio != null) pn.appendChild(c.kv(t('sch_ratio'), (Math.round(g.ratio * 100) / 100).toFixed(2)));
     pn.appendChild(c.kv(t('sch_late_tasks'), String(g.lateCount), g.lateCount ? 'neg' : 'pos'));
     pn.appendChild(c.kv(t('sch_done_tasks'), String(g.doneCount)));
@@ -224,7 +229,7 @@
       pn.appendChild(c.kv(t('sch_workdays'), String(sc.workDays)));
       pn.appendChild(c.kv(t('sch_caldays'), String(sc.calDays)));
       pn.appendChild(c.kv(t('sch_tasks'), String(sc.count)));
-      pn.appendChild(c.kv(t('sch_value'), A.money(L.round2(sc.total))));
+      if (!NOCOST) pn.appendChild(c.kv(t('sch_value'), A.money(L.round2(sc.total))));
       pn.appendChild(c.kv(t('physical_pct'), (Math.round(sc.pct * 10) / 10) + '%'));
       if (p.endDate) {
         pn.appendChild(c.kv(t('sch_target'), A.fmtDate(p.endDate)));
@@ -285,7 +290,7 @@
         var meta = c.el('div', 'smeta');
         if (r.sd != null) meta.appendChild(c.el('span', null, A.fmtDate(r.start) + (r.finish !== r.start ? ' → ' + A.fmtDate(r.finish) : '') + ' · ' + days(r.dur)));
         else meta.appendChild(c.el('span', 'muted', t('sch_set_duration')));
-        if (r.amount > 0) meta.appendChild(c.el('span', null, A.money(L.round2(r.amount))));
+        if (r.amount > 0 && !NOCOST) meta.appendChild(c.el('span', null, A.money(L.round2(r.amount))));
         line.appendChild(meta);
         if (r.sd != null) {
           var lt = linkText(c, r), extra = [];
@@ -302,7 +307,7 @@
         line.tabIndex = 0;
         line.setAttribute('role', 'button');
       } else if (r.sd != null) {
-        line.appendChild(c.el('div', 'smeta', A.fmtDate(r.start) + ' → ' + A.fmtDate(r.finish) + ' · ' + days(r.dur) + (r.head ? ' · ' + A.money(L.round2(r.sumAmount || 0)) : '')));
+        line.appendChild(c.el('div', 'smeta', A.fmtDate(r.start) + ' → ' + A.fmtDate(r.finish) + ' · ' + days(r.dur) + (r.head && !NOCOST ? ' · ' + A.money(L.round2(r.sumAmount || 0)) : '')));
         cols.classList.add('rolled');
       }
       list.appendChild(line);
@@ -1709,6 +1714,7 @@
   window.CBSchedUI = {
     sections: ['schedule', 'manpower', 'equipment', 'cashflow', 'gantt'],
     render: function (sec, body, p, A) {
+      NOCOST = !!(A.noCost && A.noCost(p));
       if (sec === 'schedule') secSchedule(body, p, A);
       else if (sec === 'manpower') usageSection(body, p, A, 'mp');
       else if (sec === 'equipment') usageSection(body, p, A, 'eq');
