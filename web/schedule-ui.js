@@ -608,6 +608,7 @@
       var pw = c.el('label', 'colopt'), pcb = c.el('input'); pcb.type = 'checkbox'; pcb.checked = !!pr.parallel; inputs.parallel = pcb; pw.appendChild(pcb); pw.appendChild(c.el('span', null, t('sch_prod_parallel'))); g.appendChild(pw);
       g.appendChild(c.el('p', 'muted small', t('sch_prod_parallel_note')));
       inputs.maxPeople = field(t('sch_prod_maxpeople'), pr.maxPeople || 0); g.appendChild(inputs.maxPeople.wrap);
+      inputs.cure = field(t('sch_prod_cure'), pr.cure == null ? 7 : pr.cure); g.appendChild(inputs.cure.wrap); g.appendChild(c.el('p', 'muted small', t('sch_prod_cure_note')));
       g.appendChild(c.el('p', 'muted small', t('sch_prod_global_note')));
       m.appendChild(g);
       var presets = S.presetList(s.cf);
@@ -684,7 +685,7 @@
       if (!inputs.hours) return;
       pr.hours = num(inputs.hours.input.value, 8); pr.factor = num(inputs.factor.input.value, 1);
       var md = parseFloat(inputs.maxDays.input.value); pr.maxDays = isFinite(md) && md >= 0 ? md : 20;
-      pr.earth = inputs.earth ? inputs.earth.value : 'auto'; pr.parallel = !!(inputs.parallel && inputs.parallel.checked); var mpx = inputs.maxPeople ? parseInt(inputs.maxPeople.input.value, 10) : 0; pr.maxPeople = isFinite(mpx) && mpx > 0 ? mpx : 0; var mm = inputs.mechMin ? parseFloat(inputs.mechMin.input.value) : 100; pr.mechMin = isFinite(mm) && mm >= 0 ? mm : 100;
+      pr.earth = inputs.earth ? inputs.earth.value : 'auto'; pr.parallel = !!(inputs.parallel && inputs.parallel.checked); var mpx = inputs.maxPeople ? parseInt(inputs.maxPeople.input.value, 10) : 0; pr.maxPeople = isFinite(mpx) && mpx > 0 ? mpx : 0; var cu = inputs.cure ? parseFloat(inputs.cure.input.value) : 7; pr.cure = isFinite(cu) && cu >= 0 ? Math.min(60, cu) : 7; var mm = inputs.mechMin ? parseFloat(inputs.mechMin.input.value) : 100; pr.mechMin = isFinite(mm) && mm >= 0 ? mm : 100;
       Object.keys(inputs.types).forEach(function (id) {
         var ctl = inputs.types[id], tp = ctl.tp, e = {}, per = {};
         Object.keys(ctl.per).forEach(function (k) { var v = num(ctl.per[k].value, tp.per[k]); if (Math.abs(v - tp.per[k]) > 1e-9) per[k] = v; });

@@ -579,15 +579,15 @@
     { id: 'hardcore', label: 'Hardcore / aggregate', re: /^(?!.*(sprinkl|aashto|95\s?%|fill(ing)? around|back\s?fill)).*(hard\s?core|stone soling|crushed|aggregate|gravel|blinding|sand fill)/, per: { def: 100, 'M³': 55 }, crew: { Foreman: 1, 'Daily Labour': 9, Mason: 3, Helper: 3 }, eq: { 'Plate Compactor': 1 } },
     { id: 'formwork', label: 'Formwork', re: /form\s?work|shuttering/, units: ['M²', 'M', 'LS'], per: { def: 80, M: 81 }, crew: { Foreman: 1, 'Daily Labour': 4, Carpenter: 4, Helper: 4 }, eq: {} },
     { id: 'rebar', label: 'Reinforcement bars', re: /bar\b|bars\b|rebar|reinforcement|stirrup|stirup/, units: ['KG'], per: { def: 258 }, crew: { Foreman: 1, 'Daily Labour': 2, 'Bar Bender': 2 }, eq: {} },
-    { id: 'plaster', label: 'Plastering', re: /plaster|gypsum (plaster|finish)|chalk/, per: { def: 45 }, crew: { Foreman: 1, 'Daily Labour': 2, Plasterer: 2, Helper: 2 }, eq: {} },
+    { id: 'plaster', label: 'Plastering', re: /^(?!.*(left for plaster|for plastering|ready for plaster|to receive plaster|one side left|\bpaints?\b|emulsion|washable)).*(plaster|gypsum (plaster|finish)|chalk)/, per: { def: 45 }, crew: { Foreman: 1, 'Daily Labour': 2, Plasterer: 2, Helper: 2 }, eq: {} },
     { id: 'hcb', label: 'Hollow block walling', re: /hollow block|\bhcb\b|block\s?work|blockwall|block wall/, per: { def: 40 }, crew: { Foreman: 1, 'Daily Labour': 2, Mason: 2, Helper: 2 }, eq: {} },
     { id: 'pointing', label: 'Pointing', re: /pointing/, per: { def: 16 }, crew: { Foreman: 1, 'Daily Labour': 1, Mason: 1, Helper: 1 }, eq: {} },
-    { id: 'masonry', label: 'Stone masonry', re: /masonry|stone wall|foundation wall/, per: { def: 8 }, crew: { Foreman: 1, 'Daily Labour': 2, Mason: 1, Helper: 1 }, eq: {} },
+    { id: 'masonry', label: 'Stone masonry', re: /^(?!.*(lean concrete|blinding|backfill|fill (around|under)|hardcore|\bhcb\b|hollow block|block ?work|plaster)).*(masonry|stone wall|foundation wall)/, per: { def: 8 }, crew: { Foreman: 1, 'Daily Labour': 2, Mason: 1, Helper: 1 }, eq: {} },
     { id: 'paint', label: 'Painting', re: /^(?!.*(\bcis\b|corrugated|iron sheet|roof(ing)? sheet|basin|\bsink\b|\bwc\b|water closet|toilet)).*(paint|emulsion|varnish|enamel|thermoplastic|marking)/, per: { def: 100 }, crew: { Foreman: 1, 'Daily Labour': 2, Painter: 2 }, eq: {} },
     { id: 'skirting', label: 'Skirting / wall tile fixing', re: /skirting|dado/, units: ['M', 'M²'], per: { def: 50, M: 50 }, crew: { Foreman: 1, 'Daily Labour': 2, Tiler: 2, Helper: 2 }, eq: {} },
-    { id: 'tile', label: 'Tiling / paving', re: /\btile|tiling|ceramic|terrazzo|terrazo|paving|marble|granite|flooring/, per: { def: 43 }, crew: { Foreman: 1, 'Daily Labour': 4, Tiler: 4, Helper: 3 }, eq: {} },
+    { id: 'tile', label: 'Tiling / paving', re: /^(?!.*(reinforced concrete|floor slab|slab class)).*(\btile|tiling|ceramic|terrazzo|terrazo|paving|marble|granite|flooring)/, per: { def: 43 }, crew: { Foreman: 1, 'Daily Labour': 4, Tiler: 4, Helper: 3 }, eq: {} },
     { id: 'lean', label: 'Lean concrete / screed', re: /lean concrete|screed|\bc-?7\b|blinding concrete/, per: { def: 25 }, crew: { Foreman: 1, 'Daily Labour': 6, Mason: 2, Helper: 2, 'Mixer Operator': 1 }, eq: { 'Concrete Mixer': 1 } },
-    { id: 'concrete', label: 'Concrete', re: /^(?!.*(\bcis\b|corrugated|iron sheet)).*(concrete|\bc-?\d{2}\b|\brcc?\b|mass concrete|cast in situ)/, per: { def: 10, 'M²': 25 }, crew: { Foreman: 1, 'Daily Labour': 12, Mason: 2, Helper: 2, 'Mixer Operator': 1, 'Vibrator Operator': 1 }, eq: { 'Concrete Mixer': 1, Vibrator: 1 } },
+    { id: 'concrete', label: 'Concrete', re: /^(?!.*(\bcis\b|corrugated|iron sheet|down ?pipe|\buPVC\b|\bpvc\b)).*(concrete|\bc-?\d{2}\b|\brcc?\b|mass concrete|cast in situ)/, per: { def: 10, 'M²': 25 }, crew: { Foreman: 1, 'Daily Labour': 12, Mason: 2, Helper: 2, 'Mixer Operator': 1, 'Vibrator Operator': 1 }, eq: { 'Concrete Mixer': 1, Vibrator: 1 } },
     { id: 'roof', label: 'Roofing', re: /roof|corrugated|iron sheet|polycarbonate|gutter|down\s?pipe|flashing|ridge cap|fascia/, per: { def: 35, M: 50 }, crew: { Foreman: 1, 'Daily Labour': 1, Carpenter: 1, Helper: 1 }, eq: {} },
     { id: 'ceiling', label: 'Ceiling boards / gypsum', re: /^(?!.*(light|lamp|\bled\b|fitting)).*(ceiling|gypsum board|cornice)/, units: ['M²', 'M'], per: { def: 40, M: 60 }, crew: { Foreman: 1, 'Daily Labour': 1, Carpenter: 2, Helper: 2 }, eq: {} },
     { id: 'metal', label: 'Metal doors and windows', re: /\bdoors?\b|\bwindows?\b|grill|steel frame|metal (door|window|frame)|railing|handrail/, per: { def: 10 }, crew: { Foreman: 1, 'Daily Labour': 1, Welder: 1, Helper: 1 }, eq: { 'Welding Machine': 1, Grinder: 1 } },
@@ -618,7 +618,7 @@
     masonry: [['et037'], [/foundation|substructure|under|footing|below/, 'et038'], [/above\s*(ngl|ground|g\.?l)|superstructure/, 'et037'], [/dress|faced|face stone|chisel/, 'et175'], [/retaining/, 'et176']],
     pointing: [['et047']],
     plaster: [['et041'], [/external|outside|exterior/, 'et042'], [/ceiling/, 'et043'], [/screed/, 'et044'], [/rough\s?cast/, 'et045'], [/skim/, 'et046']],
-    paint: [['et073'], [/ceiling/, 'et075'], [/door/, 'et070', ['Nº']], [/exterior|outside|external/, 'et074'], [/wood|varnish|vanish/, 'et076'], [/metal|steel|iron|oil paint/, 'et077'], [/putty/, 'et078'], [/primer/, 'et071'], [/one coat/, 'et072']],
+    paint: [['et073'], [/ceiling/, 'et075'], [/door/, 'et070', ['Nº']], [/^(?!.*(internal|interior)).*(exterior|outside|external)/, 'et074'], [/wood|varnish|vanish/, 'et076'], [/metal|steel|iron|oil paint/, 'et077'], [/putty/, 'et078'], [/primer/, 'et071'], [/one coat/, 'et072']],
     roof: [['et056'], [/gutter/, 'et062'], [/down\s?pipe/, 'et063'], [/truss/, 'et058', ['Nº']], [/membrane|waterproof/, 'et059'], [/insulation/, 'et061'], [/screed/, 'et060']],
     tile: [['et049'], [/porcelain/, 'et050'], [/marble/, 'et051'], [/granite/, 'et052'], [/terrazzo|terrazo/, 'et053'], [/interlock|pavers?\b/, 'et113']],
     skirting: [['et054']],
@@ -772,6 +772,13 @@
   // an item's own words first; a sub-item such as "a) To footing" also takes the words of the heading above it
   function templateOf(item, head) {
     var d = String(item.desc || '').toLowerCase(), u = item.unit;
+    // a section title in capitals ("4. CARPENTRY & JOINERY") must not give its words to the lines below it
+    if (head) head = String(head).replace(/^\s*(?:\d+(?:\.\d+)*\.?|[A-Z]\.)\s*[A-Z][A-Z0-9 &,\-\/\.]{3,}?\s+(?=[A-Z][a-z])/, '');
+    // a) / b) lines under a formwork heading are formwork, even when their own words say "concrete bedding"
+    if (head && u === 'M²' && /form\s?work|shuttering/i.test(head) && !/form\s?work|shuttering/.test(d)) {
+      var mf = matchText('formwork ' + d, u, item);
+      if (mf && (mf.trade || mf.id) === 'formwork') return mf;
+    }
     var m1 = matchText(d, u, item);
     if (m1 && compatible(m1, item)) return m1;
     var m2 = head ? matchText(String(head).toLowerCase() + ' ' + d, u, item) : null;
@@ -969,7 +976,7 @@
     rebar: [{ t: ['formwork'], type: 'SS', lag: 1 }, { t: ['lean', 'hardcore', 'backfill', 'masonry', 'excav', 'mobil'], type: 'FS' }],
     concrete: [{ t: ['formwork'], type: 'FS' }, { t: ['rebar'], type: 'FS' }],
     hcb: [{ t: ['concrete'], type: 'SS', f: 0.5 }, { t: ['concrete'], type: 'FF', lag: 1 }],
-    roof: [{ t: ['hcb', 'concrete'], type: 'SS', f: 0.7 }, { t: ['hcb', 'concrete'], type: 'FF', lag: 1 }, { t: ['steel', 'rooftruss', 'carp'], type: 'FS', sec: true }],
+    roof: [{ t: ['hcb', 'concrete'], type: 'SS', f: 0.7 }, { t: ['hcb', 'concrete'], type: 'FF', lag: 1 }, { t: ['rooftruss'], type: 'FS', all: true }, { t: ['steel', 'carp'], type: 'FS', sec: true }],
     carp: [{ t: ['hcb', 'concrete'], type: 'FS' }],
     joiner: [{ t: ['plaster', 'hcb'], type: 'FS' }],
     rooftruss: [{ t: ['hcb', 'concrete', 'masonry'], type: 'FS' }],
@@ -995,8 +1002,128 @@
     paint: [{ t: ['plaster', 'carp', 'joiner', 'roof', 'hcb'], type: 'FS' }]
   };
 
-  var SEQ_OF = { et058: 'rooftruss', et085: 'plumbfit', et086: 'plumbfit', et087: 'plumbfit', et178: 'plumbfit', et179: 'plumbfit', et094: 'elecfit', et095: 'elecfit', et096: 'elecfit', et097: 'elecfit',
+  var SEQ_OF = { et058: 'rooftruss', et166: 'rooftruss', et167: 'rooftruss', et168: 'rooftruss', et085: 'plumbfit', et086: 'plumbfit', et087: 'plumbfit', et178: 'plumbfit', et179: 'plumbfit', et094: 'elecfit', et095: 'elecfit', et096: 'elecfit', et097: 'elecfit',
     et186: 'elecfit', et187: 'hvac', et189: 'elecfit', et191: 'elecfit', et194: 'elecfit', et195: 'elecfit', et196: 'elecfit' };
+  function seqOf(bt, it) {
+    if (bt.id === 'et193' && /extinguish/i.test(String((it && it.desc) || ''))) return 'plumbfit';   // extinguishers are hung at the end
+    return SEQ_OF[bt.id] || bt.trade || bt.id;
+  }
+
+  /* ---------- structural ladder: lean, footings, columns, stone foundation, grade beams, slab, elevation columns, tie beams, blockwork ---------- */
+  var RE_FOOT = /footing|isolated|pad foundation|raft/, RE_STONE = /ma?sso?nary|stone|foundation wall/, RE_TIE = /tie beam|lintel|top beam|roof beam|ring beam/,
+      RE_GRADE = /grade beam|plinth|ground beam|foundation beam|strap beam/, RE_OUT = /roof slab|suspended|stair|landing|canopy|sunshade|cantilever|water tank|septic|retaining|parapet/;
+  var NOT_LAD = { et182: 1, et112: 1, et116: 1, et025: 1, et048: 1, et175: 1, et176: 1, et036: 1 };
+  function leanRank(t) {
+    if (RE_FOOT.test(t)) return 1;
+    if (RE_STONE.test(t)) return 4;
+    if (/grade|plinth|beam|axis/.test(t)) return 6.5;
+    if (/slab|floor|pavement|hardcore|blinding/.test(t)) return 7.5;
+    return 0.5;
+  }
+  /* kind and rank of one item; null when it is not part of the ladder. sub: the item sits under a sub-structure heading */
+  function ladderOf(x) {
+    var own = String(x.own || '').toLowerCase(), all = (own + ' ' + String(x.head || '')).toLowerCase(), nid = x.nid || '', sub = !!x.sub, k = null, r = null;
+    if (NOT_LAD[nid]) return null;
+    if (x.type === 'hcb') return { kind: 'hcb', rank: 11 };
+    if (x.type === 'masonry') return nid === 'et037' || nid === 'et038' ? { kind: 'masonry', rank: nid === 'et038' || /below/.test(own) ? 5 : 6 } : null;
+    if (x.type === 'formwork') k = 'formwork'; else if (x.type === 'rebar') k = 'rebar'; else if (x.type === 'concrete' || x.type === 'lean') k = 'concrete'; else return null;
+    if (k === 'formwork' || k === 'concrete') {
+      if (/lean|blinding|plain concrete|bedding|cushion|\bc-?[57]\b/.test(own)) { r = leanRank(own); if (k === 'concrete') k = 'lean'; return { kind: k, rank: r, bed: true }; }
+    }
+    if (x.type === 'lean') return { kind: 'lean', rank: leanRank(all) };
+    var t = own;
+    for (var pass = 0; pass < 2 && r == null; pass++, t = all) {
+      if (RE_OUT.test(t)) r = 10.5;
+      else if (RE_TIE.test(t)) r = 10;
+      else if (RE_GRADE.test(t)) r = 7;
+      else if (RE_FOOT.test(t) && !/column/.test(t)) r = 2;
+      else if (/column/.test(t)) r = RE_FOOT.test(t) || sub ? 3 : 9;
+      else if (/\bbeam/.test(t)) r = sub ? 7 : 10;
+      else if (/slab|floor|pavement|apron/.test(t)) r = 8;
+    }
+    if (r == null && k !== 'rebar') {   // the norm says what it is
+      r = { et012: 2, et013: 2, et014: sub ? 3 : 9, et015: sub ? 7 : 10, et016: 8, et017: 8, et020: 2, et021: sub ? 3 : 9, et022: sub ? 7 : 10, et023: 8, et024: 10.5 }[nid];
+    }
+    return { kind: k, rank: r == null ? null : r };
+  }
+  var KIND_ORDER = { lean: 0, rebar: 1, formwork: 2, concrete: 3, masonry: 3 };
+  function applyLadder(list, out, opts) {
+    var L2 = [], byId = {};
+    list.forEach(function (x) {
+      var d = x.nid && x.own != null ? ladderOf(x) : null;
+      if (d) { x.lad = d; L2.push(x); byId[x.id] = x; }
+    });
+    if (!L2.length) return;
+    // a rebar line has no element of its own: it follows the concrete and formwork of its own heading
+    L2.forEach(function (x) {
+      if (x.lad.kind !== 'rebar' || x.lad.rank != null) return;
+      var g = L2.filter(function (y) { return y.lad.rank != null && !y.lad.bed && (y.lad.kind === 'concrete' || y.lad.kind === 'formwork') && (y.g1 >= 0 ? y.g1 === x.g1 : y.g0 === x.g0); });
+      if (g.length) x.lad.rank = Math.min.apply(null, g.map(function (y) { return y.lad.rank; }));
+      else x.lad.rank = { et028: 2, et029: x.sub ? 3 : 9, et030: x.sub ? 7 : 10, et031: 8, et032: 10.5 }[x.nid] || null;
+    });
+    var items = L2.filter(function (x) { return x.lad.rank != null; });
+    if (!items.length) return;
+    items.sort(function (a, b) { return a.lad.rank - b.lad.rank || KIND_ORDER[a.lad.kind] - KIND_ORDER[b.lad.kind] || a.k - b.k; });
+    var ranks = [];
+    items.forEach(function (x) { if (ranks.indexOf(x.lad.rank) < 0) ranks.push(x.lad.rank); });
+    var inLad = {};
+    items.forEach(function (x) { inLad[x.id] = 1; });
+    var cure = opts.cure == null ? 7 : opts.cure;
+    // earthworks and site set-up stay as the trade rules had them; hardcore and fill also come before the slab
+    var EARLY = { excav: 1, clear: 1, demol: 1, mobil: 1, cart: 1 };
+    var typeOf = {};
+    list.forEach(function (x) { typeOf[x.id] = x.type; });
+    items.forEach(function (x) {
+      var keep = (out[x.id] || []).filter(function (q) { return !inLad[q.id] && (EARLY[typeOf[q.id]] || (x.lad.rank >= 7.5 && /^(hardcore|backfill|masonry)$/.test(typeOf[q.id]))); });
+      if (!keep.length) {   // nothing of the site set-up left: after the last excavation (else clearing, else mobilisation) that comes before it
+        var base = null;
+        ['excav', 'clear', 'demol', 'mobil'].forEach(function (tp) {
+          if (base) return;
+          var c = list.filter(function (y) { return y.type === tp; }), before = c.filter(function (y) { return y.k < x.k; });
+          base = before.length ? before[before.length - 1] : c[c.length - 1] || null;
+        });
+        if (base) keep.push({ id: base.id, type: 'FS', lag: 0 });
+      }
+      out[x.id] = keep;
+    });
+    function add(x, target, type, lag) {
+      if (!target || target.id === x.id) return;
+      if ((out[x.id] = out[x.id] || []).some(function (q) { return q.id === target.id && q.type === type; })) return;
+      out[x.id].push({ id: target.id, type: type, lag: lag || 0 });
+    }
+    var prevFinals = [];
+    ranks.forEach(function (rk) {
+      if (rk >= 11) return;
+      var G = items.filter(function (x) { return x.lad.rank === rk; }), R = G.filter(function (x) { return x.lad.kind === 'rebar'; }), F = G.filter(function (x) { return x.lad.kind === 'formwork'; }),
+          C = G.filter(function (x) { return x.lad.kind === 'concrete' || x.lad.kind === 'lean' || x.lad.kind === 'masonry'; });
+      // the bars are fixed while the last pour is made; the formwork goes up once that pour is done, a day after the bars were started
+      R.forEach(function (x, i) { if (i) add(x, R[i - 1], 'FS', 0); else prevFinals.forEach(function (f) { add(x, f, 'SS', 1); }); });
+      F.forEach(function (x, i) {
+        if (i) add(x, F[i - 1], 'FS', 0);
+        else { if (R.length) add(x, R[0], 'SS', 1); prevFinals.forEach(function (f) { add(x, f, 'FS', 0); }); }
+      });
+      C.forEach(function (x, i) {
+        if (i) add(x, C[i - 1], 'FS', 0);
+        else {
+          if (F.length) F.forEach(function (f) { add(x, f, 'FS', 0); }); else if (!R.length) prevFinals.forEach(function (f) { add(x, f, 'FS', 0); });
+          R.forEach(function (r) { add(x, r, 'FS', 0); });
+        }
+      });
+      var fin = C.length ? [C[C.length - 1]] : G.slice(-1);
+      prevFinals = fin;
+    });
+    // blockwork waits for the highest concrete, its curing and its formwork removal
+    var H = items.filter(function (x) { return x.lad.kind === 'hcb'; });
+    if (H.length) {
+      var top = null;
+      items.forEach(function (x) { if (x.lad.kind === 'concrete' && x.lad.rank < 11 && x.lad.rank !== 10.5 && (!top || x.lad.rank > top.lad.rank || (x.lad.rank === top.lad.rank && x.k > top.k))) top = x; });
+      H.forEach(function (x, i) {
+        if (i) add(x, H[i - 1], 'FS', 0);
+        else if (top) { add(x, top, 'FS', cure); (out[x.id] = out[x.id] || []); }
+        else prevFinals.forEach(function (f) { add(x, f, 'FS', 0); });
+      });
+    }
+  }
   /* links for the items in `list` ([{ id, type, dur, g0, g1 }] in BoQ order); returns { id: [links] } */
   function tradeLinks(list, opts) {
     opts = opts || {};
@@ -1015,16 +1142,17 @@
       }
       var rules = TRADE[x.type] || [];
       rules.forEach(function (rule) {
-        var hit = null;
+        var hit = null, hitAll = null;
         for (var i = 0; i < rule.t.length && !hit; i++) {
           var cands = list.filter(function (y) { return y.type === rule.t[i] && y.id !== x.id; });
           var scopes = rule.sec ? [cands.filter(function (y) { return y.g1 === x.g1; })] : [cands.filter(function (y) { return y.g1 === x.g1; }), cands.filter(function (y) { return y.g0 === x.g0; }), cands.filter(function (y) { return y.k < k; })];
-          for (var sc = 0; sc < scopes.length && !hit; sc++) if (scopes[sc].length) hit = nearest(scopes[sc], k);
+          for (var sc = 0; sc < scopes.length && !hit; sc++) if (scopes[sc].length) { hit = nearest(scopes[sc], k); if (rule.all) hitAll = scopes[sc]; }
         }
         if (!hit) return;
         var lag = rule.lag || 0;
         if (rule.f) lag = Math.round(rule.f * hit.dur);
         add(hit, rule.type, lag);
+        if (hitAll) hitAll.forEach(function (y) { add(y, rule.type, lag); });
       });
       // the same kind of work follows the one before it (one crew)
       var prevSame = null;
@@ -1034,6 +1162,7 @@
       if (!links.length && k > 0) add(list[k - 1], 'FS', 0);
       out[x.id] = links;
     });
+    applyLadder(list, out, opts);
     return out;
   }
 
@@ -1153,9 +1282,10 @@
           if (!tk || !(tk.dur > 0)) return;
           var pl = planById[key], inf = info[key];
           var bt = pl ? pl.base : (templateById(tk.tpl) || templateOf(it, heads[key]) || DEFAULT_TPL);
-          list.push({ id: key, type: SEQ_OF[bt.id] || bt.trade || bt.id, dur: tk.dur, k: list.length, g0: inf.g0, g1: inf.g1 });
+          var g0t = inf.g0 >= 0 ? String(p.boq[inf.g0].desc || '') : '';
+          list.push({ id: key, type: seqOf(bt, it), dur: tk.dur, k: list.length, g0: inf.g0, g1: inf.g1, nid: bt.id, own: String(it.desc || ''), head: heads[key] || '', sub: /sub\W*structure|foundation|below ground/i.test(g0t) && !/super/i.test(g0t) });
         });
-        var links = tradeLinks(list, { parallel: !!prodOf(p).parallel });
+        var links = tradeLinks(list, { parallel: !!prodOf(p).parallel, cure: prodOf(p).cure });
         plan.forEach(function (x) { var key = String(x.it.id); if (links[key]) s.tasks[key].pred = links[key]; });
       }
     }

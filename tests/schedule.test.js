@@ -693,3 +693,29 @@ ok('trade logic: MEP norms, sequence and options', function () {
   var pv = S.preview(q, { only: 'all', strategy: 'trade' }); assert.ok(pv.finish);
   mk(true);
 });
+
+/* concrete ladder: lean → footing → column → stone foundation → grade beam → slab → elevation column → tie beam → blockwork */
+ok('concrete ladder: order of structure, rebar before formwork before concrete, blockwork after curing', function () {
+  var rows = [['A. SUB- STRUCTURE', 'g'], ['Bulk excavation in ordinary soil depth not exceeding 1000mm', 'M³', 240], ['Trench excavation depth not exceeding 1500mm', 'M³', 70],
+    ['Stone masonry foundation wall below NGL', 'M³', 60], ['5cm thick lean concrete class C-5 under masonry foundation', 'M²', 80],
+    ['10cm thick reinforced concrete floor slab class C-20', 'M²', 200],
+    ['Reinforced concrete C-25 in grade beam and steps', 'M³', 14], ['Provide and fix formwork to grade beam', 'M²', 68], ['Reinforcement bar Dia 12 mm deformed bar', 'KG', 800],
+    ['B. SUPER STRUCTURE', 'g'], ['Reinforced concrete C-25 in elevation column', 'M³', 5], ['Reinforced concrete C-25 in top tie beams and lintels', 'M³', 7],
+    ['Formwork to top tie beams and lintels', 'M²', 97], ['200mm thick HCB wall', 'M²', 250]];
+  var items = rows.map(function (r, i) { return r[1] === 'g' ? { id: i + 1, kind: 'group', desc: r[0] } : { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 10 }; });
+  var q = L.sanitizeProject({ name: 'T', startDate: '2026-12-01', boqLines: 2, boq: items }, 1);
+  S.generate(q, { strategy: 'trade' });
+  var sc = S.compute(q), by = {}; sc.rows.forEach(function (r) { if (r.task) by[r.desc.slice(0, 20)] = r; });
+  function st(k) { var r = sc.rows.filter(function (x) { return x.desc && x.desc.indexOf(k) === 0; })[0]; assert.ok(r, k); return r; }
+  var lean = st('5cm thick lean'), stone = st('Stone masonry'), gbF = st('Provide and fix formwork'), gbR = st('Reinforcement bar'), gbC = st('Reinforced concrete C-25 in grade'),
+      slab = st('10cm thick reinforced'), col = st('Reinforced concrete C-25 in elevation'), tie = st('Reinforced concrete C-25 in top tie'), blk = st('200mm thick HCB');
+  assert.ok(lean.fd < stone.sd, 'lean concrete under the stone foundation goes first');
+  assert.ok(stone.fd < gbC.sd, 'stone foundation before grade beam');
+  assert.ok(gbR.sd <= gbF.sd, 'rebar is started before the formwork');
+  assert.ok(gbF.sd <= gbC.sd && gbF.fd <= gbC.sd, 'formwork before concrete');
+  assert.ok(gbC.fd < slab.sd, 'grade beams before the ground slab');
+  assert.ok(slab.fd < col.sd, 'slab before elevation columns');
+  assert.ok(col.fd < tie.sd, 'elevation columns before tie beams');
+  assert.ok(blk.sd > tie.fd + 6, 'blockwork waits for the tie beam concrete to cure and the formwork to come off');
+  assert.strictEqual(L.sanitizeProd({ cure: 99 }).cure, 60); assert.strictEqual(L.sanitizeProd({}).cure, 7);
+});
