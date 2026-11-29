@@ -1680,6 +1680,7 @@
         tp.addEventListener('click', function () { editRow(p, it); });
         rw.appendChild(tp);
         rw.appendChild(menuBtn());
+        swipeRow(rw, function () { boqRowMenu(p, it, pos); }, function () { editRow(p, it); });
         list.appendChild(rw);
       }
       if (L.isGroupRow(it)) { typed('grouprow', t('rt_group'), it.desc); return; }
@@ -1719,14 +1720,62 @@
       r.appendChild(dn);
       if (it.done > it.qty) r.appendChild(el('div', 'overqty', t('over_qty')));
       if (it.done > 0) r.appendChild(el('div', 'detail', t('work_value') + ': ' + money(L.itemEarned(it))));
+      swipeRow(r, function () { boqRowMenu(p, it, pos); }, function () { editRow(p, it); });
       list.appendChild(r);
     });
     body.appendChild(list);
   }
 
+  /* swipe a row on a phone: left = menu, right = edit */
+  function swipeRow(node, onLeft, onRight) {
+    var x0 = 0, y0 = 0, dx = 0, on = false, locked = false;
+    node.style.touchAction = 'pan-y';
+    node.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1 || (e.target.closest && e.target.closest('input, select, textarea'))) { on = false; return; }
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; on = true; locked = false;
+    }, { passive: true });
+    node.addEventListener('touchmove', function (e) {
+      if (!on) return;
+      var mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+      if (!locked && Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) { on = false; return; }
+      if (Math.abs(mx) > 12) locked = true;
+      if (locked) { dx = mx; node.style.transform = 'translateX(' + Math.max(-70, Math.min(70, dx / 2.5)) + 'px)'; }
+    }, { passive: true });
+    node.addEventListener('touchend', function () {
+      node.style.transform = '';
+      if (!on || !locked) return;
+      on = false;
+      if (dx < -80 && onLeft) onLeft(); else if (dx > 80 && onRight) onRight();
+    });
+    node.addEventListener('touchcancel', function () { node.style.transform = ''; on = false; });
+  }
+  window.__swipeRow = swipeRow;
+
+  /* detail pane beside the table (computer screens) */
+  function boqDetail(p, it, pos, pane) {
+    pane.textContent = '';
+    if (!it) { pane.appendChild(el('p', 'muted', t('item_desc') + ' …')); return; }
+    pane.appendChild(el('h3', null, (it.no ? it.no + '  ' : '') + it.desc));
+    if (L.isItemRow(it) && !L.isHeading(it) && !L.isGroupRow(it) && !L.isLineRow(it) && !L.isSumRow(it)) {
+      pane.appendChild(kv(t('unit'), it.unit || ''));
+      pane.appendChild(kv(t('qty'), String(it.qty)));
+      pane.appendChild(kv(t('rate'), L.rateStr(it.rate)));
+      pane.appendChild(kv(t('amount'), money(L.itemAmount(it))));
+      pane.appendChild(kv(t('done_to_date'), String(it.done || 0)));
+      var ratio = it.qty > 0 ? it.done / it.qty * 100 : 0;
+      pane.appendChild(budgetBar(Math.min(it.done || 0, it.qty || 1), it.qty || 1));
+      pane.appendChild(kv('%', pct(ratio)));
+      pane.appendChild(kv(t('work_value'), money(L.itemEarned(it))));
+    }
+    var row = el('div', 'btnrow');
+    row.appendChild(btn(t('edit') || 'Edit', 'primary', function () { editRow(p, it); }));
+    row.appendChild(btn('⋯', '', function () { boqRowMenu(p, it, pos); }));
+    pane.appendChild(row);
+  }
+
   /* BoQ as a table (computer screens): same data, same edit and menu actions as the phone rows */
   function boqTable(p, list, s, subs, lineTotals) {
-    var wrap = el('div', 'tblwrap'), tb = document.createElement('table'); tb.className = 'grid';
+    var md = el('div', 'md'), wrap = el('div', 'tblwrap'), pane = el('aside', 'mdpane'), tb = document.createElement('table'); tb.className = 'grid';
     var hd = document.createElement('thead'), hr = document.createElement('tr');
     [[t('item_no'), ''], [t('item_desc'), ''], [t('unit') || 'Unit', ''], [t('qty') || 'Qty', 'num'], [t('rate') || 'Rate', 'num'], [t('amount') || 'Amount', 'num'], [t('done_to_date') || 'Done', 'num'], ['%', 'num'], [t('work_value') || 'Value', 'num'], ['', '']].forEach(function (c) {
       var th = document.createElement('th'); th.textContent = c[0]; if (c[1]) th.className = c[1]; hr.appendChild(th);
@@ -1739,7 +1788,14 @@
       var ta = document.createElement('td'); ta.className = 'act';
       if (it) { var mb = btn('⋯', 'boqmenu', function (e) { if (e) e.stopPropagation(); boqRowMenu(p, it, pos); }); mb.setAttribute('aria-label', t('row_menu')); ta.appendChild(mb); }
       tr.appendChild(ta);
-      tr.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('input, button')) return; onclick(); });
+      tr.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('input, button')) return;
+        if (!it) { onclick(); return; }
+        Array.prototype.forEach.call(tbd.querySelectorAll('tr.sel'), function (x) { x.classList.remove('sel'); });
+        tr.classList.add('sel'); ui.boqSel = it.id; boqDetail(p, it, pos, pane);
+      });
+      if (it) tr.addEventListener('dblclick', function (e) { if (e.target.closest && e.target.closest('input, button')) return; onclick(); });
+      if (it && ui.boqSel === it.id) { tr.classList.add('sel'); boqDetail(p, it, pos, pane); }
       if (it) tr.addEventListener('contextmenu', function (e) { e.preventDefault(); boqRowMenu(p, it, pos); });
       tbd.appendChild(tr); return tr;
     }
@@ -1765,7 +1821,9 @@
       });
       tr.children[6].appendChild(inp);
     });
-    tb.appendChild(tbd); wrap.appendChild(tb); list.appendChild(wrap);
+    tb.appendChild(tbd); wrap.appendChild(tb); md.appendChild(wrap);
+    if (!pane.firstChild) boqDetail(p, null, 0, pane);
+    md.appendChild(pane); list.appendChild(md);
   }
 
   /* Row menu: insert anywhere, move, edit, delete (like a spreadsheet). */

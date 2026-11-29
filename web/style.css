@@ -913,13 +913,13 @@ table.grid td.act button { background: transparent; border: 0; padding: 2px 8px;
 
 /* Windows / large screens: left sidebar instead of the bottom bar */
 @media (min-width: 900px) {
-  .tabs { top: 0; bottom: 0; right: auto; left: 0; width: 200px; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 64px 8px 8px; border-top: 0; border-right: 1px solid var(--border); z-index: 4; }
+  .tabs { top: 0; bottom: 0; right: auto; left: 0; width: 176px; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 64px 8px 8px; border-top: 0; border-right: 1px solid var(--border); z-index: 4; }
   .tabs button { flex: none; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 10px 12px; text-align: left; }
   .tabs button span { font-size: 1.1rem; }
   .tabs button b { font-size: .92rem; font-weight: 600; text-align: left; }
   .tabs button.active { background: var(--accent-soft); color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-  .top { padding-left: 216px; position: sticky; }
-  main { margin-left: 200px; padding-bottom: 60px; }
+  .top { padding-left: 192px; position: sticky; }
+  main { margin-left: 176px; padding-bottom: 60px; }
   .fab { bottom: 24px; } .toast { bottom: 24px; }
   .panel, .card { margin-bottom: 12px; }
 }
@@ -950,3 +950,19 @@ table.grid td.act button { background: transparent; border: 0; padding: 2px 8px;
   .boqmenu { min-width: 48px; min-height: 48px; }
   .modal .btnrow, .modal .actions { position: sticky; bottom: 0; background: var(--surface); padding-top: 8px; }
 }
+
+/* master-detail (computer screens) */
+.md { display: block; }
+.mdpane { display: none; }
+@media (min-width: 900px) {
+  .md { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 12px; align-items: start; }
+  .mdpane { display: block; position: sticky; top: 70px; border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: var(--surface); max-height: calc(100vh - 100px); overflow: auto; }
+  .mdpane h3 { margin: 0 0 8px; font-size: 1rem; }
+  table.grid tbody tr.sel td { background: var(--accent-soft); box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
+}
+table.grid { min-width: 700px; }
+table.grid td:nth-child(2) { min-width: 200px; }
+table.grid th, table.grid td { padding-left: 6px; padding-right: 6px; }
+table.grid th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
+table.grid { font-size: .84rem; } table.grid input.cell { width: 64px; } table.grid td.act { width: 28px; } table.grid th { font-size: .7rem; }
+@media (min-width: 900px) { main { padding-left: 14px; padding-right: 14px; } }

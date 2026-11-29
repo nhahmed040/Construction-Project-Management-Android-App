@@ -354,6 +354,7 @@
         if (gi) { line.classList.add('st-' + gi.status); title.insertBefore(document.createTextNode((STATUS_ICON[gi.status] || '') + ' '), title.firstChild); }
         if (r.amount > 0) { var bar = c.el('div', 'pbar'); var f = c.el('i'); f.style.width = Math.min(100, Math.round(r.pct)) + '%'; bar.appendChild(f); line.appendChild(bar); }
         line.addEventListener('click', function () { quickEdit(c, r); });
+        if (window.__swipeRow) window.__swipeRow(line, function () { quickEdit(c, r); }, function () { quickEdit(c, r); });
         line.tabIndex = 0;
         line.setAttribute('role', 'button');
       } else if (r.sd != null) {
