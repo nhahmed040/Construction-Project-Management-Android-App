@@ -1640,6 +1640,7 @@
     if (!p.boq.length) { body.appendChild(el('p', 'empty', t('no_items'))); return; }
     var list = panel(null);
     var subs = L.boqSubtotals(p), lineTotals = L.boqLineTotals(p);
+    if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) { boqTable(p, list, s, subs, lineTotals); body.appendChild(list); return; }
     /* first row: the whole project in one line (tap to edit the project details) */
     var prj = el('div', 'boqrow typed sumrow projrow'), prjTop = el('div', 'boqtop'), prjMeta = el('div', 'meta');
     prjMeta.appendChild(el('span', 'boqtag', t('rt_project')));
@@ -1711,6 +1712,49 @@
       list.appendChild(r);
     });
     body.appendChild(list);
+  }
+
+  /* BoQ as a table (computer screens): same data, same edit and menu actions as the phone rows */
+  function boqTable(p, list, s, subs, lineTotals) {
+    var wrap = el('div', 'tblwrap'), tb = document.createElement('table'); tb.className = 'grid';
+    var hd = document.createElement('thead'), hr = document.createElement('tr');
+    [[t('item_no'), ''], [t('item_desc'), ''], [t('unit') || 'Unit', ''], [t('qty') || 'Qty', 'num'], [t('rate') || 'Rate', 'num'], [t('amount') || 'Amount', 'num'], [t('done_to_date') || 'Done', 'num'], ['%', 'num'], [t('work_value') || 'Value', 'num'], ['', '']].forEach(function (c) {
+      var th = document.createElement('th'); th.textContent = c[0]; if (c[1]) th.className = c[1]; hr.appendChild(th);
+    });
+    hd.appendChild(hr); tb.appendChild(hd);
+    var tbd = document.createElement('tbody');
+    function row(cls, cells, onclick, pos, it) {
+      var tr = document.createElement('tr'); if (cls) tr.className = cls;
+      cells.forEach(function (c) { var td = document.createElement('td'); if (c.cls) td.className = c.cls; if (c.span) td.colSpan = c.span; td.textContent = c.v == null ? '' : c.v; tr.appendChild(td); });
+      var ta = document.createElement('td'); ta.className = 'act';
+      if (it) { var mb = btn('⋯', 'boqmenu', function (e) { if (e) e.stopPropagation(); boqRowMenu(p, it, pos); }); mb.setAttribute('aria-label', t('row_menu')); ta.appendChild(mb); }
+      tr.appendChild(ta);
+      tr.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('input, button')) return; onclick(); });
+      tbd.appendChild(tr); return tr;
+    }
+    row('p', [{ v: '' }, { v: p.name + (p.client ? ' · ' + p.client : '') }, { span: 3, v: t('boq_items_n', { n: s.count }) }, { cls: 'num', v: money(s.total) }, { v: '' }, { cls: 'num', v: pct(s.pct) }, { v: '' }], function () { editProject(p); });
+    p.boq.forEach(function (it, pos) {
+      var edit = function () { editRow(p, it); };
+      if (L.isGroupRow(it)) { row('g', [{ v: it.no || '' }, { span: 8, v: it.desc }], edit, pos, it); return; }
+      if (L.isLineRow(it)) { var lt = lineTotals[it.id]; row('l', [{ v: it.no || '' }, { span: 4, v: it.desc }, { cls: 'num', v: lt ? money(lt.amt) : money(0) }, { v: '' }, { v: '' }, { cls: 'num', v: lt && lt.earned > 0 ? money(lt.earned) : '' }], edit, pos, it); return; }
+      if (L.isSumRow(it)) { row('s', [{ v: it.no || '' }, { span: 4, v: it.desc }, { cls: 'num', v: money(subs[it.id].amt) }, { v: '' }, { v: '' }, { cls: 'num', v: subs[it.id].earned > 0 ? money(subs[it.id].earned) : '' }], edit, pos, it); return; }
+      if (L.isHeading(it)) { row('n', [{ v: it.no || '' }, { span: 8, v: it.desc }], edit, pos, it); return; }
+      var ratio = it.qty > 0 ? it.done / it.qty * 100 : 0;
+      var tr = row('', [{ v: it.no || '' }, { v: it.desc }, { v: it.unit }, { cls: 'num', v: it.qty }, { cls: 'num', v: L.rateStr(it.rate) }, { cls: 'num', v: money(L.itemAmount(it)) }, { cls: 'num', v: '' }, { cls: 'num', v: pct(ratio) }, { cls: 'num', v: it.done > 0 ? money(L.itemEarned(it)) : '' }], edit, pos, it);
+      var inp = document.createElement('input');
+      inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal'; inp.placeholder = '0'; inp.className = 'cell';
+      inp.value = it.done || '';
+      inp.setAttribute('aria-label', it.desc + ' – ' + t('done_to_date'));
+      inp.addEventListener('change', function () {
+        var v = parseFloat(inp.value);
+        it.done = isFinite(v) && v > 0 ? Math.round(v * 1e6) / 1e6 : 0;
+        var floor = L.lockedSnap(p)[it.id] || 0;
+        if (it.done < floor) { it.done = floor; toast(t('qty_locked', { n: floor })); }
+        save(); renderProjects();
+      });
+      tr.children[6].appendChild(inp);
+    });
+    tb.appendChild(tbd); wrap.appendChild(tb); list.appendChild(wrap);
   }
 
   /* Row menu: insert anywhere, move, edit, delete (like a spreadsheet). */
@@ -3389,6 +3433,7 @@
   $('nextMonth').addEventListener('click', function () { ui.month = cal().shiftMonth(ui.month, 1); renderReports(); });
 
   /* ---------- tabs ---------- */
+  if (window.matchMedia) { var wideMq = window.matchMedia('(min-width: 900px)'); var onWide = function () { try { renderAll(); } catch (e) {} }; if (wideMq.addEventListener) wideMq.addEventListener('change', onWide); else if (wideMq.addListener) wideMq.addListener(onWide); }
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
     b.addEventListener('click', function () { buzz(); selectTab(b.getAttribute('data-tab')); });
   });

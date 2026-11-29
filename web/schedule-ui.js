@@ -308,6 +308,7 @@
     var list = c.panel(null);
     list.classList.add('schedlist');
     var hid = hiddenRows(sc.rows), pr0 = projectRow(c);
+    if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) { schedTable(c, list, sc, g, hid, pr0); body.appendChild(list); return; }
     if (pr0) {
       var sl = c.el('div', 'srow lv0 d0 head sumrow'), st = c.el('div', 'stitle');
       st.appendChild(c.el('span', 'sid', '▣'));
@@ -362,6 +363,47 @@
       list.appendChild(line);
     });
     body.appendChild(list);
+  }
+
+  /* schedule list as a table (computer screens) */
+  function schedTable(c, list, sc, g, hid, pr0) {
+    var t = c.t, A = c.A;
+    var wrap = c.el('div', 'tblwrap'), tb = document.createElement('table'); tb.className = 'grid';
+    var hd = document.createElement('thead'), hr = document.createElement('tr');
+    [['#', ''], [t('sch_task') || 'Task', ''], [t('sch_qty'), 'num'], [t('sch_days_col'), 'num'], ['Start', ''], ['Finish', ''], [t('sch_pred_col'), ''], [t('sch_float'), 'num']].concat(NOCOST ? [] : [['Amount', 'num']]).concat([['%', 'num']]).forEach(function (h) {
+      var th = document.createElement('th'); th.textContent = h[0]; if (h[1]) th.className = h[1]; hr.appendChild(th);
+    });
+    hd.appendChild(hr); tb.appendChild(hd);
+    var tbd = document.createElement('tbody');
+    function cell(tr, v, cls) { var td = document.createElement('td'); if (cls) td.className = cls; if (v && v.nodeType) td.appendChild(v); else td.textContent = v == null ? '' : v; tr.appendChild(td); return td; }
+    var ncols = NOCOST ? 9 : 10;
+    if (pr0) {
+      var pt = document.createElement('tr'); pt.className = 'p';
+      cell(pt, '▣'); cell(pt, pr0.desc); cell(pt, t('sch_tasks_n', { n: sc.count }), 'num'); cell(pt, days(pr0.dur), 'num');
+      cell(pt, A.fmtDate(pr0.start)); cell(pt, A.fmtDate(pr0.finish)); cell(pt, ''); cell(pt, '', 'num');
+      if (!NOCOST) cell(pt, A.money(L.round2(pr0.amount)), 'num');
+      cell(pt, (Math.round(pr0.pct * 10) / 10) + '%', 'num');
+      tbd.appendChild(pt);
+    }
+    sc.rows.forEach(function (r, ri) {
+      if (hid[ri]) return;
+      var tr = document.createElement('tr');
+      tr.className = r.level === 0 ? 'g' : (r.head ? 'l' : '');
+      if (r.critical) tr.className += ' crit';
+      var ttl = c.el('span'); ttl.style.paddingLeft = (r.depth * 14) + 'px';
+      if (isContainer(r)) ttl.appendChild(foldBtn(c, r));
+      var gi = g.by[r.id];
+      ttl.appendChild(document.createTextNode(((gi && STATUS_ICON[gi.status]) ? STATUS_ICON[gi.status] + ' ' : '') + (r.no ? r.no + '  ' : '') + r.desc));
+      cell(tr, String(r.n)); cell(tr, ttl); cell(tr, isTask(r) ? (qtyText(r) || '') : '', 'num'); cell(tr, isTask(r) ? durCell(c, r, 'gc') : (r.sd != null ? days(r.dur) : ''), 'num');
+      if (r.sd != null) { cell(tr, A.fmtDate(r.start)); cell(tr, A.fmtDate(r.finish)); } else { cell(tr, ''); cell(tr, ''); }
+      cell(tr, isTask(r) ? predCell(c, r, 'gc') : '');
+      cell(tr, isTask(r) && r.sd != null ? (r.critical ? '●' : r.tf + 'd') : '', 'num');
+      if (!NOCOST) cell(tr, isTask(r) ? (r.amount > 0 ? A.money(L.round2(r.amount)) : '') : (r.head ? A.money(L.round2(r.sumAmount || 0)) : ''), 'num');
+      cell(tr, isTask(r) && r.amount > 0 ? Math.round(r.pct) + '%' : '', 'num');
+      if (isTask(r)) tr.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('input, button, select, a')) return; quickEdit(c, r); });
+      tbd.appendChild(tr);
+    });
+    tb.appendChild(tbd); wrap.appendChild(tb); list.appendChild(wrap);
   }
 
   function openGenerate(c) {

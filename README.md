@@ -165,3 +165,7 @@ When you share a project (Project overview → *Share this project online*) you 
 - **Cancelling a certificate:** *Edit → Delete* on the certificate card removes it (any certificate, not only the latest); *Undo* brings it back from the bin.
 - **Foldable summary panels:** the summary panels at the top of the screens (project schedule, progress vs plan, critical path, cost split, cost summary, BoQ total, client and cost summaries, reminders…) are folded by default and show one key figure in their header; tap the header to open. The choice is remembered. *Fold all / Unfold all* sits above them. Reminders open by themselves when something is overdue; the critical path opens when the plan has slipped.
 - **Computer screens:** on windows 900 px wide or more every screen uses the whole width, and the Gantt chart fills the window height (the *Fit* button fits the whole period to the width).
+
+## Office look and computer layout
+- New look for Windows and Android: white pages, grey lines, one blue accent, no gradients (dark mode kept).
+- Windows / wide screens (900px and up): left sidebar replaces the bottom bar; BoQ and the schedule list are real tables with sticky headers (click a row to edit, ⋯ for the row menu, "Done to date" edited in the table). Phones keep the card rows.
