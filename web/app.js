@@ -148,6 +148,16 @@
   }
   if (darkQuery && darkQuery.addEventListener) darkQuery.addEventListener('change', applyTheme);
 
+  /* display density and text size: kept per device */
+  function uiPrefs() { try { return JSON.parse(localStorage.getItem('cbs.ui.v1')) || {}; } catch (e) { return {}; } }
+  function applyUi() {
+    var u = uiPrefs(), r = document.documentElement;
+    r.setAttribute('data-density', u.density === 'compact' ? 'compact' : 'comfortable');
+    r.setAttribute('data-text', ['s', 'm', 'l', 'xl'].indexOf(u.text) >= 0 ? u.text : 'm');
+  }
+  function setUi(k, v) { var u = uiPrefs(); u[k] = v; try { localStorage.setItem('cbs.ui.v1', JSON.stringify(u)); } catch (e) {} applyUi(); }
+  applyUi();
+
   /* ---------- calendar ---------- */
   function cal() { return CAL.get(state.settings.calendar); }
   /* Dates are stored as Gregorian ISO strings; this only changes how they are shown.
@@ -1730,6 +1740,7 @@
       if (it) { var mb = btn('⋯', 'boqmenu', function (e) { if (e) e.stopPropagation(); boqRowMenu(p, it, pos); }); mb.setAttribute('aria-label', t('row_menu')); ta.appendChild(mb); }
       tr.appendChild(ta);
       tr.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('input, button')) return; onclick(); });
+      if (it) tr.addEventListener('contextmenu', function (e) { e.preventDefault(); boqRowMenu(p, it, pos); });
       tbd.appendChild(tr); return tr;
     }
     row('p', [{ v: '' }, { v: p.name + (p.client ? ' · ' + p.client : '') }, { span: 3, v: t('boq_items_n', { n: s.count }) }, { cls: 'num', v: money(s.total) }, { v: '' }, { cls: 'num', v: pct(s.pct) }, { v: '' }], function () { editProject(p); });
@@ -2105,6 +2116,7 @@
     body.appendChild(pn);
 
     if (!p.bills.length) body.appendChild(el('p', 'empty', t('no_bills')));
+    var billGrid = el('div', 'cardgrid'); body.appendChild(billGrid);
     p.bills.slice().sort(function (a, c) { return a.date < c.date ? 1 : a.date > c.date ? -1 : c.id - a.id; }).forEach(function (bill) {
       var card = panel(null);
       card.appendChild(el('h3', null, (bill.supplier || t('uncategorized')) + (bill.desc ? ' – ' + bill.desc : '')));
@@ -2129,7 +2141,7 @@
       if (bal > 0) row.appendChild(btn(t('pay'), 'primary', function () { payBill(p, bill); }));
       row.appendChild(btn(t('edit_bill'), '', function () { editBill(p, bill); }));
       card.appendChild(row);
-      body.appendChild(card);
+      billGrid.appendChild(card);
     });
   }
 
@@ -3356,7 +3368,11 @@
     var urgent = list.filter(function (r) { return r.level === 'overdue' || r.level === 'soon'; });
     var ban = $('remindBanner');
     ban.hidden = !urgent.length;
-    ban.textContent = urgent.length ? t('bills_due_banner', { n: urgent.length }) : '';
+    var miniKey = 'cbs.remind.mini', mini = false;
+    try { mini = sessionStorage.getItem(miniKey) === '1'; } catch (e) {}
+    ban.textContent = urgent.length ? (mini ? '🔔 ' + urgent.length : t('bills_due_banner', { n: urgent.length })) : '';
+    ban.classList.toggle('mini', mini);
+    ban.onclick = function () { try { sessionStorage.setItem(miniKey, mini ? '0' : '1'); } catch (e) {} renderReminders(); };
     var box = $('remindBox');
     box.textContent = '';
     if (ui.projectId || !list.length) return;
@@ -3614,6 +3630,9 @@
   $('langSel').addEventListener('change', function () { state.settings.lang = this.value; save(); renderAll(); });
   $('curSel').addEventListener('change', function () { state.settings.currency = this.value; save(); renderAll(); });
   $('themeSel').addEventListener('change', function () { state.settings.theme = this.value; save(); applyTheme(); });
+  (function () { var u = uiPrefs(); $('densitySel').value = u.density === 'compact' ? 'compact' : 'comfortable'; $('textSel').value = u.text || 'm';
+    $('densitySel').addEventListener('change', function () { setUi('density', this.value); });
+    $('textSel').addEventListener('change', function () { setUi('text', this.value); }); })();
   $('calSel').addEventListener('change', function () {
     state.settings.calendar = L.CALENDARS.indexOf(this.value) >= 0 ? this.value : 'gregorian';
     ui.month = cal().monthKey(L.todayStr());

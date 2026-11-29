@@ -400,6 +400,7 @@
       cell(tr, isTask(r) && r.sd != null ? (r.critical ? '●' : r.tf + 'd') : '', 'num');
       if (!NOCOST) cell(tr, isTask(r) ? (r.amount > 0 ? A.money(L.round2(r.amount)) : '') : (r.head ? A.money(L.round2(r.sumAmount || 0)) : ''), 'num');
       cell(tr, isTask(r) && r.amount > 0 ? Math.round(r.pct) + '%' : '', 'num');
+      if (isTask(r)) tr.addEventListener('contextmenu', function (e) { e.preventDefault(); quickEdit(c, r); });
       if (isTask(r)) tr.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('input, button, select, a')) return; quickEdit(c, r); });
       tbd.appendChild(tr);
     });

@@ -170,3 +170,4 @@ When you share a project (Project overview → *Share this project online*) you 
 - New look for Windows and Android: white pages, grey lines, one blue accent, no gradients (dark mode kept).
 - Windows / wide screens (900px and up): left sidebar replaces the bottom bar; BoQ and the schedule list are real tables with sticky headers (click a row to edit, ⋯ for the row menu, "Done to date" edited in the table). Phones keep the card rows.
 - Keyboard (computer): Ctrl+1/2/3 switch section, Ctrl+F search, Esc closes the top window. Summary cards sit in one row on wide screens.
+- More: right-click a BoQ or schedule row for its menu/edit; bills show in two columns on wide screens; the "bills due" banner folds to a 🔔 chip when tapped; Settings → Density (Comfortable/Compact) and Text size (per device); phones get 44px touch targets and sticky action buttons in windows.
