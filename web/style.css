@@ -809,6 +809,21 @@ body.view-entries.books-home #bookBtn, body.view-entries.books-home .fab { displ
 .gt-row.sumrow, .srow.sumrow { background: #e3e8f7; font-weight: 700; }
 .boqrow.projrow { border-left: 4px solid #3b3fa8; }
 
-/* computer screens (Windows app, tablets): use the width instead of a phone-sized column */
-@media (min-width: 900px) { main { max-width: min(1100px, calc(100vw - 48px)); } .modal { max-width: 640px; } .menusheet { max-width: 520px; } }
-@media (min-width: 1400px) { main { max-width: min(1320px, calc(100vw - 96px)); } }
+/* computer screens (Windows app, tablets): every screen uses the whole window; the Gantt chart fills the height */
+@media (min-width: 900px) {
+  main { max-width: none; padding-left: 24px; padding-right: 24px; }
+  .modal { max-width: 640px; } .menusheet { max-width: 520px; }
+  .gantt { max-height: calc(100vh - 150px); min-height: 420px; }
+}
+
+/* foldable summary panels */
+.panel.foldable > h2.fh { cursor: pointer; user-select: none; gap: 8px; }
+.panel.foldable > h2.fh::after { content: "▾"; margin-left: 6px; color: var(--muted); font-size: .9em; order: 3; }
+.panel.foldable.folded > h2.fh::after { content: "▸"; }
+.panel.foldable > h2.fh .ftitle { flex: 0 1 auto; }
+.panel.foldable > h2.fh .fsum { margin-left: auto; font-size: .85rem; font-weight: 500; color: var(--muted); text-align: right; display: none; order: 2; }
+.panel.foldable.folded > h2.fh .fsum { display: block; }
+.panel.foldable.folded > :not(h2.fh) { display: none; }
+.panel.foldable.folded { padding-top: 12px; padding-bottom: 12px; }
+button.foldall { align-self: flex-end; border: 0; background: transparent; color: var(--muted); font-size: .85rem; padding: 2px 6px; cursor: pointer; }
+.panel.foldable.folded { margin-bottom: 4px; }

@@ -1399,8 +1399,9 @@
     }
     var body = el('div', 'stack');
     root.appendChild(body);
-    if (SCHED_SECTIONS.indexOf(ui.section) >= 0) { window.CBSchedUI.render(ui.section, body, p, schedHelpers()); return; }
+    if (SCHED_SECTIONS.indexOf(ui.section) >= 0) { window.CBSchedUI.render(ui.section, body, p, schedHelpers()); foldAllBar(body); return; }
     ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, labour: secLabour, diary: secDiary, books: secBooks })[ui.section](body, p);
+    foldAllBar(body);
   }
 
   /* shared projects: block the edit actions of the section a role may not change; reading, printing and exporting stay */
@@ -1421,10 +1422,47 @@
     toast(t(p.sync.role === 'view' ? 'proj_view_only' : 'role_no_access'));
   }, true);
 
-  function panel(title) {
+  /* panels that only summarise (not the lists you work in) can fold: fold = { key, sum (one line shown when folded), open (default open) }.
+     Folded is the default; the choice is remembered per panel. */
+  var foldState = {};
+  try { foldState = JSON.parse(localStorage.getItem('cbs.fold.v1') || '{}') || {}; } catch (e) { foldState = {}; }
+  function foldSave() { try { localStorage.setItem('cbs.fold.v1', JSON.stringify(foldState)); } catch (e) { /* not kept */ } }
+  function panel(title, fold) {
     var p = el('div', 'panel');
-    if (title) p.appendChild(el('h2', null, title));
+    if (title && fold && fold.key) {
+      var folded = foldState[fold.key] === undefined ? !fold.open : !!foldState[fold.key];
+      p.classList.add('foldable'); p.setAttribute('data-fold', fold.key);
+      if (folded) p.classList.add('folded');
+      var h = el('h2', 'fh');
+      h.setAttribute('data-ro', '1'); h.tabIndex = 0;
+      h.appendChild(el('span', 'ftitle', title));
+      if (fold.sum) h.appendChild(el('span', 'fsum', fold.sum));
+      function toggle() { var f = p.classList.toggle('folded'); foldState[fold.key] = f; foldSave(); foldAllLabel(p.parentNode); }
+      h.addEventListener('click', toggle);
+      h.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      p.appendChild(h);
+    } else if (title) p.appendChild(el('h2', null, title));
     return p;
+  }
+  /* one button per screen: fold or unfold every summary panel on it */
+  function foldAllLabel(body) {
+    var b = body && body.querySelector && body.querySelector(':scope > .foldall');
+    if (!b) return;
+    var anyOpen = body.querySelectorAll(':scope > .panel.foldable:not(.folded)').length > 0;
+    b.textContent = (anyOpen ? '▴ ' + t('fold_all') : '▾ ' + t('unfold_all'));
+  }
+  function foldAllBar(body) {
+    var ps = body.querySelectorAll(':scope > .panel.foldable');
+    if (ps.length < 2) return;
+    var b = el('button', 'foldall');
+    b.type = 'button'; b.setAttribute('data-ro', '1');
+    b.addEventListener('click', function () {
+      var anyOpen = body.querySelectorAll(':scope > .panel.foldable:not(.folded)').length > 0;
+      body.querySelectorAll(':scope > .panel.foldable').forEach(function (x) { x.classList.toggle('folded', anyOpen); foldState[x.getAttribute('data-fold')] = anyOpen; });
+      foldSave(); foldAllLabel(body);
+    });
+    body.insertBefore(b, body.firstChild);
+    foldAllLabel(body);
   }
 
   /* --- overview --- */
@@ -1434,7 +1472,7 @@
     if (s.budgetTotal > 0 && s.costTotal > s.budgetTotal) {
       body.appendChild(el('div', 'warn', t('over_budget', { n: money(L.round2(s.costTotal - s.budgetTotal)) })));
     }
-    var c = panel(t('client_section'));
+    var c = panel(t('client_section'), { key: 'ov_client', sum: money(s.contractSum) });
     if (p.client) c.appendChild(kv(t('client_name'), p.client));
     if (p.location) c.appendChild(kv(t('location'), p.location));
     if (p.startDate || p.endDate) c.appendChild(kv(t('start_date') + ' – ' + t('end_date'), (p.startDate ? fmtDate(p.startDate) : '…') + ' → ' + (p.endDate ? fmtDate(p.endDate) : '…')));
@@ -1452,7 +1490,7 @@
     c.appendChild(kv(t('advance_balance'), money(s.advanceBalance)));
     body.appendChild(c);
 
-    var k = panel(t('cost_section'));
+    var k = panel(t('cost_section'), { key: 'ov_cost', sum: money(s.costTotal) + (s.budgetTotal > 0 ? ' / ' + money(s.budgetTotal) : '') });
     if (s.budgetTotal > 0) {
       k.appendChild(kv(t('budget_total'), money(s.budgetTotal)));
       k.appendChild(kv(t('actual_cost'), money(s.costTotal)));
@@ -1466,7 +1504,7 @@
     k.appendChild(el('p', 'note', t('cost_note')));
     body.appendChild(k);
 
-    var pf = L.profitOutlook(state, p.id), pp = panel(t('profit_title'));
+    var pf = L.profitOutlook(state, p.id), pp = panel(t('profit_title'), { key: 'ov_profit', sum: money(pf.profitNow) });
     pp.appendChild(kv(t('pf_certified'), money(pf.certified)));
     pp.appendChild(kv(t('pf_cost'), money(pf.cost)));
     pp.appendChild(kv(t('pf_profit_now'), money(pf.profitNow) + (pf.certified > 0 ? ' (' + pf.marginNow + '%)' : ''), pf.profitNow < 0 ? 'neg' : 'pos'));
@@ -1533,7 +1571,7 @@
   /* site staff: quantities and progress only, no rates or amounts */
   function secBoqSimple(body, p) {
     var s = L.boqSummary(p);
-    var pn = panel(t('boq_title'));
+    var pn = panel(t('boq_title'), { key: 'boq_sum', sum: pct(s.pct) });
     pn.appendChild(kv(t('physical_pct'), pct(s.pct)));
     pn.appendChild(budgetBar(s.pct, 100));
     body.appendChild(pn);
@@ -1560,7 +1598,7 @@
     var sm = L.projectSummary(state, p.id);
     var differs = s.total > 0 && Math.abs(s.total - p.contractSum) >= 0.01;
 
-    var pn = panel(t('boq_title'));
+    var pn = panel(t('boq_title'), { key: 'boq_sum', sum: money(s.total) + ' · ' + pct(s.pct) });
     pn.appendChild(kv(t('boq_total'), money(s.total)));
     pn.appendChild(kv(t('work_value'), money(s.earned)));
     pn.appendChild(kv(t('physical_pct'), pct(s.pct)));
@@ -1907,7 +1945,7 @@
   /* --- budget --- */
   function secBudget(body, p) {
     var s = L.projectSummary(state, p.id);
-    var pn = panel(t('budget_by_code'));
+    var pn = panel(t('budget_by_code'), { key: 'budget_code', sum: '' });
     L.CODES.forEach(function (c) {
       var budget = p.budgets[c] || 0, actual = s.costByCode[c];
       if (!budget && !actual) return;
@@ -2131,7 +2169,7 @@
   /* --- client certificates --- */
   function secClient(body, p) {
     var s = L.projectSummary(state, p.id);
-    var info = panel(t('client_section'));
+    var info = panel(t('client_section'), { key: 'client_tab', sum: money(p.contractSum) });
     info.appendChild(kv(t('contract_sum'), money(p.contractSum)));
     if (p.vat > 0 && p.contractSum > 0) info.appendChild(kv(t('contract_incl_vat'), money(L.contractWithVat(p))));
     info.appendChild(kv(t('advance_paid') + ' (' + pct(p.advancePct) + ')', money(p.advance)));
@@ -2145,8 +2183,8 @@
     info.appendChild(el('p', 'note', t('cl_amounts_note')));
     info.appendChild(kv(t('due_from_client'), money(s.clientOutstanding), s.clientOutstanding > 0 ? 'pos' : '', 'total'));
     info.appendChild(el('p', 'note', t('cert_formula')));
-    info.appendChild(btn(t('edit_project'), 'block', function () { editProject(p); }));
     body.appendChild(info);
+    body.appendChild(btn(t('edit_project'), 'block', function () { editProject(p); }));
 
     completionCard(body, p);
     if (!p.certs.length) body.appendChild(el('p', 'empty', t('no_certs')));
@@ -2205,7 +2243,6 @@
       row.appendChild(btn(t('variation_orders') + (cert.variations.length ? ' (' + cert.variations.length + ')' : ''), '', function () { variationList(p, cert); }));
       row.appendChild(btn(t('tax_receipts'), '', function () { editTaxReceipts(cert); }));
       row.appendChild(btn(t('edit_cert'), '', function () { editCert(p, cert); }));
-      row.appendChild(btn('✖ ' + t('cert_cancel'), 'danger', function () { cancelCert(p, cert); }));
       card.appendChild(row);
       body.appendChild(card);
     });
@@ -2414,18 +2451,6 @@
       toast(g > 0 ? t('cert_refreshed', { no: L.certLabel(cert) || '', gross: money(g) }) : t('nothing_to_certify'));
     }
     if (quiet) go(); else if (window.confirm(t('cert_refresh_confirm'))) go();
-  }
-  /* cancel a certificate: only the latest one, and only while no money has been received against it.
-     Its quantities are unlocked again and it can be brought back with Undo (it goes to the bin). */
-  function cancelCert(p, cert) {
-    var list = L.sortedCerts(p), calc = L.certCalc(p, cert);
-    if (list[list.length - 1] !== cert) { toast(t('cert_cancel_old')); return; }
-    if (calc.received > 0.004) { toast(t('cert_cancel_paid')); return; }
-    if (!window.confirm(t('cert_cancel_confirm', { n: L.certLabel(cert) || '' }))) return;
-    trashPut('cert', p.name + ' · ' + (cert.title || ('IPC ' + cert.no)), cert, { projectId: p.id });
-    clearEntryLinks('certId', cert.id);
-    p.certs = p.certs.filter(function (x) { return x.id !== cert.id; });
-    save(); renderAll(); undoToast();
   }
   function changeCertStatus(p, cert) {
     var cur = L.certStatus(cert, L.certCalc(p, cert));
@@ -3291,7 +3316,8 @@
     var box = $('remindBox');
     box.textContent = '';
     if (ui.projectId || !list.length) return;
-    var pn = panel(t('reminders'));
+    var nOver = list.filter(function (r) { return r.level === 'overdue'; }).length;
+    var pn = panel(t('reminders'), { key: 'reminders', open: nOver > 0, sum: t('rem_sum', { n: list.length, d: nOver }) });
     list.slice(0, 8).forEach(function (r) {
       var row = el('button', 'remrow ' + r.level);
       row.type = 'button';

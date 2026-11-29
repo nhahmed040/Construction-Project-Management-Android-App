@@ -164,7 +164,7 @@
 
   function progressPanel(c, body, g) {
     var A = c.A, t = c.t, money = A.money;
-    var pn = c.panel(t('sch_progress'));
+    var pn = c.panel(t('sch_progress'), { key: 'sch_progress', sum: pct(g.actualPct) + ' / ' + pct(g.plannedPct) + (g.lateCount ? ' · ' + g.lateCount + ' ' + t('sch_late_tasks').toLowerCase() : '') });
     pn.appendChild(c.kv(t('sch_as_of'), A.fmtDate(g.asOf) + (gantt.asOf ? '' : ' (' + t('sch_today') + ')')));
     if (g.beforeStart) pn.appendChild(c.el('p', 'muted small', t('sch_before_start')));
     pn.appendChild(c.kv(t('sch_planned_pct'), pct(g.plannedPct)));
@@ -198,9 +198,9 @@
     var row = c.el('div', 'btnrow');
     row.appendChild(c.btn(t('sch_update_progress'), 'primary', function () { A.goSection('boq'); }));
     row.appendChild(c.btn(t('sch_change_date'), '', function () { editAsOf(c); }));
-    pn.appendChild(row);
     pn.appendChild(c.el('p', 'muted small', t('sch_progress_note', { n: Math.round(S.TOLERANCE * 100) })));
     body.appendChild(pn);
+    body.appendChild(row);
   }
   function editAsOf(c) {
     var t = c.t;
@@ -241,7 +241,7 @@
     var t = c.t, sc = c.sc, A = c.A, today = S.toDays(L.todayStr()), end = today + 6;
     if (sc.sd == null || sc.fd < today) return;
     var rows = sc.rows.filter(function (r) { return isTask(r) && r.sd != null && r.sd <= end && r.fd >= today; });
-    var pn = c.panel(t('sch_week'));
+    var pn = c.panel(t('sch_week'), { key: 'sch_week', sum: t('sch_tasks_n', { n: rows.length }) });
     pn.classList.add('weekcard');
     var crit = rows.filter(function (r) { return r.critical; }).length;
     pn.appendChild(c.el('p', 'muted small', t('sch_week_sum', { n: rows.length, c: crit, d: A.fmtDate(sc.finish) })));
@@ -261,7 +261,7 @@
 
   function secSchedule(body, p, A) {
     var c = ctx(p, A), t = c.t, sc = c.sc;
-    var pn = c.panel(t('sch_summary'));
+    var pn = c.panel(t('sch_summary'), sc.count ? { key: 'sch_summary', sum: A.fmtDate(sc.start) + ' → ' + A.fmtDate(sc.finish) + ' · ' + sc.workDays + ' d' } : null);
     if (sc.count) {
       pn.appendChild(c.kv(t('sch_period'), range(c)));
       pn.appendChild(c.kv(t('sch_workdays'), String(sc.workDays)));
@@ -296,8 +296,8 @@
       if (p.boq.length) { items.push(['📗 ' + t('sch_export'), function () { exportExcel(c); }]); items.push(['📄 ' + t('sch_export_pdf'), function () { exportPdf(c); }]); }
       menuSheet(c, t('sch_menu_io'), items);
     }));
-    pn.appendChild(row);
     body.appendChild(pn);
+    body.appendChild(row);
     if (noteIfEmpty(c, body)) return;
     var g = S.progress(p, sc, asOfDate());
     if (sc.count) weekPanel(c, body);
@@ -1125,7 +1125,8 @@
   /* ---------- critical path and delays ---------- */
   function criticalPanel(c, body, g) {
     var t = c.t, A = c.A, sc = c.sc;
-    var pn = c.panel(t('sch_critical_path'));
+    var slipPlan = S.reschedule(c.p, g.asOf, false), slipN = slipPlan.extended.length + slipPlan.delayed.length;
+    var pn = c.panel(t('sch_critical_path'), { key: 'sch_critical', open: slipN > 0, sum: sc.critical.length + ' / ' + sc.count + (slipN ? ' · ⚠ ' + slipN : '') });
     pn.appendChild(c.kv(t('sch_finish_date'), A.fmtDate(sc.finish)));
     pn.appendChild(c.kv(t('sch_critical_tasks'), sc.critical.length + ' / ' + sc.count));
     if (sc.conflicts.length) pn.appendChild(c.el('div', 'warn', t('sch_conflicts', { n: sc.conflicts.length })));
@@ -1138,7 +1139,7 @@
       pn.appendChild(ul);
     }
     pn.appendChild(c.el('p', 'muted small', t('sch_critical_note')));
-    var plan = S.reschedule(c.p, g.asOf, false), n = plan.extended.length + plan.delayed.length;
+    var plan = slipPlan, n = slipN;
     if (n || plan.preserved.length) {
       pn.appendChild(c.el('div', 'warn', t('sch_slip', { n: n, m: plan.preserved.length, d: A.fmtDate(g.asOf) })));
       if (n) pn.appendChild(c.btn(t('sch_reschedule'), 'primary', function () {
@@ -1322,7 +1323,7 @@
     if (noteIfEmpty(c, body)) return;
     var pay = S.payments(p, c.sc);
 
-    var st = c.panel(t('sch_cf_settings'));
+    var st = c.panel(t('sch_cf_settings'), { key: 'sch_cfset', sum: cf.misc + '% · ' + cf.overhead + '% · ' + cf.profit + '%' });
     st.appendChild(c.kv(t('sch_misc'), cf.misc + '%'));
     st.appendChild(c.kv(t('sch_overhead'), cf.overhead + '%'));
     st.appendChild(c.kv(t('sch_profit'), cf.profit + '%'));
@@ -1331,11 +1332,11 @@
     if (cf.legacy) st.appendChild(c.el('p', 'muted small', t('sch_legacy_note')));
     st.appendChild(c.kv(t('sch_adv'), cf.advPct + '%'));
     st.appendChild(c.kv(t('sch_interim'), String(cf.cuts.length || cf.interim)));
-    st.appendChild(c.btn(t('sch_edit'), 'block', function () { editCf(c); }));
-    st.appendChild(c.btn('📦 ' + t('sch_presets'), 'block', function () { openPresets(c, 'cf'); }));
     body.appendChild(st);
+    body.appendChild(c.btn(t('sch_edit'), 'block', function () { editCf(c); }));
+    body.appendChild(c.btn('📦 ' + t('sch_presets'), 'block', function () { openPresets(c, 'cf'); }));
 
-    var tp = c.panel(t('sch_cost_summary'));
+    var tp = c.panel(t('sch_cost_summary'), { key: 'sch_costsum', sum: money(L.round2(cfw.withVat)) });
     var T = cfw.totals;
     tp.appendChild(c.kv(t('sch_material'), money(L.round2(T.mat))));
     tp.appendChild(c.kv(t('sch_labour'), money(L.round2(T.lab))));
@@ -1352,7 +1353,7 @@
     tp.appendChild(c.kv(t('sch_net_pay'), money(L.round2(cfw.net)), 'total'));
     body.appendChild(tp);
 
-    var pp = c.panel(t('sch_payments'));
+    var pp = c.panel(t('sch_payments'), { key: 'sch_pay', sum: String(pay.list.length) });
     pay.list.forEach(function (x) {
       var d = document.createElement('details');
       d.className = 'paydet';
@@ -1383,7 +1384,7 @@
 
     var mv = S.monthlyValue(p, c.sc, c.keyFn);
     if (mv.length) {
-      var mp = c.panel(t('sch_monthly'));
+      var mp = c.panel(t('sch_monthly'), { key: 'sch_monthly', sum: String(mv.length) });
       var max = mv.reduce(function (m, x) { return Math.max(m, x.value); }, 1);
       mv.forEach(function (x) {
         var r = c.el('div', 'mrow');
