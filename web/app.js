@@ -4224,9 +4224,21 @@
       var id = p.sync.id;
       if (pInvList[id] === undefined) { pInvList[id] = null; cloud.listPInvites(id).then(function (m) { pInvList[id] = m || {}; renderProjects(); }, function () { pInvList[id] = {}; }); }
     }
+    var pinfoAsked = {};
     function ownerSharePanel(P, p, sy, inf) {
       function rerender() { renderProjects(); }
       loadInvites(p);
+      if (!inf) {       // people and the approval switch are read from the project; after the app starts they may not be loaded yet
+        if (!pinfoAsked[sy.id]) {
+          pinfoAsked[sy.id] = true;
+          cloud.getProject(sy.id).then(function (data) {
+            if (data && data.meta) { pinfo[sy.id] = { meta: data.meta, members: data.members || {} }; sy.approve = !!data.meta.approve; }
+            rerender();
+          }, function () { pinfo[sy.id] = { meta: {}, members: {} }; rerender(); });
+        }
+        P.appendChild(el('p', 'muted small', '…'));
+        return;
+      }
       /* approval switch */
       P.appendChild(el('h3', null, t('appr_title')));
       P.appendChild(cbox(t('appr_on'), !!(inf && inf.meta && inf.meta.approve), function (on) {
@@ -4256,7 +4268,7 @@
         if (inv.ap !== null && inv.ap !== L.roleApproves(inv.role)) o.ap = inv.ap;
         cloud.createPInvite(sy.id, o).then(function (r) { pInvite = shareMessage(p, inv.role, r.code, r.exp); delete pInvList[sy.id]; rerender(); }).catch(fail);
       }));
-      if (pInvite) { P.appendChild(el('p', 'muted small', t('invite_text'))); shareBox(P, pInvite); }
+      if (pInvite) { P.appendChild(el('p', 'muted small', t('inv_paste_note'))); shareBox(P, pInvite); }
       /* invites made */
       P.appendChild(el('h3', null, t('inv_active')));
       var list = pInvList[sy.id], codes = list ? Object.keys(list) : [];
