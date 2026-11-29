@@ -8,7 +8,7 @@
     about_new_c5: 'Excel export of the whole schedule, and import of a ready schedule',
     about_help_c1: 'Schedule: Projects → New project from BoQ (Excel) → Schedule → Generate schedule from BoQ. Tap any task to change its duration, crew or cost split.',
     about_help_c2: 'Progress: record quantities done in the BoQ tab. The Gantt and Schedule tabs compare them with the plan and mark late tasks.',
-    grp_overview: 'Project', choose_project: 'Choose a project first.', grp_pm: 'Project Management', grp_admin: 'Administration',
+    grp_overview: 'Projects', choose_project: 'Choose a project first.', grp_pm: 'Planning', grp_admin: 'Administration',
     sch_wht_pay: 'Withholding tax (taken off payments)', sch_net_pay: 'Net payment after withholding', sch_preset_fill: 'Fill from preset', sch_preset_save: 'Save these three as a preset', sch_preset_name: 'Preset name (optional)',
     sch_preset_full: 'You can keep up to 8 presets of your own. Use a name you already have to replace one.', sch_split_sum: 'Material + labour + equipment add up to {sum}%, they must add up to {pool}%.',
     sch_legacy_note: 'This project was saved when withholding tax was part of the cost split. Withholding is now taken off the payments, and its share went to Equipment. Open Edit to change it.',
