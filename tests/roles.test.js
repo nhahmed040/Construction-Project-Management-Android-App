@@ -65,6 +65,8 @@ const msg = 'Join my project “Badesa Corridor” in Construction PM as Site.\n
 const sh = CS.parseShare(msg);
 assert.ok(sh && sh.bookId === 'sp8k3m2q9x7a4b' && sh.code === 'F7K2M9QX' && sh.role === 'site', 'code found in a message');
 assert.strictEqual(CS.parseShare('hello there'), null);
+const flat = CS.parseShare('Install the app, then paste this:[sp8k3m2q9x7a4b.F7K2M9QX]Valid until 30/11/2026.');   // a text box drops the line breaks
+assert.ok(flat && flat.bookId === 'sp8k3m2q9x7a4b' && flat.code === 'F7K2M9QX', 'code found when line breaks are removed');
 
 /* approvals: a person who may not approve sends pending entries; an approver decides */
 const base = L.sanitizeProject({ name: 'P', boqLines: 2, boq: [{ id: 1, no: '1', desc: 'Concrete', unit: 'M³', qty: 10, rate: 100, done: 4 }, { id: 2, no: '2', desc: 'Block', unit: 'M²', qty: 50, rate: 20, done: 0 }] }, 1);

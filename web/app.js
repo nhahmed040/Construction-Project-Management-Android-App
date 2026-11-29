@@ -911,6 +911,7 @@
     var topRow = el('div', 'btnrow');
     topRow.appendChild(btn('＋ ' + t('new_project'), 'primary', newProject));
     topRow.appendChild(btn('📥 ' + t('new_from_boq'), '', newProjectFromBoq));
+    topRow.appendChild(btn('🔑 ' + t('join_by_code'), '', function () { if (window.__joinByCode) window.__joinByCode(); }));
     if (state.projects.length && state.projects.every(seesCosts)) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
     list.appendChild(topRow);
     if (!state.projects.length) { list.appendChild(el('p', 'empty', t('no_projects'))); return; }
@@ -4137,6 +4138,19 @@
         return syncAll(false);
       }).then(function () { renderAll(); }).catch(function (e) { fail(e && e.code ? e : { code: 'permission' }); });
     }
+    /* from New project: paste the code (or the whole invite message) */
+    window.__joinByCode = function () {
+      if (!ready()) { toast(t('need_signin')); return; }
+      openForm({
+        title: t('join_by_code'), submitLabel: t('join'),
+        fields: [{ type: 'note', text: t('join_by_code_note') }, { key: 'code', label: t('join_ph'), type: 'text', value: '', required: true, max: 800 }],
+        onSubmit: function (v) {
+          if (!CS.parseShare(v.code)) return t('bad_code');
+          joinBook(v.code);
+          return null;
+        }
+      });
+    };
     function joinProjectCode(p) {
       if (state.projects.some(function (x) { return x.sync && x.sync.id === p.bookId; })) { toast(t('already_joined')); return; }
       cloud.joinProject(p.bookId, p.code, p.role).then(function () { return cloud.getProject(p.bookId); }).then(function (data) {
@@ -4195,7 +4209,7 @@
     }
     function expText(ms) { return ms ? t('inv_msg_exp', { d: new Date(ms).toLocaleDateString() }) : t('inv_msg_noexp'); }
     function shareMessage(p, role, code, exp) {
-      return t('inv_msg', { name: p.name, role: roleName(role), code: p.sync.id + '.' + code, exp: expText(exp) });
+      return t('inv_msg', { name: p.name, role: roleName(role), code: '[' + p.sync.id + '.' + code + ']', exp: expText(exp) });
     }
     function shareBox(P, text) {
       var box = document.createElement('textarea'); box.readOnly = true; box.value = text; box.className = 'code'; box.rows = 6;
