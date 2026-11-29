@@ -88,4 +88,6 @@ assert.ok(other.boq[0].done === 6 && other.boq[1].done === 0 && !other.pend[1] &
 const mApp = CS.mergeRecs({ local: L.projectRecords(other), S: (() => { const s2 = {}; const r2 = L.projectRecords(L.applyProjectRecords(JSON.parse(JSON.stringify(base)), m1.merged, 'uidX')); Object.keys(r2).forEach(k => { s2[k] = CS.rsig(r2[k]); }); return s2; })(), U: m1.U, remote: Object.assign({}, rem, m1.push), canWrite: true, canWriteKey: k => L.roleCanWrite('supervisor', k), now: 400 });
 assert.ok(mApp.push.g1 && JSON.parse(mApp.push.g1.d).done === 6 && mApp.push.q1 && mApp.push.q1.x === 1 && mApp.push.q2.x === 1, 'approval writes progress and removes the pending records');
 
+const oc = L.sanitizeProject({ name: 'O', boqLines: 2, certs: [{ no: 'IPC-2', date: '2026-02-01', gross: 2 }, { no: 'IPC-1', date: '2026-01-01', gross: 1 }, { no: 'x', date: '2026-03-01', gross: 3, final: true }] }, 1);
+assert.deepStrictEqual(L.certsNewestFirst(oc).map(c => L.certLabel(c)), ['IPC - Final', 'IPC-2', 'IPC-1'], 'Client tab order: Final first, IPC-1 last');
 console.log('ok   roles, progress records, invite codes, custom permissions, approvals and rules');

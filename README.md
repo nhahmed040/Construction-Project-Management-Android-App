@@ -155,3 +155,11 @@ When you share a project (Project overview → *Share this project online*) you 
 - Cost hiding is still in the app only, not in the database (see above).
 - **Publish `firebase-rules.json` again after this update.** Invites now carry expiry and rights, and the rules read them; with the old rules, joining and custom permissions fail.
 
+
+## Notes batch (November 2026)
+
+- **Client tab order:** IPC-Final at the top, then the highest IPC down to IPC-1, and the Advance payment last.
+- **Project list:** the project changed most recently is always first (BoQ, progress, certificates, diary, labour or a change that arrives by sync count; opening a project does not).
+- **Gantt PDF:** *Gantt PDF* first asks which columns to print (Qty, Rate, Amount, Days, Start, Finish, Pred., Succ.); the choice is remembered. Rate and Amount are also available as columns on the Gantt screen. People who cannot see costs never get Rate or Amount.
+- **Project row:** the BoQ list starts with one row for the whole project (name, client, location, items, progress, total); the Schedule list, the Gantt screen and the Gantt PDF start with one row for the whole project (start, finish, working days, value, progress).
+- **Cancel certificate:** each certificate card has *Cancel certificate*. It works on the latest certificate only and only while no money has been received against it; its quantities open again and *Undo* brings it back (it also goes to the bin). The older *Edit → Delete* still works.

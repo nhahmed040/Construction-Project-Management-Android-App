@@ -99,8 +99,11 @@
     var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 790, RH = 13.5, HEAD = 40, FOOT = 18;
     if (sc.sd == null) return '';
     var rows = [];
+    if (g.summary) rows.push(g.summary);           // the whole project, first line of the first page
     sc.rows.forEach(function (r, i) { if (!(g.hidden && g.hidden[i])) rows.push(r); });
-    var cols = [{ k: 'n', w: 24, h: '#' }, { k: 'desc', w: 214, h: lb.task || 'Task' }, { k: 'days', w: 28, h: lb.days || 'Days' }, { k: 'start', w: 44, h: lb.start || 'Start' }, { k: 'finish', w: 44, h: lb.finish || 'Finish' }, { k: 'pred', w: 58, h: lb.pred || 'Pred.' }];
+    var CW = { qty: 44, rate: 44, amount: 56, days: 28, start: 44, finish: 44, pred: 58, succ: 58 };
+    var cols = [{ k: 'n', w: 24, h: '#' }, { k: 'desc', w: 214, h: lb.task || 'Task' }];
+    (g.cols || [{ k: 'days', h: lb.days || 'Days' }, { k: 'start', h: lb.start || 'Start' }, { k: 'finish', h: lb.finish || 'Finish' }, { k: 'pred', h: lb.pred || 'Pred.' }]).forEach(function (x) { cols.push({ k: x.k, w: CW[x.k] || 44, h: x.h }); });
     var LABEL = cols.reduce(function (t, c) { return t + c.w; }, 0), a = sc.sd - ((S.dow(sc.sd) + 6) % 7), b = sc.fd, n = b - a + 1;
     var dw = Math.min(16, (PW - LABEL - 2) / n), TW = n * dw, W = LABEL + TW;
     var perPage = Math.max(8, Math.floor((PH - HEAD - FOOT) / RH)), pages = Math.max(1, Math.ceil(rows.length / perPage));
@@ -134,7 +137,8 @@
       part.forEach(function (r, i) {
         var y = HEAD + i * RH, bold = r.level < 2 || r.head, isT = r.level === 2 && !r.head, gi = by[r.id];
         body += '<line x1="0" y1="' + (y + RH).toFixed(1) + '" x2="' + W + '" y2="' + (y + RH).toFixed(1) + '" stroke="#e1e1e1" stroke-width=".4"/>';
-        if (r.level === 0) body += '<rect x="0" y="' + y.toFixed(1) + '" width="' + LABEL + '" height="' + RH + '" fill="#e9edf5"/>';
+        if (r.summary) body += '<rect x="0" y="' + y.toFixed(1) + '" width="' + LABEL + '" height="' + RH + '" fill="#d9e1f2"/>';
+        else if (r.level === 0) body += '<rect x="0" y="' + y.toFixed(1) + '" width="' + LABEL + '" height="' + RH + '" fill="#e9edf5"/>';
         else if (bold) body += '<rect x="0" y="' + y.toFixed(1) + '" width="' + LABEL + '" height="' + RH + '" fill="#f4f6fa"/>';
         var cx = 0;
         cols.forEach(function (c) {
@@ -142,7 +146,8 @@
           if (c.k === 'n') v = r.n; else if (c.k === 'desc') v = (r.no ? r.no + ' ' : '') + r.desc;
           else if (c.k === 'days') v = r.sd != null && r.dur != null ? S.fmtNum ? S.fmtNum(r.dur) : r.dur : '';
           else if (c.k === 'start') v = r.sd != null ? (g.fmtDate ? g.fmtDate(r.start) : r.start) : ''; else if (c.k === 'finish') v = r.sd != null ? (g.fmtDate ? g.fmtDate(r.finish) : r.finish) : '';
-          else v = isT && r.sched ? S.formatLinks(r.preds, sc) : '';
+          else if (c.k === 'pred') v = isT && r.sched ? S.formatLinks(r.preds, sc) : '';
+          else v = g.cell ? g.cell(r, c.k) : '';
           var ind = c.k === 'desc' ? (r.depth || 0) * 4 : 0;
           body += '<text x="' + (cx + 2 + ind) + '" y="' + (y + RH - 3.8).toFixed(1) + '" font-size="' + FS + '"' + (bold ? ' font-weight="700"' : '') + (gi && gi.status === 'late' && c.k === 'desc' ? ' fill="#c0392b"' : '') + '>' + esc(cut(v, c.w - 3 - ind, bold)) + '</text>';
           cx += c.w;

@@ -549,7 +549,8 @@
       boqLines: 2,
       photos: photoIds(p.photos),
       sched: sanitizeSched(p.sched),
-      pend: sanitizePend(p.pend)
+      pend: sanitizePend(p.pend),
+      edited: isFinite(Number(p.edited)) && Number(p.edited) > 0 ? Math.round(Number(p.edited)) : 0
     };
     var psy = sanitizeProjSync(p.sync);
     if (psy) out.sync = psy;
@@ -642,7 +643,7 @@
   function projectRecords(p) {
     var recs = {}, info = {};
     Object.keys(p).forEach(function (k) {
-      if (k === 'id' || k === 'sync' || k === 'photos' || k === 'boqLines' || k === 'pend' || Array.isArray(p[k])) return;
+      if (k === 'id' || k === 'sync' || k === 'photos' || k === 'boqLines' || k === 'pend' || k === 'edited' || Array.isArray(p[k])) return;
       info[k] = p[k];
     });
     recs.info = JSON.parse(JSON.stringify(info));
@@ -710,7 +711,7 @@
       return px - py || x.id - y.id;
     });
     ['certs', 'bills', 'workers', 'attendance', 'diary'].forEach(function (l) { lists[l].sort(function (x, y) { return x.id - y.id; }); });
-    var raw = Object.assign({}, merged.info || {}, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync, pend: pend });
+    var raw = Object.assign({}, merged.info || {}, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync, pend: pend, edited: p.edited });
     var clean = sanitizeProject(raw, 1);
     Object.keys(p).forEach(function (k) { delete p[k]; });
     Object.assign(p, clean);
@@ -1409,6 +1410,10 @@
   function sortedCerts(project) {
     return project.certs.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; });
   }
+  /* Client tab: IPC-Final first, then the highest IPC number down to IPC-1 (the advance is shown last, below them) */
+  function certsNewestFirst(project) {
+    return sortedCerts(project).reverse();
+  }
   /* Rows { item, prev, cur, total } for the BoQ. certId null = "now" (live quantities done, against the last certificate). */
   function boqProgress(project, certId) {
     var list = sortedCerts(project), idx = -1;
@@ -1942,7 +1947,7 @@
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
-    certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
+    certsNewestFirst: certsNewestFirst, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
     boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem

@@ -57,9 +57,25 @@
       bookFp[b.id] = f;
     });
   }
+  /* each project remembers when it last changed (the fingerprint leaves out sync bookkeeping and this stamp), so the list can show the latest first */
+  var projFp = {}, projInit = false;
+  function projFingerprint(p) {
+    var s = JSON.stringify(p, function (k, v) { return k === 'sync' || k === 'edited' || k === 'pend' ? undefined : v; }), h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return h + ':' + s.length;
+  }
+  function touchProjects() {
+    state.projects.forEach(function (p) {
+      var f = projFingerprint(p);
+      if (projFp[p.id] === undefined ? projInit : projFp[p.id] !== f) p.edited = Date.now();
+      projFp[p.id] = f;
+    });
+    projInit = true;
+  }
   function save() {
     rev++;
     touchBooks();
+    touchProjects();
     saveRaw();
     if (window.__scheduleSync) window.__scheduleSync();
   }
@@ -915,7 +931,7 @@
     if (state.projects.length && state.projects.every(seesCosts)) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
     list.appendChild(topRow);
     if (!state.projects.length) { list.appendChild(el('p', 'empty', t('no_projects'))); return; }
-    state.projects.forEach(function (p) {
+    state.projects.slice().sort(function (a, b) { return (b.edited || 0) - (a.edited || 0); }).forEach(function (p) {
       var s = L.projectSummary(state, p.id);
       var card = el('div', 'pcard');
       card.tabIndex = 0;
@@ -1586,6 +1602,16 @@
     if (!p.boq.length) { body.appendChild(el('p', 'empty', t('no_items'))); return; }
     var list = panel(null);
     var subs = L.boqSubtotals(p), lineTotals = L.boqLineTotals(p);
+    /* first row: the whole project in one line (tap to edit the project details) */
+    var prj = el('div', 'boqrow typed sumrow projrow'), prjTop = el('div', 'boqtop'), prjMeta = el('div', 'meta');
+    prjMeta.appendChild(el('span', 'boqtag', t('rt_project')));
+    prjMeta.appendChild(el('div', 'title', p.name));
+    prjMeta.appendChild(el('div', 'detail', [p.client, p.location, t('boq_items_n', { n: s.count }), pct(s.pct)].filter(Boolean).join(' · ')));
+    prjTop.appendChild(prjMeta);
+    prjTop.appendChild(el('div', 'boqamt', money(s.total)));
+    prjTop.addEventListener('click', function () { editProject(p); });
+    prj.appendChild(prjTop);
+    list.appendChild(prj);
     p.boq.forEach(function (it, pos) {
       var label = (it.no ? it.no + '  ' : '') + it.desc;
       function menuBtn() {
@@ -2123,9 +2149,8 @@
     body.appendChild(info);
 
     completionCard(body, p);
-    if (p.advance > 0) advanceCard(body, p);
     if (!p.certs.length) body.appendChild(el('p', 'empty', t('no_certs')));
-    p.certs.slice().sort(function (a, c) { return a.date < c.date ? 1 : a.date > c.date ? -1 : c.id - a.id; }).forEach(function (cert) {
+    L.certsNewestFirst(p).forEach(function (cert) {
       var c = L.certCalc(p, cert);
       var card = panel(null);
       card.appendChild(el('h3', null, (L.certLabel(cert) || t('client'))));
@@ -2180,9 +2205,11 @@
       row.appendChild(btn(t('variation_orders') + (cert.variations.length ? ' (' + cert.variations.length + ')' : ''), '', function () { variationList(p, cert); }));
       row.appendChild(btn(t('tax_receipts'), '', function () { editTaxReceipts(cert); }));
       row.appendChild(btn(t('edit_cert'), '', function () { editCert(p, cert); }));
+      row.appendChild(btn('✖ ' + t('cert_cancel'), 'danger', function () { cancelCert(p, cert); }));
       card.appendChild(row);
       body.appendChild(card);
     });
+    if (p.advance > 0) advanceCard(body, p);       // the advance is the first payment, so it closes the list
   }
 
   /* --- completion and retention release --- */
@@ -2387,6 +2414,18 @@
       toast(g > 0 ? t('cert_refreshed', { no: L.certLabel(cert) || '', gross: money(g) }) : t('nothing_to_certify'));
     }
     if (quiet) go(); else if (window.confirm(t('cert_refresh_confirm'))) go();
+  }
+  /* cancel a certificate: only the latest one, and only while no money has been received against it.
+     Its quantities are unlocked again and it can be brought back with Undo (it goes to the bin). */
+  function cancelCert(p, cert) {
+    var list = L.sortedCerts(p), calc = L.certCalc(p, cert);
+    if (list[list.length - 1] !== cert) { toast(t('cert_cancel_old')); return; }
+    if (calc.received > 0.004) { toast(t('cert_cancel_paid')); return; }
+    if (!window.confirm(t('cert_cancel_confirm', { n: L.certLabel(cert) || '' }))) return;
+    trashPut('cert', p.name + ' · ' + (cert.title || ('IPC ' + cert.no)), cert, { projectId: p.id });
+    clearEntryLinks('certId', cert.id);
+    p.certs = p.certs.filter(function (x) { return x.id !== cert.id; });
+    save(); renderAll(); undoToast();
   }
   function changeCertStatus(p, cert) {
     var cur = L.certStatus(cert, L.certCalc(p, cert));
@@ -4849,6 +4888,7 @@
   $('aboutBackup').parentNode.insertBefore(gb, $('aboutBackup'));
 
   /* ---------- start ---------- */
+  touchProjects();                   // the same for projects (the list shows the latest change first)
   touchBooks();                      // remember how each book looks now, so only later changes count as an update
   showView('projects');
   purgeExpiredTrashPhotos();

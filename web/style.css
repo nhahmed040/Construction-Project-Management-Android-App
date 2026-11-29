@@ -805,3 +805,6 @@ body.view-entries.books-home #bookBtn, body.view-entries.books-home .fab { displ
 .gt-bar.gb-group { border-color: #1f3864; } .gt-bar.gb-line { border-color: #8ea9db; }
 .gt-bar.gb-group::before, .gt-bar.gb-group::after { border-top-color: #1f3864; } .gt-bar.gb-line::before, .gt-bar.gb-line::after { border-top-color: #8ea9db; }
 .gt-bar.gb-group::before, .gt-bar.gb-line::before { border-right-width: 0; } .gt-bar.gb-group::after, .gt-bar.gb-line::after { border-left-width: 0; }
+
+.gt-row.sumrow, .srow.sumrow { background: #e3e8f7; font-weight: 700; }
+.boqrow.projrow { border-left: 4px solid #3b3fa8; }
