@@ -808,3 +808,7 @@ body.view-entries.books-home #bookBtn, body.view-entries.books-home .fab { displ
 
 .gt-row.sumrow, .srow.sumrow { background: #e3e8f7; font-weight: 700; }
 .boqrow.projrow { border-left: 4px solid #3b3fa8; }
+
+/* computer screens (Windows app, tablets): use the width instead of a phone-sized column */
+@media (min-width: 900px) { main { max-width: min(1100px, calc(100vw - 48px)); } .modal { max-width: 640px; } .menusheet { max-width: 520px; } }
+@media (min-width: 1400px) { main { max-width: min(1320px, calc(100vw - 96px)); } }
