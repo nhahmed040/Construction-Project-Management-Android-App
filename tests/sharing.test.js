@@ -66,5 +66,9 @@ function user(fetch, uid, clock) {
   assert.strictEqual((await owner.getProject('sp1')).meta.approve, true);
   await owner.setPApprove('sp1', false);
   assert.strictEqual((await owner.getProject('sp1')).meta.approve, undefined);
+  /* activity log */
+  await owner.addLog('sp1', 'progress 2: 3.2 Concrete → 6', 'sync'); clock.t += 5; await a.addLog('sp1', 'diary 1', 'sync');
+  const lg = await owner.getLog('sp1', 100);
+  assert.ok(lg.list.length === 2 && lg.list[0].n === 'amy' && lg.list[1].s.indexOf('Concrete') > 0 && lg.extra.length === 0, 'log newest first');
   console.log('ok   invites (expiry, single use, cancel, older invites), joining, per-person rights, approval switch');
 })().catch(e => { console.error(e); process.exit(1); });

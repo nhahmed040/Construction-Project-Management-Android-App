@@ -4007,7 +4007,9 @@
             canWriteKey: function (k) { return !(gate && /^g\d/.test(k)) && L.roleCanWrite(role, k, g.w); }, now: Date.now() });
           var chain = cloud.pushRecs(sy.id, r.push), pushed = Object.keys(r.push).length > 0;
           if (!sy.ix) chain = chain.then(function () { return cloud.pIndexPut(sy.id, p.name, role); });
+          var logNote = pushed ? logText(p, r.push) : '';
           return chain.then(function () {
+            if (logNote) cloud.addLog(sy.id, logNote, 'sync').catch(function () { /* the log is only informative */ });
             if (rev !== startRev) { again = true; return { changed: false }; }
             if (r.changed || sy.fresh) L.applyProjectRecords(p, r.merged, me);
             var after = L.projectRecords(p), S = {};
@@ -4300,6 +4302,47 @@
         });
       }
     }
+    /* ----- activity log ----- */
+    var LOG_NAMES = { g: 'progress', q: 'progress for approval', b: 'BoQ rows', c: 'certificates', l: 'bills', w: 'workers', a: 'attendance', d: 'diary', info: 'project details', ord: 'BoQ order' };
+    function logText(p, push) {
+      var n = {}, lines = [], byId = {};
+      p.boq.forEach(function (i) { byId[i.id] = i; });
+      Object.keys(push).forEach(function (k) {
+        var kind = /^(info|ord)$/.test(k) ? k : k.charAt(0), rec = push[k];
+        if (!LOG_NAMES[kind]) return;
+        var key = kind + (rec && rec.x ? ' (removed)' : '');
+        n[key] = (n[key] || 0) + 1;
+        var it = (kind === 'g' || kind === 'q') && byId[k.slice(1)];
+        if (it && !(rec && rec.x) && lines.length < 3) lines.push((it.no ? it.no + ' ' : '') + String(it.desc || '').slice(0, 30) + ' → ' + (kind === 'q' ? (p.pend[k.slice(1)] || {}).done : it.done));
+      });
+      var parts = Object.keys(n).map(function (k) { var b = k.split(' ')[0]; return LOG_NAMES[b] + k.slice(b.length) + ' ' + n[k]; });
+      return parts.join(', ') + (lines.length ? ': ' + lines.join('; ') : '');
+    }
+    function logApproval(p, q, ok) {
+      var it = p.boq.filter(function (x) { return x.id === q.id; })[0];
+      cloud.addLog(p.sync.id, (ok ? 'Approved' : 'Rejected') + ' ' + (q.name || '?') + "'s entry: " + (it ? (it.no ? it.no + ' ' : '') + String(it.desc || '').slice(0, 30) : q.id) + ' → ' + q.done, ok ? 'approve' : 'reject').catch(function () { /* informative only */ });
+    }
+    var pLog = {};            // project id -> { list } once loaded
+    function logPanel(P, p) {
+      var id = p.sync.id;
+      P.appendChild(el('h3', null, t('log_title')));
+      if (!pLog[id]) {
+        P.appendChild(btn(t('log_show'), 'block', function () {
+          pLog[id] = { list: [] };
+          cloud.getLog(id, 100).then(function (r) {
+            pLog[id] = r;
+            if (p.sync.role === 'owner' && r.extra.length) cloud.pruneLog(id, r.extra).catch(function () { /* later */ });
+            renderProjects();
+          }, function (e) { delete pLog[id]; fail(e); });
+        }));
+        return;
+      }
+      if (!pLog[id].list.length) P.appendChild(el('p', 'muted small', t('log_none')));
+      pLog[id].list.forEach(function (e) {
+        P.appendChild(el('p', 'small', new Date(e.t).toLocaleString() + ' · ' + (e.n || '?') + ' · ' + e.s));
+      });
+      P.appendChild(btn(t('log_refresh'), 'block', function () { delete pLog[id]; renderProjects(); }));
+    }
     /* progress waiting for approval (approvers) / a note for the person who entered it */
     window.__projectPendPanel = function (p) {
       if (!p.sync) return null;
@@ -4318,11 +4361,11 @@
         var it = byId[q.id], row = el('div', 'member');
         row.appendChild(el('span', 'mname', (it.no ? it.no + ' ' : '') + it.desc + ' — ' + t('pend_line', { who: q.name || '?', done: q.done, unit: it.unit, cur: it.done })));
         var acts = el('div', 'acts');
-        acts.appendChild(btn(t('pend_approve'), 'primary', function () { L.resolvePend(p, q.id, true); done(); }));
-        acts.appendChild(btn(t('pend_reject'), 'danger', function () { L.resolvePend(p, q.id, false); done(); }));
+        acts.appendChild(btn(t('pend_approve'), 'primary', function () { logApproval(p, q, true); L.resolvePend(p, q.id, true); done(); }));
+        acts.appendChild(btn(t('pend_reject'), 'danger', function () { logApproval(p, q, false); L.resolvePend(p, q.id, false); done(); }));
         row.appendChild(acts); P.appendChild(row);
       });
-      if (list.length > 1) P.appendChild(btn(t('pend_all'), 'block primary', function () { list.forEach(function (q) { L.resolvePend(p, q.id, true); }); done(); }));
+      if (list.length > 1) P.appendChild(btn(t('pend_all'), 'block primary', function () { list.forEach(function (q) { logApproval(p, q, true); L.resolvePend(p, q.id, true); }); done(); }));
       return P;
     };
     /* the "share this project" panel shown on the project overview */
@@ -4349,6 +4392,7 @@
       }
       if (sy.role !== 'owner' && sy.w !== undefined) P.appendChild(el('p', 'muted small', t('perm_custom') + ': ' + permNames(sy.w)));
       if (sy.role === 'owner') ownerSharePanel(P, p, sy, inf);
+      logPanel(P, p);
       return P;
     };
 

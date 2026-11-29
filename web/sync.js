@@ -365,6 +365,21 @@
       if (opts.one) inv.one = true;
       return db('PUT', 'pinvites/' + id + '/' + code, inv).then(function () { return { code: code, exp: inv.exp || 0 }; });
     }
+    /* activity log: one small entry per push, in its own place so syncing never downloads it */
+    function addLog(id, text, kind) {
+      var me = cfg(), t0 = now(), key = String(t0) + Math.random().toString(36).slice(2, 6);
+      return db('PUT', 'plog/' + id + '/' + key, { t: t0, u: me.uid, n: String((me.profile && me.profile.name) || me.email || '').slice(0, 60), k: String(kind || 'sync').slice(0, 12), s: String(text || '').slice(0, 300) });
+    }
+    function getLog(id, keep) {
+      return db('GET', 'plog/' + id).then(function (m) {
+        var keys = Object.keys(m || {}).sort(), list = keys.map(function (k) { return Object.assign({ id: k }, m[k]); }).reverse();
+        return { list: list.slice(0, keep || 100), extra: keys.slice(0, Math.max(0, keys.length - 300)) };
+      });
+    }
+    function pruneLog(id, keys) {
+      var upd = {}; keys.forEach(function (k) { upd[k] = null; });
+      return keys.length ? db('PATCH', 'plog/' + id, upd) : Promise.resolve();
+    }
     function listPInvites(id) { return db('GET', 'pinvites/' + id); }
     function getPInvite(id, code) { return db('GET', 'pinvites/' + id + '/' + code); }
     function revokePInvite(id, code) { return db('DELETE', 'pinvites/' + id + '/' + code); }
@@ -415,7 +430,7 @@
 
     return {
       createProject: createProject, getProjectStamp: getProjectStamp, getProject: getProject, pushRecs: pushRecs, bumpProject: bumpProject,
-      pIndexPut: pIndexPut, pIndexGet: pIndexGet, pIndexDelete: pIndexDelete, createPInvite: createPInvite, revokePInvites: revokePInvites, revokePInvite: revokePInvite, listPInvites: listPInvites, getPInvite: getPInvite, setPMember: setPMember, setPApprove: setPApprove,
+      pIndexPut: pIndexPut, pIndexGet: pIndexGet, pIndexDelete: pIndexDelete, addLog: addLog, getLog: getLog, pruneLog: pruneLog, createPInvite: createPInvite, revokePInvites: revokePInvites, revokePInvite: revokePInvite, listPInvites: listPInvites, getPInvite: getPInvite, setPMember: setPMember, setPApprove: setPApprove,
       joinProject: joinProject, setPRole: setPRole, removePMember: removePMember, deleteProject: deleteProject,
       cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, signedIn: signedIn,
       backupPut: backupPut, backupGet: backupGet, backupHistory: backupHistory,
@@ -495,6 +510,13 @@
         rec: { '$k': {
           '.write': "auth != null && (" + P_OWNER + " || (" + G_GATE + " && ((!" + P_W + ".exists() && " + ROLE_REC + ") || (" + P_W + ".exists() && " + W_REC + "))))"
         } }
+      } },
+      plog: { '$p': {
+        '.read': "auth != null && (" + P_OWNER + " || root.child('projects/'+$p+'/members/'+auth.uid).exists())",
+        '$e': {
+          '.write': "auth != null && ((" + P_OWNER + ") || (!data.exists() && " + ANY_W + "))",
+          '.validate': "newData.child('u').val() === auth.uid && newData.child('t').isNumber()"
+        }
       } },
       books: { '$b': {
         '.read': "auth != null && (data.child('meta/owner').val() === auth.uid || data.child('members/'+auth.uid+'/role').exists())",
