@@ -145,3 +145,12 @@ When you share a project (Project overview → *Share this project online*) you 
 - Hiding costs is done in the app, not in the database: a technical person with the Firebase login could still read the rates. If that matters, ask for the cost records to be split out.
 - **After updating the app, publish `firebase-rules.json`** (Firebase → Realtime Database → Rules). The old rules reject the new roles. If CashBook uses the same Firebase project, compare the file with the rules published there first, because publishing replaces all of them.
 
+### Flexible sharing
+
+- **Invites.** *Invite someone as* → pick a role, an expiry (1 day, 7 days, 30 days or until you cancel) and *Only one person can use it*. The app writes a ready message (what to install, where to paste, the code, the end date): copy it or share it. The person can paste the whole message under *Join*; the code is found inside it. *Invites you made* lists every invite with its use and a *Cancel* button. People who already joined keep their access when an invite is cancelled.
+- **Custom permissions.** Tick *Choose exactly what this person may change* for an invite, or tap *⚙ Permissions* on a person already in: project details & schedule, BoQ, progress, diary, workers, attendance, certificates, bills. The role is the starting point; the ticks override it.
+- **Costs switch.** *Can see costs, rates and money* is separate from the role, so a supervisor can have costs hidden or a site person can have them shown.
+- **Approval of progress.** Turn on *Progress entered by people who are not approvers must be approved first*. Owner, engineer and supervisor approve by default (changeable per person with *Can approve progress entered by others*). Everyone else's quantities go up as pending entries: they see them on their own phone (marked as waiting), but the approved quantity, certificates and totals do not change until an approver taps *Approve* (or *Reject*) in *Progress waiting for approval* on the project overview. The database rules enforce it. Limits: one pending entry per BoQ row (a newer entry replaces the older), and attendance and diary entries are not part of approval.
+- Cost hiding is still in the app only, not in the database (see above).
+- **Publish `firebase-rules.json` again after this update.** Invites now carry expiry and rights, and the rules read them; with the old rules, joining and custom permissions fail.
+

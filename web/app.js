@@ -66,7 +66,10 @@
   function canEdit(b) { return !b.sync || b.sync.role !== 'view'; }
   /* role of the person in a shared project (the owner when it is not shared) */
   function curRole(p) { return p && p.sync ? p.sync.role : 'owner'; }
-  function seesCosts(p) { return L.roleSeesCosts(curRole(p)); }
+  function seesCosts(p) { return L.roleSeesCosts(curRole(p), p && p.sync ? p.sync.cost : undefined); }
+  function canWrite(p, key) { return L.roleCanWrite(curRole(p), key, p && p.sync ? p.sync.w : undefined); }
+  /* progress needs approval: the owner switched it on and this person is not an approver */
+  function needsApproval(p) { return !!(p && p.sync && p.sync.approve && curRole(p) !== 'owner' && !L.roleApproves(curRole(p), p.sync.ap)); }
 
   function book() {
     for (var i = 0; i < state.books.length; i++) if (state.books[i].id === state.current) return state.books[i];
@@ -971,7 +974,7 @@
       var certified = L.round2(p.certs.reduce(function (a, c) { return a + c.gross; }, 0));
       return { period: L.round2(period), toDate: L.round2(toDate), total: L.round2(total), certified: certified };
     }
-    var noCost = !seesCosts(p), canCert = L.roleCanWrite(curRole(p), 'c');
+    var noCost = !seesCosts(p), canCert = canWrite(p, 'c');
     function drawSummary() {
       summaryBox.textContent = '';
       if (noCost) { var bs = L.boqSummary(p); summaryBox.appendChild(kv(t('physical_pct'), pct(bs.pct))); return; }
@@ -1031,6 +1034,7 @@
     }
     m.appendChild(el('h2', null, t('progress_btn')));
     m.appendChild(el('p', 'muted small', t('pg_note')));
+    if (needsApproval(p)) m.appendChild(el('p', 'muted small', t('pend_note')));
     m.appendChild(el('p', 'progcols', t('pg_cols')));
     var search = document.createElement('input');
     search.type = 'search'; search.placeholder = t('search_boq');
@@ -1363,7 +1367,7 @@
   function renderProjectDetail(root) {
     var p = currentProject();
     root.textContent = '';
-    var allow = L.roleSections(curRole(p));
+    var allow = L.roleSections(curRole(p), p.sync && p.sync.w);
     if (allow && allow.indexOf(ui.section) < 0) ui.section = allow[0];
     var grp = groupOf(ui.section);
     ui.lastSec = ui.lastSec || {}; ui.lastSec[grp.id] = ui.section;
@@ -1387,7 +1391,7 @@
   function sectionWritable(p, sec) {
     var role = curRole(p);
     if (role === 'owner') return true;
-    return (SEC_AREAS[sec] || ['info']).some(function (k) { return L.roleCanWrite(role, k); });
+    return (SEC_AREAS[sec] || ['info']).some(function (k) { return canWrite(p, k); });
   }
   document.addEventListener('click', function (ev) {
     var p = currentProject();
@@ -1486,6 +1490,7 @@
       saveFile('cashbook-project-' + safeName(p.name) + '-' + L.todayStr() + '.csv', 'text/csv', L.projectReportCsv(state, p.id));
     }));
     body.appendChild(row);
+    if (window.__projectPendPanel) { var pendP = window.__projectPendPanel(p); if (pendP) body.appendChild(pendP); }
     if (window.__projectSharePanel) body.appendChild(window.__projectSharePanel(p));
     body.appendChild(btn(t('delete'), 'danger block', function () {
       function proceed() {
@@ -1515,7 +1520,7 @@
     pn.appendChild(kv(t('physical_pct'), pct(s.pct)));
     pn.appendChild(budgetBar(s.pct, 100));
     body.appendChild(pn);
-    if (L.roleCanWrite(curRole(p), 'g') && p.boq.some(function (i) { return L.isItemRow(i); })) {
+    if (canWrite(p, 'g') && p.boq.some(function (i) { return L.isItemRow(i); })) {
       var pb = btn('📏 ' + t('progress_btn'), 'primary block', function () { openProgress(p); });
       pb.setAttribute('data-ro', '1');
       body.appendChild(pb);
@@ -1549,7 +1554,7 @@
 
     if (p.boq.some(function (i) { return L.isItemRow(i); })) {
       var pgb = btn('📏 ' + t('progress_btn'), 'block', function () { openProgress(p); });
-      if (L.roleCanWrite(curRole(p), 'g')) pgb.setAttribute('data-ro', '1');   // supervisors enter progress even where the rest of the BoQ is read-only
+      if (canWrite(p, 'g')) pgb.setAttribute('data-ro', '1');   // supervisors enter progress even where the rest of the BoQ is read-only
       body.appendChild(pgb);
     }
     body.appendChild(btn(t('cert_from_progress'), 'primary block', function () {
@@ -3805,7 +3810,7 @@
       var m = { network: 'err_network', permission: 'err_permission', EMAIL_EXISTS: 'err_exists', INVALID_LOGIN_CREDENTIALS: 'err_login',
         INVALID_PASSWORD: 'err_login', EMAIL_NOT_FOUND: 'err_login', WEAK_PASSWORD: 'err_weak', INVALID_EMAIL: 'err_email',
         OPERATION_NOT_ALLOWED: 'err_provider', TOO_MANY_ATTEMPTS_TRY_LATER: 'err_many', API_KEY_INVALID: 'err_key',
-        'not-configured': 'need_config', 'not-signed-in': 'need_signin' }[c];
+        'not-configured': 'need_config', 'not-signed-in': 'need_signin', invite_gone: 'invite_gone', invite_expired: 'invite_expired', invite_used: 'invite_used' }[c];
       return m ? t(m) : t('err_generic', { c: c });
     }
     function fail(e) { toast(errText(e)); status = errText(e); renderCloud(); }
@@ -3931,13 +3936,20 @@
     }
     /* ----- shared projects ----- */
     var pinfo = {};           // online project id -> { meta, members }
-    var pRoleOpen = 'view', pInvite = '';
+    var pInvite = '';
     function linkedProjects() { return state.projects.filter(function (p) { return !!p.sync; }); }
     function projectRoleOf(data) {
       var me = cloud.cfg().uid;
       if (!data || !data.meta) return null;
       return data.meta.owner === me ? 'owner' : (data.members && data.members[me] && data.members[me].role) || null;
     }
+    /* my rights in a project: the role, plus whatever the owner set for me (custom permissions, costs switch, approver mark) */
+    function myRights(data) {
+      var role = projectRoleOf(data), me = cloud.cfg().uid, m = role && role !== 'owner' && data.members && data.members[me] || {};
+      return { role: role, w: L.cleanW(m.w), cost: typeof m.cost === 'boolean' ? m.cost : undefined, ap: typeof m.ap === 'boolean' ? m.ap : undefined, approve: !!(data && data.meta && data.meta.approve) };
+    }
+    function setRights(sy, g) { sy.role = g.role; sy.w = g.w; sy.cost = g.cost; sy.ap = g.ap; sy.approve = g.approve; }
+    function sameRights(sy, g) { return sy.role === g.role && sy.w === g.w && sy.cost === g.cost && sy.ap === g.ap && !!sy.approve === g.approve; }
     function linkProject(p) {
       var id = CS.newProjectId();
       return cloud.createProject(id, p.name).then(function () {
@@ -3958,7 +3970,8 @@
               if (!role) return cloud.pIndexDelete(id);
               pinfo[id] = { meta: data.meta, members: data.members || {} };
               var np = L.sanitizeProject({ id: 'p' + L.newId(), name: String(data.meta.name || 'Project').slice(0, 60), boqLines: 2 }, 1);
-              np.sync = { id: id, role: role, S: {}, U: {}, last: 0, ix: true, fresh: true, st: 0 };
+              np.sync = { id: id, S: {}, U: {}, last: 0, ix: true, fresh: true, st: 0 };
+              setRights(np.sync, myRights(data));
               state.projects.push(np); added = true;
             });
           });
@@ -3982,23 +3995,29 @@
         }
         if (stamp != null && !dirty && sy.ix && stamp === sy.st) return { changed: false };
         return cloud.getProject(sy.id).catch(function (e) { if (e && e.code === 'permission') return null; throw e; }).then(function (data) {
-          var role = projectRoleOf(data);
+          var g = myRights(data), role = g.role;
           if (!role) return { gone: true };
           pinfo[sy.id] = { meta: data.meta, members: data.members || {} };
-          var r = CS.mergeRecs({ local: recs, S: sy.S, U: sy.U, remote: data.rec || null, canWrite: role !== 'view', canWriteKey: function (k) { return L.roleCanWrite(role, k); }, now: Date.now() });
+          var me = cloud.cfg().uid, gate = g.approve && role !== 'owner' && !L.roleApproves(role, g.ap);
+          if (gate && !sy.fresh) {      // progress needs approval: what this person changed goes up as pending entries
+            var cfg0 = cloud.cfg();
+            if (L.pendFromLocal(p, sy.S, me, (cfg0.profile && cfg0.profile.name) || cfg0.email || '', Date.now(), CS.rsig)) recs = L.projectRecords(p);
+          }
+          var r = CS.mergeRecs({ local: recs, S: sy.S, U: sy.U, remote: data.rec || null, canWrite: role !== 'view',
+            canWriteKey: function (k) { return !(gate && /^g\d/.test(k)) && L.roleCanWrite(role, k, g.w); }, now: Date.now() });
           var chain = cloud.pushRecs(sy.id, r.push), pushed = Object.keys(r.push).length > 0;
           if (!sy.ix) chain = chain.then(function () { return cloud.pIndexPut(sy.id, p.name, role); });
           return chain.then(function () {
             if (rev !== startRev) { again = true; return { changed: false }; }
-            if (r.changed || sy.fresh) L.applyProjectRecords(p, r.merged);
+            if (r.changed || sy.fresh) L.applyProjectRecords(p, r.merged, me);
             var after = L.projectRecords(p), S = {};
             Object.keys(after).forEach(function (k) { S[k] = CS.rsig(after[k]); });
             Object.keys(r.U).forEach(function (k) { if (!(k in after)) S[k] = '-'; });
             var sy2 = p.sync;
-            sy2.S = S; sy2.U = r.U; sy2.role = role; sy2.last = Date.now(); sy2.ix = true; sy2.fresh = false;
+            sy2.S = S; sy2.U = r.U; var rightsChanged = !sameRights(sy2, g); setRights(sy2, g); sy2.last = Date.now(); sy2.ix = true; sy2.fresh = false;
             sy2.st = pushed ? 0 : (Number(data.stamp) || 0);
             if (r.conflicts) toast(t('proj_conflicts', { n: r.conflicts }));
-            return { changed: r.changed || role !== sy.role };
+            return { changed: r.changed || rightsChanged };
           });
         });
       });
@@ -4121,7 +4140,8 @@
       cloud.joinProject(p.bookId, p.code, p.role).then(function () { return cloud.getProject(p.bookId); }).then(function (data) {
         if (!data || !data.meta) throw { code: 'permission' };
         var np = L.sanitizeProject({ id: 'p' + L.newId(), name: String(data.meta.name || 'Project').slice(0, 60), boqLines: 2 }, 1);
-        np.sync = { id: p.bookId, role: p.role, S: {}, U: {}, last: 0, ix: false, fresh: true, st: 0 };
+        np.sync = { id: p.bookId, S: {}, U: {}, last: 0, ix: false, fresh: true, st: 0 };
+        setRights(np.sync, myRights(data));
         state.projects.push(np);
         save(); toast(t('joined', { n: np.name }));
         return syncAll(false);
@@ -4149,6 +4169,162 @@
       var i = pinfo[p.sync.id];
       return i && Object.keys(i.members || {}).length ? '👥 ' : '☁️ ';
     };
+    /* ----- sharing: invites with limits, custom permissions, costs switch, approvals ----- */
+    var PERM_LETTERS = L.W_LETTERS.split('');
+    function permNames(w) { return String(w || '').split('').map(function (c) { return t('perm_' + c); }).join(', ') || '—'; }
+    var inv = { role: 'view', custom: false, w: '', cost: null, ap: null, days: 7, one: false };   // the invite being made
+    var pInvList = {};            // project id -> invites already made (loaded when the panel opens)
+    var pMemOpen = {};            // member id -> permission editor open
+    function cbox(label, checked, onChange) {
+      var l = el('label', 'field check'), c = document.createElement('input');
+      c.type = 'checkbox'; c.checked = !!checked; c.addEventListener('change', function () { onChange(c.checked); });
+      l.appendChild(c); l.appendChild(el('span', null, ' ' + label));
+      return l;
+    }
+    /* the permission checkboxes: letters in, letters out (onChange gets the new letters) */
+    function permBoxes(box, letters, onChange) {
+      var cur = letters;
+      PERM_LETTERS.forEach(function (c) {
+        box.appendChild(cbox(t('perm_' + c), cur.indexOf(c) >= 0, function (on) {
+          cur = PERM_LETTERS.filter(function (x) { return x === c ? on : cur.indexOf(x) >= 0; }).join('');
+          onChange(cur);
+        }));
+      });
+    }
+    function expText(ms) { return ms ? t('inv_msg_exp', { d: new Date(ms).toLocaleDateString() }) : t('inv_msg_noexp'); }
+    function shareMessage(p, role, code, exp) {
+      return t('inv_msg', { name: p.name, role: roleName(role), code: p.sync.id + '.' + code, exp: expText(exp) });
+    }
+    function shareBox(P, text) {
+      var box = document.createElement('textarea'); box.readOnly = true; box.value = text; box.className = 'code'; box.rows = 6;
+      P.appendChild(box);
+      P.appendChild(btn(t('inv_copy_msg'), 'block', function () {
+        box.select();
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text); else document.execCommand('copy'); toast(t('copied')); } catch (e) { /* by hand */ }
+      }));
+      if (navigator.share) P.appendChild(btn(t('inv_share'), 'block primary', function () { navigator.share({ text: text }).catch(function () { /* cancelled */ }); }));
+    }
+    function loadInvites(p) {
+      var id = p.sync.id;
+      if (pInvList[id] === undefined) { pInvList[id] = null; cloud.listPInvites(id).then(function (m) { pInvList[id] = m || {}; renderProjects(); }, function () { pInvList[id] = {}; }); }
+    }
+    function ownerSharePanel(P, p, sy, inf) {
+      function rerender() { renderProjects(); }
+      loadInvites(p);
+      /* approval switch */
+      P.appendChild(el('h3', null, t('appr_title')));
+      P.appendChild(cbox(t('appr_on'), !!(inf && inf.meta && inf.meta.approve), function (on) {
+        cloud.setPApprove(sy.id, on).then(function () { if (inf && inf.meta) inf.meta.approve = on ? true : undefined; sy.approve = on; save(); rerender(); }, function (e) { fail(e); rerender(); });
+      }));
+      P.appendChild(el('p', 'muted small', t('appr_note')));
+      /* new invite */
+      P.appendChild(el('h3', null, t('invite_as')));
+      var ir = el('label', 'field'); ir.appendChild(el('span', null, t('invite_as')));
+      var rs = document.createElement('select'); projectRoleSelect(rs); rs.value = inv.role;
+      rs.addEventListener('change', function () { inv.role = this.value; inv.custom = false; inv.w = ''; inv.cost = null; inv.ap = null; rerender(); });
+      ir.appendChild(rs); P.appendChild(ir);
+      P.appendChild(cbox(t('perm_custom'), inv.custom, function (on) { inv.custom = on; inv.w = L.roleLetters(inv.role); rerender(); }));
+      if (inv.custom) { var pb = el('div', 'permbox'); permBoxes(pb, inv.w || L.roleLetters(inv.role), function (w) { inv.w = w; }); P.appendChild(pb); }
+      P.appendChild(cbox(t('perm_costs'), inv.cost === null ? L.roleSeesCosts(inv.role) : inv.cost, function (on) { inv.cost = on; }));
+      P.appendChild(cbox(t('perm_approver'), inv.ap === null ? L.roleApproves(inv.role) : inv.ap, function (on) { inv.ap = on; }));
+      var er = el('label', 'field'); er.appendChild(el('span', null, t('inv_expires')));
+      var es = document.createElement('select');
+      [[1, 'inv_days_1'], [7, 'inv_days_7'], [30, 'inv_days_30'], [0, 'inv_never']].forEach(function (o) { es.appendChild(option(String(o[0]), t(o[1]))); });
+      es.value = String(inv.days); es.addEventListener('change', function () { inv.days = Number(this.value); });
+      er.appendChild(es); P.appendChild(er);
+      P.appendChild(cbox(t('inv_one'), inv.one, function (on) { inv.one = on; }));
+      P.appendChild(btn(t('make_invite'), 'block primary', function () {
+        var o = { role: inv.role, days: inv.days, one: inv.one };
+        if (inv.custom) o.w = inv.w || L.roleLetters(inv.role);
+        if (inv.cost !== null && inv.cost !== L.roleSeesCosts(inv.role)) o.cost = inv.cost;
+        if (inv.ap !== null && inv.ap !== L.roleApproves(inv.role)) o.ap = inv.ap;
+        cloud.createPInvite(sy.id, o).then(function (r) { pInvite = shareMessage(p, inv.role, r.code, r.exp); delete pInvList[sy.id]; rerender(); }).catch(fail);
+      }));
+      if (pInvite) { P.appendChild(el('p', 'muted small', t('invite_text'))); shareBox(P, pInvite); }
+      /* invites made */
+      P.appendChild(el('h3', null, t('inv_active')));
+      var list = pInvList[sy.id], codes = list ? Object.keys(list) : [];
+      if (!codes.length) P.appendChild(el('p', 'muted small', list ? t('inv_none') : '…'));
+      codes.forEach(function (code) {
+        var v = list[code], isObj = v && typeof v === 'object', role = isObj ? v.role : v, row = el('div', 'member');
+        var bits = [roleName(role)];
+        if (isObj && v.w !== undefined) bits.push(permNames(v.w));
+        bits.push(isObj && v.exp ? (v.exp < Date.now() ? t('inv_expired') : t('inv_exp_on', { d: new Date(v.exp).toLocaleDateString() })) : t('inv_no_exp'));
+        if (isObj && v.one) bits.push(t('inv_one_tag'));
+        if (isObj && v.used) bits.push(t('inv_used_n', { n: Object.keys(v.used).length }));
+        row.appendChild(el('span', 'mname', code + ' · ' + bits.join(' · ')));
+        var acts = el('div', 'acts');
+        acts.appendChild(btn(t('inv_cancel'), 'danger', function () { cloud.revokePInvite(sy.id, code).then(function () { delete pInvList[sy.id]; rerender(); }, fail); }));
+        row.appendChild(acts); P.appendChild(row);
+      });
+      if (codes.length > 1) P.appendChild(btn(t('revoke_invites'), 'block', function () {
+        if (!window.confirm(t('cf_revoke', { name: p.name }))) return;
+        cloud.revokePInvites(sy.id).then(function () { pInvite = ''; delete pInvList[sy.id]; toast(t('invites_revoked')); rerender(); }, fail);
+      }));
+      /* people */
+      if (inf) {
+        var uids = Object.keys(inf.members || {});
+        if (uids.length) P.appendChild(el('h3', null, t('members')));
+        uids.forEach(function (uid) {
+          var m = inf.members[uid], r2 = el('div', 'member');
+          r2.appendChild(el('span', 'mname', (m.name ? m.name + ' (' + (m.email || '') + ')' : (m.email || uid)) + (m.w !== undefined || m.cost !== undefined || m.ap !== undefined ? ' · ⚙' : '')));
+          var acts = el('div', 'acts');
+          var sel = document.createElement('select');
+          projectRoleSelect(sel); sel.value = m.role;
+          sel.addEventListener('change', function () { cloud.setPRole(sy.id, uid, this.value).then(function () { m.role = sel.value; delete m.w; delete m.cost; delete m.ap; rerender(); }, fail); });
+          acts.appendChild(sel);
+          acts.appendChild(btn('⚙ ' + t('perm_edit_btn'), '', function () { pMemOpen[uid] = !pMemOpen[uid]; rerender(); }));
+          acts.appendChild(btn(t('remove'), 'danger', function () {
+            if (!window.confirm(t('cf_remove_member', { name: m.name || m.email || uid, book: p.name }))) return;
+            cloud.removePMember(sy.id, uid, true).then(function () { delete inf.members[uid]; rerender(); }, fail);
+          }));
+          r2.appendChild(acts);
+          P.appendChild(r2);
+          if (pMemOpen[uid]) {
+            var ed = el('div', 'permbox'), draft = { w: L.cleanW(m.w) !== undefined ? L.cleanW(m.w) : L.roleLetters(m.role), cost: L.roleSeesCosts(m.role, m.cost), ap: L.roleApproves(m.role, m.ap) };
+            permBoxes(ed, draft.w, function (w) { draft.w = w; });
+            ed.appendChild(cbox(t('perm_costs'), draft.cost, function (on) { draft.cost = on; }));
+            ed.appendChild(cbox(t('perm_approver'), draft.ap, function (on) { draft.ap = on; }));
+            ed.appendChild(btn(t('perm_save'), 'block primary', function () {
+              var f = {};
+              f.w = draft.w === L.roleLetters(m.role) ? null : draft.w;
+              f.cost = draft.cost === L.roleSeesCosts(m.role) ? null : draft.cost;
+              f.ap = draft.ap === L.roleApproves(m.role) ? null : draft.ap;
+              cloud.setPMember(sy.id, uid, f).then(function () {
+                ['w', 'cost', 'ap'].forEach(function (k) { if (f[k] === null) delete m[k]; else m[k] = f[k]; });
+                pMemOpen[uid] = false; toast(t('perm_saved')); rerender();
+              }, fail);
+            }));
+            P.appendChild(ed);
+          }
+        });
+      }
+    }
+    /* progress waiting for approval (approvers) / a note for the person who entered it */
+    window.__projectPendPanel = function (p) {
+      if (!p.sync) return null;
+      var keys = Object.keys(p.pend || {}), me = ready() ? cloud.cfg().uid : '';
+      var byId = {}; p.boq.forEach(function (i) { byId[i.id] = i; });
+      var list = keys.map(function (k) { return p.pend[k]; }).filter(function (q) { return byId[q.id] && Math.abs(byId[q.id].done - q.done) > 1e-9; });
+      if (!list.length) return null;
+      if (!L.roleApproves(p.sync.role, p.sync.ap)) {
+        var mine = list.filter(function (q) { return q.by === me; }).length;
+        return mine ? el('p', 'muted small', t('pend_mine', { n: mine })) : null;
+      }
+      var P = panel(t('pend_title', { n: list.length }));
+      P.setAttribute('data-ro', '1');
+      function done() { save(); renderAll(); syncAll(false); }
+      list.forEach(function (q) {
+        var it = byId[q.id], row = el('div', 'member');
+        row.appendChild(el('span', 'mname', (it.no ? it.no + ' ' : '') + it.desc + ' — ' + t('pend_line', { who: q.name || '?', done: q.done, unit: it.unit, cur: it.done })));
+        var acts = el('div', 'acts');
+        acts.appendChild(btn(t('pend_approve'), 'primary', function () { L.resolvePend(p, q.id, true); done(); }));
+        acts.appendChild(btn(t('pend_reject'), 'danger', function () { L.resolvePend(p, q.id, false); done(); }));
+        row.appendChild(acts); P.appendChild(row);
+      });
+      if (list.length > 1) P.appendChild(btn(t('pend_all'), 'block primary', function () { list.forEach(function (q) { L.resolvePend(p, q.id, true); }); done(); }));
+      return P;
+    };
     /* the "share this project" panel shown on the project overview */
     window.__projectSharePanel = function (p) {
       var P = panel(t('proj_share_title'));
@@ -4171,50 +4347,8 @@
         P.appendChild(el('p', 'muted small', t(sy.role === 'edit' ? 'proj_edit_note' : 'proj_role_note')));
         P.appendChild(btn(t('leave_proj'), 'block danger', function () { leaveProject(p); }));
       }
-      if (sy.role === 'owner') {
-        P.appendChild(el('p', 'muted small', t('proj_edit_note')));
-        var ir = el('label', 'field'); ir.appendChild(el('span', null, t('invite_as')));
-        var rs = document.createElement('select');
-        projectRoleSelect(rs);
-        rs.value = pRoleOpen; rs.addEventListener('change', function () { pRoleOpen = this.value; });
-        ir.appendChild(rs); P.appendChild(ir);
-        function rerender() { renderProjects(); }
-        P.appendChild(btn(t('make_invite'), 'block', function () {
-          cloud.createPInvite(sy.id, pRoleOpen).then(function (code) { pInvite = sy.id + '.' + code; rerender(); }).catch(fail);
-        }));
-        if (pInvite && pInvite.indexOf(sy.id) === 0) {
-          P.appendChild(el('p', 'muted small', t('invite_text')));
-          var box = document.createElement('input'); box.type = 'text'; box.readOnly = true; box.value = pInvite; box.className = 'code';
-          P.appendChild(box);
-          P.appendChild(btn(t('copy'), 'block', function () {
-            box.select();
-            try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pInvite); else document.execCommand('copy'); toast(t('copied')); } catch (e) { /* by hand */ }
-          }));
-        }
-        P.appendChild(btn(t('revoke_invites'), 'block', function () {
-          if (!window.confirm(t('cf_revoke', { name: p.name }))) return;
-          cloud.revokePInvites(sy.id).then(function () { pInvite = ''; toast(t('invites_revoked')); rerender(); }, fail);
-        }));
-        if (inf) {
-          var uids = Object.keys(inf.members || {});
-          if (uids.length) P.appendChild(el('h3', null, t('members')));
-          uids.forEach(function (uid) {
-            var m = inf.members[uid], r2 = el('div', 'member');
-            r2.appendChild(el('span', 'mname', m.name ? m.name + ' (' + (m.email || '') + ')' : (m.email || uid)));
-            var acts = el('div', 'acts');
-            var sel = document.createElement('select');
-            projectRoleSelect(sel); sel.value = m.role;
-            sel.addEventListener('change', function () { cloud.setPRole(sy.id, uid, this.value).then(function () { m.role = sel.value; }, fail); });
-            acts.appendChild(sel);
-            acts.appendChild(btn(t('remove'), 'danger', function () {
-              if (!window.confirm(t('cf_remove_member', { name: m.name || m.email || uid, book: p.name }))) return;
-              cloud.removePMember(sy.id, uid, true).then(function () { delete inf.members[uid]; rerender(); }, fail);
-            }));
-            r2.appendChild(acts);
-            P.appendChild(r2);
-          });
-        }
-      }
+      if (sy.role !== 'owner' && sy.w !== undefined) P.appendChild(el('p', 'muted small', t('perm_custom') + ': ' + permNames(sy.w)));
+      if (sy.role === 'owner') ownerSharePanel(P, p, sy, inf);
       return P;
     };
 

@@ -184,7 +184,9 @@
   var LETTER_ROLE = { E: 'edit', V: 'view', G: 'engineer', R: 'supervisor', F: 'site', A: 'accountant' };
   function newInviteCode(role) { return (CODE_LETTER[role] || 'V') + randomString(7, CODE_ALPHABET.replace(/[EVGRFA]/g, '')); }
   function parseShare(text) {
-    var m = /^\s*([a-z0-9]{6,20})[.\-\s]+([A-Za-z0-9]{6,12})\s*$/.exec(String(text || ''));
+    text = String(text || '');
+    var m = /^\s*([a-z0-9]{6,20})[.\-\s]+([A-Za-z0-9]{6,12})\s*$/.exec(text);
+    if (!m) m = /(?:^|[^A-Za-z0-9])(s[bp][a-z0-9]{6,18})[.\-]([A-Za-z0-9]{6,12})(?![A-Za-z0-9])/.exec(text);   // a whole message with the code inside it
     var code = m ? m[2].toUpperCase() : '';
     return m && LETTER_ROLE[code.charAt(0)] ? { bookId: m[1], code: code, role: LETTER_ROLE[code.charAt(0)] } : null;
   }
@@ -351,18 +353,60 @@
     function pIndexPut(id, name, role) { return db('PUT', 'users/' + cfg().uid + '/projects/' + id, { name: String(name).slice(0, 60), role: role }); }
     function pIndexGet() { return db('GET', 'users/' + cfg().uid + '/projects'); }
     function pIndexDelete(id) { return db('DELETE', 'users/' + cfg().uid + '/projects/' + id); }
-    function createPInvite(id, role) {
-      role = CODE_LETTER[role] ? role : 'view';
-      var code = newInviteCode(role);
-      return db('PUT', 'pinvites/' + id + '/' + code, role).then(function () { return code; });
+    /* opts: { role, w (letters), cost (bool), ap (bool), days (expires after), one (single use) } -> { code, exp } */
+    function createPInvite(id, opts) {
+      if (typeof opts === 'string') opts = { role: opts };
+      opts = opts || {};
+      var role = CODE_LETTER[opts.role] ? opts.role : 'view', code = newInviteCode(role), inv = { role: role, made: now() };
+      if (typeof opts.w === 'string') inv.w = opts.w.replace(/[^a-z]/g, '').slice(0, 12);
+      if (typeof opts.cost === 'boolean') inv.cost = opts.cost;
+      if (typeof opts.ap === 'boolean') inv.ap = opts.ap;
+      if (opts.days > 0) inv.exp = now() + Math.round(opts.days * 86400000);
+      if (opts.one) inv.one = true;
+      return db('PUT', 'pinvites/' + id + '/' + code, inv).then(function () { return { code: code, exp: inv.exp || 0 }; });
     }
+    function listPInvites(id) { return db('GET', 'pinvites/' + id); }
+    function getPInvite(id, code) { return db('GET', 'pinvites/' + id + '/' + code); }
+    function revokePInvite(id, code) { return db('DELETE', 'pinvites/' + id + '/' + code); }
     function revokePInvites(id) { return db('DELETE', 'pinvites/' + id); }
+    /* what a joiner gets from an invite (older invites are just the role) */
+    function inviteGrant(inv, role) {
+      var g = { role: role };
+      if (inv && typeof inv === 'object') {
+        if (typeof inv.w === 'string') g.w = inv.w;
+        if (typeof inv.cost === 'boolean') g.cost = inv.cost;
+        if (typeof inv.ap === 'boolean') g.ap = inv.ap;
+      }
+      return g;
+    }
     function joinProject(id, code, role) {
       var me = cfg();
-      return db('PUT', 'projects/' + id + '/members/' + me.uid, { role: role, code: code, email: me.email || '', name: (me.profile && me.profile.name) || '' });
+      return getPInvite(id, code).then(function (inv) {
+        if (inv == null) throw CloudError('invite_gone');
+        if (typeof inv === 'object') {
+          if (inv.exp && inv.exp < now()) throw CloudError('invite_expired');
+          if (inv.one && inv.used && Object.keys(inv.used).length) throw CloudError('invite_used');
+          role = inv.role || role;
+        } else role = inv;
+        var m = inviteGrant(inv, role);
+        m.code = code; m.email = me.email || ''; m.name = (me.profile && me.profile.name) || '';
+        return db('PUT', 'projects/' + id + '/members/' + me.uid, m).then(function () {
+          return db('PUT', 'pinvites/' + id + '/' + code + '/used/' + me.uid, true).catch(function () { /* the count is only informative */ });
+        }).then(function () { return m; });
+      });
     }
-    function setPRole(id, uid, role) {
-      return db('PUT', 'projects/' + id + '/members/' + uid + '/role', CODE_LETTER[role] ? role : 'view').then(function () { return bumpProject(id); });
+    /* change one person: any of role, w, cost, ap (null removes the field) */
+    function setPMember(id, uid, fields) {
+      var upd = {};
+      Object.keys(fields).forEach(function (k) {
+        if (['role', 'w', 'cost', 'ap'].indexOf(k) < 0) return;
+        upd[k] = k === 'role' ? (CODE_LETTER[fields[k]] ? fields[k] : 'view') : fields[k];
+      });
+      return db('PATCH', 'projects/' + id + '/members/' + uid, upd).then(function () { return bumpProject(id); });
+    }
+    function setPRole(id, uid, role) { return setPMember(id, uid, { role: role, w: null, cost: null, ap: null }); }
+    function setPApprove(id, on) {
+      return db(on ? 'PUT' : 'DELETE', 'projects/' + id + '/meta/approve', on ? true : undefined).then(function () { return bumpProject(id); });
     }
     function removePMember(id, uid, isOwner) {
       return db('DELETE', 'projects/' + id + '/members/' + uid).then(function () { return isOwner ? bumpProject(id) : null; });
@@ -371,7 +415,7 @@
 
     return {
       createProject: createProject, getProjectStamp: getProjectStamp, getProject: getProject, pushRecs: pushRecs, bumpProject: bumpProject,
-      pIndexPut: pIndexPut, pIndexGet: pIndexGet, pIndexDelete: pIndexDelete, createPInvite: createPInvite, revokePInvites: revokePInvites,
+      pIndexPut: pIndexPut, pIndexGet: pIndexGet, pIndexDelete: pIndexDelete, createPInvite: createPInvite, revokePInvites: revokePInvites, revokePInvite: revokePInvite, listPInvites: listPInvites, getPInvite: getPInvite, setPMember: setPMember, setPApprove: setPApprove,
       joinProject: joinProject, setPRole: setPRole, removePMember: removePMember, deleteProject: deleteProject,
       cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, signedIn: signedIn,
       backupPut: backupPut, backupGet: backupGet, backupHistory: backupHistory,
@@ -383,8 +427,40 @@
   }
 
   var P_OWNER = "root.child('projects/'+$p+'/meta/owner').val() === auth.uid";
-  var P_ROLE = "root.child('projects/'+$p+'/members/'+auth.uid+'/role').val()";
-  var PROLE_OK = "(newData.child('role').val() === 'edit' || newData.child('role').val() === 'view' || newData.child('role').val() === 'engineer' || newData.child('role').val() === 'supervisor' || newData.child('role').val() === 'site' || newData.child('role').val() === 'accountant')";
+  var P_MEM = "root.child('projects/'+$p+'/members/'+auth.uid+'/";
+  var P_ROLE = P_MEM + "role').val()";
+  var P_W = P_MEM + "w')";                       // custom permission letters (the snapshot; .val() for the text)
+  var P_AP = P_MEM + "ap')";
+  var ROLES_OK = ['edit', 'view', 'engineer', 'supervisor', 'site', 'accountant'];
+  function eqAny(expr, list) { return '(' + list.map(function (r) { return expr + " === '" + r + "'"; }).join(' || ') + ')'; }
+  var PROLE_OK = eqAny("newData.child('role').val()", ROLES_OK);
+  /* record keys by kind: i = info, b = BoQ rows + order, g = progress (+ pending entries q), d, w, a, c, l */
+  var KEY_RX = { i: '$k === \'info\'', b: '$k.matches(/^(ord|b[0-9]+)$/)', g: '$k.matches(/^[gq][0-9]+$/)', d: '$k.matches(/^d[0-9]+$/)', w: '$k.matches(/^w[0-9]+$/)', a: '$k.matches(/^a[0-9]+$/)', c: '$k.matches(/^c[0-9]+$/)', l: '$k.matches(/^l[0-9]+$/)' };
+  var ROLE_KEYS = { edit: 'ibgdwacl', engineer: 'ibgdwa', supervisor: 'gdwa', site: 'gdwa', accountant: 'icl' };
+  function kindsRule(letters, wExpr) {
+    return '(' + letters.split('').map(function (c) {
+      return KEY_RX[c] + (wExpr ? ' && ' + wExpr + ".contains('" + c + "')" : '');
+    }).join(' || ') + ')';
+  }
+  /* by role (nobody set custom letters): */
+  var ROLE_REC = '(' + Object.keys(ROLE_KEYS).map(function (r) {
+    return '(' + P_ROLE + " === '" + r + "' && " + kindsRule(ROLE_KEYS[r]) + ')';
+  }).join(' || ') + ')';
+  /* by custom letters: */
+  var W_REC = kindsRule('ibgdwacl', P_W + '.val()');
+  /* approvers: the owner, a person the owner marked, or - with no mark - the roles that normally approve */
+  var IS_APPR = '(' + P_OWNER + ' || ' + P_AP + ".val() === true || (!" + P_AP + '.exists() && ' + eqAny(P_ROLE, ['edit', 'engineer', 'supervisor']) + '))';
+  var G_GATE = "(!$k.matches(/^g[0-9]+$/) || !root.child('projects/'+$p+'/meta/approve').exists() || " + IS_APPR + ')';
+  var ANY_W = '(' + eqAny(P_ROLE, ['edit', 'engineer', 'supervisor', 'site', 'accountant']) + ' || (' + P_W + '.exists() && ' + P_W + '.val().length > 0))';
+  /* joining: the invite (readable by exact path only) must exist, be unexpired, unused if single-use and give exactly these rights */
+  var INV = "root.child('pinvites/'+$p+'/'+newData.child('code').val())";
+  var JOIN_OK = '(' + INV + '.child(\'role\').val() === newData.child(\'role\').val()' +
+    ' && (!' + INV + ".child('exp').exists() || " + INV + ".child('exp').val() > now)" +
+    ' && (!' + INV + ".child('one').exists() || !" + INV + ".child('used').exists())" +
+    ' && ' + INV + ".child('w').val() === newData.child('w').val()" +
+    ' && ' + INV + ".child('cost').val() === newData.child('cost').val()" +
+    ' && ' + INV + ".child('ap').val() === newData.child('ap').val())";
+  var JOIN_OLD = '(' + INV + '.val() === newData.child(\'role\').val() && !newData.child(\'w\').exists() && !newData.child(\'cost\').exists() && !newData.child(\'ap\').exists())';
   /* The database rules to paste into the Firebase console (also in README). */
   var RULES = {
     rules: {
@@ -396,7 +472,11 @@
       } },
       pinvites: { '$p': {
         '.read': "auth != null && root.child('projects/'+$p+'/meta/owner').val() === auth.uid",
-        '.write': "auth != null && root.child('projects/'+$p+'/meta/owner').val() === auth.uid"
+        '.write': "auth != null && root.child('projects/'+$p+'/meta/owner').val() === auth.uid",
+        '$c': {
+          '.read': 'auth != null',      // a joiner reads one invite by its exact code; the list above stays owner-only
+          used: { '$u': { '.write': "auth != null && $u === auth.uid && root.child('projects/'+$p+'/members/'+auth.uid+'/code').val() === $c" } }
+        }
       } },
       projects: { '$p': {
         '.read': "auth != null && (data.child('meta/owner').val() === auth.uid || data.child('members/'+auth.uid+'/role').exists())",
@@ -406,17 +486,14 @@
           '.validate': "!data.exists() || newData.child('owner').val() === data.child('owner').val()"
         },
         members: { '$u': {
-          '.write': "auth != null && (root.child('projects/'+$p+'/meta/owner').val() === auth.uid || ($u === auth.uid && !newData.exists()) || ($u === auth.uid && !data.exists() && root.child('pinvites/'+$p+'/'+newData.child('code').val()).val() === newData.child('role').val()))",
-          '.validate': "newData.hasChildren(['role']) && " + PROLE_OK
+          '.write': "auth != null && (" + P_OWNER + " || ($u === auth.uid && !newData.exists()) || ($u === auth.uid && !data.exists() && (" + JOIN_OK + " || " + JOIN_OLD + ")))",
+          '.validate': "newData.hasChildren(['role']) && " + PROLE_OK + " && (!newData.child('w').exists() || (newData.child('w').isString() && newData.child('w').val().matches(/^[a-z]{0,12}$/)))"
         } },
         stamp: {
-          '.write': "auth != null && (" + P_OWNER + " || " + P_ROLE + " === 'edit' || " + P_ROLE + " === 'engineer' || " + P_ROLE + " === 'supervisor' || " + P_ROLE + " === 'site' || " + P_ROLE + " === 'accountant')"
+          '.write': "auth != null && (" + P_OWNER + " || " + ANY_W + ")"
         },
         rec: { '$k': {
-          '.write': "auth != null && (" + P_OWNER + " || " + P_ROLE + " === 'edit'" +
-            " || (" + P_ROLE + " === 'engineer' && $k.matches(/^(info|ord|[bgdwa][0-9]+)$/))" +
-            " || ((" + P_ROLE + " === 'supervisor' || " + P_ROLE + " === 'site') && $k.matches(/^[gdwa][0-9]+$/))" +
-            " || (" + P_ROLE + " === 'accountant' && $k.matches(/^(info|[cl][0-9]+)$/)))"
+          '.write': "auth != null && (" + P_OWNER + " || (" + G_GATE + " && ((!" + P_W + ".exists() && " + ROLE_REC + ") || (" + P_W + ".exists() && " + W_REC + "))))"
         } }
       } },
       books: { '$b': {

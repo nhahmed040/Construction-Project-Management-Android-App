@@ -548,10 +548,25 @@
       boq: p.boqLines >= 2 ? mapList(p.boq, sanitizeBoqItem, 3000) : migrateBoq(mapList(p.boq, sanitizeBoqItem, 3000), p.boqLines ? 1 : 0),
       boqLines: 2,
       photos: photoIds(p.photos),
-      sched: sanitizeSched(p.sched)
+      sched: sanitizeSched(p.sched),
+      pend: sanitizePend(p.pend)
     };
     var psy = sanitizeProjSync(p.sync);
     if (psy) out.sync = psy;
+    return out;
+  }
+
+  /* progress entered by someone who may not approve it yet: item id -> { id, done, by (user id), name, at } */
+  function sanitizePend(m) {
+    var out = {}, n = 0;
+    if (m && typeof m === 'object') Object.keys(m).forEach(function (k) {
+      var x = m[k];
+      if (n >= 3000 || !x || typeof x !== 'object' || !/^\d{1,20}$/.test(k)) return;
+      var d = Number(x.done);
+      if (!isFinite(d) || d < 0) return;
+      out[k] = { id: Number(k), done: round6(d), by: str(x.by, 60), name: str(x.name, 60), at: isFinite(Number(x.at)) ? Number(x.at) : 0 };
+      n++;
+    });
     return out;
   }
 
@@ -561,12 +576,13 @@
     function map(m, isNum) {
       var out = {}, n = 0;
       if (m && typeof m === 'object') Object.keys(m).forEach(function (k) {
-        if (n < 60000 && /^(info|ord|[bclwadg]\d{1,20})$/.test(k) && (isNum ? typeof m[k] === 'number' && isFinite(m[k]) : typeof m[k] === 'string' && m[k].length < 20)) { out[k] = m[k]; n++; }
+        if (n < 60000 && /^(info|ord|[bclwadgq]\d{1,20})$/.test(k) && (isNum ? typeof m[k] === 'number' && isFinite(m[k]) : typeof m[k] === 'string' && m[k].length < 20)) { out[k] = m[k]; n++; }
       });
       return out;
     }
     return {
       id: x.id, role: normRole(x.role),
+      w: cleanW(x.w), cost: typeof x.cost === 'boolean' ? x.cost : undefined, ap: typeof x.ap === 'boolean' ? x.ap : undefined, approve: x.approve === true,
       S: map(x.S, false), U: map(x.U, true),
       last: typeof x.last === 'number' && isFinite(x.last) ? x.last : 0,
       ix: x.ix === true, fresh: x.fresh === true,
@@ -579,28 +595,58 @@
      Records: info (project details and schedule), ord (BoQ order), b = BoQ row, g = progress of a BoQ row, c = certificate,
      l = bill, w = worker, a = attendance, d = site diary.  'edit' is the older "can edit" role and keeps full write access. */
   var ROLES = ['owner', 'edit', 'engineer', 'supervisor', 'site', 'accountant', 'view'];
-  var ROLE_WRITE = { owner: '*', edit: '*', engineer: ['info', 'ord', 'b', 'g', 'd', 'w', 'a'], supervisor: ['g', 'd', 'w', 'a'], site: ['g', 'd', 'w', 'a'], accountant: ['info', 'c', 'l'], view: [] };
+  var ROLE_WRITE = { owner: '*', edit: '*', engineer: ['info', 'ord', 'b', 'g', 'q', 'd', 'w', 'a'], supervisor: ['g', 'q', 'd', 'w', 'a'], site: ['g', 'q', 'd', 'w', 'a'], accountant: ['info', 'c', 'l'], view: [] };
   var ROLE_SECTIONS = { site: ['boq', 'labour', 'diary', 'schedule', 'gantt', 'manpower', 'equipment'] };   // other roles see every section
+  var APPROVER_ROLES = ['owner', 'edit', 'engineer', 'supervisor'];                                         // may approve progress entered by others
+  /* custom permissions: a string of letters, one per area. i = project details & schedule, b = BoQ (and its order), g = progress,
+     d = diary, w = workers, a = attendance, c = certificates, l = bills.  A person without letters (undefined) simply gets the role's own rights. */
+  var W_LETTERS = 'ibgdwacl';
+  var KIND_LETTER = { info: 'i', ord: 'b', b: 'b', g: 'g', q: 'g', d: 'd', w: 'w', a: 'a', c: 'c', l: 'l' };
   function normRole(r) { return ROLES.indexOf(r) >= 0 ? r : 'view'; }
   function recKind(key) { key = String(key); return key === 'info' || key === 'ord' ? key : key.charAt(0); }
-  function roleCanWrite(role, key) {
-    var w = ROLE_WRITE[normRole(role)];
-    return w === '*' || (Array.isArray(w) && w.indexOf(recKind(key)) >= 0);
+  function cleanW(w) {
+    if (typeof w !== 'string') return undefined;
+    return W_LETTERS.split('').filter(function (c) { return w.indexOf(c) >= 0; }).join('');
+  }
+  function roleLetters(role) {
+    role = normRole(role);
+    var w = ROLE_WRITE[role];
+    if (w === '*') return W_LETTERS;
+    return cleanW(w.map(function (k) { return KIND_LETTER[k]; }).join(''));
+  }
+  function roleCanWrite(role, key, w) {
+    role = normRole(role);
+    if (role === 'owner') return true;
+    w = cleanW(w);
+    if (w !== undefined) return w.indexOf(KIND_LETTER[recKind(key)] || '?') >= 0;
+    var rw = ROLE_WRITE[role];
+    return rw === '*' || (Array.isArray(rw) && rw.indexOf(recKind(key)) >= 0);
   }
   /* may this role change this area?  boq, progress, schedule, diary, labour, payments, info */
   var AREA_KEYS = { boq: 'b', progress: 'g', schedule: 'info', info: 'info', diary: 'd', labour: 'w', payments: 'c', bills: 'l' };
-  function roleCan(role, area) { return roleCanWrite(role, AREA_KEYS[area] || area); }
-  function roleSeesCosts(role) { return normRole(role) !== 'site'; }
-  function roleSections(role) { return ROLE_SECTIONS[normRole(role)] || null; }
+  function roleCan(role, area, w) { return roleCanWrite(role, AREA_KEYS[area] || area, w); }
+  /* costs: the role decides unless the owner set the switch for this person (true / false) */
+  function roleSeesCosts(role, cost) {
+    if (cost === true || cost === 1) return true;
+    if (cost === false || cost === 0) return role === 'owner';
+    return normRole(role) !== 'site';
+  }
+  function roleApproves(role, ap) {
+    if (ap === true) return true;
+    if (ap === false) return role === 'owner';
+    return APPROVER_ROLES.indexOf(normRole(role)) >= 0;
+  }
+  function roleSections(role, w) { return cleanW(w) !== undefined ? null : (ROLE_SECTIONS[normRole(role)] || null); }
 
   /* key -> record. Photos stay on the phone (they are not shared). */
   function projectRecords(p) {
     var recs = {}, info = {};
     Object.keys(p).forEach(function (k) {
-      if (k === 'id' || k === 'sync' || k === 'photos' || k === 'boqLines' || Array.isArray(p[k])) return;
+      if (k === 'id' || k === 'sync' || k === 'photos' || k === 'boqLines' || k === 'pend' || Array.isArray(p[k])) return;
       info[k] = p[k];
     });
     recs.info = JSON.parse(JSON.stringify(info));
+    Object.keys(p.pend || {}).forEach(function (id) { recs['q' + id] = JSON.parse(JSON.stringify(p.pend[id])); });
     recs.ord = { ids: p.boq.map(function (i) { return i.id; }) };
     Object.keys(REC_LISTS).forEach(function (pre) {
       (p[REC_LISTS[pre]] || []).forEach(function (x) {
@@ -612,8 +658,31 @@
     });
     return recs;
   }
+  /* A person who may enter progress but not approve it: every changed progress record becomes a pending entry (q) instead.
+     S = signatures of what was last synced, sigOf = the sync layer's signature function.  Returns how many entries were turned into pending ones. */
+  function pendFromLocal(p, S, me, name, now, sigOf) {
+    var n = 0, recs = projectRecords(p);
+    p.pend = p.pend || {};
+    p.boq.forEach(function (it) {
+      if (!isItemRow(it)) return;
+      var k = 'g' + it.id, sig = recs[k] ? sigOf(recs[k]) : '-';
+      if ((S[k] || '-') === sig) return;
+      p.pend[it.id] = { id: it.id, done: round6(it.done), by: me, name: str(name, 60), at: now };
+      n++;
+    });
+    return n;
+  }
+  /* approve (or reject) one pending entry; returns the item or null */
+  function resolvePend(p, id, approve) {
+    var q = p.pend && p.pend[id];
+    if (!q) return null;
+    var it = p.boq.filter(function (x) { return x.id === Number(id); })[0];
+    delete p.pend[id];
+    if (approve && it) it.done = round6(q.done);
+    return it || null;
+  }
   /* put merged records back into p (in place). Returns p. */
-  function applyProjectRecords(p, merged) {
+  function applyProjectRecords(p, merged, me) {
     var lists = { boq: [], certs: [], bills: [], workers: [], attendance: [], diary: [] }, ord = (merged.ord && merged.ord.ids) || [], pos = {};
     ord.forEach(function (id, i) { pos[id] = i; });
     var localBills = {}, localDiary = {};
@@ -621,6 +690,12 @@
     (p.diary || []).forEach(function (d) { localDiary[d.id] = d; });
     var prog = {};
     Object.keys(merged).forEach(function (k) { if (/^g\d+$/.test(k) && merged[k] && typeof merged[k] === 'object') prog[merged[k].id] = Number(merged[k].done) || 0; });
+    var pend = {};
+    Object.keys(merged).forEach(function (k) {
+      if (!/^q\d+$/.test(k) || !merged[k] || typeof merged[k] !== 'object') return;
+      pend[k.slice(1)] = merged[k];
+      if (me && merged[k].by === me) prog[merged[k].id] = Number(merged[k].done) || 0;   // my own entry shows on my phone until it is approved
+    });
     Object.keys(merged).forEach(function (k) {
       var pre = k.charAt(0), list = REC_LISTS[pre];
       if (!list || k === 'info' || k === 'ord' || !/^[bclwad]\d+$/.test(k)) return;
@@ -635,7 +710,7 @@
       return px - py || x.id - y.id;
     });
     ['certs', 'bills', 'workers', 'attendance', 'diary'].forEach(function (l) { lists[l].sort(function (x, y) { return x.id - y.id; }); });
-    var raw = Object.assign({}, merged.info || {}, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync });
+    var raw = Object.assign({}, merged.info || {}, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync, pend: pend });
     var clean = sanitizeProject(raw, 1);
     Object.keys(p).forEach(function (k) { delete p[k]; });
     Object.assign(p, clean);
@@ -1869,7 +1944,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleSections: roleSections, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });
