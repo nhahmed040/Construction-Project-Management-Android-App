@@ -923,3 +923,10 @@ table.grid td.act button { background: transparent; border: 0; padding: 2px 8px;
   .fab { bottom: 24px; } .toast { bottom: 24px; }
   .panel, .card { margin-bottom: 12px; }
 }
+
+/* computer screens: denser lists */
+@media (min-width: 900px) {
+  .pay, .item { padding-top: 8px; padding-bottom: 8px; }
+  .summary { grid-template-columns: repeat(3, 1fr); }
+  .card.balance { grid-column: auto; }
+}

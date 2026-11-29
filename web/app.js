@@ -3433,6 +3433,24 @@
   $('nextMonth').addEventListener('click', function () { ui.month = cal().shiftMonth(ui.month, 1); renderReports(); });
 
   /* ---------- tabs ---------- */
+  /* keyboard shortcuts (computer): Ctrl+1/2/3 sections, Ctrl+F search, Esc closes the top window */
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) || '';
+    var typing = /INPUT|TEXTAREA|SELECT/.test(tag);
+    if (e.key === 'Escape') {
+      var ov = document.querySelectorAll('.overlay.open'), top = ov[ov.length - 1];
+      if (top && top.id !== 'lock') { var c = top.querySelector('[data-close], .cancel, button[type=button].ghost'); if (c) c.click(); else top.classList.remove('open'); e.preventDefault(); }
+      return;
+    }
+    if (!(e.ctrlKey || e.metaKey) || document.querySelector('.overlay.open')) return;
+    var tabs = document.querySelectorAll('.tabs button');
+    if (/^[1-3]$/.test(e.key) && tabs[+e.key - 1]) { e.preventDefault(); tabs[+e.key - 1].click(); }
+    else if (e.key.toLowerCase() === 'f' && !typing) {
+      var q = document.querySelector('input[type=search]:not([hidden])'), sb = $('searchBtn');
+      if (!q && sb) { sb.click(); q = document.querySelector('input[type=search]:not([hidden])'); }
+      if (q) { e.preventDefault(); q.focus(); q.select(); }
+    }
+  });
   if (window.matchMedia) { var wideMq = window.matchMedia('(min-width: 900px)'); var onWide = function () { try { renderAll(); } catch (e) {} }; if (wideMq.addEventListener) wideMq.addEventListener('change', onWide); else if (wideMq.addListener) wideMq.addListener(onWide); }
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
     b.addEventListener('click', function () { buzz(); selectTab(b.getAttribute('data-tab')); });
