@@ -1626,7 +1626,7 @@
       if (canWrite(p, 'g')) pgb.setAttribute('data-ro', '1');   // supervisors enter progress even where the rest of the BoQ is read-only
       body.appendChild(pgb);
     }
-    body.appendChild(btn('📐 Quantity Takeoff', 'primary block', function () { try { if (!window.CPQTO || typeof window.CPQTO.open !== 'function') { toast('QTO module did not load. Reload the app and try again.'); return; } window.CPQTO.open(p); } catch (err) { console.error('QTO open failed:', err); toast('QTO failed to open: ' + (err && err.message ? err.message : err)); } }));
+    body.appendChild(btn('📐 Quantity Takeoff', 'primary block', function () { function launch(){ try { if (window.CPQTO && typeof window.CPQTO.open === 'function') { window.CPQTO.open(p); return; } var script=document.createElement('script'); script.src=new URL('qto.js',document.baseURI).href+'?retry='+Date.now(); script.onload=function(){ if(window.CPQTO&&typeof window.CPQTO.open==='function'){window.CPQTO.open(p);}else{toast('QTO script loaded but module is unavailable.');} }; script.onerror=function(){toast('Unable to load qto.js. Check connection or app deployment.');}; document.head.appendChild(script); } catch(err){console.error('QTO open failed:',err);toast('QTO failed to open: '+(err&&err.message?err.message:err));} } launch(); }));
     body.appendChild(btn(t('cert_from_progress'), 'primary block', function () {
       var proposed = L.proposeCertGross(p);
       if (s.total <= 0 || proposed <= 0) { toast(t('nothing_to_certify')); return; }
