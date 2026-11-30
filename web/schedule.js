@@ -559,14 +559,14 @@
     { id: 'lightning', label: 'Lightning protection and earthing', re: /lightning|earth(ing)? (rod|resistance|electrode|bar|pit|tape|plate)|copper (tape|rod|strip)|air terminal|early streamer|\bese\b/, per: { def: 10 }, crew: { Foreman: 1, Electrician: 2, 'Daily Labour': 2 }, eq: {} },
     { id: 'joiner', label: 'Joinery (doors, cabinets)', re: /^(?!.*(\bcis\b|corrugated|gauge|steel (truss|purlin)|metal (door|window|frame)|\bg-?\d\d\b|tubular|plaster|gypsum|ceiling|form\s?work|shuttering))(?=.*(cabinet|cupboard|wardrobe|joiner|(wood|wooden|flush|panel+ed)( type)? (of )?(internal |external |entrance |main )?(doors?|windows?|frames?|shutters?|handrail)|(door|window|frame)s? .{0,40}(wood|timber)|shelves|shelving))/, per: { def: 40, M: 70 }, crew: { Foreman: 1, 'Daily Labour': 2, Carpenter: 2 }, eq: {} },
     { id: 'carp', label: 'Carpentry (roof timber)', re: /^(?!.*(\bcis\b|corrugated|gauge|steel (truss|purlin)|metal (door|window|frame)|\bg-?\d\d\b|tubular|plaster|gypsum|ceiling|form\s?work|shuttering))(?=.*(eucalyptus|zigba|kerero|wanza|morale|cabinet|cupboard|wardrobe|carpent|joiner|timber|\bpurlins?\b|fascia board|barge board|(wood|wooden|flush|panel+ed)( type)? (of )?(internal |external |entrance |main )?(doors?|windows?|frames?|shutters?|handrail)|(door|window|frame)s? .{0,40}(wood|timber)|shelves|shelving))/, per: { def: 40, M: 70 }, crew: { Foreman: 1, 'Daily Labour': 2, Carpenter: 2 }, eq: {} },
-    { id: 'steel', label: 'Structural steel', re: /structural steel|steel (structure|frame|truss|column|beam|purlin|work)|fabricat|steel erection|erection of steel|\bwelding\b/, per: { def: 150 }, crew: { 'Daily Labour': 4 }, eq: {} },
-    { id: 'road', label: 'Road layers and marking', re: /sub[- ]?base|base course|subgrade|gravel road|gravel wearing|crushed stone base|road marking|thermoplastic|centre ?line|zebra/, per: { def: 100 }, crew: { 'Daily Labour': 5 }, eq: {} },
+    { id: 'steel', label: 'Structural steel', re: /structural steel|steel (structure|frame|truss|column|beam|purlin|work)|\b[rsc]hs\b|(circ\w*|round|square) (pole|post)|fabricat|steel erection|erection of steel|\bwelding\b/, per: { def: 150 }, crew: { 'Daily Labour': 4 }, eq: {} },
+    { id: 'road', label: 'Road layers and marking', re: /sub[- ]?base|base course|subgrade|gravel road|gravel wearing|crushed stone base|road marking|thermoplastic (paint|marking|road)|centre ?line|zebra/, per: { def: 100 }, crew: { 'Daily Labour': 5 }, eq: {} },
     { id: 'landsc', label: 'Landscaping', re: /top\s?soil spread|spreading (of )?top\s?soil|\bgrass|\bturf|\bsod\b|\btrees?\b|shrub|landscap|planting/, per: { def: 50 }, crew: { 'Daily Labour': 4 }, eq: {} },
     { id: 'demol', label: 'Demolition', re: /demoli|dismantl(e|ing) (of )?(the )?(existing|block|wall|concrete)|break(ing)? (out|up)|remov(al|ing|e) of (the )?(existing|old)/, per: { def: 20 }, crew: { 'Daily Labour': 4 }, eq: {} },
     { id: 'cleanup', label: 'Site cleaning and debris', re: /site clean|final clean|clean(ing)? (up )?(of )?(the )?site|debris|rubble|construction waste/, per: { def: 300 }, crew: { 'Daily Labour': 4 }, eq: {} },
     { id: 'kerb', label: 'Kerb / edge stone', re: /kerb|curb\s?stone|edge stone|channel stone/, units: ['M'], per: { def: 60 }, crew: { Foreman: 1, 'Daily Labour': 3, Mason: 2, Helper: 2 }, eq: {} },
-    { id: 'drain', label: 'Drainage pipes / culverts', re: /^(?!.*excavat)(?=.*(clean\s?outs?|vent\s?caps?|(drain|sewer|culvert|hume)\w*[ -]?(pipe|line)?|(lay|laying|supply).{0,30}(drain|sewer)))/, units: ['M', 'Nº', 'PCS', 'LS'], per: { def: 25, 'Nº': 6 }, crew: { Foreman: 1, 'Daily Labour': 6, Mason: 1, Plumber: 1 }, eq: {} },
-    { id: 'cobble', label: 'Cobblestone paving', re: /cobble/, per: { def: 35 }, crew: { Foreman: 1, 'Daily Labour': 4, Mason: 4, Helper: 4 }, eq: {} },
+    { id: 'drain', label: 'Drainage pipes / culverts', re: /^(?!.*(excavat|manhole))(?=.*(clean\s?outs?|vent\s?caps?|(drain|sewer|culvert|hume)\w*[ -]?(pipe|line)?|(lay|laying|supply).{0,30}(drain|sewer)))/, units: ['M', 'Nº', 'PCS', 'LS'], per: { def: 25, 'Nº': 6 }, crew: { Foreman: 1, 'Daily Labour': 6, Mason: 1, Plumber: 1 }, eq: {} },
+    { id: 'cobble', label: 'Cobblestone paving', re: /cobble|stone pavement/, per: { def: 35 }, crew: { Foreman: 1, 'Daily Labour': 4, Mason: 4, Helper: 4 }, eq: {} },
     { id: 'asphalt', label: 'Asphalt / bituminous surfacing', re: /asphalt|tack coat|prime coat|wearing course|bituminous (surface|course)/, units: ['M²', 'M³', 'M'], per: { def: 300, 'M³': 60 }, crew: { Foreman: 1, 'Daily Labour': 10, 'Roller Operator': 1 }, eq: { 'Road Roller': 1 } },
     { id: 'termite', label: 'Termite / soil treatment', re: /termite|soil poison|anti[- ]?termite/, units: ['M²', 'M', 'LS'], per: { def: 300 }, crew: { Foreman: 1, 'Daily Labour': 3 }, eq: {} },
     { id: 'fence', label: 'Fencing and gates', re: /fenc(e|ing)|\bgates?\b(?! valve)|barbed|chain\s?link|razor wire/, units: ['M', 'Nº', 'PCS', 'LS'], per: { def: 25, 'Nº': 1 }, crew: { Foreman: 1, 'Daily Labour': 4, Mason: 2, Welder: 1 }, eq: { 'Welding Machine': 1 } },
@@ -575,25 +575,25 @@
     { id: 'tank', label: 'Water tank and pump', re: /water tank|\btank\b|reservoir|booster|\bpump/, units: ['Nº', 'PCS', 'LS', 'SET'], per: { def: 0.5 }, crew: { Foreman: 1, 'Daily Labour': 2, Plumber: 2 }, eq: {} },
     { id: 'cart', label: 'Cart away', re: /cart\s?away|carta?way|haul away|dispose|surplus/, per: { def: 96 }, crew: { Foreman: 1, 'Daily Labour': 6, 'Truck Driver': 1, 'Pick Up Driver': 1 }, eq: { 'Dump Truck': 1, 'Backhoe Loader': 1 }, preset: 'earth_mach' },
     { id: 'backfill', label: 'Backfill and compaction', re: /^(?!.*(precast|pre-cast|manhole|chamber|\bcover\b)).*(back\s?fill|compact|ram in layers|fill(ing)? around|(fill|filling) .{0,40}(excavated|selected) (material|soil))/, per: { def: 45 }, crew: { Foreman: 1, 'Daily Labour': 12, 'Compactor Operator': 1, 'Pick Up Driver': 1 }, eq: { 'Plate Compactor': 1, 'Pick Up Vehicle': 1 }, preset: 'backfill' },
-    { id: 'excav', label: 'Excavation', re: /excavat|trench|\bpit\b|\bdig/, per: { def: 96 }, crew: { Surveyor: 1, Foreman: 1, 'Daily Labour': 6, 'Backhoe Loader Operator': 1, 'Pick Up Driver': 1 }, eq: { 'Backhoe Loader': 1, 'Pick Up Vehicle': 1 }, preset: 'earth_mach' },
+    { id: 'excav', label: 'Excavation', re: /^(?!.*(conductor|\bcables?\b|\bwiring\b|conduit)).*(excavat|trench|\bpit\b|\bdig)/, per: { def: 96 }, crew: { Surveyor: 1, Foreman: 1, 'Daily Labour': 6, 'Backhoe Loader Operator': 1, 'Pick Up Driver': 1 }, eq: { 'Backhoe Loader': 1, 'Pick Up Vehicle': 1 }, preset: 'earth_mach' },
     { id: 'hardcore', label: 'Hardcore / aggregate', re: /^(?!.*(sprinkl|aashto|95\s?%|fill(ing)? around|back\s?fill)).*(hard\s?core|stone soling|crushed|aggregate|gravel|blinding|sand fill)/, per: { def: 100, 'M³': 55 }, crew: { Foreman: 1, 'Daily Labour': 9, Mason: 3, Helper: 3 }, eq: { 'Plate Compactor': 1 } },
     { id: 'formwork', label: 'Formwork', re: /form\s?work|shuttering/, units: ['M²', 'M', 'LS'], per: { def: 80, M: 81 }, crew: { Foreman: 1, 'Daily Labour': 4, Carpenter: 4, Helper: 4 }, eq: {} },
-    { id: 'rebar', label: 'Reinforcement bars', re: /bar\b|bars\b|rebar|reinforcement|stirrup|stirup/, units: ['KG'], per: { def: 258 }, crew: { Foreman: 1, 'Daily Labour': 2, 'Bar Bender': 2 }, eq: {} },
-    { id: 'plaster', label: 'Plastering', re: /^(?!.*(left for plaster|for plastering|ready for plaster|to receive plaster|one side left|\bpaints?\b|emulsion|washable)).*(plaster|gypsum (plaster|finish)|chalk)/, per: { def: 45 }, crew: { Foreman: 1, 'Daily Labour': 2, Plasterer: 2, Helper: 2 }, eq: {} },
-    { id: 'hcb', label: 'Hollow block walling', re: /hollow block|\bhcb\b|block\s?work|blockwall|block wall/, per: { def: 40 }, crew: { Foreman: 1, 'Daily Labour': 2, Mason: 2, Helper: 2 }, eq: {} },
+    { id: 'rebar', label: 'Reinforcement bars', re: /bar\b|bars\b|rebar|r[ea]+inf\w*|dia(m)?\.?\s?\d+\s?mm|stirrup|stirup|[øǾ]\s?\(?\d+/, units: ['KG'], per: { def: 258 }, crew: { Foreman: 1, 'Daily Labour': 2, 'Bar Bender': 2 }, eq: {} },
+    { id: 'plaster', label: 'Plastering', re: /^(?!.*(left for plaster|for plastering|ready for plaster|to receive plaster|one side left|\bpaint(s|ing)?\b|emulsion|washable)).*(plaster|render(ing)?\b|gypsum (plaster|finish)|chalk)/, per: { def: 45 }, crew: { Foreman: 1, 'Daily Labour': 2, Plasterer: 2, Helper: 2 }, eq: {} },
+    { id: 'hcb', label: 'Hollow block walling', re: /hollow block|\bhcb\b|block\s?work|blockwall|block wall|\bbrick\s?(wall|work)?\b/, per: { def: 40 }, crew: { Foreman: 1, 'Daily Labour': 2, Mason: 2, Helper: 2 }, eq: {} },
     { id: 'pointing', label: 'Pointing', re: /pointing/, per: { def: 16 }, crew: { Foreman: 1, 'Daily Labour': 1, Mason: 1, Helper: 1 }, eq: {} },
-    { id: 'masonry', label: 'Stone masonry', re: /^(?!.*(lean concrete|blinding|backfill|fill (around|under)|hardcore|\bhcb\b|hollow block|block ?work|plaster)).*(masonry|stone wall|foundation wall)/, per: { def: 8 }, crew: { Foreman: 1, 'Daily Labour': 2, Mason: 1, Helper: 1 }, eq: {} },
-    { id: 'paint', label: 'Painting', re: /^(?!.*(\bcis\b|corrugated|iron sheet|roof(ing)? sheet|basin|\bsink\b|\bwc\b|water closet|toilet)).*(paint|emulsion|varnish|enamel|thermoplastic|marking)/, per: { def: 100 }, crew: { Foreman: 1, 'Daily Labour': 2, Painter: 2 }, eq: {} },
+    { id: 'masonry', label: 'Stone masonry', re: /^(?!.*(lean concrete|blinding|backfill|fill (around|under)|hardcore|\bhcb\b|hollow block|block ?work|plaster|under (the )?(stone )?mason(e)?ry)).*(mason(e)?ry|stone wall|foundation wall)/, per: { def: 8 }, crew: { Foreman: 1, 'Daily Labour': 2, Mason: 1, Helper: 1 }, eq: {} },
+    { id: 'paint', label: 'Painting', re: /^(?!.*(\bcis\b|corrugated|iron sheet|roof(ing)? sheet|basin|\bsink\b|\bwc\b|water closet|toilet)).*(paint|emulsion|varnish|enamel|thermoplastic (paint|marking)|marking)/, per: { def: 100 }, crew: { Foreman: 1, 'Daily Labour': 2, Painter: 2 }, eq: {} },
     { id: 'skirting', label: 'Skirting / wall tile fixing', re: /skirting|dado/, units: ['M', 'M²'], per: { def: 50, M: 50 }, crew: { Foreman: 1, 'Daily Labour': 2, Tiler: 2, Helper: 2 }, eq: {} },
-    { id: 'tile', label: 'Tiling / paving', re: /^(?!.*(reinforced concrete|floor slab|slab class)).*(\btile|tiling|ceramic|terrazzo|terrazo|paving|marble|granite|flooring)/, per: { def: 43 }, crew: { Foreman: 1, 'Daily Labour': 4, Tiler: 4, Helper: 3 }, eq: {} },
+    { id: 'tile', label: 'Tiling / paving', re: /^(?!.*(reinforced concrete|floor slab|slab class|screed|basin|\bsink\b|toilet|\bwc\b|wash)).*(\btile|tiling|ceramic|terrazzo|terrazo|paving|marble|granite|flooring)/, per: { def: 43 }, crew: { Foreman: 1, 'Daily Labour': 4, Tiler: 4, Helper: 3 }, eq: {} },
     { id: 'lean', label: 'Lean concrete / screed', re: /lean concrete|screed|\bc-?7\b|blinding concrete/, per: { def: 25 }, crew: { Foreman: 1, 'Daily Labour': 6, Mason: 2, Helper: 2, 'Mixer Operator': 1 }, eq: { 'Concrete Mixer': 1 } },
-    { id: 'concrete', label: 'Concrete', re: /^(?!.*(\bcis\b|corrugated|iron sheet|down ?pipe|\buPVC\b|\bpvc\b)).*(concrete|\bc-?\d{2}\b|\brcc?\b|mass concrete|cast in situ)/, per: { def: 10, 'M²': 25 }, crew: { Foreman: 1, 'Daily Labour': 12, Mason: 2, Helper: 2, 'Mixer Operator': 1, 'Vibrator Operator': 1 }, eq: { 'Concrete Mixer': 1, Vibrator: 1 } },
-    { id: 'roof', label: 'Roofing', re: /roof|corrugated|iron sheet|polycarbonate|gutter|down\s?pipe|flashing|ridge cap|fascia/, per: { def: 35, M: 50 }, crew: { Foreman: 1, 'Daily Labour': 1, Carpenter: 1, Helper: 1 }, eq: {} },
+    { id: 'concrete', label: 'Concrete', re: /^(?!.*(\bcis\b|corrugated|iron sheet|down ?pipe|\buPVC\b|\bpvc\b)).*(concre\w*|\bc-?\d{2}\b|\brcc?\b|mass concrete|cast in situ|pavement around)/, per: { def: 10, 'M²': 25 }, crew: { Foreman: 1, 'Daily Labour': 12, Mason: 2, Helper: 2, 'Mixer Operator': 1, 'Vibrator Operator': 1 }, eq: { 'Concrete Mixer': 1, Vibrator: 1 } },
+    { id: 'roof', label: 'Roofing', re: /roof|corrugated|iron sheet|\bcis\b|polycarbonate|gutter|down\s?pipe|flashing|ridge cap|fascia/, per: { def: 35, M: 50 }, crew: { Foreman: 1, 'Daily Labour': 1, Carpenter: 1, Helper: 1 }, eq: {} },
     { id: 'ceiling', label: 'Ceiling boards / gypsum', re: /^(?!.*(light|lamp|\bled\b|fitting)).*(ceiling|gypsum board|cornice)/, units: ['M²', 'M'], per: { def: 40, M: 60 }, crew: { Foreman: 1, 'Daily Labour': 1, Carpenter: 2, Helper: 2 }, eq: {} },
-    { id: 'metal', label: 'Metal doors and windows', re: /\bdoors?\b|\bwindows?\b|grill|steel frame|metal (door|window|frame)|railing|handrail/, per: { def: 10 }, crew: { Foreman: 1, 'Daily Labour': 1, Welder: 1, Helper: 1 }, eq: { 'Welding Machine': 1, Grinder: 1 } },
+    { id: 'metal', label: 'Metal doors and windows', re: /^(?!.*(glazing|distribution (board|box)|enclosure|breaker|\bmcc?b\b|\bacb\b)).*(\bdoors?\b|\bwindows?\b|grill|steel frame|metal (door|window|frame)|railing|handrail|\bgrid\b)/, per: { def: 10 }, crew: { Foreman: 1, 'Daily Labour': 1, Welder: 1, Helper: 1 }, eq: { 'Welding Machine': 1, Grinder: 1 } },
     { id: 'glaze', label: 'Glazing', re: /glaz|glass/, per: { def: 12 }, crew: { Foreman: 1, Glazier: 1 }, eq: {} },
-    { id: 'plumb', label: 'Plumbing / sanitary', re: /pipe|plumb|valve|toilet|\bwash|sanitary|\bwc\b|basin|\btap\b|elbow|\bppr\b|\bsink\b|towel|soap|toilet paper|mirror|shower/, per: { def: 50, 'Nº': 4, PCS: 4, M: 74 }, crew: { Foreman: 1, 'Daily Labour': 2, Plumber: 2 }, eq: {} },
-    { id: 'elec', label: 'Electrical', re: /electric|wire|cable|conduit|socket|switch|\blight|lamp|breaker|distribution|\bdb\b|fitting|\bpoints?\b|earthing|\bpanel|outlet|\brj ?45\b|\bdata\b/, per: { def: 8, M: 300 }, crew: { Foreman: 1, Electrician: 1, 'Daily Labour': 1 }, eq: {} }
+    { id: 'plumb', label: 'Plumbing / sanitary', re: /^(?!.*(conductor|\bcables?\b|\bwiring\b|conduit)).*(pipe|plumb|valve|toilet|\bwash|sanitary|\bwc\b|basin|\btap\b|elbow|\bppr\b|\bsink\b|towel|soap|toilet paper|mirror|shower)/, per: { def: 50, 'Nº': 4, PCS: 4, M: 74 }, crew: { Foreman: 1, 'Daily Labour': 2, Plumber: 2 }, eq: {} },
+    { id: 'elec', label: 'Electrical', re: /electric|wire(?!\s?(mesh|mush|net))|cable|conductor|conduit|socket|switch|\blight|lamp|breaker|distribution|\bdb\b|fitting|\bpoints?\b|earthing|\bpanel|outlet|\brj ?45\b|\bdata\b/, per: { def: 8, M: 300 }, crew: { Foreman: 1, Electrician: 1, 'Daily Labour': 1 }, eq: {} }
   ];
   var DEFAULTS = { 'M³': 10, 'M²': 40, M: 50, KG: 250, PCS: 4, 'Nº': 4, LS: 0.34, SET: 1 };
   // the generic Helper is replaced by the trade assistants of the norms; older types give their helpers to Daily Labour
@@ -611,18 +611,18 @@
     hardcore: [['et162'], [/sand/, 'et008'], [/gravel|murram/, 'et009']],
     cart: [['et164']],
     lean: [['et011'], [/screed/, 'et048']],
-    concrete: [['et016'], [/slab|floor|roof|stair/, 'et016'], [/footing|foundation|strip|\bpad\b|tie beam|grade beam|plinth/, 'et012'], [/column/, 'et014'], [/beam|lintel|kerb|curb/, 'et015'], [/walk\s?way|pavement|apron/, 'et112'], [/ditch|drain|channel|culvert/, 'et116', ['M']], [/ready[- ]?mix|\brmc\b/, 'et017'], [/(footing|foundation)[\s\S]*ready[- ]?mix|ready[- ]?mix[\s\S]*(footing|foundation)/, 'et013']],
+    concrete: [['et016'], [/slab|floor|roof|stair/, 'et016'], [/footing|foundation|strip|\bpad\b|tie beam|grade beam|plinth/, 'et012'], [/column/, 'et014'], [/beam|lintel|kerb|curb/, 'et015'], [/walk\s?way|pavement|apron/, 'et112'], [/ditch|drain|channel|culvert|storm|pipe/, 'et116', ['M']], [/ready[- ]?mix|\brmc\b/, 'et017'], [/(footing|foundation)[\s\S]*ready[- ]?mix|ready[- ]?mix[\s\S]*(footing|foundation)/, 'et013']],
     formwork: [['et023'], [/slab|floor|roof/, 'et023'], [/footing|foundation|strip|\bpad\b|plinth/, 'et020'], [/column/, 'et021'], [/beam|lintel|grade/, 'et022'], [/stair/, 'et024'], [/dismantl|strik/, 'et025']],
     rebar: [['et031'], [/slab|floor|roof/, 'et031'], [/footing|foundation|strip|\bpad\b/, 'et028'], [/column/, 'et029'], [/beam|lintel|grade/, 'et030'], [/stair/, 'et032']],
     hcb: [['et035'], [/parapet/, 'et177', ['M²']], [/lintel/, 'et040', ['M']], [/partition/, 'et039'], [/\b(10|100)\s?(cm|mm)\b/, 'et033'], [/\b(15|150)\s?(cm|mm)\b/, 'et034'], [/\b(20|200)\s?(cm|mm)\b/, 'et035'], [/brick/, 'et036']],
     masonry: [['et037'], [/foundation|substructure|under|footing|below/, 'et038'], [/above\s*(ngl|ground|g\.?l)|superstructure/, 'et037'], [/dress|faced|face stone|chisel/, 'et175'], [/retaining/, 'et176']],
     pointing: [['et047']],
     plaster: [['et041'], [/external|outside|exterior/, 'et042'], [/ceiling/, 'et043'], [/screed/, 'et044'], [/rough\s?cast/, 'et045'], [/skim/, 'et046']],
-    paint: [['et073'], [/ceiling/, 'et075'], [/door/, 'et070', ['Nº']], [/^(?!.*(internal|interior)).*(exterior|outside|external)/, 'et074'], [/wood|varnish|vanish/, 'et076'], [/metal|steel|iron|oil paint/, 'et077'], [/putty/, 'et078'], [/primer/, 'et071'], [/one coat/, 'et072']],
+    paint: [['et073'], [/ceiling/, 'et075'], [/door/, 'et070', ['Nº']], [/^(?!.*(internal|interior)).*(exterior|outside|external)/, 'et074'], [/^(?!.*ceiling).*(wood|varnish|vanish)/, 'et076'], [/metal|steel|iron|oil paint/, 'et077'], [/putty/, 'et078'], [/primer/, 'et071'], [/one coat/, 'et072']],
     roof: [['et056'], [/gutter/, 'et062'], [/down\s?pipe/, 'et063'], [/truss/, 'et058', ['Nº']], [/membrane|waterproof/, 'et059'], [/insulation/, 'et061'], [/screed/, 'et060']],
-    tile: [['et049'], [/porcelain/, 'et050'], [/marble/, 'et051'], [/granite/, 'et052'], [/terrazzo|terrazo/, 'et053'], [/interlock|pavers?\b/, 'et113']],
+    tile: [['et049'], [/porcel\w*/, 'et050'], [/marble/, 'et051'], [/granite/, 'et052'], [/terrazzo|terrazo/, 'et053'], [/interlock|pavers?\b/, 'et113']],
     skirting: [['et054']],
-    ceiling: [['et100'], [/pvc/, 'et104'], [/framework|suspended/, 'et101'], [/joint/, 'et103']],
+    ceiling: [['et100'], [/pvc/, 'et104'], [/framework|suspended/, 'et101'], [/jointing|taping|joint (tape|filler|compound|treatment)/, 'et103']],
     carp: [['et174'], [/chord|top\s*(&|and)\s*(lower|bottom)|upper and lower/, 'et166'], [/vert|diag|web member/, 'et167'], [/purlin/, 'et168'], [/fascia|barge/, 'et169']],
     joiner: [['et171'], [/cabinet|cupboard/, 'et170', ['M²']], [/shel(f|ves|ving)|wardrobe/, 'et171', ['M²']], [/handrail/, 'et172', ['M']], [/window/, 'et173', ['Nº']], [/door/, 'et064', ['Nº']], [/frame/, 'et066', ['Nº']]],
     hvac: [['et186'], [/air handling|\bahu\b|chiller|\bfan\b(?! ?coil)|exhaust|attenuator|fan capacity|supply air/, 'et187', ['Nº']], [/duct/, 'et188', ['M²']], [/refrigerant|chilled|condensate|pipe|piping/, 'et190', ['M']], [/diffuser|grille|louver|louvre|damper|slot|\bralg|\bsald|register/, 'et189', ['Nº']]],
@@ -634,7 +634,7 @@
     glaze: [['et069']],
     sanit: [['et178'], [/heater|meter|mirror|soap|towel|paper|shower|hook/, 'et179']],
     plumb: [['et079'], [/\b(110|160|200|250|315)\s?mm/, 'et080'], [/ppr|hot|cold|water supply|g\.?i\b/, 'et083'], [/waste|soil pipe|drain/, 'et082'], [/wash\s?basin|hand\s?wash|lavatory/, 'et085', ['Nº']], [/\bwc\b|toilet|water closet|squat|turkish/, 'et086', ['Nº']], [/sink/, 'et087', ['Nº']], [/floor drain|clean\s?out|vent\s?cap/, 'et084', ['Nº']]],
-    elec: [['et093'], [/conduit/, 'et090'], [/cable/, 'et092'], [/switch/, 'et094'], [/socket|outlet/, 'et095'], [/light|lamp|fixture|luminaire/, 'et096'], [/distribution|\bdb\b|panel|breaker/, 'et097'], [/earth/, 'et098']],
+    elec: [['et093'], [/conduit/, 'et090'], [/cable|conductor/, 'et092'], [/switch/, 'et094'], [/socket|outlet/, 'et095'], [/light|lamp|fixture|luminaire/, 'et096'], [/distribution|\bdb\b|\bpanel(?!\s*light)|breaker|\bacb\b|\bmcc?b\b/, 'et097'], [/earth/, 'et098']],
     drain: [['et082'], [/sewer/, 'et120'], [/masonry (drain|channel)|stone (drain|channel)/, 'et117', ['M']], [/floor drain|clean\s?out|vent\s?cap/, 'et084', ['Nº']]],
     septic: [['et118']],
     tank: [['et088']],
@@ -697,11 +697,12 @@
   /* a norm in another unit can still be used when the line gives what is needed to convert it: a thickness (m² to m³) or a size (a count to m²) */
   function convertible(np, it, head) {
     if (np.unit === 'M³' && it.unit === 'M²' && BY_VOLUME[np.trade]) return (thickness(it) || thickness({ desc: head || '' })) > 0;
+    if (np.unit === 'M²' && np.trade === 'lean' && it.unit === 'M³') return (thickness(it) || thickness({ desc: head || '' })) > 0;
     if (np.unit === 'M²' && canon(it.unit) === 'Nº') return (sizeArea(it) || sizeArea({ desc: head || '' })) > 0;
     return false;
   }
-  var UNIT_DEFAULT = { 'plumb|Nº': [null, 'et178'], 'roof|M': [null, 'et180'], 'elec|M': [/conductor|cable|wire|earth/, 'et092'], 'elec|Nº': [null, 'et093'], 'tile|M': [/sill|threshold|step|nosing/, 'et181'],
-    'concrete|M': [/gutter|channel|curb|kerb|drain|gully/, 'et182'], 'masonry|M': [/gutter|channel|curb|kerb|drain|gully/, 'et182'], 'pointing|M': [/gutter|channel|curb|kerb|drain|gully/, 'et182'],
+  var UNIT_DEFAULT = { 'plumb|Nº': [null, 'et178'], 'roof|M': [null, 'et180'], 'elec|M': [/conductor|cable|wire|earth/, 'et092'], 'elec|Nº': [null, 'et093'], 'tile|M': [/sill|cill|threshold|step|nosing/, 'et181'],
+    'concrete|M': [/gutter|channel|curb|kerb|drain|gully|ditch|sill|coping|edge|pavement|apron|walk/, 'et182'], 'masonry|M': [/gutter|channel|curb|kerb|drain|gully/, 'et182'], 'pointing|M': [/gutter|channel|curb|kerb|drain|gully/, 'et182'],
     'fence|Nº': [/gate/, 'et183'], 'fire|M': [/cable|wire/, 'et197'], 'hvac|M²': [null, 'et188'], 'drain|Nº': [null, 'et084'], 'formwork|M': [/curb|kerb|gutter|channel|drain/, 'et182'], 'joiner|M²': [/door|shutter/, 'et185'] };
   /* the picked norm is rated in another unit than the line: look for a norm of the same type of work in the line's own unit */
   function unitPick(tpl, rules, it, own, both) {
@@ -717,15 +718,18 @@
   function refine(tpl, it, head) {
     var rules = tpl && NORM_RULES[tpl.id];
     if (!rules) return tpl;
-    var own = String(it.desc || '').toLowerCase(), both = head ? (String(head).toLowerCase() + ' ' + own) : own, pick = null;
+    var own = String(it.desc || '').toLowerCase(), pick = null, wc = /^\s*([wd])\s?-?\d{0,2}\s*[=:\-]\s*(?:size\s*[=:]?\s*)?\d+(?:[.,]\d+)?\s*(?:cm|mm|m)?\s*[x×*]\s*\d/.exec(own);
+    if (wc) own = (wc[1] === 'w' ? 'window ' : 'door ') + own;   // a schedule code: W is a window, D a door
+    var both = head ? (String(head).toLowerCase() + ' ' + own) : own;
     function scan(text) {
       for (var i = rules.length - 1; i >= 1; i--) {   // later, more specific rules win
         var r = rules[i];
-        if (r[2] && r[2].indexOf(it.unit) < 0) continue;
+        if (r[2] && r[2].indexOf(canon(it.unit)) < 0) continue;
         if (r[0].test(text)) return r[1];
       }
       return null;
     }
+    if (head && /^\s*(complete with|with|including|inclusive of)\b/.test(own)) { own = ''; both = String(head).toLowerCase(); }
     pick = scan(own) || scan(both) || rules[0][0];
     if (pick === '@excav') pick = excavPick(own, both);
     var np = NORM_BY_ID[pick];
@@ -742,6 +746,7 @@
       NORM_TEMPLATES.forEach(function (n) { add(n.trade, n.unit); });
       TEMPLATES.forEach(function (t) { (t.units || []).forEach(function (u) { add(t.id, u); }); Object.keys(t.per || {}).forEach(function (k) { if (k !== 'def') add(t.id, k); }); });
       Object.keys(BY_VOLUME).forEach(function (k) { add(k, 'M²'); add(k, 'M³'); });
+      add('lean', 'M³');
     }
     return UNITS[id];
   }
@@ -770,14 +775,33 @@
     return first;
   }
   // an item's own words first; a sub-item such as "a) To footing" also takes the words of the heading above it
+  function accessoryOff(t) { return String(t || '').replace(/\b(price (shall )?includ\w*|including|inclusive of|complete with)\b[\s\S]*$/i, '').replace(/[\s,.;:]+$/, ''); }
   function templateOf(item, head) {
     var d = String(item.desc || '').toLowerCase(), u = item.unit;
+    if (head) { var hc = String(head).split('\u00a6').map(accessoryOff).filter(function (z) { return z; }).join(' '); if (hc.length >= 12) head = hc; }
     // a section title in capitals ("4. CARPENTRY & JOINERY") must not give its words to the lines below it
     if (head) head = String(head).replace(/^\s*(?:\d+(?:\.\d+)*\.?|[A-Z]\.)\s*[A-Z][A-Z0-9 &,\-\/\.]{3,}?\s+(?=[A-Z][a-z])/, '');
+    // "complete with phase bar, fixing accessories and earthing": the accessories of the item above, not a work of their own
+    if (head && /^\s*(complete with|with|including|inclusive of)\b/.test(d)) d = String(head).toLowerCase();
+    // "Ditto but to chip wood ceiling": the work of the item above, changed as stated
+    if (head && /^\s*(ditto|do\b|same as)/.test(d)) d = String(head).toLowerCase() + ' ' + d;
+    // a door / window schedule line ("W1 = 150x200cm", "D2 = 90x210"): the letter says which, the heading says the material
+    var wd = /^\s*([wd])\s?-?\d{0,2}\s*[=:\-]\s*(?:size\s*[=:]?\s*)?\d+(?:[.,]\d+)?\s*(?:cm|mm|m)?\s*[x×*]\s*\d/.exec(d);
+    if (wd) {
+      var hw = String(head || '').toLowerCase(), mat = /alumin/.test(hw) ? 'aluminium ' : /metal|steel|ltz|iron/.test(hw) ? 'metal ' : /wood|timber|zigba|flush|panel/.test(hw) ? 'wooden ' : '';
+      d = mat + (wd[1] === 'w' ? 'window ' : 'door ') + d;
+    }
     // a) / b) lines under a formwork heading are formwork, even when their own words say "concrete bedding"
-    if (head && u === 'M²' && /form\s?work|shuttering/i.test(head) && !/form\s?work|shuttering/.test(d)) {
+    // (not under a concrete heading that only mentions the formwork it is cast in)
+    if (head && u === 'M²' && /form\s?work|shuttering/i.test(head) && !/form\s?work|shuttering|concret/.test(d) && !/concret/.test(String(head).toLowerCase().slice(0, 60))) {
       var mf = matchText('formwork ' + d, u, item);
       if (mf && (mf.trade || mf.id) === 'formwork') return mf;
+    }
+    // what the price includes ("price shall include ... paint", "including 2 coats of oil paint") is not the work itself
+    var core = d.replace(/\b(price (shall )?includ\w*|including|inclusive of|complete with)\b.*$/, '').replace(/[\s,.;:]+$/, '');
+    if (core.length >= 12 && core !== d) {
+      var c1 = matchText(core, u, item);
+      if (c1 && compatible(c1, item)) return c1;
     }
     var m1 = matchText(d, u, item);
     if (m1 && compatible(m1, item)) return m1;
@@ -792,7 +816,7 @@
       if (i.kind === 'sum') { reset(); return; }
       if (L.isHeading(i)) {   // a block of description lines (qty 0, no rate) belongs to the item that follows it
         if (!open) { run = []; open = true; }
-        run.push(String(i.desc || '')); text = run.join(' ').slice(0, 400); cur = last = i; prevItem = null; return;
+        run.push(String(i.desc || '')); text = run.join(' \u00a6 ').slice(0, 400); cur = last = i; prevItem = null; return;
       }
       if (!L.isItemRow(i)) { reset(); return; }
       var immediate = open; open = false;
@@ -1215,6 +1239,7 @@
     tpl = base || DEFAULT_TPL;
     var eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd })) : 0;
     if (th) { unit = 'M³'; qty = it.qty * th; }
+    else if (tpl.norm && tpl.unit === 'M²' && tpl.trade === 'lean' && it.unit === 'M³' && (thickness(it) || thickness({ desc: hd }))) { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd })); }
     else if (tpl.norm && tpl.unit === 'M²' && canon(it.unit) === 'Nº') { var ar = sizeArea(it) || sizeArea({ desc: hd }); if (ar) { unit = 'M²'; qty = it.qty * ar; } }
     return { it: it, tpl: eff, base: tpl, per: outputOf(eff, unit) * speedOf(p), qty: qty, matched: !!base, unitWarn: !!(base && tpl.norm && tpl.unit && unit && tpl.unit !== canon(unit)), normUnit: tpl.unit || '' };
   }

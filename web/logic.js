@@ -46,7 +46,7 @@
     'M2': 'M²', 'M²': 'M²', 'M^2': 'M²', 'SQM': 'M²', 'SQ.M': 'M²', 'SQ M': 'M²', 'SQM.': 'M²', 'M.SQ': 'M²', 'M.SQ.': 'M²',
     'M3': 'M³', 'M³': 'M³', 'M^3': 'M³', 'CUM': 'M³', 'CU.M': 'M³', 'CU M': 'M³', 'M.CU': 'M³', 'M.CU.': 'M³',
     'PCS': 'PCS', 'PCS.': 'PCS', 'PC': 'PCS', 'PC.': 'PCS', 'PIECE': 'PCS', 'PIECES': 'PCS',
-    'NO': 'Nº', 'NO.': 'Nº', 'NR': 'Nº', 'NR.': 'Nº', 'NUMBER': 'Nº', 'NOS': 'Nº', 'NOS.': 'Nº', 'N\u00BA': 'Nº', 'N°': 'Nº', 'NO\u00BA': 'Nº',
+    'NO': 'Nº', '\u2116': 'Nº', 'EA': 'Nº', 'EACH': 'Nº', 'NO.': 'Nº', 'NR': 'Nº', 'NR.': 'Nº', 'NUMBER': 'Nº', 'NOS': 'Nº', 'NOS.': 'Nº', 'N\u00BA': 'Nº', 'N°': 'Nº', 'NO\u00BA': 'Nº',
     'LM': 'M', 'L.M': 'M', 'M.': 'M', 'MTR': 'M', 'ML': 'M', 'M1': 'M',
     'L.S': 'LS', 'L.S.': 'LS', 'LUMPSUM': 'LS', 'LUMP SUM': 'LS'
   };
@@ -1705,7 +1705,7 @@
       var n = parseFloat(String(v == null ? '' : v).replace(/,/g, ''));
       return isFinite(n) ? n : 0;
     }
-    var items = [], counts = { item: 0, row: 0, line: 0, group: 0, sum: 0 }, skipped = 0, withDone = 0;
+    var items = [], counts = { item: 0, row: 0, line: 0, group: 0, sum: 0 }, skipped = 0, withDone = 0, lastUnit = '';
     for (r = head + 1; r < rows.length; r++) {
       var row = rows[r] || [];
       var rawDesc = String(row[idx.desc] == null ? '' : row[idx.desc]);
@@ -1717,6 +1717,8 @@
       }
       var desc = cellText(row[idx.desc]), no = idx.no >= 0 ? cellText(row[idx.no]) : '';
       var unit = idx.unit >= 0 ? cellText(row[idx.unit]) : '';
+      if (/^(["\u201c\u201d\u2033\u3003']{1,2}|do\.?|ditto)$/i.test(unit)) unit = lastUnit;   // a ditto mark: the unit of the line above
+      if (unit) lastUnit = unit;
       var qty = num(row[idx.qty]), rate = num(row[idx.rate]);
       if (!desc && !no) continue;
       if (!desc) { desc = no; no = ''; }

@@ -769,3 +769,39 @@ ok('site actual output = real quantity per working day against the plan', functi
   it.hist = [[S.fromDays(d0), 10, 1], [S.fromDays(d3), 10 + 3 * perDay]];                  // already under way: only the new quantity counts
   var c2 = S.actualOutput(q, sc)[q.sched.tasks[row.id].tpl]; assert.ok(Math.abs(c2.ratio - 1.5) < 1e-6, 'ratio ' + c2.ratio);   // 3 days of planned quantity done in the 2 working days after the baseline day
 });
+
+/* lines from the Gamachis / Kuni BoQs (Finance Store, Type D clinic, Health post) that used to be matched wrongly */
+function planIds(rows) {
+  var q = L.sanitizeProject({ name: 'G', startDate: '2026-12-01', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, no: r[0], desc: r[1], unit: r[2], qty: r[3], rate: r[3] > 0 ? 10 : 0 }; }) }, 1);
+  var r = S.generate(q, {}), by = {};
+  r.plan.forEach(function (x) { by[x.id] = x.type; });
+  return q.boq.map(function (i) { return by[i.id] || null; });
+}
+ok('units: the № sign and ditto marks', function () {
+  assert.strictEqual(L.sanitizeBoqItem({ desc: 'x', unit: '№', qty: 1, rate: 1 }).unit, 'Nº');
+  var res = L.boqFromRows([['Item', 'Description', 'Unit', 'Qty', 'Rate'], ['1', 'Bulk excavation in ordinary soil', 'M3', 10, 5], ['2', 'Cart away', '"', 5, 5]]);
+  assert.strictEqual(res.items[1].item.unit, 'M³');
+});
+ok('match: electrical points, accessories and conductors', function () {
+  var ids = planIds([['13.2.1', 'Light points fed by PVC sheathed copper conductor of 2x2.5 sqmm through track', '№', 11], ['13.6.1', 'LED Panel lights (size60x60)', '№', 11],
+    ['13.10.2', 'Copper conductor of 1x6mm2 from pit to MDB through rigid pvc pipe of 23mm diameter', 'ML', 15], ['13.5.1', 'Socket out let terminal points fed by pvc sheathed copper conductor of 3x2.5 sqmm in thermoplastic conduits', '№', 8]]);
+  assert.deepStrictEqual(ids, ['et096', 'et096', 'et092', 'et095']);
+  var db = planIds([['15.1', 'Flush mounted distribution board in sheet steel enclosure with lockable door', '', 0], ['', '2pcs ACB of 16A/1P', 'PCS', 1], ['', 'complete with phase bar, fixing accessories and earthing', '№', 1]]);
+  assert.deepStrictEqual(db.slice(1), ['et097', 'et097']);
+});
+ok('match: concrete slab under a heading that mentions formwork, lean concrete in m³, rebar typos', function () {
+  var ids = planIds([['2.1', '5cm thick lean concrete in c-5 under the foundation wall.', '', 0], ['2.1.2', 'under masonery', 'M3', 22],
+    ['2.2', 'Reinforced concrete in C-25 filled into form work and vibrated around reinforcement bar (steel and form work m/s)', '', 0], ['2.2.4', 'd. In 10cm thick reinforced concrete floor slab', 'M2', 105],
+    ['2.4', 'Steel reinformcement according to structural drawing', '', 0], ['', 'a. Ø8mm', 'kg', 548]]);
+  assert.deepStrictEqual(ids.filter(Boolean), ['et011', 'et016', 'et031']);
+  var q = L.sanitizeProject({ name: 'G', startDate: '2026-12-01', boqLines: 2, boq: [{ id: 1, no: '', desc: '5cm thick lean concrete under walls', unit: 'M³', qty: 22, rate: 10 }] }, 1);
+  S.generate(q, {}); near(q.sched.tasks['1'].dur, 22 / 0.05 / 100, 0.6, 'lean concrete 22 m³ at 5 cm = 440 m²');
+});
+ok('match: rendering, price-includes words, ditto lines, window and door codes', function () {
+  var ids = planIds([['10.3', 'Apply final coats rendering in cement mortar to external HCB wall surface.', 'M2', 175],
+    ['6.6', 'G32 ribbed sheet ceiling nailed to purlins. Price shall include battens, corner list and three coats of emulsion paint', 'M2', 30],
+    ['8.01', 'Apply three coats of plastic paint to plastered surface of internal wall', 'M2', 277], ['8.02', 'Ditto but to chip wood ceiling.', 'M2', 63],
+    ['8', 'Steel windows and doors', '', 0], ['', 'W1=size 70*120cm', 'Pcs', 4], ['', 'D1 = 90x210cm', 'Pcs', 2],
+    ['9.1', '4mm thick window and door clear glazing', 'M2', 16]]);
+  assert.deepStrictEqual(ids.filter(Boolean), ['et042', 'et100', 'et073', 'et075', 'et067', 'et065', 'et069']);
+});

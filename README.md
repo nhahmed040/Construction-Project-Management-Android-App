@@ -181,3 +181,12 @@ When you share a project (Project overview → *Share this project online*) you 
 - My norms: add your own norm (or copy a library norm and change it); it is kept in the project and can be picked as the type of work of a task.
 - Export to Excel and Import from Excel: edit the "Your output" column (and crew, equipment, note) in Excel; rows without an ID are added as your own norms.
 - Site actual (learning from progress): whenever "done to date" of a BoQ line changes, the app notes the date and the quantity (history of up to 80 notes per line, kept in the line's progress record and synced). The Productivity table compares the real quantity per working day with what the plan expected in the same days and shows the measured output with the difference in %; "Use" copies it into the row. A figure appears only after at least 3 working days and 20% of the quantity done. Progress that was already entered before this version counts as "under way, start unknown": only the quantity added after that day is used.
+
+## Learning from real BoQs (Gamachis / Kuni set)
+Three more BoQs (Finance Store, Type D clinic, Health post) were run through the importer and the generator and the mismatches fixed:
+- Units: the `№` sign and `EA/EACH` are Nº; a ditto mark (`"`, `do`) in the Unit column takes the unit of the line above.
+- Words after "price shall include / including / complete with" (and in the heading above) are accessories, not the work: "ceiling … price includes emulsion paint" is a ceiling, not painting. A line that starts with "complete with / with …" takes the work of the item above (a distribution board's accessories).
+- "Ditto but …" lines take the work of the item above (ditto paint to a ceiling is ceiling paint).
+- Door and window schedule codes (`W1 = 150x200`, `D2 : 90 x 210`) are windows and doors; the heading gives the material.
+- Lean concrete in m³ is converted to m² with its thickness; a concrete slab under a heading that only mentions its formwork stays concrete.
+- Spelling variants: reinformcement, masonery, concret, porcelin; `Ø8mm` / `Diam.10mm` under a reinforcement heading are rebar; rendering is plaster; brick walls, RHS/CHS steel, stone pavement, storm pipes, window sills and half-ditches, electrical points with the № sign.
