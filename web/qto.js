@@ -33,5 +33,5 @@ function open(p,selectedId){
  modal.querySelector('.qto-export').onclick=function(){var rows=[['BoQ No','BoQ Description','T','D','S','N','Unit','Description','Quantity']].concat(records.map(function(r){return[r.itemNo,r.desc,r.L,r.W,r.H,r.N,r.unit,(r.deduction?'DEDUCTION — ':'')+(r.note||''),r.qty];}));var csv=rows.map(function(row){return row.map(function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';}).join(',');}).join('\r\n');var blob=new Blob([csv],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='takeoff-'+(p.name||'project')+'.csv';a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},500);};
  build();
 }
-window.CPQTO={open:open,totals:totals,totalFor:totalFor,recordsFor:recordsFor,itemKey:itemKey};
+window.CPQTO={open:open,totals:totals,totalFor:totalFor,recordsFor:recordsFor,itemKey:itemKey,modeForUnit:modeForUnit,unitsCompatible:unitsCompatible};
 })();
