@@ -1600,7 +1600,8 @@
       var pc = it.qty > 0 ? Math.round(it.done / it.qty * 100) : 0;
       var row = el('div', 'boqrow');
       row.appendChild(el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));
-      row.appendChild(el('div', 'detail', it.unit + ' · BoQ ' + it.qty + ' · ' + t('pg_upto') + ' ' + it.done + ' (' + pc + '%)'));\n      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; row.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); row.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
+      row.appendChild(el('div', 'detail', it.unit + ' · BoQ ' + it.qty + ' · ' + t('pg_upto') + ' ' + it.done + ' (' + pc + '%)'));
+      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; row.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); row.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
       list.appendChild(row);
     });
     body.appendChild(list);
@@ -1699,7 +1700,8 @@
       var top = el('div', 'boqtop');
       var meta = el('div', 'meta');
       meta.appendChild(el('div', 'title', label));
-      meta.appendChild(el('div', 'detail', it.qty + ' ' + it.unit + ' × ' + L.rateStr(it.rate) + ' = ' + money(L.itemAmount(it))));\n      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; meta.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); meta.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
+      meta.appendChild(el('div', 'detail', it.qty + ' ' + it.unit + ' × ' + L.rateStr(it.rate) + ' = ' + money(L.itemAmount(it))));
+      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; meta.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); meta.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
       top.appendChild(meta);
       top.addEventListener('click', function () { editRow(p, it); });
       top.appendChild(menuBtn());
@@ -1762,7 +1764,8 @@
     pane.appendChild(el('h3', null, (it.no ? it.no + '  ' : '') + it.desc));
     if (L.isItemRow(it) && !L.isHeading(it) && !L.isGroupRow(it) && !L.isLineRow(it) && !L.isSumRow(it)) {
       pane.appendChild(kv(t('unit'), it.unit || ''));
-      pane.appendChild(kv(t('qty'), String(it.qty)));\n      var qtoVal=window.CPQTO?window.CPQTO.totalFor(p,it):0; pane.appendChild(kv('QTO measured',qtoVal.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(it.unit||''))); pane.appendChild(btn('📐 Open takeoff sheet','block',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
+      pane.appendChild(kv(t('qty'), String(it.qty)));
+      var qtoVal=window.CPQTO?window.CPQTO.totalFor(p,it):0; pane.appendChild(kv('QTO measured',qtoVal.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(it.unit||''))); pane.appendChild(btn('📐 Open takeoff sheet','block',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
       pane.appendChild(kv(t('rate'), L.rateStr(it.rate)));
       pane.appendChild(kv(t('amount'), money(L.itemAmount(it))));
       pane.appendChild(kv(t('done_to_date'), String(it.done || 0)));
@@ -1823,7 +1826,8 @@
         if (it.done < floor) { it.done = floor; toast(t('qty_locked', { n: floor })); }
         save(); renderProjects();
       });
-      tr.children[7].appendChild(inp);\n      tr.children[4].title='Open QTO measurement sheet'; tr.children[4].style.cursor='pointer'; tr.children[4].addEventListener('click',function(e){e.stopPropagation();if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));});
+      tr.children[7].appendChild(inp);
+      tr.children[4].title='Open QTO measurement sheet'; tr.children[4].style.cursor='pointer'; tr.children[4].addEventListener('click',function(e){e.stopPropagation();if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));});
     });
     tb.appendChild(tbd); wrap.appendChild(tb); md.appendChild(wrap);
     if (!pane.firstChild) boqDetail(p, null, 0, pane);
