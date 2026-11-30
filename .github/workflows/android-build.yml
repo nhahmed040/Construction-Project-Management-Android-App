@@ -1,0 +1,101 @@
+name: Android APK build and QTO checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "app/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - ".github/workflows/android-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 34 SDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check web/qto.js
+          node --check web/xlsx.js
+
+      - name: Validate XLSX writer output
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const xlsx = require('./web/xlsx.js');
+          const bytes = xlsx.build({
+            sheets: [{
+              name: 'Take Off Sheet',
+              cols: [10, 10, 10, 8, 12, 55, 18],
+              rows: [
+                [{v: 'QUANTITY TAKEOFF SHEET', s: {b: true}}],
+                ['T', 'D', 'S', 'N', 'Unit', 'Description / Location', 'Quantity'],
+                [{v: '01 — Sample item', s: {b: true}}],
+                [2, 3, 4, 5, 'm3', 'Test measurement', {v: 120, s: {fmt: '#,##0.0000'}}],
+                [{v: 'TOTAL', s: {b: true}}, null, null, null, null, null,
+                  {v: 120, f: 'SUM(G4:G4)', s: {b: true, fmt: '#,##0.0000'}}]
+              ],
+              merges: ['A1:G1', 'A3:G3', 'A5:F5'],
+              landscape: true,
+              hideGrid: true
+            }]
+          });
+          if (!(bytes instanceof Uint8Array) || bytes.length < 100 ||
+              bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+            throw new Error('XLSX writer did not return a ZIP-based workbook');
+          }
+          fs.writeFileSync('/tmp/qto-validation.xlsx', Buffer.from(bytes));
+          NODE
+          python3 <<'PY'
+          import zipfile
+          import xml.etree.ElementTree as ET
+
+          path = '/tmp/qto-validation.xlsx'
+          with zipfile.ZipFile(path) as workbook:
+              assert workbook.testzip() is None, 'Corrupt ZIP member in XLSX'
+              sheet = ET.fromstring(workbook.read('xl/worksheets/sheet1.xml'))
+              ns = {'x': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+              cells = {node.attrib['r']: node for node in sheet.findall('.//x:c', ns)}
+              assert {'A1', 'A2', 'G4', 'G5'} <= cells.keys(), 'Expected XLSX cells are missing'
+              formula = cells['G5'].find('x:f', ns)
+              assert formula is not None and formula.text == 'SUM(G4:G4)', 'Subtotal formula is missing'
+          print('XLSX ZIP structure, worksheet XML, seven-column header and subtotal formula: OK')
+          PY
+
+      - name: Build Android APK
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: construction-pm-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
