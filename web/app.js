@@ -3843,7 +3843,8 @@
     var copy = JSON.parse(JSON.stringify(state));
     copy.settings.pinHash = '';
     copy.settings.pinSalt = '';
-    copy.qto = qtoBackupData(state.projects);\n    copy.backupVersion = 3;
+    copy.qto = qtoBackupData(state.projects);
+    copy.backupVersion = 3;
     copy.savedAt = new Date().toISOString();
     copy.photos = {};
     var ids = allPhotoIds();
@@ -3963,6 +3964,7 @@
     next.settings.pinHash = state.settings.pinHash;
     next.settings.pinSalt = state.settings.pinSalt;
     state = next;
+    restoreQtoData(raw.qto || {}, state.projects);
     ui.projectId = '';
     try { localStorage.removeItem(PREREST_KEY); } catch (e) { /* ignore */ }
     save(); renderAll();
@@ -3991,6 +3993,7 @@
           next.settings.pinHash = state.settings.pinHash;
           next.settings.pinSalt = state.settings.pinSalt;
           state = next;
+          restoreQtoData(parsed.qto || {}, state.projects);
           ui.projectId = '';
           ui.month = cal().monthKey(L.todayStr());
           save();
