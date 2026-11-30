@@ -45,18 +45,22 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
    var groups=new Map();
    ordered.forEach(function(x){var k=String(x.r.itemId);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
    var rows=[],merges=[];
-   rows.push([{v:'QUANTITY TAKEOFF SHEET',s:{b:true,sz:16,h:'center',fill:'D9EAF7'}}]);merges.push('A1:G1');
-   rows.push([{v:'Project: '+(p.name||''),s:{b:true,sz:12}}]);merges.push('A2:G2');
-   rows.push([{v:'Generated: '+new Date().toLocaleString(),s:{i:true,color:'666666'}}]);merges.push('A3:G3');
-   rows.push(['T','D','S','N','Unit','Description / Location','Quantity'].map(function(v){return {v:v,s:{b:true,fill:'D9EAF7',border:'medium',h:'center',wrap:true}};}));
+   var titleStyle={b:true,sz:18,color:'FFFFFF',fill:'244062',h:'center',v:'center'};
+   var metaStyle={b:true,sz:11,color:'244062'};
+   var headerStyle={b:true,color:'FFFFFF',fill:'4472C4',border:'medium',h:'center',v:'center',wrap:true};
+   rows.push([{v:'QUANTITY TAKEOFF',s:titleStyle}]);merges.push('A1:H1');
+   rows.push([{v:'Project: '+(p.name||''),s:metaStyle}]);merges.push('A2:H2');
+   rows.push([{v:'Prepared: '+new Date().toLocaleString(),s:{i:true,color:'666666'}}]);merges.push('A3:H3');
+   rows.push(['BoQ No.','L','W','H','N','Unit','Description / Location','Quantity'].map(function(v){return {v:v,s:headerStyle};}));
    groups.forEach(function(g){
     var first=g[0].r,sum=g.reduce(function(s,x){return s+Number(x.r.qty||0);},0);
-    rows.push([{v:(first.itemNo||'')+' — '+(first.desc||''),s:{b:true,fill:'E9EFF5',border:'medium',wrap:true}}]);
-    merges.push('A'+rows.length+':G'+rows.length);
+    rows.push([{v:(first.itemNo||'')+' — '+(first.desc||''),s:{b:true,sz:12,color:'244062',fill:'D9E2F3',border:'medium',wrap:true}}]);
+    merges.push('A'+rows.length+':H'+rows.length);
     var firstDataRow=rows.length+1;
     g.forEach(function(x){
      var r=x.r;
      rows.push([
+      r.itemNo||'',
       r.L==null?'':r.L,
       r.W==null?'':r.W,
       r.H==null?'':r.H,
@@ -67,11 +71,12 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
      ]);
     });
     var lastDataRow=rows.length;
-    rows.push([{v:'TOTAL — '+(first.itemNo||''),s:{b:true,fill:'D9EAD3',border:'medium'}},null,null,null,null,null,
-      {v:sum,f:'SUM(G'+firstDataRow+':G'+lastDataRow+')',s:{b:true,fill:'D9EAD3',border:'medium',fmt:'#,##0.0000'}}]);
-    merges.push('A'+rows.length+':F'+rows.length);
+    rows.push([{v:'SUBTOTAL — '+(first.itemNo||''),s:{b:true,color:'244062',fill:'E2F0D9',border:'medium'}},null,null,null,null,null,null,
+      {v:sum,f:'SUM(H'+firstDataRow+':H'+lastDataRow+')',s:{b:true,color:'244062',fill:'E2F0D9',border:'medium',fmt:'#,##0.0000'}}]);
+    merges.push('A'+rows.length+':G'+rows.length);
    });
-   var data=window.CBXlsx.build({sheets:[{name:'Take Off Sheet',cols:[10,10,10,8,12,55,18],rows:rows,merges:merges,heights:{1:30,2:23,3:19,4:25},landscape:true,hideGrid:true,printTitles:[4,4]}]});
+   rows.push([{v:'Note: Quantities are based on recorded take-off measurements. Negative quantities indicate deductions.',s:{i:true,color:'666666',wrap:true}}]);merges.push('A'+rows.length+':H'+rows.length);
+   var data=window.CBXlsx.build({sheets:[{name:'Take Off Sheet',cols:[16,12,12,12,12,12,52,18],rows:rows,merges:merges,heights:{1:32,2:23,3:19,4:28},landscape:true,hideGrid:true,printTitles:[4,4]}]});
    var bytes=data instanceof Uint8Array?data:new Uint8Array(data);
    if(bytes.length<100||bytes[0]!==0x50||bytes[1]!==0x4b||bytes[2]!==0x03||bytes[3]!==0x04){throw new Error('The workbook generator returned an invalid XLSX file.');}
    var filename='QTO-'+(p.name||'project').replace(/[\\/:*?"<>|]/g,'-')+'.xlsx';
