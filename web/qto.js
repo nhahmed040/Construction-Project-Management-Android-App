@@ -76,10 +76,10 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
      });
      rows.push(row);
     }
-    var sub=blank11();sub[1]={v:'TOTAL — '+(first.itemNo||''),s:{b:true,color:'244062',fill:'E2F0D9',border:'medium'}};merges.push('B'+(rows.length+1)+':E'+(rows.length+1));sub[5]={v:first.unit||first.boqUnit||'',s:{b:true,color:'244062',fill:'E2F0D9',border:'medium'}};sub[6]={v:first.desc||'',s:{b:true,color:'244062',fill:'E2F0D9',border:'medium',wrap:true}};sub[10]={v:sum,s:{b:true,color:'244062',fill:'E2F0D9',fmt:'#,##0.0000',border:'medium'}};rows.push(sub);
+    var sub=blank11();sub[1]={v:'TOTAL — '+(first.itemNo||''),s:{b:true,color:'244062',fill:'E2F0D9',border:'medium'}};merges.push('B'+(rows.length+1)+':D'+(rows.length+1));sub[4]={v:first.unit||first.boqUnit||'',s:{b:true,color:'244062',fill:'E2F0D9',border:'medium'}};sub[5]={v:first.desc||'',s:{b:true,color:'244062',fill:'E2F0D9',border:'medium',wrap:true}};sub[10]={v:sum,s:{b:true,color:'244062',fill:'E2F0D9',fmt:'#,##0.0000',border:'medium'}};rows.push(sub);
    });
    rows.push(blank11());rows[rows.length-1][1]={v:'Note: Measurements are grouped in BoQ order. T/D/S fields follow the uploaded Take Off Sheet layout; calculated quantities are shown in the S column. Subtotals are provided for each BoQ item.',s:{i:true,color:'666666',wrap:true}};merges.push('B'+rows.length+':K'+rows.length);
-   var data=window.CBXlsx.build({sheets:[{name:'Take Off Sheet',cols:[8,16,12,12,12,12,12,52,18],rows:rows,merges:merges,heights:{1:32,2:23,3:19,4:28},landscape:true,hideGrid:true,printTitles:[4,4]}]});
+   var data=window.CBXlsx.build({sheets:[{name:'Take Off Sheet',cols:[3.8,8,12,18,12,38,8,12,18,12,38],rows:rows,merges:merges,heights:{1:32,2:23,3:19,4:28},landscape:true,hideGrid:true,printTitles:[6,6]}]});
    var bytes=data instanceof Uint8Array?data:new Uint8Array(data);
    if(bytes.length<100||bytes[0]!==0x50||bytes[1]!==0x4b||bytes[2]!==0x03||bytes[3]!==0x04){throw new Error('The workbook generator returned an invalid XLSX file.');}
    var filename='QTO-'+(p.name||'project').replace(/[\\/:*?"<>|]/g,'-')+'.xlsx';
