@@ -44,40 +44,41 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
    if(!ordered.length){alert('There are no takeoff measurements to export. Add measurements first.');return;}
    var groups=new Map();
    ordered.forEach(function(x){var k=String(x.r.itemId);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
+   // Reproduce the uploaded Take Off Sheet layout: paired T/D/S/Unit/Description blocks (B:F and G:K).
    var rows=[],merges=[],lineNo=0;
    var titleStyle={b:true,sz:18,color:'FFFFFF',fill:'244062',h:'center',v:'center'};
    var metaStyle={b:true,sz:11,color:'244062'};
    var headerStyle={b:true,color:'FFFFFF',fill:'4472C4',border:'medium',h:'center',v:'center',wrap:true};
-   var bodyStyle={border:'thin',v:'center'};
-   rows.push([{v:'QUANTITY TAKEOFF',s:titleStyle}]);merges.push('A1:I1');
-   rows.push([{v:'Project: '+(p.name||''),s:metaStyle}]);merges.push('A2:I2');
-   rows.push([{v:'Prepared: '+new Date().toLocaleString(),s:{i:true,color:'666666'}}]);merges.push('A3:I3');
-   rows.push(['Line','BoQ No.','L','W','H','N / T','Unit','Description / Location','Quantity'].map(function(v){return {v:v,s:headerStyle};}));
+   var bodyStyle={border:'thin',v:'center',wrap:true};
+   function blank11(){return [null,null,null,null,null,null,null,null,null,null,null];}
+   rows.push(blank11());rows[0][1]={v:'TAKE OFF SHEET',s:titleStyle};merges.push('B1:K1');
+   rows.push(blank11());rows[1][1]={v:'Project :- '+(p.name||''),s:metaStyle};merges.push('B2:K2');
+   rows.push(blank11());rows[2][1]={v:'Prepared :- '+new Date().toLocaleString(),s:{i:true,color:'666666'}};merges.push('B3:K3');
+   rows.push(blank11());rows[3][1]={v:'Quantity Takeoff register',s:metaStyle};merges.push('B4:K4');
+   rows.push(blank11());rows[4][1]={v:'Negative measurements represent deductions.',s:{i:true,color:'666666'}};merges.push('B5:K5');
+   var head=blank11();['T','D','S','Unit','Description'].forEach(function(v,i){head[i+1]={v:v,s:headerStyle};head[i+6]={v:v,s:headerStyle};});rows.push(head);
    groups.forEach(function(g){
-    var first=g[0].r,sum=g.reduce(function(s,x){return s+Number(x.r.qty||0);},0);
-    rows.push([{v:(first.itemNo||'')+' — '+(first.desc||''),s:{b:true,sz:12,color:'244062',fill:'D9E2F3',border:'medium',wrap:true}}]);
-    merges.push('A'+rows.length+':I'+rows.length);
-    var firstDataRow=rows.length+1;
-    g.forEach(function(x){
-     var r=x.r;lineNo++;
-     rows.push([
-      {v:lineNo,s:bodyStyle},
-      {v:r.itemNo||'',s:bodyStyle},
-      {v:r.L==null?'':r.L,s:bodyStyle},
-      {v:r.W==null?'':r.W,s:bodyStyle},
-      {v:r.H==null?'':r.H,s:bodyStyle},
-      {v:r.N!=null&&r.N!==''?r.N:(r.direct!=null?r.direct:''),s:bodyStyle},
-      {v:r.unit||r.boqUnit||'',s:bodyStyle},
-      {v:(r.deduction?'DEDUCTION — ':'')+(r.note||r.desc||''),s:{border:'thin',wrap:true,v:'center'}},
-      {v:Number(r.qty||0),s:{border:'thin',color:Number(r.qty||0)<0?'C00000':'000000',fmt:'#,##0.0000'}}
-     ]);
-    });
-    var lastDataRow=rows.length;
-    rows.push([{v:'SUBTOTAL — '+(first.itemNo||''),s:{b:true,color:'244062',fill:'E2F0D9',border:'medium'}},null,null,null,null,null,null,null,
-      {v:sum,f:'SUM(I'+firstDataRow+':I'+lastDataRow+')',s:{b:true,color:'244062',fill:'E2F0D9',border:'medium',fmt:'#,##0.0000'}}]);
-    merges.push('A'+rows.length+':H'+rows.length);
+    var first=g[0].r,groupTitle=blank11();groupTitle[1]={v:(first.itemNo||'')+' — '+(first.desc||''),s:{b:true,sz:12,color:'244062',fill:'D9E2F3',border:'medium',wrap:true}};merges.push('B'+(rows.length+1)+':K'+(rows.length+1));rows.push(groupTitle);
+    var sum=g.reduce(function(s,x){return s+Number(x.r.qty||0);},0);
+    // two measurement entries per sheet row, laid out in the original paired blocks.
+    for(var gi=0;gi<g.length;gi+=2){
+     var row=blank11();
+     [0,1].forEach(function(side){
+      var x=g[gi+side];if(!x)return;var r=x.r,base=side?6:1;
+      var count=r.N!=null&&r.N!==''?r.N:(r.direct!=null&&r.direct!==''?r.direct:1);
+      var dim=r.L!=null&&r.L!==''?r.L:(r.W!=null&&r.W!==''?r.W:(r.H!=null&&r.H!==''?r.H:''));
+      var calc=r.qty;
+      row[base]={v:count,s:bodyStyle};
+      row[base+1]={v:dim,s:bodyStyle};
+      row[base+2]={v:Number(calc),s:{border:'thin',fmt:'#,##0.0000',color:Number(calc)<0?'C00000':'000000'}};
+      row[base+3]={v:r.unit||r.boqUnit||'',s:bodyStyle};
+      row[base+4]={v:(r.deduction?'DEDUCTION — ':'')+(r.note||r.desc||''),s:{border:'thin',v:'center',wrap:true}};
+     });
+     rows.push(row);
+    }
+    var sub=blank11();sub[1]={v:'TOTAL — '+(first.itemNo||''),s:{b:true,color:'244062',fill:'E2F0D9',border:'medium'}};merges.push('B'+(rows.length+1)+':E'+(rows.length+1));sub[5]={v:first.unit||first.boqUnit||'',s:{b:true,color:'244062',fill:'E2F0D9',border:'medium'}};sub[6]={v:first.desc||'',s:{b:true,color:'244062',fill:'E2F0D9',border:'medium',wrap:true}};sub[10]={v:sum,s:{b:true,color:'244062',fill:'E2F0D9',fmt:'#,##0.0000',border:'medium'}};rows.push(sub);
    });
-   rows.push([{v:'Note: Quantities are based on recorded take-off measurements. Negative quantities indicate deductions. Measurement line numbers are sequential; subtotals are grouped by BoQ item.',s:{i:true,color:'666666',wrap:true}}]);merges.push('A'+rows.length+':I'+rows.length);
+   rows.push(blank11());rows[rows.length-1][1]={v:'Note: Measurements are grouped in BoQ order. T/D/S fields follow the uploaded Take Off Sheet layout; calculated quantities are shown in the S column. Subtotals are provided for each BoQ item.',s:{i:true,color:'666666',wrap:true}};merges.push('B'+rows.length+':K'+rows.length);
    var data=window.CBXlsx.build({sheets:[{name:'Take Off Sheet',cols:[8,16,12,12,12,12,12,52,18],rows:rows,merges:merges,heights:{1:32,2:23,3:19,4:28},landscape:true,hideGrid:true,printTitles:[4,4]}]});
    var bytes=data instanceof Uint8Array?data:new Uint8Array(data);
    if(bytes.length<100||bytes[0]!==0x50||bytes[1]!==0x4b||bytes[2]!==0x03||bytes[3]!==0x04){throw new Error('The workbook generator returned an invalid XLSX file.');}
