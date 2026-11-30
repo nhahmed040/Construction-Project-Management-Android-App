@@ -3824,11 +3824,26 @@
   }
   function hasData() { var c = dataCount(); return c.entries + c.projects + c.contacts > 0; }
 
+  /* QTO records are stored separately from project state; include them in portable backups. */
+  function qtoBackupData(projects) {
+    var out = {};
+    (projects || []).forEach(function (p) {
+      if (!p || !p.id) return;
+      try { var raw = localStorage.getItem('cpm.qto.v1.' + p.id); if (raw) out[p.id] = JSON.parse(raw); } catch (e) {}
+    });
+    return out;
+  }
+  function restoreQtoData(data, projects) {
+    var ids = {};
+    (projects || []).forEach(function (p) { if (p && p.id) ids[p.id] = 1; });
+    Object.keys(data || {}).forEach(function (id) { if (ids[id] && Array.isArray(data[id])) { try { localStorage.setItem('cpm.qto.v1.' + id, JSON.stringify(data[id])); } catch (e) {} } });
+    (projects || []).forEach(function (p) { if (p && p.id && !Object.prototype.hasOwnProperty.call(data || {}, p.id)) { try { localStorage.removeItem('cpm.qto.v1.' + p.id); } catch (e) {} } });
+  }
   function buildBackup() {
     var copy = JSON.parse(JSON.stringify(state));
     copy.settings.pinHash = '';
     copy.settings.pinSalt = '';
-    copy.backupVersion = 2;
+    copy.qto = qtoBackupData(state.projects);\n    copy.backupVersion = 3;
     copy.savedAt = new Date().toISOString();
     copy.photos = {};
     var ids = allPhotoIds();
@@ -3971,7 +3986,7 @@
           if (parsed && parsed.cashbookPhotos) { restorePhotos(parsed); return; }
           if (!parsed || !Array.isArray(parsed.books)) throw new Error('not a backup');
           if (!window.confirm(t('restore_confirm'))) return;
-          try { localStorage.setItem(PREREST_KEY, JSON.stringify(state)); } catch (e2) { /* too big: restore still works */ }
+          try { var pre = JSON.parse(JSON.stringify(state)); pre.qto = qtoBackupData(state.projects); localStorage.setItem(PREREST_KEY, JSON.stringify(pre)); } catch (e2) { /* too big: restore still works */ }
           var next = L.sanitizeState(parsed, { keepPin: false });
           next.settings.pinHash = state.settings.pinHash;
           next.settings.pinSalt = state.settings.pinSalt;
