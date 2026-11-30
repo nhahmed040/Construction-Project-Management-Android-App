@@ -1600,7 +1600,7 @@
       var pc = it.qty > 0 ? Math.round(it.done / it.qty * 100) : 0;
       var row = el('div', 'boqrow');
       row.appendChild(el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));
-      row.appendChild(el('div', 'detail', it.unit + ' · BoQ ' + it.qty + ' · ' + t('pg_upto') + ' ' + it.done + ' (' + pc + '%)'));
+      row.appendChild(el('div', 'detail', it.unit + ' · BoQ ' + it.qty + ' · ' + t('pg_upto') + ' ' + it.done + ' (' + pc + '%)'));\n      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; row.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); row.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
       list.appendChild(row);
     });
     body.appendChild(list);
@@ -1699,7 +1699,7 @@
       var top = el('div', 'boqtop');
       var meta = el('div', 'meta');
       meta.appendChild(el('div', 'title', label));
-      meta.appendChild(el('div', 'detail', it.qty + ' ' + it.unit + ' × ' + L.rateStr(it.rate) + ' = ' + money(L.itemAmount(it))));
+      meta.appendChild(el('div', 'detail', it.qty + ' ' + it.unit + ' × ' + L.rateStr(it.rate) + ' = ' + money(L.itemAmount(it))));\n      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; meta.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); meta.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
       top.appendChild(meta);
       top.addEventListener('click', function () { editRow(p, it); });
       top.appendChild(menuBtn());
@@ -1762,7 +1762,7 @@
     pane.appendChild(el('h3', null, (it.no ? it.no + '  ' : '') + it.desc));
     if (L.isItemRow(it) && !L.isHeading(it) && !L.isGroupRow(it) && !L.isLineRow(it) && !L.isSumRow(it)) {
       pane.appendChild(kv(t('unit'), it.unit || ''));
-      pane.appendChild(kv(t('qty'), String(it.qty)));
+      pane.appendChild(kv(t('qty'), String(it.qty)));\n      var qtoVal=window.CPQTO?window.CPQTO.totalFor(p,it):0; pane.appendChild(kv('QTO measured',qtoVal.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(it.unit||''))); pane.appendChild(btn('📐 Open takeoff sheet','block',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
       pane.appendChild(kv(t('rate'), L.rateStr(it.rate)));
       pane.appendChild(kv(t('amount'), money(L.itemAmount(it))));
       pane.appendChild(kv(t('done_to_date'), String(it.done || 0)));
@@ -1781,7 +1781,7 @@
   function boqTable(p, list, s, subs, lineTotals) {
     var md = el('div', 'md'), wrap = el('div', 'tblwrap'), pane = el('aside', 'mdpane'), tb = document.createElement('table'); tb.className = 'grid';
     var hd = document.createElement('thead'), hr = document.createElement('tr');
-    [[t('item_no'), ''], [t('item_desc'), ''], [t('unit') || 'Unit', ''], [t('qty') || 'Qty', 'num'], [t('rate') || 'Rate', 'num'], [t('amount') || 'Amount', 'num'], [t('done_to_date') || 'Done', 'num'], ['%', 'num'], [t('work_value') || 'Value', 'num'], ['', '']].forEach(function (c) {
+    [[t('item_no'), ''], [t('item_desc'), ''], [t('unit') || 'Unit', ''], [t('qty') || 'Qty', 'num'], ['QTO', 'num'], [t('rate') || 'Rate', 'num'], [t('amount') || 'Amount', 'num'], [t('done_to_date') || 'Done', 'num'], ['%', 'num'], [t('work_value') || 'Value', 'num'], ['', '']].forEach(function (c) {
       var th = document.createElement('th'); th.textContent = c[0]; if (c[1]) th.className = c[1]; hr.appendChild(th);
     });
     hd.appendChild(hr); tb.appendChild(hd);
@@ -1811,7 +1811,7 @@
       if (L.isSumRow(it)) { row('s', [{ v: it.no || '' }, { span: 4, v: it.desc }, { cls: 'num', v: money(subs[it.id].amt) }, { v: '' }, { v: '' }, { cls: 'num', v: subs[it.id].earned > 0 ? money(subs[it.id].earned) : '' }], edit, pos, it); return; }
       if (L.isHeading(it)) { row('n', [{ v: it.no || '' }, { span: 8, v: it.desc }], edit, pos, it); return; }
       var ratio = it.qty > 0 ? it.done / it.qty * 100 : 0;
-      var tr = row('', [{ v: it.no || '' }, { v: it.desc }, { v: it.unit }, { cls: 'num', v: it.qty }, { cls: 'num', v: L.rateStr(it.rate) }, { cls: 'num', v: money(L.itemAmount(it)) }, { cls: 'num', v: '' }, { cls: 'num', v: pct(ratio) }, { cls: 'num', v: it.done > 0 ? money(L.itemEarned(it)) : '' }], edit, pos, it);
+      var qtoCell=window.CPQTO?window.CPQTO.totalFor(p,it):0; var tr = row('', [{ v: it.no || '' }, { v: it.desc }, { v: it.unit }, { cls: 'num', v: it.qty }, { cls: 'num qto-link', v: qtoCell? qtoCell.toLocaleString(undefined,{maximumFractionDigits:4}):'—' }, { cls: 'num', v: L.rateStr(it.rate) }, { cls: 'num', v: money(L.itemAmount(it)) }, { cls: 'num', v: '' }, { cls: 'num', v: pct(ratio) }, { cls: 'num', v: it.done > 0 ? money(L.itemEarned(it)) : '' }], edit, pos, it);
       var inp = document.createElement('input');
       inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal'; inp.placeholder = '0'; inp.className = 'cell';
       inp.value = it.done || '';
@@ -1823,7 +1823,7 @@
         if (it.done < floor) { it.done = floor; toast(t('qty_locked', { n: floor })); }
         save(); renderProjects();
       });
-      tr.children[6].appendChild(inp);
+      tr.children[7].appendChild(inp);\n      tr.children[4].title='Open QTO measurement sheet'; tr.children[4].style.cursor='pointer'; tr.children[4].addEventListener('click',function(e){e.stopPropagation();if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));});
     });
     tb.appendChild(tbd); wrap.appendChild(tb); md.appendChild(wrap);
     if (!pane.firstChild) boqDetail(p, null, 0, pane);
