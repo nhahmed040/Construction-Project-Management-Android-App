@@ -44,39 +44,41 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
    if(!ordered.length){alert('There are no takeoff measurements to export. Add measurements first.');return;}
    var groups=new Map();
    ordered.forEach(function(x){var k=String(x.r.itemId);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
-   var rows=[],merges=[];
+   var rows=[],merges=[],lineNo=0;
    var titleStyle={b:true,sz:18,color:'FFFFFF',fill:'244062',h:'center',v:'center'};
    var metaStyle={b:true,sz:11,color:'244062'};
    var headerStyle={b:true,color:'FFFFFF',fill:'4472C4',border:'medium',h:'center',v:'center',wrap:true};
-   rows.push([{v:'QUANTITY TAKEOFF',s:titleStyle}]);merges.push('A1:H1');
-   rows.push([{v:'Project: '+(p.name||''),s:metaStyle}]);merges.push('A2:H2');
-   rows.push([{v:'Prepared: '+new Date().toLocaleString(),s:{i:true,color:'666666'}}]);merges.push('A3:H3');
-   rows.push(['BoQ No.','L','W','H','N','Unit','Description / Location','Quantity'].map(function(v){return {v:v,s:headerStyle};}));
+   var bodyStyle={border:'thin',v:'center'};
+   rows.push([{v:'QUANTITY TAKEOFF',s:titleStyle}]);merges.push('A1:I1');
+   rows.push([{v:'Project: '+(p.name||''),s:metaStyle}]);merges.push('A2:I2');
+   rows.push([{v:'Prepared: '+new Date().toLocaleString(),s:{i:true,color:'666666'}}]);merges.push('A3:I3');
+   rows.push(['Line','BoQ No.','L','W','H','N / T','Unit','Description / Location','Quantity'].map(function(v){return {v:v,s:headerStyle};}));
    groups.forEach(function(g){
     var first=g[0].r,sum=g.reduce(function(s,x){return s+Number(x.r.qty||0);},0);
     rows.push([{v:(first.itemNo||'')+' — '+(first.desc||''),s:{b:true,sz:12,color:'244062',fill:'D9E2F3',border:'medium',wrap:true}}]);
-    merges.push('A'+rows.length+':H'+rows.length);
+    merges.push('A'+rows.length+':I'+rows.length);
     var firstDataRow=rows.length+1;
     g.forEach(function(x){
-     var r=x.r;
+     var r=x.r;lineNo++;
      rows.push([
-      r.itemNo||'',
-      r.L==null?'':r.L,
-      r.W==null?'':r.W,
-      r.H==null?'':r.H,
-      r.N!=null&&r.N!==''?r.N:(r.direct!=null?r.direct:''),
-      r.unit||r.boqUnit||'',
-      (r.deduction?'DEDUCTION — ':'')+(r.note||r.desc||''),
-      {v:Number(r.qty||0),s:{color:Number(r.qty||0)<0?'C00000':'000000',fmt:'#,##0.0000'}}
+      {v:lineNo,s:bodyStyle},
+      {v:r.itemNo||'',s:bodyStyle},
+      {v:r.L==null?'':r.L,s:bodyStyle},
+      {v:r.W==null?'':r.W,s:bodyStyle},
+      {v:r.H==null?'':r.H,s:bodyStyle},
+      {v:r.N!=null&&r.N!==''?r.N:(r.direct!=null?r.direct:''),s:bodyStyle},
+      {v:r.unit||r.boqUnit||'',s:bodyStyle},
+      {v:(r.deduction?'DEDUCTION — ':'')+(r.note||r.desc||''),s:{border:'thin',wrap:true,v:'center'}},
+      {v:Number(r.qty||0),s:{border:'thin',color:Number(r.qty||0)<0?'C00000':'000000',fmt:'#,##0.0000'}}
      ]);
     });
     var lastDataRow=rows.length;
-    rows.push([{v:'SUBTOTAL — '+(first.itemNo||''),s:{b:true,color:'244062',fill:'E2F0D9',border:'medium'}},null,null,null,null,null,null,
-      {v:sum,f:'SUM(H'+firstDataRow+':H'+lastDataRow+')',s:{b:true,color:'244062',fill:'E2F0D9',border:'medium',fmt:'#,##0.0000'}}]);
-    merges.push('A'+rows.length+':G'+rows.length);
+    rows.push([{v:'SUBTOTAL — '+(first.itemNo||''),s:{b:true,color:'244062',fill:'E2F0D9',border:'medium'}},null,null,null,null,null,null,null,
+      {v:sum,f:'SUM(I'+firstDataRow+':I'+lastDataRow+')',s:{b:true,color:'244062',fill:'E2F0D9',border:'medium',fmt:'#,##0.0000'}}]);
+    merges.push('A'+rows.length+':H'+rows.length);
    });
-   rows.push([{v:'Note: Quantities are based on recorded take-off measurements. Negative quantities indicate deductions.',s:{i:true,color:'666666',wrap:true}}]);merges.push('A'+rows.length+':H'+rows.length);
-   var data=window.CBXlsx.build({sheets:[{name:'Take Off Sheet',cols:[16,12,12,12,12,12,52,18],rows:rows,merges:merges,heights:{1:32,2:23,3:19,4:28},landscape:true,hideGrid:true,printTitles:[4,4]}]});
+   rows.push([{v:'Note: Quantities are based on recorded take-off measurements. Negative quantities indicate deductions. Measurement line numbers are sequential; subtotals are grouped by BoQ item.',s:{i:true,color:'666666',wrap:true}}]);merges.push('A'+rows.length+':I'+rows.length);
+   var data=window.CBXlsx.build({sheets:[{name:'Take Off Sheet',cols:[8,16,12,12,12,12,12,52,18],rows:rows,merges:merges,heights:{1:32,2:23,3:19,4:28},landscape:true,hideGrid:true,printTitles:[4,4]}]});
    var bytes=data instanceof Uint8Array?data:new Uint8Array(data);
    if(bytes.length<100||bytes[0]!==0x50||bytes[1]!==0x4b||bytes[2]!==0x03||bytes[3]!==0x04){throw new Error('The workbook generator returned an invalid XLSX file.');}
    var filename='QTO-'+(p.name||'project').replace(/[\\/:*?"<>|]/g,'-')+'.xlsx';
