@@ -18,7 +18,8 @@ function open(p,selectedId){
  var items=p.boq.filter(function(it){return it&&it.desc&&it.unit&&!(it.type==='group'||it.type==='line'||it.type==='sum'||it.kind==='group'||it.kind==='line'||it.kind==='sum');});
  items.forEach(function(it,i){var o=document.createElement('option');o.value=String(i);o.textContent=(it.no?it.no+' — ':'')+it.desc+' ('+it.unit+')';sel.appendChild(o);});
  if(selectedId!=null){var wanted=String(selectedId);for(var si=0;si<items.length;si++){if(itemKey(items[si])===wanted){sel.value=String(si);break;}}}
- var chosen=null;
+var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyCounts[k]||0)+1;});if(Object.keys(keyCounts).some(function(k){return keyCounts[k]>1;})){var warning=document.createElement('p');warning.className='qto-foot';warning.textContent='Warning: duplicate BoQ identifiers detected. Measurements may be grouped together for items sharing the same identifier.';modal.querySelector('.qtoselect').appendChild(warning);}
+  var chosen=null;
  function item(){return items[Number(sel.value)]||null;}
  function normUnit(u){return String(u||'').trim().toLowerCase().replace(/²/g,'2').replace(/³/g,'3').replace(/[\s._-]/g,'');}\n function modeForUnit(u){u=normUnit(u);if(/^(m|meter|meters|metre|metres)$/.test(u))return 'Length';if(/^(m2|m\\^2|sqm|sqmeter|squaremeter|squaremeters|squaremetre|squaremetres)$/.test(u))return 'Area';if(/^(m3|m\\^3|cum|cbm|cubicmeter|cubicmeters|cubicmetre|cubicmetres)$/.test(u))return 'Volume';if(/^(kg|kilogram|kilograms)$/.test(u))return 'Weight';if(/^(pcs|pc|piece|pieces|unit|units)$/.test(u))return 'Pieces';if(/^(no|number|numbers|nr|count)$/.test(u))return 'Number';return null;}\n function unitsCompatible(a,b){var ma=modeForUnit(a),mb=modeForUnit(b);return !!ma&&ma===mb;}
  function build(){chosen=item();var unit=chosen?chosen.unit:'';desc.textContent=chosen?chosen.desc+' · BoQ Unit: '+unit:'';var auto=modeForUnit(unit);if(auto)type.value=auto;renderDims();draw();}
