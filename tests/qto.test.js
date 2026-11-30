@@ -4,4 +4,6 @@ ok('unit aliases identify dimensions',function(){assert.strictEqual(Q.modeForUni
 ok('unit alias compatibility is canonical',function(){assert.ok(Q.unitsCompatible('m²','sqm'));assert.ok(Q.unitsCompatible('m³','CBM'));assert.ok(!Q.unitsCompatible('m','m²'));assert.ok(!Q.unitsCompatible('kg','pcs'));assert.ok(!Q.unitsCompatible('unknown','unknown'));});
 ok('record aggregation ignores invalid quantities and sums signed quantities',function(){assert.strictEqual(Q.totals({id:'p'})['A'],10);assert.strictEqual(Q.totals({id:'p'})['B'],4);});
 ok('BoQ lookup returns zero for missing item',function(){assert.strictEqual(Q.totalFor({id:'p'},{id:'Z'}),0);});
+ok('project isolation uses distinct project keys',function(){assert.strictEqual(Q.recordsFor({id:'other'}).length,0);assert.strictEqual(Q.totalFor({id:'other'},{id:'A'}),0);});
+ok('large-register aggregation remains correct',function(){var data=[];for(var i=0;i<10000;i++)data.push({itemId:'X'+(i%100),qty:1});global.localStorage.getItem=function(k){return k==='cpm.qto.v1.stress'?JSON.stringify(data):null;};var m=Q.totals({id:'stress'});assert.strictEqual(m.X0,100);assert.strictEqual(m.X99,100);assert.strictEqual(Object.keys(m).length,100);});
 console.log(n+' QTO checks passed');
