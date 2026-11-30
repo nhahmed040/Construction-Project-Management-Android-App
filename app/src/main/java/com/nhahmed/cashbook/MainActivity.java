@@ -365,10 +365,8 @@ public class MainActivity extends Activity {
         }
 
         private String writeDownload(String name, String type, byte[] data, String fallbackName) {
-            String safe = name == null ? fallbackName : name.replaceAll("[^A-Za-z0-9._-]", "_");
-            if (safe.isEmpty()) {
-                safe = fallbackName;
-            }
+            String safe = name == null ? fallbackName : name.trim().replaceAll("[^A-Za-z0-9._-]", "_");
+            if (safe.isEmpty()) safe = fallbackName;
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     ContentResolver resolver = getContentResolver();
@@ -376,29 +374,35 @@ public class MainActivity extends Activity {
                     values.put(MediaStore.MediaColumns.DISPLAY_NAME, safe);
                     values.put(MediaStore.MediaColumns.MIME_TYPE, type);
                     values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
                     Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                    if (uri == null) {
-                        return "";
-                    }
-                    try (OutputStream out = resolver.openOutputStream(uri)) {
-                        if (out == null) {
-                            return "";
-                        }
+                    if (uri == null) return "";
+                    try (OutputStream out = resolver.openOutputStream(uri, "w")) {
+                        if (out == null) { resolver.delete(uri, null, null); return ""; }
                         out.write(data);
+                        out.flush();
+                    } catch (Exception writeError) {
+                        resolver.delete(uri, null, null);
+                        throw writeError;
                     }
-                    return "Downloads/" + safe;
+                    ContentValues ready = new ContentValues();
+                    ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    resolver.update(uri, ready, null, null);
+                    return "Downloads/" + safe + " (" + data.length + " bytes)";
                 } else {
                     File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                    if (dir == null) {
-                        return "";
-                    }
+                    if (dir == null) return "";
+                    if (!dir.exists() && !dir.mkdirs()) return "";
                     File file = new File(dir, safe);
                     try (FileOutputStream out = new FileOutputStream(file)) {
                         out.write(data);
+                        out.flush();
                     }
-                    return file.getAbsolutePath();
+                    if (!file.exists() || file.length() != data.length) return "";
+                    return file.getAbsolutePath() + " (" + file.length() + " bytes)";
                 }
             } catch (Exception e) {
+                android.util.Log.e("CPM_DOWNLOAD", "File save failed", e);
                 return "";
             }
         }
