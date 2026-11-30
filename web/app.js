@@ -3834,10 +3834,22 @@
     return out;
   }
   function restoreQtoData(data, projects) {
-    var ids = {};
+    var ids = {}, keys = {}, before = {};
     (projects || []).forEach(function (p) { if (p && p.id) ids[p.id] = 1; });
-    Object.keys(data || {}).forEach(function (id) { if (ids[id] && Array.isArray(data[id])) { try { localStorage.setItem('cpm.qto.v1.' + id, JSON.stringify(data[id])); } catch (e) {} } });
-    (projects || []).forEach(function (p) { if (p && p.id && !Object.prototype.hasOwnProperty.call(data || {}, p.id)) { try { localStorage.removeItem('cpm.qto.v1.' + p.id); } catch (e) {} } });
+    Object.keys(data || {}).forEach(function (id) { if (ids[id] && Array.isArray(data[id])) keys[id] = 1; });
+    Object.keys(ids).forEach(function (id) { keys[id] = 1; });
+    Object.keys(keys).forEach(function (id) { var k = 'cpm.qto.v1.' + id; before[k] = localStorage.getItem(k); });
+    try {
+      Object.keys(ids).forEach(function (id) {
+        var k = 'cpm.qto.v1.' + id;
+        if (Object.prototype.hasOwnProperty.call(data || {}, id) && Array.isArray(data[id])) localStorage.setItem(k, JSON.stringify(data[id]));
+        else localStorage.removeItem(k);
+      });
+    } catch (e) {
+      Object.keys(before).forEach(function (k) { try { if (before[k] === null) localStorage.removeItem(k); else localStorage.setItem(k, before[k]); } catch (rollbackError) {} });
+      throw e;
+    }
+    return true;
   }
   function buildBackup() {
     var copy = JSON.parse(JSON.stringify(state));
@@ -4324,6 +4336,8 @@
       delete copy.settings.pinHash; delete copy.settings.pinSalt;
       copy.books.forEach(function (b) { delete b.sync; delete b.nolink; });
       copy.projects.forEach(function (p) { delete p.sync; });
+      copy.qto = qtoBackupData(state.projects);
+      copy.backupVersion = 3;
       return JSON.stringify(copy);
     }
     function backupNow(quiet) {
@@ -4344,8 +4358,16 @@
         next.settings.pinHash = state.settings.pinHash;
         next.settings.pinSalt = state.settings.pinSalt;
         next.books.forEach(function (nb) { nb.nolink = true; });      // restored copies stay on this phone until you sync them again
-        state = next; ui.projectId = ''; ui.month = cal().monthKey(L.todayStr());
-        save(); renderAll(); toast(t('restored'));
+        var preQto = qtoBackupData(state.projects), preState = state;
+        try {
+          restoreQtoData(parsed.qto || {}, next.projects);
+          state = next; ui.projectId = ''; ui.month = cal().monthKey(L.todayStr());
+          save(); renderAll(); toast(t('restored'));
+        } catch (restoreError) {
+          state = preState;
+          try { restoreQtoData(preQto, preState.projects); } catch (rollbackError) {}
+          fail(restoreError);
+        }
       }).catch(fail);
     }
 
