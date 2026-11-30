@@ -37,7 +37,28 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
  modal.querySelector('.qto-close').onclick=function(){ov.remove();};
  ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
  modal.querySelector('.qto-export').textContent='Export Excel';
- modal.querySelector('.qto-export').onclick=function(){var escX=function(v){return String(v==null?'':v).replace(/[&<>"]/g,function(ch){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch];});},ordered=orderedRecords(),html='<html><head><meta charset="utf-8"><style>body{font-family:Arial}table{border-collapse:collapse}td,th{border:1px solid #777;padding:6px}th{background:#1f4e78;color:white;font-weight:bold}.title{font-size:18px;font-weight:bold;background:#d9eaf7}.item{background:#e9eff5;font-weight:bold}.subtotal{background:#d9ead3;font-weight:bold;border-top:2px solid #548235}.ded{color:#c00000}</style></head><body><table><tr><td class="title" colspan="8">QUANTITY TAKEOFF — '+escX(p.name)+'</td></tr><tr><th>BoQ No</th><th>BoQ Description</th><th>L</th><th>W</th><th>H</th><th>N / Qty</th><th>Unit</th><th>Measurement / Location</th><th>Quantity</th></tr>',groups=new Map();ordered.forEach(function(x){var k=String(x.r.itemId);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});groups.forEach(function(g){var sum=g.reduce(function(s,x){return s+Number(x.r.qty||0);},0),r0=g[0].r;html+='<tr class="item"><td>'+escX(r0.itemNo)+'</td><td colspan="8">'+escX(r0.desc)+'</td></tr>';g.forEach(function(x){var r=x.r;html+='<tr'+(r.deduction?' class="ded"':'')+'><td>'+escX(r.itemNo)+'</td><td>'+escX(r.desc)+'</td><td>'+escX(r.L||'')+'</td><td>'+escX(r.W||'')+'</td><td>'+escX(r.H||'')+'</td><td>'+escX(r.N||r.direct||'')+'</td><td>'+escX(r.unit)+'</td><td>'+escX((r.deduction?'DEDUCTION — ':'')+(r.note||r.desc))+'</td><td>'+Number(r.qty).toLocaleString(undefined,{maximumFractionDigits:4})+'</td></tr>';});html+='<tr class="subtotal"><td colspan="8">SUBTOTAL — '+escX(r0.itemNo)+' · '+escX(r0.desc)+'</td><td>'+sum.toLocaleString(undefined,{maximumFractionDigits:4})+'</td></tr>';});html+='</table></body></html>';var blob=new Blob([html],{type:'application/vnd.ms-excel;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='QTO-'+(p.name||'project')+'.xls';a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},500);};
+ modal.querySelector('.qto-export').onclick=function(){
+  try{
+   if(!window.CBXlsx||typeof window.CBXlsx.build!=='function'){alert('Excel export library is unavailable. Reload the app and try again.');return;}
+   var ordered=orderedRecords(),groups=new Map();ordered.forEach(function(x){var k=String(x.r.itemId);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
+   var rows=[],merges=[],styles={};
+   rows.push([{v:'QUANTITY TAKEOFF SHEET',s:{b:true,sz:16,h:'center',fill:'D9EAF7'}}]);merges.push('A1:F1');
+   rows.push([{v:'Project: '+(p.name||''),s:{b:true}}]);merges.push('A2:F2');
+   rows.push([{v:'Location / Client / Contractor (project details)',s:{b:true}}]);merges.push('A3:F3');
+   rows.push(['T','D','S','Unit','Description / Location','Quantity'].map(function(v){return {v:v,s:{b:true,fill:'D9EAF7',border:'medium',h:'center',wrap:true}};}));
+   groups.forEach(function(g){
+    var r0=g[0].r,sum=g.reduce(function(s,x){return s+Number(x.r.qty||0);},0);
+    rows.push([{v:(r0.itemNo||'')+' — '+(r0.desc||''),s:{b:true,fill:'E9EFF5',border:'medium'}}]);merges.push('A'+rows.length+':F'+rows.length);
+    g.forEach(function(x){var r=x.r;rows.push([
+      r.L==null?'':r.L,r.W==null?'':r.W,r.H==null?'':r.H,r.unit||r.boqUnit||'',
+      (r.deduction?'DEDUCTION — ':'')+(r.note||r.desc||''),{v:Number(r.qty||0),s:{color:r.deduction?'C00000':'000000',fmt:'#,##0.0000'}}]);});
+    rows.push([{v:'TOTAL — '+(r0.itemNo||''),s:{b:true,fill:'D9EAD3',border:'medium'}},null,null,null,null,{v:sum,s:{b:true,fill:'D9EAD3',border:'medium',fmt:'#,##0.0000'}}]);
+    merges.push('A'+rows.length+':E'+rows.length);
+   });
+   var data=window.CBXlsx.build({sheets:[{name:'Take Off Sheet',cols:[12,12,12,12,55,18],rows:rows,merges:merges,landscape:true}]});
+   var blob=new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='QTO-'+(p.name||'project').replace(/[\\/:*?"<>|]/g,'-')+'.xlsx';a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1500);
+  }catch(err){console.error('QTO Excel export failed',err);alert('Excel export failed: '+(err&&err.message?err.message:err));}
+ };
  build();
 }
 window.CPQTO={open:open,totals:totals,totalFor:totalFor,recordsFor:recordsFor,itemKey:itemKey,modeForUnit:modeForUnit,unitsCompatible:unitsCompatible};
