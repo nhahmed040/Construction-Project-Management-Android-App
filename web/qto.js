@@ -56,7 +56,12 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
     merges.push('A'+rows.length+':E'+rows.length);
    });
    var data=window.CBXlsx.build({sheets:[{name:'Take Off Sheet',cols:[12,12,12,12,55,18],rows:rows,merges:merges,landscape:true}]});
-   var blob=new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='QTO-'+(p.name||'project').replace(/[\\/:*?"<>|]/g,'-')+'.xlsx';a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1500);
+   var filename='QTO-'+(p.name||'project').replace(/[\\/:*?"<>|]/g,'-')+'.xlsx',mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+   if(window.AndroidBridge&&typeof window.AndroidBridge.saveFileB64==='function'){
+    var bytes=new Uint8Array(data),bin='',chunk=8192;for(var bi=0;bi<bytes.length;bi+=chunk){bin+=String.fromCharCode.apply(null,bytes.subarray(bi,Math.min(bi+chunk,bytes.length)));}var path=window.AndroidBridge.saveFileB64(filename,mime,btoa(bin));if(path){alert('Excel file saved: '+path);}else{alert('Android could not save the Excel file.');}
+   }else{
+    var blob=new Blob([data],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},1500);
+   }
   }catch(err){console.error('QTO Excel export failed',err);alert('Excel export failed: '+(err&&err.message?err.message:err));}
  };
  build();
