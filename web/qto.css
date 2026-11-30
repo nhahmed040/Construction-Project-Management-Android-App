@@ -4,3 +4,5 @@
 .qto-deduct{display:flex;align-items:center;gap:8px;padding:8px 0;font-weight:600}.qto-deduct input{width:20px;height:20px;accent-color:#c0392b}.qto-deduction-row{background:rgba(192,57,43,.08)}.qto-deduction-row td:nth-child(7),.qto-deduction-row td:nth-child(8){color:#c0392b;font-weight:600}
 
 .qto-inline{color:var(--in);font-weight:600}.qto-link{color:var(--in);font-weight:600;background:rgba(35,110,190,.06)}
+
+.qto-subtotal{background:rgba(46,125,50,.10);border-top:2px solid var(--border);font-weight:700}.qto-subtotal td{padding-top:9px;padding-bottom:9px}
