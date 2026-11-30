@@ -387,8 +387,28 @@ public class MainActivity extends Activity {
                     }
                     ContentValues ready = new ContentValues();
                     ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                    resolver.update(uri, ready, null, null);
-                    return "Downloads/" + safe + " (" + data.length + " bytes)";
+                    int published = resolver.update(uri, ready, null, null);
+                    if (published <= 0) {
+                        resolver.delete(uri, null, null);
+                        return "";
+                    }
+
+                    // Confirm that the published Downloads entry contains the full payload.
+                    long savedBytes = -1;
+                    try (Cursor check = resolver.query(uri,
+                            new String[]{MediaStore.MediaColumns.SIZE}, null, null, null)) {
+                        if (check != null && check.moveToFirst()) {
+                            savedBytes = check.getLong(0);
+                        }
+                    } catch (Exception verifyError) {
+                        resolver.delete(uri, null, null);
+                        throw verifyError;
+                    }
+                    if (savedBytes != data.length) {
+                        resolver.delete(uri, null, null);
+                        return "";
+                    }
+                    return "Downloads/" + safe + " (" + savedBytes + " bytes)";
                 } else {
                     File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                     if (dir == null) return "";
