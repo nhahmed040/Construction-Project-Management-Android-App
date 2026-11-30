@@ -80,7 +80,7 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
     var bin='',chunk=8192;
     for(var bi=0;bi<bytes.length;bi+=chunk){bin+=String.fromCharCode.apply(null,bytes.subarray(bi,Math.min(bi+chunk,bytes.length)));}
     var saved=window.AndroidBridge.saveFileB64(filename,mime,btoa(bin));
-    if(saved){alert('Excel file saved: '+saved+'\\nOpen your phone Files app and check Downloads.');}
+    if(saved){alert('Excel file saved: '+saved+'\nOpen your phone Files app and check Downloads.');}
     else{alert('Android could not verify the Excel file in Downloads. The file was not reported as saved.');}
    }else{
     var blob=new Blob([bytes],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');
