@@ -23,3 +23,11 @@
 .qto-deduction-row td:nth-child(7){color:#c0392b}
 .qto-foot{margin-top:12px;padding:10px;border-radius:8px;background:var(--bg)}
 @media(max-width:600px){.qtomodal{width:98vw;max-height:94vh}.qtotable{min-width:760px}.qtobar{align-items:flex-start}.qtoregisterhead{flex-direction:column;gap:4px}}
+
+/* QTO edit modal: ensure it sits above the takeoff modal and form controls match */
+.qto-edit-overlay{z-index:90;align-items:center;padding:12px;}
+.qto-edit-modal{width:min(680px,96vw);max-width:680px;max-height:94vh;overflow-y:auto;border-radius:16px;border:1px solid var(--border);}
+.qto-edit-modal input:not([type=checkbox]),.qto-edit-modal select{width:100%;min-width:0;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;}
+.qto-edit-modal .qto-edit-note{display:block;width:100%;min-height:44px;}
+.qto-edit-modal .qto-edit-dims{display:flex;flex-direction:column;gap:10px;}
+.qto-edit-modal .qto-edit-dims label{width:100%;}
