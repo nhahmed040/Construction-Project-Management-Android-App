@@ -1625,6 +1625,7 @@
       if (canWrite(p, 'g')) pgb.setAttribute('data-ro', '1');   // supervisors enter progress even where the rest of the BoQ is read-only
       body.appendChild(pgb);
     }
+    body.appendChild(btn('📐 Quantity Takeoff', 'primary block', function () { if (window.CPQTO) window.CPQTO.open(p); }));
     body.appendChild(btn(t('cert_from_progress'), 'primary block', function () {
       var proposed = L.proposeCertGross(p);
       if (s.total <= 0 || proposed <= 0) { toast(t('nothing_to_certify')); return; }
