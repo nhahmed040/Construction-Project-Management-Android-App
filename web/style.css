@@ -999,3 +999,4 @@ tr.pdetrow > td { background: var(--surface); padding: 10px; }
 table.ptb td:first-child { white-space: nowrap; }
 .prodmodal .btnrow, .prodmodal .actions { position: static; }
 @media (max-width: 899px) { .ptools > button { flex: 1 1 45%; } .ptable { max-height: 60vh; } }
+table.ptb td button.boqmenu { font-size: .72rem; margin-left: 4px; border: 1px solid var(--border); border-radius: 4px; }

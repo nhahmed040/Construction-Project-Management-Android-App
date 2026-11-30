@@ -740,3 +740,32 @@ ok('a slower norm makes the preview finish later', function () {
   var pv = S.preview(slow, { only: 'all', strategy: 'trade' });
   assert.ok(pv.workDays > base.workDays, pv.workDays + ' > ' + base.workDays);
 });
+
+/* dated progress and the real output measured from it */
+ok('progress history: tracked, kept through records, and starts vs already-under-way', function () {
+  var q = L.sanitizeProject({ name: 'H', boq: [{ id: 1, desc: 'a', unit: 'm3', qty: 100, rate: 5, done: 30 }, { id: 2, desc: 'b', unit: 'm3', qty: 50, rate: 5, done: 0 }] }, 1), seen = {};
+  L.trackHist(q, '2026-12-01', seen);
+  assert.deepStrictEqual(q.boq[0].hist, [['2026-12-01', 30, 1]]); assert.ok(!q.boq[1].hist);
+  q.boq[0].done = 50; q.boq[1].done = 10; L.trackHist(q, '2026-12-03', seen);
+  assert.deepStrictEqual(q.boq[0].hist, [['2026-12-01', 30, 1], ['2026-12-03', 50]]);
+  assert.deepStrictEqual(q.boq[1].hist, [['2026-12-03', 10]]);   // it was 0 a moment ago: it starts that day
+  q.boq[1].done = 12; L.trackHist(q, '2026-12-03', seen); assert.deepStrictEqual(q.boq[1].hist, [['2026-12-03', 12]]);   // same day: replaced
+  var recs = L.projectRecords(q); assert.deepStrictEqual(recs.g1.h, ['2026-12-01|30|1', '2026-12-03|50']); assert.ok(!('hist' in recs.b1));
+  var back = L.applyProjectRecords(JSON.parse(JSON.stringify(q)), JSON.parse(JSON.stringify(recs)), '');
+  assert.deepStrictEqual(back.boq[0].hist, q.boq[0].hist); assert.strictEqual(back.boq[0].done, 50);
+  assert.strictEqual(L.sanitizeBoqItem({ id: 5, desc: 'x', unit: 'm', qty: 1, rate: 1, done: 0, hist: [['bad', 1], ['2026-12-02', -4], ['2026-12-02', 2]] }).hist.length, 1);
+});
+ok('site actual output = real quantity per working day against the plan', function () {
+  var q = JSON.parse(JSON.stringify(p)); q.sched.tasks = {};
+  S.generate(q, { strategy: 'trade' });
+  var sc = S.compute(q), row = sc.rows.filter(function (r) { return r.level === 2 && r.sd != null && r.dur >= 4 && r.dur <= 25 && q.sched.tasks[r.id] && q.sched.tasks[r.id].tpl; })[0];
+  assert.ok(row, 'a planned task with a norm');
+  var it = q.boq.filter(function (x) { return x.id === row.id; })[0], perDay = row.qty / row.dur, d0 = row.sd, d3 = S.finishOf(d0, 3, sc.off);
+  it.hist = [[S.fromDays(d0), 2 * perDay], [S.fromDays(d3), 6 * perDay]];
+  var a = S.actualOutput(q, sc)[q.sched.tasks[row.id].tpl];
+  assert.ok(a && Math.abs(a.ratio - 2) < 1e-6 && a.enough, JSON.stringify(a));
+  it.hist = [[S.fromDays(d0), 2 * perDay]];
+  var b = S.actualOutput(q, sc)[q.sched.tasks[row.id].tpl]; assert.ok(b && !b.enough);   // one day is not enough to suggest a norm
+  it.hist = [[S.fromDays(d0), 10, 1], [S.fromDays(d3), 10 + 3 * perDay]];                  // already under way: only the new quantity counts
+  var c2 = S.actualOutput(q, sc)[q.sched.tasks[row.id].tpl]; assert.ok(Math.abs(c2.ratio - 1.5) < 1e-6, 'ratio ' + c2.ratio);   // 3 days of planned quantity done in the 2 working days after the baseline day
+});

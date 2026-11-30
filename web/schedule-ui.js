@@ -885,18 +885,20 @@
       tools.appendChild(c.btn('📗 ' + t('sch_prod_export'), '', function () { collect(); exportNorms(); }));
       tools.appendChild(c.btn('⬆️ ' + t('sch_prod_import'), '', function () { collect(); importNorms(); }));
       m.appendChild(tools);
+      try { if (Object.keys(S.actualOutput(p) || {}).length) m.appendChild(c.el('p', 'muted small', t('sch_prod_site_note'))); } catch (e) {}
       /* the table */
       var wrap = c.el('div', 'tblwrap ptable'), tb = document.createElement('table'); tb.className = 'grid ptb';
       var hd = document.createElement('thead'), hr = document.createElement('tr');
-      [[t('sch_prod_col_code'), ''], [t('sch_prod_col_work'), ''], [t('sch_prod_col_unit'), ''], [t('sch_prod_col_out'), 'num'], [t('sch_prod_col_lib'), 'num'], [t('sch_prod_col_crew'), ''], [t('sch_prod_col_grade'), ''], [t('sch_prod_col_lines'), 'num'], [t('sch_prod_col_days'), 'num'], ['', '']].forEach(function (h) {
+      [[t('sch_prod_col_code'), ''], [t('sch_prod_col_work'), ''], [t('sch_prod_col_unit'), ''], [t('sch_prod_col_out'), 'num'], [t('sch_prod_col_lib'), 'num'], [t('sch_prod_col_crew'), ''], [t('sch_prod_col_grade'), ''], [t('sch_prod_col_lines'), 'num'], [t('sch_prod_col_days'), 'num'], [t('sch_prod_col_site'), 'num'], ['', '']].forEach(function (h) {
         var th = document.createElement('th'); th.textContent = h[0]; if (h[1]) th.className = h[1]; hr.appendChild(th);
       });
       hd.appendChild(hr); tb.appendChild(hd);
       var tbd = document.createElement('tbody'), infos = [], listed = 0, closed = flt.closed;
       cells = {};
+      var actual = {}; try { actual = S.actualOutput(p) || {}; } catch (e) { actual = {}; }
       function addCat(name, list) {
         list = list.filter(seen); if (!list.length) return; listed += list.length;
-        var ct = document.createElement('tr'); ct.className = 'g'; var cd = document.createElement('td'); cd.colSpan = 10;
+        var ct = document.createElement('tr'); ct.className = 'g'; var cd = document.createElement('td'); cd.colSpan = 11;
         var changed = list.filter(function (tp) { return pr.types[tp.id]; }).length;
         cd.textContent = (closed[name] ? '▸ ' : '▾ ') + name + '  ·  ' + list.length + (changed ? '  ·  ✎ ' + changed : '');
         ct.addEventListener('click', function () { closed[name] = !closed[name]; cd.textContent = (closed[name] ? '▸ ' : '▾ ') + name + '  ·  ' + list.length + (changed ? '  ·  ✎ ' + changed : ''); applyFilter(); });
@@ -913,10 +915,20 @@
           td(mapText(S.effTpl({ sched: { prod: pr } }, tp).crew), 'crewtx');
           td(tp.grade || '');
           var dl = td('', 'num'), dd = td('', 'num'); cells[tp.id] = { n: dl, d: dd };
+          var sa = td('', 'num'), ao = actual[tp.id];
+          if (ao && ao.ratio != null) {
+            var sug = lib * ao.ratio, shown = sug >= 100 ? Math.round(sug) : Math.round(sug * 100) / 100, pc = Math.round((ao.ratio - 1) * 100);
+            if (ao.enough) {
+              var sp = c.el('span', pc < 0 ? 'worse' : pc > 0 ? 'better' : 'muted', shown + ' (' + (pc > 0 ? '+' : '') + pc + '%)');
+              sa.appendChild(sp);
+              var ub = c.btn(t('sch_prod_use'), 'boqmenu', function () { oi.value = shown; oi.dispatchEvent(new Event('input')); }); ub.title = t('sch_prod_use_tip', { n: ao.lines, d: Math.round(ao.days * 10) / 10 });
+              sa.appendChild(ub);
+            } else { sa.appendChild(c.el('span', 'muted', '…')); sa.title = t('sch_prod_site_few'); }
+          }
           var act = td(''), more = c.btn('▾', 'boqmenu', function () { dr.hidden = !dr.hidden; more.textContent = dr.hidden ? '▾' : '▴'; });
           more.setAttribute('aria-label', t('sch_prod_details')); act.appendChild(more);
           var rs = c.btn('↺', 'boqmenu', function () { collect(); delete pr.types[tp.id]; build(); }); rs.title = t('sch_prod_reset_row'); act.appendChild(rs);
-          var dr = document.createElement('tr'); dr.className = 'pdetrow'; dr.hidden = true; var dtd = document.createElement('td'); dtd.colSpan = 10; dtd.appendChild(det); dr.appendChild(dtd);
+          var dr = document.createElement('tr'); dr.className = 'pdetrow'; dr.hidden = true; var dtd = document.createElement('td'); dtd.colSpan = 11; dtd.appendChild(det); dr.appendChild(dtd);
           tbd.appendChild(tr); tbd.appendChild(dr);
           infos.push({ tr: tr, dr: dr, cat: name, text: ((tp.code || '') + ' ' + tp.label + ' ' + tp.unit + ' ' + (tp.cat || '')).toLowerCase() });
         });

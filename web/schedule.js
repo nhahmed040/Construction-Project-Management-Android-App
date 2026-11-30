@@ -1320,6 +1320,25 @@
      Actual progress = BoQ quantity done / quantity. A task is "late" when it should be finished and is not, or when it is
      more than TOLERANCE behind the plan. */
   var TOLERANCE = 0.10;
+  /* Real output measured from the dated progress of the BoQ lines, per type of work.
+     ratio = quantity really done / quantity the plan expected in the same working days. enough = at least 3 working days and 20% of the quantity done. */
+  function actualOutput(p, sc) {
+    sc = sc || compute(p);
+    var by = {};
+    sc.rows.forEach(function (r) {
+      if (r.level !== 2 || r.sd == null || !(r.qty > 0) || !(r.dur > 0)) return;
+      var tk = p.sched.tasks[r.id], tpl = tk && tk.tpl;
+      var it = p.boq.filter(function (x) { return x.id === r.id; })[0], h = it && it.hist;
+      if (!tpl || !h || !h.length) return;
+      var first = h[0], last = h[h.length - 1], d0 = toDays(first[0]), d1 = toDays(last[0]);
+      var days = first[2] ? workCount(d0 + 1, d1, sc.off) : workCount(d0, d1, sc.off), qty = last[1] - (first[2] ? first[1] : 0);
+      if (days < 1 || !(qty > 0)) return;
+      var o = by[tpl] || (by[tpl] = { actual: 0, planned: 0, days: 0, lines: 0, done: 0, qty: 0 });
+      o.actual += qty; o.planned += r.qty / r.dur * days; o.days += days; o.lines += 1; o.done += last[1]; o.qty += r.qty;
+    });
+    Object.keys(by).forEach(function (k) { var o = by[k]; o.ratio = o.planned > 0 ? o.actual / o.planned : null; o.enough = o.days >= 3 && o.qty > 0 && o.done / o.qty >= 0.2 && o.ratio != null; });
+    return by;
+  }
   function progress(p, sc, asOfIso) {
     sc = sc || compute(p);
     var asOf = toDays(asOfIso || L.todayStr()), by = {}, plannedV = 0, actualV = 0, total = 0, late = [], done = 0, started = 0;
@@ -1606,7 +1625,7 @@
 
   return {
     toDays: toDays, fromDays: fromDays, dow: dow, isOff: isOff, holidaysEthiopia: holidaysEthiopia, nextWork: nextWork, finishOf: finishOf, workList: workList, workCount: workCount, offMap: offMap,
-    compute: compute, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
+    compute: compute, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, actualOutput: actualOutput, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
     PRESETS: PRESETS, presetList: presetList, presetSplit: presetSplit, fitSplit: fitSplit, poolOf: poolOf, splitOf: splitOf, indirectPct: indirectPct, cashflow: cashflow, earnedBy: earnedBy, payments: payments, monthlyValue: monthlyValue,
     parseWorkbook: parseWorkbook, applyImport: applyImport, parseDate: parseDate, parseDur: parseDur, fmtNum: fmtNum
   };

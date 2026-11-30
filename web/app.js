@@ -12,6 +12,8 @@
 
   /* ---------- state ---------- */
   var state = loadState();
+  var histSeen = {};
+  state.projects.forEach(function (p) { L.trackHist(p, null, histSeen); });   // progress already there is 'under way, start unknown'; items at 0 will start today
   var ui = {
     view: 'projects', bookOpen: false, bookQ: '', bookSort: 'updated',
     q: '', type: 'all', from: '', to: '', mode: '', by: '', category: '', contactId: 0, cq: '', ckind: 'all', rFrom: '', rTo: '', rScope: 'book',
@@ -74,6 +76,7 @@
   }
   function save() {
     rev++;
+    state.projects.forEach(function (p) { L.trackHist(p, null, histSeen); });   // dated progress, used to measure the real output per day
     touchBooks();
     touchProjects();
     saveRaw();

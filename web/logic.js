@@ -343,8 +343,53 @@
       rate: num6(i.rate, 0),
       done: num6(i.done, 0)
     };
-    if (i.kind === 'sum' || i.kind === 'group' || i.kind === 'line') { out.kind = i.kind; out.no = ''; out.unit = ''; out.qty = 0; out.rate = 0; out.done = 0; }
+    var hh = cleanHist(i.hist);
+    if (hh) out.hist = hh;
+    if (i.kind === 'sum' || i.kind === 'group' || i.kind === 'line') { out.kind = i.kind; out.no = ''; out.unit = ''; out.qty = 0; out.rate = 0; out.done = 0; delete out.hist; }
     return out;
+  }
+  /* Progress history of one BoQ item: [date, quantity done that day, 1 if it was already under way when first seen]. Used to measure real output per day. */
+  var HIST_MAX = 80;
+  function cleanHist(h) {
+    if (!Array.isArray(h)) return undefined;
+    var out = [], last = '';
+    h.forEach(function (e) {
+      if (!Array.isArray(e)) return;
+      var d = String(e[0] || ''), v = Number(e[1]);
+      if (!isDate(d) || !isFinite(v) || v < 0 || d < last) return;
+      var r = [d, round6(v)]; if (e[2]) r.push(1);
+      if (d === last) out[out.length - 1] = r; else out.push(r);
+      last = d;
+    });
+    return out.length ? out.slice(-HIST_MAX) : undefined;
+  }
+  /* note today's quantity for every item whose done quantity changed since the last note; returns how many items changed */
+  function trackHist(p, today, seen) {
+    today = today || todayStr();
+    var n = 0;
+    (p.boq || []).forEach(function (it) {
+      if (!isItemRow(it)) return;
+      var key = p.id + ':' + it.id, was = seen ? seen[key] : undefined;
+      var h = it.hist || [], last = h.length ? h[h.length - 1] : null, cur = round6(it.done || 0);
+      if (seen) seen[key] = cur;
+      if (!last) {
+        /* first progress we see: if the item stood at 0 a moment ago it starts today, otherwise it was already under way (start unknown) */
+        if (cur > 0) { it.hist = was === 0 ? [[today, cur]] : [[today, cur, 1]]; n++; }
+        return;
+      }
+      if (last[1] === cur) return;
+      var e = [today, cur];
+      if (last[0] === today) { if (last[2]) e.push(1); it.hist = h.slice(0, -1).concat([e]).slice(-HIST_MAX); }
+      else it.hist = h.concat([e]).slice(-HIST_MAX);
+      n++;
+    });
+    return n;
+  }
+  function histToWire(h) { return (h || []).map(function (e) { return e[0] + '|' + e[1] + (e[2] ? '|1' : ''); }); }
+  function histFromWire(w) {
+    if (!w || typeof w !== 'object') return undefined;
+    var list = Array.isArray(w) ? w : Object.keys(w).sort(function (a, b) { return a - b; }).map(function (k) { return w[k]; });
+    return cleanHist(list.map(function (x) { var q = String(x).split('|'); return [q[0], Number(q[1]), q[2] === '1' ? 1 : 0]; }));
   }
 
 
@@ -666,7 +711,7 @@
       (p[REC_LISTS[pre]] || []).forEach(function (x) {
         var c = JSON.parse(JSON.stringify(x));
         delete c.photos;
-        if (pre === 'b') { delete c.done; if (x.done) recs['g' + x.id] = { id: x.id, done: x.done }; }   // progress is its own record, so site staff can enter it without touching rates
+        if (pre === 'b') { delete c.done; delete c.hist; if (x.done || (x.hist && x.hist.length)) { recs['g' + x.id] = { id: x.id, done: x.done || 0 }; if (x.hist && x.hist.length) recs['g' + x.id].h = histToWire(x.hist); } }   // progress is its own record, so site staff can enter it without touching rates
         recs[pre + x.id] = c;
       });
     });
@@ -702,8 +747,8 @@
     var localBills = {}, localDiary = {};
     p.bills.forEach(function (b) { localBills[b.id] = b; });
     (p.diary || []).forEach(function (d) { localDiary[d.id] = d; });
-    var prog = {};
-    Object.keys(merged).forEach(function (k) { if (/^g\d+$/.test(k) && merged[k] && typeof merged[k] === 'object') prog[merged[k].id] = Number(merged[k].done) || 0; });
+    var prog = {}, hist = {};
+    Object.keys(merged).forEach(function (k) { if (/^g\d+$/.test(k) && merged[k] && typeof merged[k] === 'object') { prog[merged[k].id] = Number(merged[k].done) || 0; var hw = histFromWire(merged[k].h); if (hw) hist[merged[k].id] = hw; } });
     var pend = {};
     Object.keys(merged).forEach(function (k) {
       if (!/^q\d+$/.test(k) || !merged[k] || typeof merged[k] !== 'object') return;
@@ -714,6 +759,7 @@
       var pre = k.charAt(0), list = REC_LISTS[pre];
       if (!list || k === 'info' || k === 'ord' || !/^[bclwad]\d+$/.test(k)) return;
       var rec = JSON.parse(JSON.stringify(merged[k]));
+      if (pre === 'b' && hist[rec.id]) rec.hist = hist[rec.id];
       if (pre === 'b') rec.done = prog[rec.id] !== undefined ? prog[rec.id] : (Object.prototype.hasOwnProperty.call(merged, 'g' + rec.id) ? 0 : Number(rec.done) || 0);
       if (pre === 'l' && localBills[rec.id]) rec.photos = localBills[rec.id].photos;
       if (pre === 'd' && localDiary[rec.id]) rec.photos = localDiary[rec.id].photos;
@@ -1947,6 +1993,7 @@
     sanitizeContact: sanitizeContact, sanitizeBusiness: sanitizeBusiness, contactBalances: contactBalances,
     rangeEntries: rangeEntries, reminders: reminders,
     LANGS: LANGS, CURRENCIES: CURRENCIES, THEMES: THEMES, CALENDARS: CALENDARS, CODES: CODES,
+    cleanHist: cleanHist, trackHist: trackHist, histToWire: histToWire, histFromWire: histFromWire,
     newId: newId, todayStr: todayStr, isDate: isDate, round2: round2,
     sanitizeEntry: sanitizeEntry, sanitizeState: sanitizeState, defaultState: defaultState, migrateOld: migrateOld,
     sanitizeSched: sanitizeSched, sanitizeProd: sanitizeProd, sanitizePreset: sanitizePreset, sanitizePresetList: sanitizePresetList, SCHED_OFF: SCHED_OFF, sanitizeProject: sanitizeProject, sanitizeBill: sanitizeBill, sanitizeCert: sanitizeCert,
