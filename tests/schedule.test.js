@@ -719,3 +719,24 @@ ok('concrete ladder: order of structure, rebar before formwork before concrete, 
   assert.ok(blk.sd > tie.fd + 6, 'blockwork waits for the tie beam concrete to cure and the formwork to come off');
   assert.strictEqual(L.sanitizeProd({ cure: 99 }).cure, 60); assert.strictEqual(L.sanitizeProd({}).cure, 7);
 });
+
+/* Productivity: own norms, notes, effect on the schedule */
+ok('own norms: sanitize, register, use in a plan, and drop when the project changes', function () {
+  var pr = L.sanitizeProd({ types: { et146: { note: '  measured on site  ' } }, custom: [{ id: 'u_k1', name: 'Kerb laying', unit: 'M', out: 18, crew: { Mason: 2 } }, { id: 'bad id', name: 'x', unit: 'm', out: 1 }, { id: 'u_k2', name: '', unit: 'm', out: 1 }] });
+  assert.strictEqual(pr.custom.length, 1); assert.strictEqual(pr.types.et146.note, 'measured on site');
+  var q = { sched: { prod: pr }, boq: [] };
+  S.prodOf(q);
+  var tp = S.templateById('u_k1'); assert.ok(tp && tp.custom && tp.per.M === 18 && tp.cat === 'My norms');
+  assert.ok(S.NORM_TEMPLATES.some(function (x) { return x.id === 'u_k1'; }));
+  var it = { id: 7, desc: 'Kerb', unit: 'M', qty: 180, rate: 10 };
+  var x = S.planOf(q, it, {}, 'u_k1'); assert.strictEqual(x.per, 18); assert.strictEqual(x.base.id, 'u_k1');
+  S.prodOf({ sched: {} });
+  assert.strictEqual(S.templateById('u_k1'), null); assert.ok(!S.NORM_TEMPLATES.some(function (y) { return y.custom; }));
+});
+ok('a slower norm makes the preview finish later', function () {
+  var q = JSON.parse(JSON.stringify(p)); q.sched.tasks = {};
+  var base = S.preview(q, { only: 'all', strategy: 'trade' });
+  var slow = JSON.parse(JSON.stringify(q)); slow.sched.prod = L.sanitizeProd({ factor: 0.5 });
+  var pv = S.preview(slow, { only: 'all', strategy: 'trade' });
+  assert.ok(pv.workDays > base.workDays, pv.workDays + ' > ' + base.workDays);
+});

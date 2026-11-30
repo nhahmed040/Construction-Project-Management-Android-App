@@ -486,7 +486,7 @@
           var curType = r.matched ? r.type : 'general';
           function opt(parent, tp) { var o = c.el('option', null, (tp.code ? tp.code + ' ' : '') + tp.label); o.value = tp.id; if (tp.id === curType) o.selected = true; parent.appendChild(o); }
           opt(sl, { id: 'general', label: t('sch_gen_general_type') });
-          S.NORM_CATS.forEach(function (cat) { var g = c.el('optgroup'); g.label = cat; S.NORM_TEMPLATES.filter(function (tp) { return tp.cat === cat; }).forEach(function (tp) { opt(g, tp); }); sl.appendChild(g); });
+          S.NORM_CATS.concat(['My norms']).forEach(function (cat) { var lst = S.NORM_TEMPLATES.filter(function (tp) { return tp.cat === cat; }); if (!lst.length) return; var g = c.el('optgroup'); g.label = cat; lst.forEach(function (tp) { opt(g, tp); }); sl.appendChild(g); });
           var go = c.el('optgroup'); go.label = t('sch_cat_other'); S.OTHER_TEMPLATES.forEach(function (tp) { opt(go, tp); }); sl.appendChild(go);
           sl.addEventListener('change', function () { types[key] = sl.value; draw(); });
           tx.appendChild(sl);
@@ -681,20 +681,140 @@
   function openProductivity(c, done) {
     var p = c.p, t = c.t, A = c.A, s = p.sched;
     var pr = JSON.parse(JSON.stringify(S.prodOf(p)));
-    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal prevmodal');
-    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal prevmodal prodmodal');
+    function close() { if (impTimer) clearTimeout(impTimer); S.registerCustom(p.sched.prod && p.sched.prod.custom); if (ov.parentNode) ov.parentNode.removeChild(ov); }
     function num(v, d) { var x = parseFloat(v); return isFinite(x) && x > 0 ? x : d; }
-    var inputs = { types: {} }, showAll = { on: false };
+    var inputs = { types: {} }, flt = { q: '', mode: '', closed: {} }, cells = {}, impEl = null, impTimer = 0, base0 = null, pr0 = JSON.parse(JSON.stringify(pr));
+    function previewWith(prd) {
+      if (!p.boq.length) return null;
+      var q = Object.assign({}, p, { sched: Object.assign({}, p.sched, { prod: prd }) });
+      try { return S.preview(q, { only: 'all', strategy: 'trade', end: p.endDate && L.isDate(p.endDate) ? p.endDate : '' }); } catch (e) { return null; }
+    }
+    function aggOf(pv) {
+      var a = {};
+      pv.rows.forEach(function (r) { if (!r.planned) return; var k = r.matched ? r.type : 'general', o = a[k] || (a[k] = { n: 0, days: 0 }); o.n += 1; o.days += r.dur || 0; });
+      return a;
+    }
+    function r1(x) { return Math.round(x * 10) / 10; }
+    function scheduleImpact(ms) { if (impTimer) clearTimeout(impTimer); impTimer = setTimeout(refreshImpact, ms == null ? 450 : ms); }
+    /* what these norms do to the schedule: finish date, man-days and the days each type of work takes (compared with the saved norms) */
+    function refreshImpact() {
+      impTimer = 0; collect();
+      var draft = previewWith(L.sanitizeProd(pr));
+      if (!base0) base0 = previewWith(L.sanitizeProd(pr0));
+      S.registerCustom(pr.custom);
+      if (!draft) { if (impEl) impEl.textContent = ''; return; }
+      var ag = aggOf(draft), ab = aggOf(base0 || draft);
+      Object.keys(cells).forEach(function (id) {
+        var a = ag[id], b = ab[id], ce = cells[id], df = a ? r1(a.days - (b ? b.days : 0)) : 0;
+        ce.n.textContent = a ? a.n : '';
+        ce.d.textContent = a ? r1(a.days) + (df ? ' (' + (df > 0 ? '+' : '') + df + ')' : '') : '';
+        ce.d.className = 'num' + (df > 0 ? ' worse' : df < 0 ? ' better' : '');
+      });
+      if (!impEl) return;
+      impEl.textContent = '';
+      var was = base0 ? base0.finish : '', diff = base0 && draft.workDays != null && base0.workDays != null ? draft.workDays - base0.workDays : 0;
+      impEl.appendChild(c.el('b', null, t('sch_prod_impact', { fin: A.fmtDate(draft.finish), days: draft.workDays })));
+      impEl.appendChild(c.el('span', diff > 0 ? 'worse' : diff < 0 ? 'better' : 'muted', '  ' + (diff ? (diff > 0 ? '+' : '') + diff + ' ' + t('sch_prod_days_vs') + ' ' + A.fmtDate(was) : t('sch_prod_same'))));
+      impEl.appendChild(c.el('span', 'muted', '  ·  ' + t('sch_prod_mandays', { n: Math.round(draft.manDays || 0), p: draft.peak || 0 })));
+    }
+    /* a norm of your own: new, or copied from the library, or edited */
+    function customForm(tp) {
+      var ov2 = c.el('div', 'overlay open sheetov'), m2 = c.el('div', 'modal importmodal');
+      function cl() { if (ov2.parentNode) ov2.parentNode.removeChild(ov2); }
+      m2.appendChild(c.el('h2', null, tp ? t('sch_prod_edit_norm') : t('sch_prod_add')));
+      var fN = field(t('sch_prod_name'), tp ? tp.label : '', 'text'), fU = field(t('sch_prod_col_unit'), tp ? tp.unit : '', 'text'), fO = field(t('sch_prod_col_out'), tp ? tp.per[tp.unit] : ''),
+        fC = field(t('sch_prod_crew'), tp ? mapText(tp.crew) : '', 'text'), fE = field(t('sch_prod_equip'), tp ? mapText(tp.eq) : '', 'text'), fT = field(t('sch_prod_note'), tp ? tp.note || '' : '', 'text');
+      if (!tp) {
+        var cw = c.el('label', 'pfield'); cw.appendChild(c.el('span', 'muted small', t('sch_prod_copy')));
+        var cs = c.el('select'), z = c.el('option', null, '—'); z.value = ''; cs.appendChild(z);
+        S.NORM_CATS.forEach(function (cat) { var og = c.el('optgroup'); og.label = cat; S.NORM_TEMPLATES.filter(function (x) { return x.cat === cat; }).forEach(function (x) { var o = c.el('option', null, (x.code ? x.code + ' ' : '') + x.label); o.value = x.id; og.appendChild(o); }); cs.appendChild(og); });
+        cs.addEventListener('change', function () {
+          var x = S.templateById(cs.value); if (!x) return;
+          var e = S.effTpl({ sched: { prod: pr } }, x);
+          fN.input.value = x.label; fU.input.value = x.unit; fO.input.value = e.per[x.unit]; fC.input.value = mapText(e.crew); fE.input.value = mapText(e.eq);
+        });
+        cw.appendChild(cs); m2.appendChild(cw);
+      }
+      [fN, fU, fO, fC, fE, fT].forEach(function (f) { m2.appendChild(f.wrap); });
+      var br = c.el('div', 'btnrow');
+      br.appendChild(c.btn(t('save'), 'primary', function () {
+        var nm = fN.input.value.trim(), un = fU.input.value.trim(), ou = parseFloat(fO.input.value);
+        if (!nm || !un || !(ou > 0)) { A.toast(t('sch_prod_need')); return; }
+        var id = tp ? tp.id : 'u_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5).replace(/[^a-z0-9]/g, 'x');
+        var obj = { id: id, name: nm, unit: un, out: ou, crew: parseMap(fC.input.value), eq: parseMap(fE.input.value), note: fT.input.value.trim() };
+        pr.custom = (pr.custom || []).filter(function (q) { return q.id !== id; }).concat([obj]);
+        pr.custom = L.sanitizeProd({ custom: pr.custom }).custom || [];
+        S.registerCustom(pr.custom); cl(); build();
+      }));
+      br.appendChild(c.btn(t('cancel'), '', cl));
+      m2.appendChild(br); ov2.appendChild(m2); document.body.appendChild(ov2);
+    }
+    function exportNorms() {
+      var H = { b: true, fill: 'D9D9D9', border: 'thin', wrap: true, font: 'Calibri' }, C0 = { border: 'thin', v: 'top', font: 'Calibri' }, Y = { border: 'thin', v: 'top', font: 'Calibri', fill: 'FFF2CC', fmt: '#,##0.00#', h: 'right' }, Lb = { border: 'thin', v: 'top', font: 'Calibri', fmt: '#,##0.00#', h: 'right' };
+      var heads = ['ID', 'Code', 'Category', 'Work', 'Unit', 'Library output / gang-day', 'Your output / gang-day', 'Crew', 'Equipment', 'Grade', 'Note'];
+      var rows = [heads.map(function (h) { return { v: h, s: H }; })];
+      S.NORM_TEMPLATES.forEach(function (tp) {
+        var e = S.effTpl({ sched: { prod: pr } }, tp), o = pr.types[tp.id] || {};
+        rows.push([{ v: tp.id, s: C0 }, { v: tp.code || '', s: C0 }, { v: tp.cat, s: C0 }, { v: tp.label, s: C0 }, { v: tp.unit, s: C0 }, { v: tp.per[tp.unit], s: Lb }, { v: e.per[tp.unit], s: Y },
+          { v: mapText(e.crew), s: C0 }, { v: mapText(e.eq), s: C0 }, { v: tp.grade || '', s: C0 }, { v: o.note || tp.note || '', s: C0 }]);
+      });
+      A.saveWorkbook('Productivity-norms-' + A.safeName(p.name), { sheets: [{ name: 'Norms', cols: [9, 9, 22, 60, 8, 14, 14, 40, 30, 7, 30], rows: rows }] });
+    }
+    function importNorms() {
+      var fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.xlsx'; fi.hidden = true; document.body.appendChild(fi);
+      fi.onchange = function () {
+        var file = fi.files && fi.files[0]; if (fi.parentNode) fi.parentNode.removeChild(fi); if (!file) return;
+        var rd = new FileReader();
+        rd.onerror = function () { A.toast(t('restore_fail')); };
+        rd.onload = function () {
+          window.CBXlsxRead.read(rd.result).then(function (sheets) {
+            var rows = sheets[0] && sheets[0].rows || [], hdr = (rows[0] || []).map(function (x) { return String(x == null ? '' : x).toLowerCase().trim(); });
+            function ix(re) { for (var q = 0; q < hdr.length; q++) if (re.test(hdr[q])) return q; return -1; }
+            var iID = ix(/^id$/), iOut = ix(/^your output/), iCrew = ix(/^crew/), iEq = ix(/^equip/), iNote = ix(/^note/), iWork = ix(/^work/), iUnit = ix(/^unit/);
+            if (iOut < 0) { A.toast(t('sch_prod_import_bad')); return; }
+            var upd = 0, add = 0;
+            rows.slice(1).forEach(function (r) {
+              var id = iID >= 0 ? String(r[iID] == null ? '' : r[iID]).trim() : '', tp = id ? S.templateById(id) : null, out = parseFloat(r[iOut]);
+              var crew = iCrew >= 0 ? parseMap(r[iCrew]) : null, eq = iEq >= 0 ? parseMap(r[iEq]) : null, note = iNote >= 0 ? String(r[iNote] == null ? '' : r[iNote]).trim() : '';
+              if (tp && tp.norm) {
+                var ch = false;
+                if (tp.custom) {
+                  var q = (pr.custom || []).filter(function (x) { return x.id === id; })[0];
+                  if (q) { if (out > 0) q.out = out; if (crew) q.crew = crew; if (eq) q.eq = eq; q.note = note; ch = true; }
+                } else {
+                  var e = pr.types[id] || (pr.types[id] = {});
+                  if (out > 0 && Math.abs(out - tp.per[tp.unit]) > 1e-9) { e.per = Object.assign({}, e.per || {}); e.per[tp.unit] = out; ch = true; }
+                  if (crew && Object.keys(crew).length && mapText(crew) !== mapText(tp.crew)) { e.crew = crew; ch = true; }
+                  if (eq && mapText(eq) !== mapText(tp.eq)) { e.eq = eq; ch = true; }
+                  if (note && note !== (e.note || '')) { e.note = note; ch = true; }
+                  if (!Object.keys(e).length) delete pr.types[id];
+                }
+                if (ch) upd += 1;
+              } else if (!id && iWork >= 0 && iUnit >= 0 && out > 0 && String(r[iWork] || '').trim() && String(r[iUnit] || '').trim()) {
+                pr.custom = (pr.custom || []).concat([{ id: 'u_' + Date.now().toString(36) + add, name: String(r[iWork]).trim(), unit: String(r[iUnit]).trim(), out: out, crew: crew || {}, eq: eq || {}, note: note }]); add += 1;
+              }
+            });
+            pr.custom = L.sanitizeProd({ custom: pr.custom }).custom;
+            S.registerCustom(pr.custom); build(); A.toast(t('sch_prod_imported', { n: upd, m: add }));
+          }).catch(function () { A.toast(t('restore_fail')); });
+        };
+        rd.readAsArrayBuffer(file);
+      };
+      fi.click();
+    }
+
     function field(label, value, cls) {
       var w = c.el('label', 'pfield'); w.appendChild(c.el('span', 'muted small', label));
-      var i = c.el('input'); i.value = value; i.type = cls === 'text' ? 'text' : 'number'; if (cls !== 'text') { i.step = 'any'; i.inputMode = 'decimal'; }
+      var i = c.el('input'); i.value = value == null ? '' : value; i.type = cls === 'text' ? 'text' : 'number'; if (cls !== 'text') { i.step = 'any'; i.inputMode = 'decimal'; }
       w.appendChild(i); return { wrap: w, input: i };
     }
     function build() {
+      S.registerCustom(pr.custom); inputs.types = {};
       m.textContent = '';
       m.appendChild(c.el('h2', null, t('sch_prod')));
       m.appendChild(c.el('p', 'muted small', t('sch_prod_intro')));
-      var g = c.panel(t('sch_prod_global'));
+      var g = c.panel(t('sch_prod_global')); g.classList.add('pgridpanel');
       inputs.hours = field(t('sch_prod_hours'), pr.hours); inputs.factor = field(t('sch_prod_factor'), pr.factor);
       inputs.maxDays = field(t('sch_prod_maxdays'), pr.maxDays == null ? 20 : pr.maxDays);
       g.appendChild(inputs.hours.wrap); g.appendChild(inputs.factor.wrap); g.appendChild(inputs.maxDays.wrap);
@@ -708,57 +828,111 @@
       inputs.maxPeople = field(t('sch_prod_maxpeople'), pr.maxPeople || 0); g.appendChild(inputs.maxPeople.wrap);
       inputs.cure = field(t('sch_prod_cure'), pr.cure == null ? 7 : pr.cure); g.appendChild(inputs.cure.wrap); g.appendChild(c.el('p', 'muted small', t('sch_prod_cure_note')));
       g.appendChild(c.el('p', 'muted small', t('sch_prod_global_note')));
-      m.appendChild(g);
+      impEl = c.el('div', 'pimpact'); m.appendChild(impEl);
+      var gd = c.el('details', 'fold pset'), gs = c.el('summary', null, t('sch_prod_global') + '  ·  ' + pr.hours + ' h  ·  ×' + pr.factor + '  ·  ' + (pr.maxDays == null ? 20 : pr.maxDays) + ' d'); gd.appendChild(gs); gd.appendChild(g); m.appendChild(gd);
+      if (flt.setOpen) gd.open = true; gd.addEventListener('toggle', function () { flt.setOpen = gd.open; });
       var presets = S.presetList(s.cf);
-      function typeFold(tp) {
-        var eff = S.effTpl({ sched: { prod: pr } }, tp), ctl = {};
-        var d = c.el('details', 'fold sub'), sm = c.el('summary', null, (tp.code ? tp.code + ' ' : '') + tp.label + (pr.types[tp.id] ? ' ✎' : '')); d.appendChild(sm);
-        if (tp.grade) d.appendChild(c.el('p', 'muted small', t('sch_prod_grade') + ': ' + t('sch_grade_' + tp.grade) + ' · ' + t('sch_prod_range', { lo: tp.lo, hi: tp.hi, u: tp.unit })));
-        ctl.per = {};
-        var keys = tp.norm ? [tp.unit] : Object.keys(tp.per || {});
-        keys.forEach(function (k) {
-          var f = field(t('sch_prod_output') + ' (' + (k === 'def' ? t('sch_prod_default_unit') : k) + ' / ' + t('sch_prod_gangday') + ')', eff.per[k]);
-          ctl.per[k] = f.input; d.appendChild(f.wrap);
-        });
-        var fg = field(t('sch_prod_gangs'), o0(pr.types[tp.id], 'gangs') || ''); fg.input.placeholder = t('sch_prod_auto'); fg.input.step = '0.5'; fg.input.min = '0.5'; fg.input.max = '10';
-        d.appendChild(fg.wrap); ctl.gangs = fg.input;
-        var fc = field(t('sch_prod_crew'), mapText(eff.crew), 'text'), fe = field(t('sch_prod_equip'), mapText(eff.eq), 'text');
-        d.appendChild(fc.wrap); d.appendChild(fe.wrap);
-        ctl.crew = fc.input; ctl.eq = fe.input;
-        var pw = c.el('label', 'pfield'); pw.appendChild(c.el('span', 'muted small', t('sch_prod_preset')));
-        var sl = c.el('select');
-        var none = c.el('option', null, '—'); none.value = ''; sl.appendChild(none);
-        presets.forEach(function (q) { var op = c.el('option', null, q.name || t('sch_preset_' + q.id)); op.value = q.id; sl.appendChild(op); });
-        sl.value = eff.preset || S.TPL_PRESET && S.TPL_PRESET[tp.trade || tp.id] || '';
-        pw.appendChild(sl); d.appendChild(pw); ctl.preset = sl;
-        d.appendChild(c.btn(t('sch_prod_type_reset'), '', function () { delete pr.types[tp.id]; collect(); build(); }));
-        if (!usedIds[tp.id]) d.appendChild(c.btn(t('sch_prod_hide_type'), '', function () { collect(); c.A.setHiddenTypes(c.A.getHiddenTypes().concat([tp.id])); c.A.save(); build(); }));
-        inputs.types[tp.id] = ctl; ctl.tp = tp;
-        return d;
-      }
-      function o0(o, k) { return o && o[k] != null ? o[k] : ''; }
       var usedIds = {}; Object.keys(s.tasks || {}).forEach(function (k) { if (s.tasks[k].tpl) usedIds[s.tasks[k].tpl] = 1; });
       Object.keys(pr.types).forEach(function (k) { usedIds[k] = 1; });
       var hiddenIds = c.A.getHiddenTypes(), isHid = {}; hiddenIds.forEach(function (x) { isHid[x] = 1; });
-      var anyUsed = Object.keys(usedIds).length > 0, listed = 0;
-      function seen(tp) { return usedIds[tp.id] || (!isHid[tp.id] && (showAll.on || !anyUsed)); }
-      function catFold(name, all) {
-        var list = all.filter(seen); listed += list.length;
-        if (!list.length) return;
+      var anyUsed = Object.keys(usedIds).length > 0;
+      if (!flt.mode) flt.mode = anyUsed ? 'used' : 'all';
+      function o0(o, k) { return o && o[k] != null ? o[k] : ''; }
+      function seen(tp) {
+        if (flt.mode === 'changed') return !!pr.types[tp.id];
+        if (flt.mode === 'used') return !!usedIds[tp.id] || !!tp.custom;
+        return usedIds[tp.id] || !isHid[tp.id];
+      }
+      /* the inputs of one norm; the output figure goes in the table row, the rest in the detail line under it */
+      function makeCtl(tp) {
+        var eff = S.effTpl({ sched: { prod: pr } }, tp), ctl = { per: {} }, det = c.el('div', 'pdet');
+        var keys = tp.norm ? [tp.unit] : Object.keys(tp.per || {});
+        keys.forEach(function (k, i) {
+          var f = field(t('sch_prod_output') + ' (' + (k === 'def' ? t('sch_prod_default_unit') : k) + ' / ' + t('sch_prod_gangday') + ')', eff.per[k]);
+          ctl.per[k] = f.input; if (i > 0) det.appendChild(f.wrap);
+        });
+        ctl.k0 = keys[0];
+        var fg = field(t('sch_prod_gangs'), o0(pr.types[tp.id], 'gangs') || ''); fg.input.placeholder = t('sch_prod_auto'); fg.input.step = '0.5'; fg.input.min = '0.5'; fg.input.max = '10';
+        det.appendChild(fg.wrap); ctl.gangs = fg.input;
+        var fc = field(t('sch_prod_crew'), mapText(eff.crew), 'text'), fe = field(t('sch_prod_equip'), mapText(eff.eq), 'text');
+        det.appendChild(fc.wrap); det.appendChild(fe.wrap);
+        ctl.crew = fc.input; ctl.eq = fe.input;
+        var pw = c.el('label', 'pfield'); pw.appendChild(c.el('span', 'muted small', t('sch_prod_preset')));
+        var sl = c.el('select'), none = c.el('option', null, '—'); none.value = ''; sl.appendChild(none);
+        presets.forEach(function (q) { var op = c.el('option', null, q.name || t('sch_preset_' + q.id)); op.value = q.id; sl.appendChild(op); });
+        sl.value = eff.preset || S.TPL_PRESET && S.TPL_PRESET[tp.trade || tp.id] || '';
+        pw.appendChild(sl); det.appendChild(pw); ctl.preset = sl;
+        var fn = field(t('sch_prod_note'), o0(pr.types[tp.id], 'note'), 'text'); fn.input.maxLength = 160; det.appendChild(fn.wrap); ctl.note = fn.input;
+        var bb = c.el('div', 'btnrow');
+        if (tp.custom) {
+          bb.appendChild(c.btn('✎ ' + t('edit'), '', function () { collect(); customForm(tp); }));
+          bb.appendChild(c.btn(t('sch_prod_del_custom'), '', function () {
+            if (usedIds[tp.id] && s.tasks && Object.keys(s.tasks).some(function (k) { return s.tasks[k].tpl === tp.id; }) && !window.confirm(t('sch_prod_del_used'))) return;
+            collect(); pr.custom = (pr.custom || []).filter(function (q) { return q.id !== tp.id; }); delete pr.types[tp.id]; S.registerCustom(pr.custom); build();
+          }));
+        } else if (!usedIds[tp.id]) bb.appendChild(c.btn(t('sch_prod_hide_type'), '', function () { collect(); c.A.setHiddenTypes(c.A.getHiddenTypes().concat([tp.id])); c.A.save(); build(); }));
+        det.appendChild(bb);
+        ctl.tp = tp; inputs.types[tp.id] = ctl;
+        return det;
+      }
+      /* toolbar: search, which norms to list, add / export / import */
+      var tools = c.el('div', 'ptools');
+      var qi = c.el('input'); qi.type = 'search'; qi.placeholder = t('sch_prod_search'); qi.value = flt.q || '';
+      var ms = c.el('select'); [['used', t('sch_prod_mode_used')], ['changed', t('sch_prod_mode_changed')], ['all', t('sch_prod_mode_all')]].forEach(function (o) { var op = c.el('option', null, o[1]); op.value = o[0]; if (flt.mode === o[0]) op.selected = true; ms.appendChild(op); });
+      ms.addEventListener('change', function () { collect(); flt.mode = ms.value; build(); });
+      tools.appendChild(qi); tools.appendChild(ms);
+      tools.appendChild(c.btn('＋ ' + t('sch_prod_add'), '', function () { collect(); customForm(null); }));
+      tools.appendChild(c.btn('📗 ' + t('sch_prod_export'), '', function () { collect(); exportNorms(); }));
+      tools.appendChild(c.btn('⬆️ ' + t('sch_prod_import'), '', function () { collect(); importNorms(); }));
+      m.appendChild(tools);
+      /* the table */
+      var wrap = c.el('div', 'tblwrap ptable'), tb = document.createElement('table'); tb.className = 'grid ptb';
+      var hd = document.createElement('thead'), hr = document.createElement('tr');
+      [[t('sch_prod_col_code'), ''], [t('sch_prod_col_work'), ''], [t('sch_prod_col_unit'), ''], [t('sch_prod_col_out'), 'num'], [t('sch_prod_col_lib'), 'num'], [t('sch_prod_col_crew'), ''], [t('sch_prod_col_grade'), ''], [t('sch_prod_col_lines'), 'num'], [t('sch_prod_col_days'), 'num'], ['', '']].forEach(function (h) {
+        var th = document.createElement('th'); th.textContent = h[0]; if (h[1]) th.className = h[1]; hr.appendChild(th);
+      });
+      hd.appendChild(hr); tb.appendChild(hd);
+      var tbd = document.createElement('tbody'), infos = [], listed = 0, closed = flt.closed;
+      cells = {};
+      function addCat(name, list) {
+        list = list.filter(seen); if (!list.length) return; listed += list.length;
+        var ct = document.createElement('tr'); ct.className = 'g'; var cd = document.createElement('td'); cd.colSpan = 10;
         var changed = list.filter(function (tp) { return pr.types[tp.id]; }).length;
-        var d = c.el('details', 'fold cat'); d.appendChild(c.el('summary', null, name + '  ·  ' + list.length + (changed ? '  ·  ✎ ' + changed : '')));
-        list.forEach(function (tp) { d.appendChild(typeFold(tp)); });
-        m.appendChild(d);
+        cd.textContent = (closed[name] ? '▸ ' : '▾ ') + name + '  ·  ' + list.length + (changed ? '  ·  ✎ ' + changed : '');
+        ct.addEventListener('click', function () { closed[name] = !closed[name]; cd.textContent = (closed[name] ? '▸ ' : '▾ ') + name + '  ·  ' + list.length + (changed ? '  ·  ✎ ' + changed : ''); applyFilter(); });
+        ct.appendChild(cd); tbd.appendChild(ct);
+        list.forEach(function (tp) {
+          var det = makeCtl(tp), ctl = inputs.types[tp.id], k0 = ctl.k0, lib = tp.per ? tp.per[k0] : '';
+          var tr = document.createElement('tr'); if (pr.types[tp.id] && pr.types[tp.id].per && pr.types[tp.id].per[k0] != null) tr.className = 'chg';
+          function td(v, cls) { var d = document.createElement('td'); if (cls) d.className = cls; if (v && v.nodeType) d.appendChild(v); else d.textContent = v == null ? '' : v; tr.appendChild(d); return d; }
+          td(tp.code || '');
+          var wk = c.el('span'); wk.appendChild(document.createTextNode(tp.label)); var nt = o0(pr.types[tp.id], 'note') || tp.note; if (nt) wk.appendChild(c.el('small', 'muted', '  ' + nt)); td(wk);
+          td(tp.norm ? tp.unit : (k0 === 'def' ? t('sch_prod_default_unit') : k0));
+          var oi = ctl.per[k0]; oi.className = 'cell'; oi.addEventListener('input', function () { var v = parseFloat(oi.value); tr.classList.toggle('chg', isFinite(v) && Math.abs(v - lib) > 1e-9); scheduleImpact(); });
+          td(oi, 'num'); td(lib, 'num');
+          td(mapText(S.effTpl({ sched: { prod: pr } }, tp).crew), 'crewtx');
+          td(tp.grade || '');
+          var dl = td('', 'num'), dd = td('', 'num'); cells[tp.id] = { n: dl, d: dd };
+          var act = td(''), more = c.btn('▾', 'boqmenu', function () { dr.hidden = !dr.hidden; more.textContent = dr.hidden ? '▾' : '▴'; });
+          more.setAttribute('aria-label', t('sch_prod_details')); act.appendChild(more);
+          var rs = c.btn('↺', 'boqmenu', function () { collect(); delete pr.types[tp.id]; build(); }); rs.title = t('sch_prod_reset_row'); act.appendChild(rs);
+          var dr = document.createElement('tr'); dr.className = 'pdetrow'; dr.hidden = true; var dtd = document.createElement('td'); dtd.colSpan = 10; dtd.appendChild(det); dr.appendChild(dtd);
+          tbd.appendChild(tr); tbd.appendChild(dr);
+          infos.push({ tr: tr, dr: dr, cat: name, text: ((tp.code || '') + ' ' + tp.label + ' ' + tp.unit + ' ' + (tp.cat || '')).toLowerCase() });
+        });
       }
-      if (anyUsed) {
-        var shw = c.el('label', 'colopt'), scb = c.el('input'); scb.type = 'checkbox'; scb.checked = showAll.on;
-        scb.addEventListener('change', function () { collect(); showAll.on = scb.checked; build(); });
-        shw.appendChild(scb); shw.appendChild(c.el('span', null, t('sch_prod_showall', { n: S.NORM_TEMPLATES.length + S.OTHER_TEMPLATES.length - Object.keys(usedIds).length - hiddenIds.length }))); m.appendChild(shw);
+      S.NORM_CATS.concat(['My norms']).forEach(function (cat) { addCat(cat === 'My norms' ? t('sch_prod_my') : cat, S.NORM_TEMPLATES.filter(function (tp) { return tp.cat === cat; })); });
+      addCat(t('sch_cat_other'), S.OTHER_TEMPLATES);
+      tb.appendChild(tbd); wrap.appendChild(tb); m.appendChild(wrap);
+      if (!listed) m.insertBefore(c.el('p', 'muted small', t('sch_prod_none')), wrap);
+      function applyFilter() {
+        var q = (qi.value || '').toLowerCase().trim(); flt.q = qi.value;
+        infos.forEach(function (x) { var show = !closed[x.cat] && (!q || x.text.indexOf(q) >= 0); x.tr.hidden = !show; if (!show) x.dr.hidden = true; });
       }
-      S.NORM_CATS.forEach(function (cat) { catFold(cat, S.NORM_TEMPLATES.filter(function (tp) { return tp.cat === cat; })); });
-      catFold(t('sch_cat_other'), S.OTHER_TEMPLATES);
+      qi.addEventListener('input', applyFilter); applyFilter();
       if (hiddenIds.length) m.appendChild(c.btn(t('sch_prod_unhide', { n: hiddenIds.length }), '', function () { collect(); c.A.setHiddenTypes([]); c.A.save(); build(); }));
-      var stale = Object.keys(pr.types).filter(function (id) { return !inputs.types[id]; });
+      scheduleImpact(0);
+      var stale = Object.keys(pr.types).filter(function (id) { return !S.templateById(id); });
       if (stale.length) {
         var sp = c.panel(t('sch_prod_stale'));
         sp.appendChild(c.el('p', 'muted small', t('sch_prod_stale_note', { x: stale.join(', ') })));
@@ -788,6 +962,7 @@
         var ctl = inputs.types[id], tp = ctl.tp, e = {}, per = {};
         Object.keys(ctl.per).forEach(function (k) { var v = num(ctl.per[k].value, tp.per[k]); if (Math.abs(v - tp.per[k]) > 1e-9) per[k] = v; });
         if (Object.keys(per).length) e.per = per;
+        if (ctl.note && ctl.note.value.trim()) e.note = ctl.note.value.trim();
         var gv = parseFloat(ctl.gangs.value); if (isFinite(gv) && gv > 0) e.gangs = Math.round(Math.max(0.5, Math.min(10, gv)) * 2) / 2;
         var crew = parseMap(ctl.crew.value), eq = parseMap(ctl.eq.value);
         if (mapText(crew) !== mapText(tp.crew)) e.crew = crew;
@@ -881,6 +1056,7 @@
   }
 
   function basisText(c, r, task) {
+    S.prodOf(c.p);
     var tpl = task && task.tpl ? S.templateById(task.tpl) : null;
     if (!tpl) return '';
     var per = S.outputOf(tpl, r.unit);

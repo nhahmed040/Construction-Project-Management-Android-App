@@ -966,3 +966,36 @@ table.grid th, table.grid td { padding-left: 6px; padding-right: 6px; }
 table.grid th { white-space: normal; line-height: 1.2; vertical-align: bottom; }
 table.grid { font-size: .84rem; } table.grid input.cell { width: 64px; } table.grid td.act { width: 28px; } table.grid th { font-size: .7rem; }
 @media (min-width: 900px) { main { padding-left: 14px; padding-right: 14px; } }
+
+/* Productivity: wide window, settings in a grid, one table of norms */
+.modal.prodmodal { width: min(1100px, 96vw); max-width: none; }
+.pgridpanel { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 12px; align-items: end; }
+.pgridpanel > h2, .pgridpanel > p, .pgridpanel > label.colopt { grid-column: 1 / -1; }
+.pgridpanel .pfield { margin: 0; }
+.pimpact { position: sticky; top: 0; z-index: 3; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: .92rem; }
+.pimpact .worse, table.grid td.worse { color: var(--out); } .pimpact .better, table.grid td.better { color: var(--in); }
+.ptools { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; align-items: center; }
+.ptools input[type="search"] { flex: 1 1 200px; min-width: 160px; }
+.ptable { max-height: 52vh; }
+table.ptb { min-width: 760px; }
+table.ptb td { font-size: .84rem; }
+table.ptb tr.chg td { background: var(--accent-soft); }
+table.ptb tr.chg input.cell { border-color: var(--accent); font-weight: 700; }
+table.ptb tr.g td { cursor: pointer; }
+table.ptb td.crewtx { max-width: 220px; font-size: .78rem; color: var(--muted); }
+table.ptb tbody tr { cursor: default; }
+table.ptb td.act, table.ptb td:last-child { white-space: nowrap; width: 70px; }
+table.ptb input.cell { width: 76px; }
+tr.pdetrow > td { background: var(--surface); padding: 10px; }
+.pdet { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 12px; align-items: end; }
+.pdet .btnrow { grid-column: 1 / -1; }
+@media (max-width: 700px) { table.ptb th:nth-child(5), table.ptb td:nth-child(5), table.ptb th:nth-child(6), table.ptb td:nth-child(6), table.ptb th:nth-child(7), table.ptb td:nth-child(7), table.ptb th:nth-child(1), table.ptb td:nth-child(1) { display: none; } table.ptb { min-width: 0; } }
+
+.pset > .panel { border: 0; padding: 0; margin: 8px 0 0; } .pset > .panel > h2 { display: none; }
+.pset > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.ptools > button, .ptools > select { width: auto; flex: 0 0 auto; } .ptools > input[type="search"] { width: auto; }
+.prodmodal .btnrow { display: flex; flex-wrap: wrap; gap: 8px; } .prodmodal .btnrow > button { flex: 1 1 140px; width: auto; }
+.ptable { max-height: 58vh; min-height: 300px; }
+table.ptb td:first-child { white-space: nowrap; }
+.prodmodal .btnrow, .prodmodal .actions { position: static; }
+@media (max-width: 899px) { .ptools > button { flex: 1 1 45%; } .ptable { max-height: 60vh; } }

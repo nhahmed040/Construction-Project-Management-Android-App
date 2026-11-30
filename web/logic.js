@@ -416,8 +416,21 @@
       if (o.eq && typeof o.eq === 'object') e.eq = nmap(o.eq);
       if (o.gangs != null) { var gg = num(o.gangs, 0.5, 10); e.gangs = Math.round(gg * 2) / 2; }
       if (typeof o.preset === 'string' && /^[A-Za-z0-9_ -]{1,40}$/.test(o.preset)) e.preset = o.preset;
+      if (typeof o.note === 'string' && o.note.trim()) e.note = o.note.replace(/\s+/g, ' ').trim().slice(0, 160);
       if (Object.keys(e).length) out.types[id] = e;
     });
+    /* the user's own norms: one project's list, picked like library norms */
+    if (Array.isArray(pr.custom)) {
+      var seenC = {}, cl = [];
+      pr.custom.slice(0, 80).forEach(function (q) {
+        if (!q || typeof q !== 'object' || !/^u_[a-z0-9]{1,20}$/.test(String(q.id)) || seenC[q.id]) return;
+        var nm = String(q.name || '').replace(/\s+/g, ' ').trim().slice(0, 80), un = String(q.unit || '').replace(/\s+/g, ' ').trim().slice(0, 10), ou = num(q.out, 0, 1e7);
+        if (!nm || !un || !(ou > 0)) return;
+        seenC[q.id] = 1;
+        cl.push({ id: q.id, name: nm, unit: un, out: ou, crew: nmap(q.crew), eq: nmap(q.eq), note: String(q.note || '').replace(/\s+/g, ' ').trim().slice(0, 160) });
+      });
+      if (cl.length) out.custom = cl;
+    }
     return out;
   }
   /* a preset: a named set of setup parts that can be applied to a project.

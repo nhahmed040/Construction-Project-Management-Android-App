@@ -172,3 +172,12 @@ When you share a project (Project overview → *Share this project online*) you 
 - Keyboard (computer): Ctrl+1/2/3 switch section, Ctrl+F search, Esc closes the top window. Summary cards sit in one row on wide screens.
 - More: right-click a BoQ or schedule row for its menu/edit; bills show in two columns on wide screens; the "bills due" banner folds to a 🔔 chip when tapped; Settings → Density (Comfortable/Compact) and Text size (per device); phones get 44px touch targets and sticky action buttons in windows.
 - Master-detail (computer): click a BoQ row to see its details in a pane on the right (Edit and ⋯ buttons there); double-click opens the editor. Swipe (phone): on BoQ and schedule rows swipe left for the row menu, right to edit.
+
+### Productivity screen (improved)
+- One table of norms: Code, Work, Unit, Output per gang-day (edit it right in the row), Library value, Crew, Grade, and for this project the number of BoQ lines and days each type of work takes. Changed rows are highlighted; ↺ puts a row back to the library value; ▾ opens crew, equipment, gangs, preset and a note.
+- Search box, and a list filter: Used in this project / Changed by me / All norms. Category rows fold.
+- The bar at the top shows the finish date, working days, man-days and peak people with your norms, against the saved norms, and updates as you type. Days per type of work show the change in brackets.
+- Project settings (hours per day, difficulty, longest task, earthwork method ...) are folded into one line above the table.
+- My norms: add your own norm (or copy a library norm and change it); it is kept in the project and can be picked as the type of work of a task.
+- Export to Excel and Import from Excel: edit the "Your output" column (and crew, equipment, note) in Excel; rows without an ID are added as your own norms.
+- Not included: learning norms from recorded progress (needs dated progress entries; parked with progress tracking).
