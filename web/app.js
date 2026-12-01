@@ -1045,9 +1045,25 @@
         var rest = L.round2(Math.max(0, it.qty - prevOf(it)));
         var fin = btn('100%', 'progfin', function () { vals[it.id] = rest; inp.value = rest || ''; upd(); drawSummary(); });
         box.appendChild(inp); box.appendChild(fin);
+        /* the measured total of the take-off sheet: fill from it, and warn when the figure is far from it */
+        var qtoTot = window.CPQTO ? window.CPQTO.totalFor(p, it) : 0, qinfo = null;
+        if (qtoTot > 0) {
+          var qneed = L.round6(Math.max(0, qtoTot - prevOf(it)));
+          var qb = btn('📐 ' + L.round2(qtoTot), 'progfin', function () { vals[it.id] = qneed; inp.value = qneed || ''; upd(); drawSummary(); });
+          qb.title = t('pg_qto_fill', { n: L.round2(qtoTot) });
+          box.appendChild(qb);
+          qinfo = el('small', 'neg', '');
+        }
+        function qcheck() {
+          if (!qinfo) return;
+          var cum = prevOf(it) + todayVal(it), diff = Math.abs(cum - qtoTot);
+          qinfo.textContent = todayVal(it) > 0 && diff > Math.max(qtoTot * 0.1, 0.01) ? t('pg_qto_diff', { q: L.round2(qtoTot), c: L.round2(cum) }) : '';
+        }
+        inp.addEventListener('input', qcheck);
         row.appendChild(box);
         tx.appendChild(warn);
-        upd();
+        if (qinfo) tx.appendChild(qinfo);
+        upd(); qcheck();
         listBox.appendChild(row);
         shown++;
       });
@@ -1592,6 +1608,9 @@
       var pb = btn('📏 ' + t('progress_btn'), 'primary block', function () { openProgress(p); });
       pb.setAttribute('data-ro', '1');
       body.appendChild(pb);
+      var qb0 = btn('📐 Quantity Takeoff', 'block', function () { try { if (window.CPQTO) window.CPQTO.open(p); } catch (err) { toast('QTO failed to open'); } });
+      qb0.setAttribute('data-ro', '1');   // site staff measure too: quantities only, no rates
+      body.appendChild(qb0);
     }
     if (!p.boq.length) { body.appendChild(el('p', 'empty', t('no_items'))); return; }
     var list = panel(null);
