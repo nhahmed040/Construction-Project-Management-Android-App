@@ -11,7 +11,7 @@ function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+
 function recordsFor(p){return (p&&Array.isArray(p.takeoff)?p.takeoff:[]).filter(function(x){return x&&typeof x==='object'&&x.itemId!=null&&Number.isFinite(Number(x.qty));});}
 function legacyFor(p){var key='cpm.qto.v1.'+p.id;try{if(localStorage.getItem('cpm.qto.mig.'+p.id))return[];var r=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(r)?r.filter(function(x){return x&&typeof x==='object'&&x.itemId!=null&&Number.isFinite(Number(x.qty));}):[];}catch(e){return[];}}
 function totals(p){var map=Object.create(null);recordsFor(p).forEach(function(r){var k=String(r.itemId==null?'':r.itemId);var q=Number(r.qty);if(k&&Number.isFinite(q))map[k]=(map[k]||0)+q;});return map;}
-function totalFor(p,it){if(!it)return 0;var m=totals(p);var k=itemKey(it);return Number(m[k]||0);}
+function totalFor(p,it){if(!it)return 0;var m=totals(p);var k=itemKey(it);var bars=window.CPBARC?window.CPBARC.totalFor(p,it):0;return Number(m[k]||0)+Number(bars||0);}
 function open(p,selectedId){
  if(!p||!Array.isArray(p.boq))return;
  if(!Array.isArray(p.takeoff))p.takeoff=[];

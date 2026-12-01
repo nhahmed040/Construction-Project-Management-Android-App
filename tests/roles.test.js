@@ -46,7 +46,7 @@ assert.ok(r.push.g1 && JSON.parse(r.push.g1.d).done === 6 && !r.push.b1, 'progre
 /* the rules file is the one in the code */
 assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'firebase-rules.json'), 'utf8')), JSON.parse(JSON.stringify(CS.RULES)), 'firebase-rules.json is up to date');
 const rec = JSON.stringify(CS.RULES.rules.projects.$p.rec.$k);
-assert.ok(/engineer/.test(rec) && /supervisor/.test(rec) && /accountant/.test(rec) && /\[gqt\]\[0-9\]/.test(rec) && /meta\/approve/.test(rec) && /contains\('g'\)/.test(rec), 'rules know roles, custom letters and the approval switch');
+assert.ok(/engineer/.test(rec) && /supervisor/.test(rec) && /accountant/.test(rec) && /\[gqtr\]\[0-9\]/.test(rec) && /meta\/approve/.test(rec) && /contains\('g'\)/.test(rec), 'rules know roles, custom letters and the approval switch');
 
 /* ---- custom permissions, costs switch, approvers ---- */
 assert.strictEqual(L.roleLetters('site'), 'gdwa'); assert.strictEqual(L.roleLetters('accountant'), 'icl'); assert.strictEqual(L.roleLetters('edit'), 'ibgdwacl');

@@ -3,9 +3,9 @@
    each with Previous, Current and Total To Date). Formulas are live and carry cached values.
    Also a date-range report workbook. Pure functions: no DOM access. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'), require('./xlsx.js'), require('./qto-excel.js'));
-  else root.CBExcel = factory(root.CBLogic, root.CBXlsx, root.CPQTOX);
-})(this, function (L, X, QX) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'), require('./xlsx.js'), require('./qto-excel.js'), require('./bars-excel.js'), require('./bars-core.js'));
+  else root.CBExcel = factory(root.CBLogic, root.CBXlsx, root.CPQTOX, root.CPBARX, root.CPBARC);
+})(this, function (L, X, QX, BX, BC) {
   'use strict';
 
   var r2 = L.round2;
@@ -21,7 +21,7 @@
   function ref(col, row) { return col + row; }
 
   /* ---------- BOQ sheet ---------- */
-  function boqSheet(p, progress, sheetName, take) {
+  function boqSheet(p, progress, sheetName, take, bars) {
     var rows = [], merges = [], heights = {};
     function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
     var info = { sz: 12, b: true, font: T };
@@ -101,9 +101,15 @@
       put(r, 4, { v: it.rate, s: rateS });
       put(r, 5, { f: 'E' + r + '*D' + r, v: amt, s: num });
       put(r, 6, { v: pr.prev || null, s: qty });
-      /* current executed quantity: taken from the Take Off Sheet when its total for the item agrees with the certificate */
-      var tk = take && take.totals[QX.itemKey(it)];
-      if (tk && tk.row && Math.abs(tk.value - (pr.prev + pr.cur)) < 0.005 && pr.cur > 0) put(r, 7, { f: q(take.name) + 'D' + tk.row + (pr.prev ? '-G' + r : ''), v: pr.cur, s: qty });
+      /* current executed quantity: taken from the Take Off Sheet and the Bar Schedule sheets when their totals for the item agree with the certificate */
+      var parts = [], sum = 0, ik = QX.itemKey(it), tk = take && take.totals[ik];
+      if (tk && tk.row) { parts.push(q(take.name) + 'D' + tk.row); sum += tk.value; }
+      (bars || []).forEach(function (bs) {
+        if (bs.itemKey !== ik) return;
+        var f = BC.unitFactor(it.unit); if (f == null) f = 1;
+        parts.push(q(bs.name) + bs.cell + (f === 1 ? '' : '*' + f)); sum += bs.kg * f;
+      });
+      if (parts.length && Math.abs(sum - (pr.prev + pr.cur)) < 0.005 && pr.cur > 0) put(r, 7, { f: parts.join('+') + (pr.prev ? '-G' + r : ''), v: pr.cur, s: qty });
       else put(r, 7, { v: pr.cur || null, s: qty });
       put(r, 8, { f: 'G' + r + '+H' + r, v: pr.prev + pr.cur, s: qty });
       put(r, 9, { f: 'E' + r + '*G' + r, v: prevA, s: num });
@@ -536,11 +542,14 @@
     /* the Take Off Sheet of this certificate: measurements up to the certificate date (and undated ones) */
     var recs = (p.takeoff || []).filter(function (r) { return !r.date || !cert.date || r.date <= cert.date; });
     var tk = recs.length ? QX.sheet(p, recs) : null;
-    var boq = boqSheet(p, progress, 'BOQ', tk);
+    var brecs = (p.bars || []).filter(function (r) { return !r.date || !cert.date || r.date <= cert.date; });
+    var bs = brecs.length ? BX.sheets(p, brecs) : [];
+    var boq = boqSheet(p, progress, 'BOQ', tk, bs);
     var sum = summarySheet(p, boq, 'Summary', 'BOQ');
     var certSheet = certificateSheet(p, cert, sum, 'Summary');
     var sheets = [certSheet, sum.sheet, boq.sheet];
     if (tk) sheets.push(tk);
+    bs.forEach(function (b) { sheets.push(b.def); });
     var vNo = L.variationOrderNo(p, certId);
     if (vNo > 0) sheets.push(variationOrderSheet(p, cert, vNo));
     return { sheets: sheets };
@@ -551,10 +560,12 @@
     var p = prep(project);
     var progress = L.boqProgress(p, null);
     var tk = (p.takeoff || []).length ? QX.sheet(p, p.takeoff) : null;
-    var boq = boqSheet(p, progress, 'BOQ', tk);
+    var bs = (p.bars || []).length ? BX.sheets(p, p.bars) : [];
+    var boq = boqSheet(p, progress, 'BOQ', tk, bs);
     var sum = summarySheet(p, boq, 'Summary', 'BOQ');
     var sheets = [sum.sheet, boq.sheet];
     if (tk) sheets.push(tk);
+    bs.forEach(function (b) { sheets.push(b.def); });
     return { sheets: sheets };
   }
 

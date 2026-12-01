@@ -1,0 +1,9 @@
+/* Bar schedule */
+.barmodal .bar-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.barmodal .bar-form label{display:flex;flex-direction:column;gap:5px}
+.barmodal .bar-form input,.barmodal .bar-form select{padding:9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;min-width:0;width:100%}
+.barmodal .bar-sum{overflow:auto;margin-bottom:10px}
+.barmodal .bar-sumtable{min-width:0;width:auto}
+.barmodal .bar-sumtable td,.barmodal .bar-sumtable th{text-align:right;white-space:nowrap}
+.barmodal .bar-sumtable td:first-child,.barmodal .bar-sumtable th:first-child{text-align:left}
+.bar-inline{color:var(--in);font-weight:600}

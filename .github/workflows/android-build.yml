@@ -44,6 +44,9 @@ jobs:
         run: |
           node --check web/qto.js
           node --check web/qto-excel.js
+          node --check web/bars-core.js
+          node --check web/bars-excel.js
+          node --check web/bars.js
           node --check web/xlsx.js
 
       - name: Validate XLSX writer output

@@ -98,6 +98,18 @@
     Object.defineProperty(qh, 'me', { get: function () { try { return window.__cloudCfg().uid || ''; } catch (e) { return ''; } } });
     Object.defineProperty(qh, 'name', { get: function () { try { var c = window.__cloudCfg(); return (c.profile && c.profile.name) || c.email || ''; } catch (e) { return ''; } } });
   }
+  /* bar schedule (reinforcement): shared like the take-off, key r<id>; exported with the certificate */
+  if (window.CPBARS) {
+    var bh = window.CPBARS.hooks;
+    bh.onChange = function () { save(); };
+    bh.newId = L.newId;
+    bh.canWrite = function (p) { return canWrite(p, 'r'); };
+    bh.canProgress = function (p) { return canWrite(p, 'g'); };
+    bh.addProgress = function () { toast(t('qto_added')); };
+    bh.saveWorkbook = function (base, wb) { saveWorkbook(base, wb); };
+    Object.defineProperty(bh, 'me', { get: function () { try { return window.__cloudCfg().uid || ''; } catch (e) { return ''; } } });
+    Object.defineProperty(bh, 'name', { get: function () { try { var c = window.__cloudCfg(); return (c.profile && c.profile.name) || c.email || ''; } catch (e) { return ''; } } });
+  }
   /* progress needs approval: the owner switched it on and this person is not an approver */
   function needsApproval(p) { return !!(p && p.sync && p.sync.approve && curRole(p) !== 'owner' && !L.roleApproves(curRole(p), p.sync.ap)); }
 
@@ -1631,7 +1643,7 @@
       var row = el('div', 'boqrow');
       row.appendChild(el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));
       row.appendChild(el('div', 'detail', it.unit + ' · BoQ ' + it.qty + ' · ' + t('pg_upto') + ' ' + it.done + ' (' + pc + '%)'));
-      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; row.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); row.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
+      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; row.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); row.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))row.appendChild(btn('🔩 Bars','',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
       list.appendChild(row);
     });
     body.appendChild(list);
@@ -1731,7 +1743,7 @@
       var meta = el('div', 'meta');
       meta.appendChild(el('div', 'title', label));
       meta.appendChild(el('div', 'detail', it.qty + ' ' + it.unit + ' × ' + L.rateStr(it.rate) + ' = ' + money(L.itemAmount(it))));
-      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; meta.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); meta.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
+      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; meta.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); meta.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))meta.appendChild(btn('🔩 Bars','',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
       top.appendChild(meta);
       top.addEventListener('click', function () { editRow(p, it); });
       top.appendChild(menuBtn());
@@ -1795,7 +1807,7 @@
     if (L.isItemRow(it) && !L.isHeading(it) && !L.isGroupRow(it) && !L.isLineRow(it) && !L.isSumRow(it)) {
       pane.appendChild(kv(t('unit'), it.unit || ''));
       pane.appendChild(kv(t('qty'), String(it.qty)));
-      var qtoVal=window.CPQTO?window.CPQTO.totalFor(p,it):0; pane.appendChild(kv('QTO measured',qtoVal.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(it.unit||''))); pane.appendChild(btn('📐 Open takeoff sheet','block',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));}));
+      var qtoVal=window.CPQTO?window.CPQTO.totalFor(p,it):0; pane.appendChild(kv('QTO measured',qtoVal.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(it.unit||''))); pane.appendChild(btn('📐 Open takeoff sheet','block',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))pane.appendChild(btn('🔩 Open bar schedule','block',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
       pane.appendChild(kv(t('rate'), L.rateStr(it.rate)));
       pane.appendChild(kv(t('amount'), money(L.itemAmount(it))));
       pane.appendChild(kv(t('done_to_date'), String(it.done || 0)));
@@ -4613,7 +4625,7 @@
       }
     }
     /* ----- activity log ----- */
-    var LOG_NAMES = { g: 'progress', t: 'take-off', q: 'progress for approval', b: 'BoQ rows', c: 'certificates', l: 'bills', w: 'workers', a: 'attendance', d: 'diary', info: 'project details', ord: 'BoQ order' };
+    var LOG_NAMES = { g: 'progress', t: 'take-off', r: 'bar schedule', q: 'progress for approval', b: 'BoQ rows', c: 'certificates', l: 'bills', w: 'workers', a: 'attendance', d: 'diary', info: 'project details', ord: 'BoQ order' };
     function logText(p, push) {
       var n = {}, lines = [], byId = {};
       p.boq.forEach(function (i) { byId[i.id] = i; });
