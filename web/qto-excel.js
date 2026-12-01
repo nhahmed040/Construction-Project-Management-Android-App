@@ -39,7 +39,7 @@
   }
 
   function sheet(p, records) {
-    var rows = [], heights = {}, merges = [];
+    var rows = [], heights = {}, merges = [], totalRows = {};
     function blank() { return [null, null, null, null, null, null]; }
     function push(row, h) { rows.push(row); var r = rows.length; if (h) heights[r] = h; return r; }
 
@@ -132,6 +132,7 @@
         total += value;
       });
 
+      totalRows[itemKey(it)] = { row: single ? resultRows[0] : null, value: r4(total) };
       if (!single) {
         var tr = blank();
         for (var c = 1; c <= 5; c++) tr[c] = { v: null, s: st(c) };
@@ -140,7 +141,7 @@
         tr[4] = { v: unitText(it.unit), s: st(4, { h: 'left', b: true, fill: GREY }, bd) };
         var label = 'Total ' + String(it.desc || '').slice(0, 70);
         tr[5] = { v: label, s: st(5, { h: 'left', b: true, fill: GREY }) };
-        push(tr, Math.max(14.25, lines(label) * 12.75));
+        totalRows[itemKey(it)].row = push(tr, Math.max(14.25, lines(label) * 12.75));
       }
     });
 
@@ -151,7 +152,8 @@
 
     return {
       name: 'Take Off Sheet', cols: COLS, rows: rows, merges: merges, heights: heights, landscape: false,
-      printTitles: [1, hr], freezeRows: hr, zoom: 93, margins: { l: 0.71, r: 0.71, t: 0.75, b: 0.75 }
+      printTitles: [1, hr], freezeRows: hr, zoom: 93, margins: { l: 0.71, r: 0.71, t: 0.75, b: 0.75 },
+      totals: totalRows   // BoQ item key -> { row of its total in column D, value }
     };
   }
 

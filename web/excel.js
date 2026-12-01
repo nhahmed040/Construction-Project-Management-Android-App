@@ -3,9 +3,9 @@
    each with Previous, Current and Total To Date). Formulas are live and carry cached values.
    Also a date-range report workbook. Pure functions: no DOM access. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'), require('./xlsx.js'));
-  else root.CBExcel = factory(root.CBLogic, root.CBXlsx);
-})(this, function (L, X) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'), require('./xlsx.js'), require('./qto-excel.js'));
+  else root.CBExcel = factory(root.CBLogic, root.CBXlsx, root.CPQTOX);
+})(this, function (L, X, QX) {
   'use strict';
 
   var r2 = L.round2;
@@ -21,7 +21,7 @@
   function ref(col, row) { return col + row; }
 
   /* ---------- BOQ sheet ---------- */
-  function boqSheet(p, progress, sheetName) {
+  function boqSheet(p, progress, sheetName, take) {
     var rows = [], merges = [], heights = {};
     function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
     var info = { sz: 12, b: true, font: T };
@@ -101,7 +101,10 @@
       put(r, 4, { v: it.rate, s: rateS });
       put(r, 5, { f: 'E' + r + '*D' + r, v: amt, s: num });
       put(r, 6, { v: pr.prev || null, s: qty });
-      put(r, 7, { v: pr.cur || null, s: qty });
+      /* current executed quantity: taken from the Take Off Sheet when its total for the item agrees with the certificate */
+      var tk = take && take.totals[QX.itemKey(it)];
+      if (tk && tk.row && Math.abs(tk.value - (pr.prev + pr.cur)) < 0.005 && pr.cur > 0) put(r, 7, { f: q(take.name) + 'D' + tk.row + (pr.prev ? '-G' + r : ''), v: pr.cur, s: qty });
+      else put(r, 7, { v: pr.cur || null, s: qty });
       put(r, 8, { f: 'G' + r + '+H' + r, v: pr.prev + pr.cur, s: qty });
       put(r, 9, { f: 'E' + r + '*G' + r, v: prevA, s: num });
       put(r, 10, { f: 'E' + r + '*H' + r, v: curA, s: num });
@@ -530,10 +533,14 @@
     p.certs.forEach(function (c) { if (c.id === certId) cert = c; });
     if (!cert) return null;
     var progress = L.boqProgress(p, certId);
-    var boq = boqSheet(p, progress, 'BOQ');
+    /* the Take Off Sheet of this certificate: measurements up to the certificate date (and undated ones) */
+    var recs = (p.takeoff || []).filter(function (r) { return !r.date || !cert.date || r.date <= cert.date; });
+    var tk = recs.length ? QX.sheet(p, recs) : null;
+    var boq = boqSheet(p, progress, 'BOQ', tk);
     var sum = summarySheet(p, boq, 'Summary', 'BOQ');
     var certSheet = certificateSheet(p, cert, sum, 'Summary');
     var sheets = [certSheet, sum.sheet, boq.sheet];
+    if (tk) sheets.push(tk);
     var vNo = L.variationOrderNo(p, certId);
     if (vNo > 0) sheets.push(variationOrderSheet(p, cert, vNo));
     return { sheets: sheets };

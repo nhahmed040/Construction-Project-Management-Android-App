@@ -24,3 +24,22 @@ console.log(n+' QTO checks passed');
   var bytes = X.build({ sheets: [sh] }); assert.ok(bytes[0] === 0x50 && bytes[1] === 0x4b);
   console.log('ok   take-off Excel sheet: formulas, totals, header');
 })();
+
+/* certificate workbook: Take Off Sheet tab, current executed quantity points at its total */
+(function () {
+  var L = require('../web/logic.js'), E = require('../web/excel.js');
+  var p = L.sanitizeProject({ name: 'C', boqLines: 2, contractSum: 1000, vat: 15, boq: [
+    { id: 1, no: '1', desc: 'Concrete', unit: 'M³', qty: 10, rate: 100, done: 6 }, { id: 2, no: '2', desc: 'Block', unit: 'M²', qty: 50, rate: 10, done: 5 }],
+    certs: [{ id: 11, no: 'IPC-1', date: '2026-12-01', gross: 1, snap: { 1: 4, 2: 5 } }, { id: 12, no: 'IPC-2', date: '2026-12-20', gross: 1, snap: { 1: 6, 2: 5 } }],
+    takeoff: [{ id: 5, itemId: '1', itemNo: '1', desc: 'Concrete', unit: 'm³', boqUnit: 'M³', type: 'Volume', L: 2, W: 1, H: 1, N: 3, qty: 6, date: '2026-12-10' },
+      { id: 6, itemId: '2', itemNo: '2', desc: 'Block', unit: 'm²', boqUnit: 'M²', type: 'Area', L: 1, W: 1, N: 5, qty: 5, date: '2026-11-30' }] }, 1);
+  var wb = E.certificateWorkbook(p, 12), names = wb.sheets.map(function (s) { return s.name; });
+  assert.ok(names.indexOf('Take Off Sheet') >= 0, 'sheet is in the certificate workbook');
+  var boq = wb.sheets.filter(function (s) { return s.name === 'BOQ'; })[0], cur = {};
+  boq.rows.forEach(function (r) { if (r && r[0] && r[0].v === '1') cur.a = r[7]; if (r && r[0] && r[0].v === '2') cur.b = r[7]; });
+  assert.ok(cur.a && /Take Off Sheet'!D\d+-G\d+$/.test(cur.a.f) && cur.a.v === 2, 'current work of item 1 points at the take-off total: ' + JSON.stringify(cur.a));
+  assert.ok(!cur.b || !cur.b.f, 'item 2 had no work in this certificate: no link');
+  var wb1 = E.certificateWorkbook(p, 11), tk1 = wb1.sheets.filter(function (s) { return s.name === 'Take Off Sheet'; })[0];
+  var seen = JSON.stringify(tk1.rows); assert.ok(seen.indexOf('Concrete') < 0 && seen.indexOf('Block') >= 0, 'only measurements up to the certificate date');
+  console.log('ok   certificate workbook: take-off sheet and linked current quantities');
+})();
