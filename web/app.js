@@ -87,6 +87,17 @@
   function curRole(p) { return p && p.sync ? p.sync.role : 'owner'; }
   function seesCosts(p) { return L.roleSeesCosts(curRole(p), p && p.sync ? p.sync.cost : undefined); }
   function canWrite(p, key) { return L.roleCanWrite(curRole(p), key, p && p.sync ? p.sync.w : undefined); }
+  /* take-off: shared with the team, dated and signed; adding it to progress changes the done quantities */
+  if (window.CPQTO) {
+    var qh = window.CPQTO.hooks;
+    qh.onChange = function () { save(); };
+    qh.newId = L.newId;
+    qh.canWrite = function (p) { return canWrite(p, 't'); };
+    qh.canProgress = function (p) { return canWrite(p, 'g'); };
+    qh.addProgress = function () { toast(t('qto_added')); };
+    Object.defineProperty(qh, 'me', { get: function () { try { return window.__cloudCfg().uid || ''; } catch (e) { return ''; } } });
+    Object.defineProperty(qh, 'name', { get: function () { try { var c = window.__cloudCfg(); return (c.profile && c.profile.name) || c.email || ''; } catch (e) { return ''; } } });
+  }
   /* progress needs approval: the owner switched it on and this person is not an approver */
   function needsApproval(p) { return !!(p && p.sync && p.sync.approve && curRole(p) !== 'owner' && !L.roleApproves(curRole(p), p.sync.ap)); }
 
@@ -4108,6 +4119,7 @@
       return list;
     };
 
+    window.__cloudCfg = function () { return cloud.cfg(); };   // for the take-off sheet: who measured
     /* icon in front of the book name: cloud = only mine, people = shared, eye = view only, phone = not synced */
     window.__myName = function () { var c = cloud.cfg(); return (c && c.profile && c.profile.name) || ''; };
 
@@ -4601,7 +4613,7 @@
       }
     }
     /* ----- activity log ----- */
-    var LOG_NAMES = { g: 'progress', q: 'progress for approval', b: 'BoQ rows', c: 'certificates', l: 'bills', w: 'workers', a: 'attendance', d: 'diary', info: 'project details', ord: 'BoQ order' };
+    var LOG_NAMES = { g: 'progress', t: 'take-off', q: 'progress for approval', b: 'BoQ rows', c: 'certificates', l: 'bills', w: 'workers', a: 'attendance', d: 'diary', info: 'project details', ord: 'BoQ order' };
     function logText(p, push) {
       var n = {}, lines = [], byId = {};
       p.boq.forEach(function (i) { byId[i.id] = i; });

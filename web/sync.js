@@ -450,7 +450,7 @@
   function eqAny(expr, list) { return '(' + list.map(function (r) { return expr + " === '" + r + "'"; }).join(' || ') + ')'; }
   var PROLE_OK = eqAny("newData.child('role').val()", ROLES_OK);
   /* record keys by kind: i = info, b = BoQ rows + order, g = progress (+ pending entries q), d, w, a, c, l */
-  var KEY_RX = { i: '$k === \'info\'', b: '$k.matches(/^(ord|b[0-9]+)$/)', g: '$k.matches(/^[gq][0-9]+$/)', d: '$k.matches(/^d[0-9]+$/)', w: '$k.matches(/^w[0-9]+$/)', a: '$k.matches(/^a[0-9]+$/)', c: '$k.matches(/^c[0-9]+$/)', l: '$k.matches(/^l[0-9]+$/)' };
+  var KEY_RX = { i: '$k === \'info\'', b: '$k.matches(/^(ord|b[0-9]+)$/)', g: '$k.matches(/^[gqt][0-9]+$/)', d: '$k.matches(/^d[0-9]+$/)', w: '$k.matches(/^w[0-9]+$/)', a: '$k.matches(/^a[0-9]+$/)', c: '$k.matches(/^c[0-9]+$/)', l: '$k.matches(/^l[0-9]+$/)' };
   var ROLE_KEYS = { edit: 'ibgdwacl', engineer: 'ibgdwa', supervisor: 'gdwa', site: 'gdwa', accountant: 'icl' };
   function kindsRule(letters, wExpr) {
     return '(' + letters.split('').map(function (c) {

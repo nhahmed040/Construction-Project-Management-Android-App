@@ -46,7 +46,7 @@ assert.ok(r.push.g1 && JSON.parse(r.push.g1.d).done === 6 && !r.push.b1, 'progre
 /* the rules file is the one in the code */
 assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'firebase-rules.json'), 'utf8')), JSON.parse(JSON.stringify(CS.RULES)), 'firebase-rules.json is up to date');
 const rec = JSON.stringify(CS.RULES.rules.projects.$p.rec.$k);
-assert.ok(/engineer/.test(rec) && /supervisor/.test(rec) && /accountant/.test(rec) && /\[gq\]\[0-9\]/.test(rec) && /meta\/approve/.test(rec) && /contains\('g'\)/.test(rec), 'rules know roles, custom letters and the approval switch');
+assert.ok(/engineer/.test(rec) && /supervisor/.test(rec) && /accountant/.test(rec) && /\[gqt\]\[0-9\]/.test(rec) && /meta\/approve/.test(rec) && /contains\('g'\)/.test(rec), 'rules know roles, custom letters and the approval switch');
 
 /* ---- custom permissions, costs switch, approvers ---- */
 assert.strictEqual(L.roleLetters('site'), 'gdwa'); assert.strictEqual(L.roleLetters('accountant'), 'icl'); assert.strictEqual(L.roleLetters('edit'), 'ibgdwacl');
@@ -91,3 +91,16 @@ assert.ok(mApp.push.g1 && JSON.parse(mApp.push.g1.d).done === 6 && mApp.push.q1 
 const oc = L.sanitizeProject({ name: 'O', boqLines: 2, certs: [{ no: 'IPC-2', date: '2026-02-01', gross: 2 }, { no: 'IPC-1', date: '2026-01-01', gross: 1 }, { no: 'x', date: '2026-03-01', gross: 3, final: true }] }, 1);
 assert.deepStrictEqual(L.certsNewestFirst(oc).map(c => L.certLabel(c)), ['IPC - Final', 'IPC-2', 'IPC-1'], 'Client tab order: Final first, IPC-1 last');
 console.log('ok   roles, progress records, invite codes, custom permissions, approvals and rules');
+
+/* take-off lines travel as records t<id>, with the progress rights */
+{
+  const q = L.sanitizeProject({ name: 'T', boqLines: 2, boq: [{ id: 1, desc: 'Concrete', unit: 'M³', qty: 10, rate: 5 }],
+    takeoff: [{ id: 7, itemId: '1', itemNo: '1', desc: 'Concrete', unit: 'm³', type: 'Volume', L: 2, W: 2, H: 2, N: 1, qty: 8, date: '2026-12-01', name: 'Abebe', applied: '' }, { itemId: null, qty: 3 }] }, 1);
+  assert.strictEqual(q.takeoff.length, 1, 'a line without an item is dropped');
+  const recs = L.projectRecords(q);
+  assert.ok(recs.t7 && recs.t7.qty === 8 && recs.t7.date === '2026-12-01', 'take-off line is a record');
+  assert.ok(L.roleCanWrite('site', 't7') && L.roleCanWrite('supervisor', 't7') && L.roleCanWrite('engineer', 't7') && !L.roleCanWrite('accountant', 't7') && !L.roleCanWrite('view', 't7'), 'take-off follows the progress rights');
+  assert.ok(L.roleCanWrite('view', 't7', 'g') && !L.roleCanWrite('site', 't7', 'd'), 'custom letters: g gives take-off');
+  const back = L.applyProjectRecords(L.sanitizeProject({ name: 'T', boqLines: 2, id: 5 }, 1), recs);
+  assert.strictEqual(back.takeoff.length, 1); assert.strictEqual(back.takeoff[0].name, 'Abebe');
+}

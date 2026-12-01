@@ -318,6 +318,21 @@
     return out.work || out.problems || out.visitors || out.photos.length || out.workers ? out : null;
   }
 
+  /* Take-off line: one measurement of a BoQ item, dated and signed, shared with the team (key t<id>).  'applied' = the day it was added to progress. */
+  var TAKE_TYPES = ['Length', 'Area', 'Volume', 'Weight', 'Pieces', 'Number'];
+  function sanitizeTake(t) {
+    if (!t || typeof t !== 'object' || t.itemId == null || !isFinite(Number(t.qty))) return null;
+    function dim(v) { return v === '' || v == null ? '' : (isFinite(Number(v)) ? Number(v) : ''); }
+    return {
+      id: validId(t.id) ? t.id : newId(), itemId: str(String(t.itemId), 80), itemNo: str(t.itemNo, 30), desc: str(t.desc, 300),
+      boqUnit: str(t.boqUnit, 12), unit: str(t.unit, 12), type: TAKE_TYPES.indexOf(t.type) >= 0 ? t.type : '',
+      L: dim(t.L), W: dim(t.W), H: dim(t.H), N: dim(t.N), direct: dim(t.direct),
+      qty: num(t.qty, -1e9, 1e9), deduction: !!t.deduction, note: str(t.note, 200),
+      date: isDate(t.date) ? t.date : '', by: str(t.by, 60), name: str(t.name, 60), applied: isDate(t.applied) ? t.applied : '',
+      created: isFinite(Number(t.created)) ? Number(t.created) : 0
+    };
+  }
+
   function sanitizeAttendance(a) {
     if (!a || typeof a !== 'object' || !isDate(a.date) || !validId(a.workerId)) return null;
     return {
@@ -602,6 +617,7 @@
       certs: mapList(p.certs, sanitizeCert, 1000),
       workers: workers,
       diary: mapList(p.diary, sanitizeDiary, 3000),
+      takeoff: mapList(p.takeoff, sanitizeTake, 20000),
       attendance: Object.keys(attMap).map(function (k) { return attMap[k]; }),
       boq: p.boqLines >= 2 ? mapList(p.boq, sanitizeBoqItem, 3000) : migrateBoq(mapList(p.boq, sanitizeBoqItem, 3000), p.boqLines ? 1 : 0),
       boqLines: 2,
@@ -635,7 +651,7 @@
     function map(m, isNum) {
       var out = {}, n = 0;
       if (m && typeof m === 'object') Object.keys(m).forEach(function (k) {
-        if (n < 60000 && /^(info|ord|[bclwadgq]\d{1,20})$/.test(k) && (isNum ? typeof m[k] === 'number' && isFinite(m[k]) : typeof m[k] === 'string' && m[k].length < 20)) { out[k] = m[k]; n++; }
+        if (n < 60000 && /^(info|ord|[bclwadgqt]\d{1,20})$/.test(k) && (isNum ? typeof m[k] === 'number' && isFinite(m[k]) : typeof m[k] === 'string' && m[k].length < 20)) { out[k] = m[k]; n++; }
       });
       return out;
     }
@@ -648,19 +664,19 @@
       st: typeof x.st === 'number' && isFinite(x.st) ? x.st : 0
     };
   }
-  var REC_LISTS = { b: 'boq', c: 'certs', l: 'bills', w: 'workers', a: 'attendance', d: 'diary' };
+  var REC_LISTS = { b: 'boq', c: 'certs', l: 'bills', w: 'workers', a: 'attendance', d: 'diary', t: 'takeoff' };
 
   /* ---------- roles of the people a project is shared with ----------
      Records: info (project details and schedule), ord (BoQ order), b = BoQ row, g = progress of a BoQ row, c = certificate,
      l = bill, w = worker, a = attendance, d = site diary.  'edit' is the older "can edit" role and keeps full write access. */
   var ROLES = ['owner', 'edit', 'engineer', 'supervisor', 'site', 'accountant', 'view'];
-  var ROLE_WRITE = { owner: '*', edit: '*', engineer: ['info', 'ord', 'b', 'g', 'q', 'd', 'w', 'a'], supervisor: ['g', 'q', 'd', 'w', 'a'], site: ['g', 'q', 'd', 'w', 'a'], accountant: ['info', 'c', 'l'], view: [] };
+  var ROLE_WRITE = { owner: '*', edit: '*', engineer: ['info', 'ord', 'b', 'g', 'q', 't', 'd', 'w', 'a'], supervisor: ['g', 'q', 't', 'd', 'w', 'a'], site: ['g', 'q', 't', 'd', 'w', 'a'], accountant: ['info', 'c', 'l'], view: [] };
   var ROLE_SECTIONS = { site: ['boq', 'labour', 'diary', 'schedule', 'gantt', 'manpower', 'equipment'] };   // other roles see every section
   var APPROVER_ROLES = ['owner', 'edit', 'engineer', 'supervisor'];                                         // may approve progress entered by others
   /* custom permissions: a string of letters, one per area. i = project details & schedule, b = BoQ (and its order), g = progress,
      d = diary, w = workers, a = attendance, c = certificates, l = bills.  A person without letters (undefined) simply gets the role's own rights. */
   var W_LETTERS = 'ibgdwacl';
-  var KIND_LETTER = { info: 'i', ord: 'b', b: 'b', g: 'g', q: 'g', d: 'd', w: 'w', a: 'a', c: 'c', l: 'l' };
+  var KIND_LETTER = { info: 'i', ord: 'b', b: 'b', g: 'g', q: 'g', t: 'g', d: 'd', w: 'w', a: 'a', c: 'c', l: 'l' };
   function normRole(r) { return ROLES.indexOf(r) >= 0 ? r : 'view'; }
   function recKind(key) { key = String(key); return key === 'info' || key === 'ord' ? key : key.charAt(0); }
   function cleanW(w) {
@@ -742,7 +758,7 @@
   }
   /* put merged records back into p (in place). Returns p. */
   function applyProjectRecords(p, merged, me) {
-    var lists = { boq: [], certs: [], bills: [], workers: [], attendance: [], diary: [] }, ord = (merged.ord && merged.ord.ids) || [], pos = {};
+    var lists = { boq: [], certs: [], bills: [], workers: [], attendance: [], diary: [], takeoff: [] }, ord = (merged.ord && merged.ord.ids) || [], pos = {};
     ord.forEach(function (id, i) { pos[id] = i; });
     var localBills = {}, localDiary = {};
     p.bills.forEach(function (b) { localBills[b.id] = b; });
@@ -757,7 +773,7 @@
     });
     Object.keys(merged).forEach(function (k) {
       var pre = k.charAt(0), list = REC_LISTS[pre];
-      if (!list || k === 'info' || k === 'ord' || !/^[bclwad]\d+$/.test(k)) return;
+      if (!list || k === 'info' || k === 'ord' || !/^[bclwadt]\d+$/.test(k)) return;
       var rec = JSON.parse(JSON.stringify(merged[k]));
       if (pre === 'b' && hist[rec.id]) rec.hist = hist[rec.id];
       if (pre === 'b') rec.done = prog[rec.id] !== undefined ? prog[rec.id] : (Object.prototype.hasOwnProperty.call(merged, 'g' + rec.id) ? 0 : Number(rec.done) || 0);
@@ -769,7 +785,7 @@
       var px = pos[x.id] == null ? 1e9 : pos[x.id], py = pos[y.id] == null ? 1e9 : pos[y.id];
       return px - py || x.id - y.id;
     });
-    ['certs', 'bills', 'workers', 'attendance', 'diary'].forEach(function (l) { lists[l].sort(function (x, y) { return x.id - y.id; }); });
+    ['certs', 'bills', 'workers', 'attendance', 'diary', 'takeoff'].forEach(function (l) { lists[l].sort(function (x, y) { return x.id - y.id; }); });
     var raw = Object.assign({}, merged.info || {}, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync, pend: pend, edited: p.edited });
     var clean = sanitizeProject(raw, 1);
     Object.keys(p).forEach(function (k) { delete p[k]; });
@@ -1988,7 +2004,7 @@
   }
 
   return {
-    addDaysStr: addDaysStr, addMonthsStr: addMonthsStr, reminderKey: reminderKey, reminderHidden: reminderHidden, notifyPlan: notifyPlan, costSections: costSections, costBySection: costBySection, rowsToCsv: rowsToCsv, supplierStatement: supplierStatement, supplierNames: supplierNames, workerStatement: workerStatement, diaryRange: diaryRange, searchAll: searchAll, sanitizeDiary: sanitizeDiary, WEATHER: WEATHER,
+    addDaysStr: addDaysStr, addMonthsStr: addMonthsStr, reminderKey: reminderKey, reminderHidden: reminderHidden, notifyPlan: notifyPlan, costSections: costSections, costBySection: costBySection, rowsToCsv: rowsToCsv, supplierStatement: supplierStatement, supplierNames: supplierNames, workerStatement: workerStatement, diaryRange: diaryRange, searchAll: searchAll, sanitizeDiary: sanitizeDiary, sanitizeTake: sanitizeTake, WEATHER: WEATHER,
     cashForecast: cashForecast, profitOutlook: profitOutlook,
     calcEval: calcEval,
     MODES: MODES, KINDS: KINDS, STAFF_ROLES: STAFF_ROLES,

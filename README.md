@@ -190,3 +190,10 @@ Three more BoQs (Finance Store, Type D clinic, Health post) were run through the
 - Door and window schedule codes (`W1 = 150x200`, `D2 : 90 x 210`) are windows and doors; the heading gives the material.
 - Lean concrete in m³ is converted to m² with its thickness; a concrete slab under a heading that only mentions its formwork stays concrete.
 - Spelling variants: reinformcement, masonery, concret, porcelin; `Ø8mm` / `Diam.10mm` under a reinforcement heading are rebar; rendering is plaster; brick walls, RHS/CHS steel, stone pavement, storm pipes, window sills and half-ditches, electrical points with the № sign.
+
+## Take-off shared with the team, and "Add to progress"
+- Take-off lines now live in the project (like bills), so everyone with the progress right sees them: each has a date, the person who measured it and a mark when it was added to progress. They sync as records `t<id>`; Owner, Edit, Engineer, Supervisor and Site can write them (custom letter `g` gives the right), Accountant and Viewer only read.
+- **Add new measurements to progress** (in the take-off sheet) adds every line not yet marked to the item's done quantity and marks the lines with today's date. If progress needs approval for the person, it goes through the normal approval.
+- Update Progress shows a 📐 button with the take-off total per item and a warning when the entry is more than 10% away from it.
+- Lines saved on a device by the old version stay there until someone taps **Import measurements saved on this device** once (on one device only).
+- **Publish `firebase-rules.json` again.** The rules now accept the `t` records; with the old rules, take-off lines made by non-owners are rejected and do not reach the others.
