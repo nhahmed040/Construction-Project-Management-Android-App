@@ -540,9 +540,12 @@
     if (!cert) return null;
     var progress = L.boqProgress(p, certId);
     /* the Take Off Sheet of this certificate: measurements up to the certificate date (and undated ones) */
-    var recs = (p.takeoff || []).filter(function (r) { return !r.date || !cert.date || r.date <= cert.date; });
+    /* the latest certificate reports the work to date, so it carries every measurement; an earlier one only those up to its date */
+    var latest = p.certs.every(function (c) { return c === cert || c.date < cert.date || (c.date === cert.date && c.id < cert.id); });
+    function upTo(r) { return latest || !r.date || !cert.date || r.date <= cert.date; }
+    var recs = (p.takeoff || []).filter(upTo);
     var tk = recs.length ? QX.sheet(p, recs) : null;
-    var brecs = (p.bars || []).filter(function (r) { return !r.date || !cert.date || r.date <= cert.date; });
+    var brecs = (p.bars || []).filter(upTo);
     var bs = brecs.length ? BX.sheets(p, brecs) : [];
     var boq = boqSheet(p, progress, 'BOQ', tk, bs);
     var sum = summarySheet(p, boq, 'Summary', 'BOQ');
