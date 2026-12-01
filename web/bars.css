@@ -7,3 +7,5 @@
 .barmodal .bar-sumtable td,.barmodal .bar-sumtable th{text-align:right;white-space:nowrap}
 .barmodal .bar-sumtable td:first-child,.barmodal .bar-sumtable th:first-child{text-align:left}
 .bar-inline{color:var(--in);font-weight:600}
+
+.bar-payrow{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-weight:600}.bar-payrow select{padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;max-width:100%}

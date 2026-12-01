@@ -30,22 +30,23 @@ console.log(n+' QTO checks passed');
   var L = require('../web/logic.js'), E = require('../web/excel.js');
   var p = L.sanitizeProject({ name: 'C', boqLines: 2, contractSum: 1000, vat: 15, boq: [
     { id: 1, no: '1', desc: 'Concrete', unit: 'M³', qty: 10, rate: 100, done: 6 }, { id: 2, no: '2', desc: 'Block', unit: 'M²', qty: 50, rate: 10, done: 5 }],
-    certs: [{ id: 11, no: 'IPC-1', date: '2026-12-01', gross: 1, snap: { 1: 4, 2: 5 } }, { id: 12, no: 'IPC-2', date: '2026-12-20', gross: 1, snap: { 1: 6, 2: 5 } }],
+    certs: [{ id: 11, no: 'IPC-1', date: '2026-12-01', gross: 1, snap: { 1: 0, 2: 5 } }, { id: 12, no: 'IPC-2', date: '2026-12-20', gross: 1, snap: { 1: 6, 2: 5 } }],
     takeoff: [{ id: 5, itemId: '1', itemNo: '1', desc: 'Concrete', unit: 'm³', boqUnit: 'M³', type: 'Volume', L: 2, W: 1, H: 1, N: 3, qty: 6, date: '2026-12-10' },
       { id: 6, itemId: '2', itemNo: '2', desc: 'Block', unit: 'm²', boqUnit: 'M²', type: 'Area', L: 1, W: 1, N: 5, qty: 5, date: '2026-11-30' }] }, 1);
   var wb = E.certificateWorkbook(p, 12), names = wb.sheets.map(function (s) { return s.name; });
   assert.ok(names.indexOf('Take Off Sheet') >= 0, 'sheet is in the certificate workbook');
   var boq = wb.sheets.filter(function (s) { return s.name === 'BOQ'; })[0], cur = {};
   boq.rows.forEach(function (r) { if (r && r[0] && r[0].v === '1') cur.a = r[7]; if (r && r[0] && r[0].v === '2') cur.b = r[7]; });
-  assert.ok(cur.a && /Take Off Sheet'!D\d+-G\d+$/.test(cur.a.f) && cur.a.v === 2, 'current work of item 1 points at the take-off total: ' + JSON.stringify(cur.a));
+  assert.ok(cur.a && /^'Take Off Sheet'!D\d+$/.test(cur.a.f) && cur.a.v === 6, 'current work of item 1 points at the take-off total: ' + JSON.stringify(cur.a));
   assert.ok(!cur.b || !cur.b.f, 'item 2 had no work in this certificate: no link');
   var wb1 = E.certificateWorkbook(p, 11), tk1 = wb1.sheets.filter(function (s) { return s.name === 'Take Off Sheet'; })[0];
   var seen = JSON.stringify(tk1.rows); assert.ok(seen.indexOf('Concrete') < 0 && seen.indexOf('Block') >= 0, 'only measurements up to the certificate date');
-  var p2 = JSON.parse(JSON.stringify(p)); p2.boq[0].done = 8; p2.takeoff[0].N = 4; p2.takeoff[0].qty = 8;
-  var bw = E.boqWorkbook(p2), bn = bw.sheets.map(function (s) { return s.name; });
-  assert.deepStrictEqual(bn, ['Summary', 'BOQ', 'Take Off Sheet'], 'Summary+BOQ export carries the take-off sheet: ' + bn);
-  var bq = bw.sheets[1], got = null;
-  bq.rows.forEach(function (r) { if (r && r[0] && r[0].v === '1') got = r[7]; });
-  assert.ok(got && got.f && /Take Off Sheet'!D\d+/.test(got.f), 'Summary+BOQ current quantity is linked: ' + JSON.stringify(got));
+  var bw = E.boqWorkbook(p), bn = bw.sheets.map(function (s) { return s.name; });
+  assert.deepStrictEqual(bn, ['Summary', 'BOQ', 'Take Off Sheet'], 'Summary+BOQ export carries the whole take-off sheet: ' + bn);
+  var bq = bw.sheets[1], widest = 0, hdr = JSON.stringify(bq.rows);
+  bq.rows.forEach(function (r) { if (r) widest = Math.max(widest, r.length); });
+  assert.strictEqual(widest, 6, 'BOQ stops at the Amount column'); assert.ok(hdr.indexOf('Previous') < 0 && hdr.indexOf('Current') < 0 && hdr.indexOf('To Date') < 0, 'no payment columns');
+  assert.ok(JSON.stringify(bw.sheets[0].rows).indexOf('Previous') < 0, 'Summary has no payment columns');
+  assert.ok(JSON.stringify(bw.sheets[2].rows).indexOf('Concrete') >= 0 && JSON.stringify(bw.sheets[2].rows).indexOf('Block') >= 0, 'all measurements, not one payment');
   console.log('ok   certificate workbook: take-off sheet and linked current quantities');
 })();

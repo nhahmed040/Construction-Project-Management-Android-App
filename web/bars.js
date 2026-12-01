@@ -36,6 +36,7 @@
       '<div class="qtocalc"><small class="bar-calcline">Total bars · length · weight</small><strong class="bar-result">—</strong></div>' +
       '<div class="btnrow"><button class="primary bar-add">Add bar line</button><button class="bar-cancel" hidden>Cancel edit</button><button class="bar-export">Export Excel</button></div>' +
       '<div class="btnrow"><button class="bar-toprog">Add new bars to progress</button></div><p class="qto-foot bar-progmsg"></p>' +
+      '<label class="bar-payrow">Show payment <select class="bar-pay"></select></label>' +
       '<div class="qtoregister"><div class="qtoregisterhead"><h3>Bar schedule register</h3><small>Weights by diameter use the standard kg per metre</small></div>' +
       '<div class="bar-sum"></div><div class="qtotablewrap"><table class="qtotable"><thead><tr><th>Location</th><th>B.No</th><th>Shape</th><th>ø</th><th>Length</th><th>Each</th><th>Members</th><th>Bars</th><th>kg</th><th>Entry</th><th></th></tr></thead><tbody></tbody></table></div></div>' +
       '<p class="qto-foot">Weights are calculated from these lines. The BoQ quantities are not overwritten.</p>';
@@ -62,9 +63,13 @@
     ['.bar-len', '.bar-each', '.bar-mem'].forEach(function (c) { q(c).addEventListener('input', calcNow); });
     q('.bar-dia').addEventListener('change', calcNow);
 
+    var pays = C.payments(p), paySel = q('.bar-pay');
+    paySel.innerHTML = '<option value="all">All payments</option>' + pays.map(function (x) { return '<option value="' + x.key + '">' + esc(x.label) + '</option>'; }).join('');
+    paySel.value = 'open'; paySel.addEventListener('change', function () { draw(); });
+    function payNow() { for (var i = 0; i < pays.length; i++) if (pays[i].key === paySel.value) return pays[i]; return null; }
     function order() {
       var pos = {}; items.forEach(function (it, i) { pos[C.itemKey(it)] = i; });
-      return recs.map(function (r, ix) { return { r: r, ix: ix }; }).sort(function (a, b) {
+      return recs.map(function (r, ix) { return { r: r, ix: ix }; }).filter(function (x) { return C.inPayment(x.r, payNow()); }).sort(function (a, b) {
         var pa = pos[String(a.r.itemId)] == null ? 1e6 : pos[String(a.r.itemId)], pb = pos[String(b.r.itemId)] == null ? 1e6 : pos[String(b.r.itemId)];
         return pa - pb || a.ix - b.ix;
       });
@@ -75,7 +80,7 @@
       var dl = q('#bar-groups'); dl.innerHTML = groupsOf(key).map(function (g) { return '<option value="' + esc(g) + '">'; }).join('');
       /* diameter summary of the selected item */
       var byDia = {}, kgAll = 0;
-      recs.forEach(function (r) { if (String(r.itemId) === key) { var c = C.calc(r); var d = Number(r.dia); byDia[d] = byDia[d] || { len: 0, kg: 0 }; byDia[d].len += c ? c.length : 0; byDia[d].kg += Number(r.kg) || 0; kgAll += Number(r.kg) || 0; } });
+      recs.forEach(function (r) { if (String(r.itemId) === key && C.inPayment(r, payNow())) { var c = C.calc(r); var d = Number(r.dia); byDia[d] = byDia[d] || { len: 0, kg: 0 }; byDia[d].len += c ? c.length : 0; byDia[d].kg += Number(r.kg) || 0; kgAll += Number(r.kg) || 0; } });
       var ds = Object.keys(byDia).map(Number).sort(function (a, b) { return a - b; });
       var f = it ? C.unitFactor(it.unit) : null;
       q('.bar-sum').innerHTML = ds.length ? '<table class="qtotable bar-sumtable"><thead><tr><th>ø</th>' + ds.map(function (d) { return '<th>ø' + d + '</th>'; }).join('') + '<th>Total</th></tr></thead><tbody>' +

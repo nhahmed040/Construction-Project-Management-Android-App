@@ -101,7 +101,7 @@
       put(r, 4, { v: it.rate, s: rateS });
       put(r, 5, { f: 'E' + r + '*D' + r, v: amt, s: num });
       put(r, 6, { v: pr.prev || null, s: qty });
-      /* current executed quantity: taken from the Take Off Sheet and the Bar Schedule sheets when their totals for the item agree with the certificate */
+      /* current executed quantity of this payment: the Take Off Sheet and Bar Schedule sheets of the payment, when their totals for the item agree with the certificate */
       var parts = [], sum = 0, ik = QX.itemKey(it), tk = take && take.totals[ik];
       if (tk && tk.row) { parts.push(q(take.name) + 'D' + tk.row); sum += tk.value; }
       (bars || []).forEach(function (bs) {
@@ -109,7 +109,7 @@
         var f = BC.unitFactor(it.unit); if (f == null) f = 1;
         parts.push(q(bs.name) + bs.cell + (f === 1 ? '' : '*' + f)); sum += bs.kg * f;
       });
-      if (parts.length && Math.abs(sum - (pr.prev + pr.cur)) < 0.005 && pr.cur > 0) put(r, 7, { f: parts.join('+') + (pr.prev ? '-G' + r : ''), v: pr.cur, s: qty });
+      if (parts.length && Math.abs(sum - pr.cur) < 0.005 && pr.cur > 0) put(r, 7, { f: parts.join('+'), v: pr.cur, s: qty });
       else put(r, 7, { v: pr.cur || null, s: qty });
       put(r, 8, { f: 'G' + r + '+H' + r, v: pr.prev + pr.cur, s: qty });
       put(r, 9, { f: 'E' + r + '*G' + r, v: prevA, s: num });
@@ -539,10 +539,15 @@
     p.certs.forEach(function (c) { if (c.id === certId) cert = c; });
     if (!cert) return null;
     var progress = L.boqProgress(p, certId);
-    /* the Take Off Sheet of this certificate: measurements up to the certificate date (and undated ones) */
-    /* the latest certificate reports the work to date, so it carries every measurement; an earlier one only those up to its date */
-    var latest = p.certs.every(function (c) { return c === cert || c.date < cert.date || (c.date === cert.date && c.id < cert.id); });
-    function upTo(r) { return latest || !r.date || !cert.date || r.date <= cert.date; }
+    /* Take Off Sheet and Bar Schedule are per payment: the lines dated after the previous certificate up to this one.
+       The latest certificate also takes the lines dated after it (the payment being prepared) and the undated ones. */
+    var order = L.sortedCerts(p), at = 0;
+    order.forEach(function (c, k) { if (c.id === cert.id) at = k; });
+    var prevDate = at > 0 ? order[at - 1].date : '', latest = at === order.length - 1;
+    function upTo(r) {
+      if (!r.date) return latest;
+      return (!prevDate || r.date > prevDate) && (latest || !cert.date || r.date <= cert.date);
+    }
     var recs = (p.takeoff || []).filter(upTo);
     var tk = recs.length ? QX.sheet(p, recs) : null;
     var brecs = (p.bars || []).filter(upTo);
@@ -558,17 +563,26 @@
     return { sheets: sheets };
   }
 
-  /* Summary + BOQ workbook (current quantities against the last certificate). */
+  /* keep the first n columns of a sheet definition (used for the contract-only export) */
+  function keepCols(def, n, mergeEnd) {
+    def.rows = def.rows.map(function (r) { return r ? r.slice(0, n) : r; });
+    def.cols = def.cols.slice(0, n);
+    var last = String.fromCharCode(64 + n);
+    def.merges = (def.merges || []).filter(function (m) { return m.split(':')[1].replace(/\d+/g, '') <= last; })
+      .map(function (m) { var a = m.split(':'); return a[1].replace(/\d+/g, '') > last ? a[0] + ':' + last + a[1].replace(/\D+/g, '') : m; });
+    return def;
+  }
+  /* Summary + BOQ workbook: the contract only (up to the Amount columns), with the whole Take Off Sheet and Bar Schedule.
+     It is not tied to a payment, so there are no Previous / Current / To-date columns. */
   function boqWorkbook(project) {
     var p = prep(project);
     var progress = L.boqProgress(p, null);
-    var tk = (p.takeoff || []).length ? QX.sheet(p, p.takeoff) : null;
-    var bs = (p.bars || []).length ? BX.sheets(p, p.bars) : [];
-    var boq = boqSheet(p, progress, 'BOQ', tk, bs);
+    var boq = boqSheet(p, progress, 'BOQ');
     var sum = summarySheet(p, boq, 'Summary', 'BOQ');
+    keepCols(boq.sheet, 6); keepCols(sum.sheet, 4);
     var sheets = [sum.sheet, boq.sheet];
-    if (tk) sheets.push(tk);
-    bs.forEach(function (b) { sheets.push(b.def); });
+    if ((p.takeoff || []).length) sheets.push(QX.sheet(p, p.takeoff));
+    if ((p.bars || []).length) BX.sheets(p, p.bars).forEach(function (b) { sheets.push(b.def); });
     return { sheets: sheets };
   }
 

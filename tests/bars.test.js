@@ -53,8 +53,9 @@ var w2 = E.certificateWorkbook(p, 12), n2 = w2.sheets.map(function (s) { return 
 assert.ok(n2.indexOf('Bar Schedule') >= 0, 'certificate has the bar schedule: ' + n2);
 var boq = w2.sheets.filter(function (s) { return s.name === 'BOQ'; })[0], cur = null;
 boq.rows.forEach(function (r) { if (r && r[0] && r[0].v === '7') cur = r[7]; });
-assert.ok(cur && /Bar Schedule'!J\d+\*0\.001-G\d+$/.test(cur.f), 'current quantity linked: ' + JSON.stringify(cur));
+assert.ok(cur && /^'Bar Schedule'!J\d+\*0\.001$/.test(cur.f), 'current quantity linked: ' + JSON.stringify(cur));
 var w1 = E.certificateWorkbook(p, 11), s1 = w1.sheets.filter(function (s) { return s.name === 'Bar Schedule'; })[0];
 assert.ok(s1 && JSON.stringify(s1.rows).indexOf('Ground Floor Mesh') < 0, 'IPC-1 does not show lines of later dates');
-var wb = E.boqWorkbook(p); assert.ok(wb.sheets.some(function (s) { return s.name === 'Bar Schedule'; }), 'Summary+BOQ has it too');
+assert.ok(JSON.stringify(w2.sheets.filter(function (s) { return s.name === 'Bar Schedule'; })[0].rows).indexOf('Footing pad') < 0, 'IPC-2 shows only its own payment');
+var wb = E.boqWorkbook(p); assert.ok(wb.sheets.some(function (s) { return s.name === 'Bar Schedule'; }), 'Summary+BOQ has the whole bar schedule');
 console.log('ok   bar schedule: sharing, Excel sheet and certificate link');

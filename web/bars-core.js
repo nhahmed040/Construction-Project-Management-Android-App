@@ -70,6 +70,20 @@
   }
   function round(n, d) { var f = Math.pow(10, d == null ? 6 : d); return Math.round(n * f) / f; }
 
-  return { KGM: KGM, DIAS: DIAS, BASE_DIAS: BASE_DIAS, kgm: kgm, evalExpr: evalExpr, isCalc: isCalc, excelExpr: excelExpr, calc: calc, lineKg: lineKg,
+  /* payments: the periods between certificates, by date.  [{ key, label, from (exclusive), to (inclusive, '' = open) }]; 'all' is not a period. */
+  function payments(p) {
+    var list = ((p && p.certs) || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }), out = [], prev = '';
+    list.forEach(function (c) { out.push({ key: 'c' + c.id, label: (c.final ? 'Final' : c.no ? 'Payment ' + c.no : 'Payment ' + c.date) + (c.date ? ' (' + c.date + ')' : ''), from: prev, to: c.date || '' }); prev = c.date || prev; });
+    out.push({ key: 'open', label: 'After the last certificate', from: prev, to: '' });
+    return out;
+  }
+  function inPayment(r, pay) {
+    if (!pay) return true;
+    var d = r && r.date;
+    if (!d) return pay.key === 'open';
+    return (!pay.from || d > pay.from) && (!pay.to || d <= pay.to);
+  }
+
+  return { payments: payments, inPayment: inPayment, KGM: KGM, DIAS: DIAS, BASE_DIAS: BASE_DIAS, kgm: kgm, evalExpr: evalExpr, isCalc: isCalc, excelExpr: excelExpr, calc: calc, lineKg: lineKg,
     unitFactor: unitFactor, itemKey: itemKey, totals: totals, totalFor: totalFor, round: round, r3: r3 };
 });
