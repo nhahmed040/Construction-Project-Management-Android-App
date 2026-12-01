@@ -550,9 +550,12 @@
   function boqWorkbook(project) {
     var p = prep(project);
     var progress = L.boqProgress(p, null);
-    var boq = boqSheet(p, progress, 'BOQ');
+    var tk = (p.takeoff || []).length ? QX.sheet(p, p.takeoff) : null;
+    var boq = boqSheet(p, progress, 'BOQ', tk);
     var sum = summarySheet(p, boq, 'Summary', 'BOQ');
-    return { sheets: [sum.sheet, boq.sheet] };
+    var sheets = [sum.sheet, boq.sheet];
+    if (tk) sheets.push(tk);
+    return { sheets: sheets };
   }
 
   /* ---------- date-range report ---------- */
