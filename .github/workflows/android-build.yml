@@ -43,6 +43,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check web/qto.js
+          node --check web/qto-excel.js
           node --check web/xlsx.js
 
       - name: Validate XLSX writer output

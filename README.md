@@ -197,3 +197,6 @@ Three more BoQs (Finance Store, Type D clinic, Health post) were run through the
 - Update Progress shows a 📐 button with the take-off total per item and a warning when the entry is more than 10% away from it.
 - Lines saved on a device by the old version stay there until someone taps **Import measurements saved on this device** once (on one device only).
 - **Publish `firebase-rules.json` again.** The rules now accept the `t` records; with the old rules, take-off lines made by non-owners are rejected and do not reach the others.
+
+### Take-off Excel export
+**Export Excel** in the take-off sheet writes a *Take Off Sheet* in the layout of the Waajjira Maallaqaa workbook: title and Project / Location / Client box, double-ruled header `T | D | S | Unit | Description`, BoQ headings and item headings in bold, one dimension per row (`L=`, `W=`, `H=`), a result row with a live formula (`=B*C*C*C`), `(+)` / `(-)` rows for several measurements of one item, and a grey bold *Total* row (`=SUM(...)`). Date and measurer are written after each location note. A4 portrait, header rows repeated on every page and frozen. Code: `web/qto-excel.js`.

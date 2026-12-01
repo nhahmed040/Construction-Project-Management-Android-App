@@ -95,9 +95,10 @@
       (s.color ? '<color rgb="FF' + s.color + '"/>' : '') + '<name val="' + esc(s.font || 'Calibri') + '"/></font>';
     var fontId = this.idx(this.fonts, font);
     var fillId = s.fill ? this.idx(this.fills, '<fill><patternFill patternType="solid"><fgColor rgb="FF' + s.fill + '"/><bgColor indexed="64"/></patternFill></fill>') : 0;
-    var bs = s.border ? ('style="' + s.border + '"') : '';
-    var side = function (n) { return s.border ? '<' + n + ' ' + bs + '><color auto="1"/></' + n + '>' : '<' + n + '/>'; };
-    var borderId = s.border ? this.idx(this.borders, '<border>' + side('left') + side('right') + side('top') + side('bottom') + '<diagonal/></border>') : 0;
+    /* border: one style for all four sides, or bd: { l, r, t, b } with a style (thin, medium, double ...) per side */
+    var bdm = s.bd || (s.border ? { l: s.border, r: s.border, t: s.border, b: s.border } : null);
+    var side = function (n) { var st = bdm && bdm[{ left: 'l', right: 'r', top: 't', bottom: 'b' }[n]]; return st ? '<' + n + ' style="' + st + '"><color auto="1"/></' + n + '>' : '<' + n + '/>'; };
+    var borderId = bdm ? this.idx(this.borders, '<border>' + side('left') + side('right') + side('top') + side('bottom') + '<diagonal/></border>') : 0;
     var fmtId = 0;
     if (s.fmt) {
       var f = this.fmts.indexOf(s.fmt);
@@ -156,11 +157,13 @@
       ? '<mergeCells count="' + sh.merges.length + '">' + sh.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '';
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
-      '<sheetViews><sheetView workbookViewId="0"' + (sh.hideGrid ? ' showGridLines="0"' : '') + '/></sheetViews>' +
+      '<sheetViews><sheetView workbookViewId="0"' + (sh.hideGrid ? ' showGridLines="0"' : '') + (sh.zoom ? ' zoomScale="' + sh.zoom + '" zoomScaleNormal="' + sh.zoom + '"' : '') + '>' +
+        (sh.freezeRows ? '<pane ySplit="' + sh.freezeRows + '" topLeftCell="A' + (sh.freezeRows + 1) + '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' + (sh.freezeRows + 1) + '" sqref="A' + (sh.freezeRows + 1) + '"/>' : '') +
+        '</sheetView></sheetViews>' +
       '<sheetFormatPr defaultRowHeight="15"/>' +
       (cols ? '<cols>' + cols + '</cols>' : '') +
       '<sheetData>' + rows + '</sheetData>' + merges +
-      '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>' +
+      '<pageMargins left="' + ((sh.margins || {}).l || 0.5) + '" right="' + ((sh.margins || {}).r || 0.5) + '" top="' + ((sh.margins || {}).t || 0.6) + '" bottom="' + ((sh.margins || {}).b || 0.6) + '" header="0.3" footer="0.3"/>' +
       '<pageSetup paperSize="9" orientation="' + (sh.landscape ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/></worksheet>';
   }
 
