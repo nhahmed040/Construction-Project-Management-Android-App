@@ -94,7 +94,7 @@ New project and New project from BoQ first ask for the project type: Building, R
 
 ### Norms library and gangs
 
-Productivity assumptions come from your own productivity-norms workbook (Productivity-norms-Gamachisa_Woreda_Finance_Store, 2026-12-01): 128 works in 20 categories (each folds open and closed on the Productivity screen), with the workbook's output per gang-day, typical crew per role and evidence grade (A field study, B schedule study, C planning assumption). Each BoQ line is matched in two steps: the type of work, then the activity inside it (footing, column or slab formwork). Sub-items and "Ditto" rows use the words above them.
+Productivity assumptions come from your own productivity-norms workbook (Productivity-norms-Gamachisa_Woreda_Finance_Store, 2026-12-01): 135 works (128 from the workbook plus six added: slab and stair formwork, formwork dismantling, rock excavation by hand or breaker) in 20 categories (each folds open and closed on the Productivity screen), with the workbook's output per gang-day, typical crew per role and evidence grade (A field study, B schedule study, C planning assumption). Each BoQ line is matched in two steps: the type of work, then the activity inside it (footing, column or slab formwork). Sub-items and "Ditto" rows use the words above them.
 - **Gangs:** one gang is the norm's typical crew. Duration = quantity ÷ (output × gangs); crew = typical crew × gangs. Set the number per type (Productivity) or per task (quick edit, steps of 0.5). Blank means automatic: more gangs (up to 4) are added to tasks longer than "Longest task, days" (default 20).
 - **Preview** shows each activity's evidence grade; small tasks never get fewer people than the norm's minimum crew; the Excel Schedule sheet has a Gangs column. Old per-type changes that no longer apply are listed on the Productivity screen with a Remove button.
 - **Site staff** (Project Manager, Store Keeper, Surveyor, Foreman, Accountant, Cashier) are the permanent roles and are counted once for the whole site, not inside each task.
@@ -217,6 +217,7 @@ Three more BoQs (Finance Store, Type D clinic, Health post) were run through the
 
 ### Productivity norms: your workbook is the library
 - The built-in library is now exactly your norms workbook: 128 works with your ids (et001–et128), names, output per gang-day, crews and equipment. Min / max are −30 % / +30 % of the output and the crew range is ±25 % of your crew.
+- Added norms et129–et135 (not in your workbook, taken from the earlier library): slab formwork 15 m²/day, stair formwork 6, formwork dismantling 25, soft rock manual 2 m³/day, hard rock jackhammer 1.5, soft rock excavator 100, hard rock hydraulic breaker 30.
 - BoQ lines are matched to these works by the same rules as before (footing, column, slab, plaster coats, manual or machine earthworks…). The old depth, soil-class and rock variants no longer exist; excavation is bulk or pit / trench, manual or machine (machine from the *Machine from* quantity, as set on the Productivity screen).
 - Schedules saved with the first library are converted once on opening (task norms and your overrides move to the matching new work; version flag `sched.nv = 2`).
 - **Import norms** now matches rows by work name (the id only when the file has no name column), so a workbook exported from an older build still lands on the right works.

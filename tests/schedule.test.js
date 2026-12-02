@@ -619,14 +619,20 @@ ok('earthwork: depth, soil class and machine or manual', function () {
     return q;
   }
   function ids(q) { var h = S.headsOf(q); return q.boq.map(function (i) { return S.planOf(q, i, h).base.id; }); }
-  assert.deepStrictEqual(ids(mk('auto')), ['et004', 'et003', 'et005', 'et005', 'et005', 'et011', 'et009']);
-  assert.deepStrictEqual(ids(mk('manual')), ['et003', 'et003', 'et005', 'et005', 'et005', 'et010', 'et009']);
-  assert.deepStrictEqual(ids(mk('mech')), ['et004', 'et004', 'et006', 'et006', 'et006', 'et011', 'et009']);
+  assert.deepStrictEqual(ids(mk('auto')), ['et004', 'et132', 'et005', 'et005', 'et131', 'et011', 'et009']);
+  assert.deepStrictEqual(ids(mk('manual')), ['et003', 'et132', 'et005', 'et005', 'et131', 'et010', 'et009']);
+  assert.deepStrictEqual(ids(mk('mech')), ['et004', 'et134', 'et006', 'et006', 'et133', 'et011', 'et009']);
   assert.strictEqual(L.sanitizeProd({ earth: 'x', mechMin: -5 }).earth, 'auto'); assert.strictEqual(L.sanitizeProd({ earth: 'mech', mechMin: 30 }).mechMin, 30);
   var q = mk('auto'); S.generate(q, {});
   var t = q.sched.tasks['1']; assert.strictEqual(t.tpl, 'et004');
   assert.ok(q.sched.equip.some(function (e) { return e.name === 'Excavator'; }), 'machine version brings the Excavator');
 });
+ok('formwork: slab, stair, dismantling; rock: manual or hydraulic breaker', function () {
+  var rows = [['Formwork to suspended slab soffit', 'M²', 100], ['Formwork to staircase', 'M²', 20], ['Dismantling of formwork', 'M²', 100]];
+  var q = L.sanitizeProject({ name: 'F', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 10 }; }) }, 1), h = S.headsOf(q);
+  var got = q.boq.map(function (i) { return S.planOf(q, i, h).base.id; });
+  assert.strictEqual(got[0], 'et129'); assert.strictEqual(got[1], 'et135'); assert.strictEqual(got[2], 'et130');
+}, 0);
 ok('carpentry and masonry lines keep their own norms', function () {
   var rows = [['a. Ø(12-15)cm eucalyptus top & lower', 'M', 100], ['b. Ø(8-10) Vert. & diagonal eucalyptus', 'M', 100], ['b. 5X7cm zigba roof purlin', 'M', 100],
     ['Supply and fix flush type internal wooden doors painted with semi gloss paint', 'Nº', 4], ['G-30 galvanized CIS roof fixed to zigba purlins and concrete tie beam, three coat antirust paint', 'M²', 100],
@@ -806,9 +812,9 @@ ok('match: rendering, price-includes words, ditto lines, window and door codes',
   assert.deepStrictEqual(ids.filter(Boolean), ['et045', 'et038', 'et061', 'et063', 'et057', 'et057', 'et059']);
 });
 
-ok('norms library: the user workbook (128 works) and schedules saved with the first library', function () {
+ok('norms library: the user workbook (135 works) and schedules saved with the first library', function () {
   var N = require('../web/norms.js'), S2 = require('../web/schedule.js');
-  assert.strictEqual(N.NORMS.length, 128); assert.strictEqual(S2.NORM_TEMPLATES.filter(function (t) { return t.norm; }).length, 128);
+  assert.strictEqual(N.NORMS.length, 135); assert.strictEqual(S2.NORM_TEMPLATES.filter(function (t) { return t.norm; }).length, 135);
   var by = {}; N.NORMS.forEach(function (n) { by[n.id] = n; });
   assert.deepStrictEqual([by.et002.name, by.et002.out, by.et002.unit], ['Site clearing (manual)', 100, 'M²']);
   assert.deepStrictEqual([by.et037.name, by.et037.out], ['Fascia / barge board', 30]);

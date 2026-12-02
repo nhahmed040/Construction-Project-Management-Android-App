@@ -131,7 +131,14 @@
     ["et125", "ET-125", "Landscaping and Other Works", "Construction debris removal (manual)", "M³", 5.25, 7.5, 9.75, "C", {"Daily Labour": [3, 4, 5], "Truck Driver": [1, 1, 1]}, {}],
     ["et126", "ET-126", "Landscaping and Other Works", "Demolition of block wall", "M²", 10.5, 15, 19.5, "C", {"Demolition Worker": [2, 2, 3], "Daily Labour": [2, 2, 3]}, {}],
     ["et127", "ET-127", "Landscaping and Other Works", "Demolition of concrete (manual)", "M³", 1.4, 2, 2.6, "C", {"Concrete Breaker Operator": [2, 2, 3], "Daily Labour": [2, 3, 4]}, {}],
-    ["et128", "ET-128", "Landscaping and Other Works", "Gate installation (steel or chain link)", "Nº", 0.7, 1, 1.3, "C", {"Welder": [1, 1, 1], "Mason": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {}]
+    ["et128", "ET-128", "Landscaping and Other Works", "Gate installation (steel or chain link)", "Nº", 0.7, 1, 1.3, "C", {"Welder": [1, 1, 1], "Mason": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {}],
+    ["et129", "ET-129", "Formwork", "Slab formwork", "M²", 10.5, 15, 19.5, "C", {"Carpenter": [1, 1, 2], "Assistant Carpenter": [1, 1, 2], "Daily Labour": [1, 2, 3]}, {}],
+    ["et130", "ET-130", "Formwork", "Formwork dismantling", "M²", 17.5, 25, 32.5, "C", {"Carpenter": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {}],
+    ["et131", "ET-131", "Earthworks", "Excavation in soft rock (manual)", "M³", 1.4, 2, 2.6, "C", {"Daily Labour": [4, 5, 7]}, {}],
+    ["et132", "ET-132", "Earthworks", "Excavation in hard rock (compressor and jackhammer)", "M³", 1.05, 1.5, 1.95, "C", {"Concrete Breaker Operator": [1, 2, 3], "Daily Labour": [3, 4, 5]}, {"Air Compressor": 1}],
+    ["et133", "ET-133", "Earthworks", "Excavation in soft rock (excavator with ripper / breaker)", "M³", 70, 100, 130, "C", {"Excavator Operator": [1, 1, 1], "Truck Driver": [1, 2, 3], "Banksman / Spotter": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {"Excavator": 1, "Dump Truck": 2}],
+    ["et134", "ET-134", "Earthworks", "Excavation in hard rock (hydraulic breaker)", "M³", 21, 30, 39, "C", {"Excavator Operator": [1, 1, 1], "Truck Driver": [1, 2, 3], "Banksman / Spotter": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {"Excavator": 1, "Dump Truck": 2}],
+    ["et135", "ET-135", "Formwork", "Stair formwork", "M²", 4.2, 6, 7.8, "C", {"Carpenter": [1, 2, 3], "Assistant Carpenter": [1, 1, 2], "Daily Labour": [1, 2, 3]}, {}]
   ];
   var api = { CATS: CATS, NORMS: NORMS.map(function (n) { return { id: n[0], code: n[1], cat: n[2], name: n[3], unit: n[4], lo: n[5], out: n[6], hi: n[7], grade: n[8], crew: n[9], eq: n[10] }; }) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CBNorms = api;

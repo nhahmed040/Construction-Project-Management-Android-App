@@ -612,7 +612,7 @@
     cart: [['et010']],
     lean: [['et012'], [/screed/, 'et046']],
     concrete: [['et016'], [/slab|floor|roof/, 'et018'], [/footing|foundation|strip|\bpad\b|grade beam|plinth/, 'et014'], [/column|stair|lintel|tie beam|ring beam|top beam|roof beam|^(?!.*grade).*\bbeam/, 'et016'], [/kerb|curb/, 'et021', ['M']], [/walk\s?way|pavement|apron/, 'et100'], [/ditch|drain|channel|culvert|storm|pipe/, 'et104', ['M']], [/ready[- ]?mix|\brmc\b/, 'et017'], [/(footing|foundation)[\s\S]*ready[- ]?mix|ready[- ]?mix[\s\S]*(footing|foundation)/, 'et015'], [/slab[\s\S]*ready[- ]?mix|ready[- ]?mix[\s\S]*slab/, 'et019']],
-    formwork: [['et023'], [/beam|lintel/, 'et023'], [/footing|foundation|strip|\bpad\b|plinth|grade/, 'et022']],
+    formwork: [['et023'], [/beam|lintel/, 'et023'], [/slab|floor|roof|soffit/, 'et129'], [/footing|foundation|strip|\bpad\b|plinth|grade/, 'et022'], [/stair/, 'et135'], [/dismantl|stripping of|striking/, 'et130']],
     rebar: [['et024']],
     hcb: [['et027'], [/parapet/, 'et026'], [/partition/, 'et025'], [/\b(10|100)\s?(cm|mm)\b/, 'et025'], [/\b(15|150)\s?(cm|mm)\b/, 'et026'], [/\b(20|200)\s?(cm|mm)\b/, 'et027'], [/brick/, 'et028']],
     masonry: [['et029'], [/foundation|substructure|under|footing|below/, 'et030'], [/above\s*(ngl|ground|g\.?l)|superstructure/, 'et029'], [/dress|faced|face stone|chisel/, 'et029'], [/retaining/, 'et032'], [/stair/, 'et031', ['M³']]],
@@ -651,12 +651,12 @@
   var NORM_BY_ID = {}, NORM_TEMPLATES = [], TRADE_OF_NORM = {};
   /* norms that no rule returns by themselves (the machine versions and the split earthwork steps) belong to a type of work too */
   var EXTRA_TRADE = { et001: 'clear', et004: 'excav', et006: 'excav', et008: 'backfill', et011: 'cart', et013: 'lean', et015: 'concrete', et017: 'concrete', et019: 'concrete', et020: 'concrete', et021: 'concrete',
-    et052: 'tile', et056: 'roof', et116: 'kerb', et128: 'fence', et003: 'excav', et005: 'excav', et069: 'plumb' };
+    et052: 'tile', et056: 'roof', et116: 'kerb', et128: 'fence', et003: 'excav', et005: 'excav', et069: 'plumb', et131: 'excav', et132: 'excav', et133: 'excav', et134: 'excav' };
   var PRESET_OF = {};
-  ['et002', 'et003', 'et005', 'et007', 'et009', 'et010'].forEach(function (k) { PRESET_OF[k] = 'earth_lab'; });
-  ['et001', 'et004', 'et006', 'et008', 'et011'].forEach(function (k) { PRESET_OF[k] = 'earth_mach'; });
+  ['et002', 'et003', 'et005', 'et007', 'et009', 'et010', 'et131', 'et132'].forEach(function (k) { PRESET_OF[k] = 'earth_lab'; });
+  ['et001', 'et004', 'et006', 'et008', 'et011', 'et133', 'et134'].forEach(function (k) { PRESET_OF[k] = 'earth_mach'; });
   /* every excavation, fill, hardcore, clearing and cart-away norm that has a machine version: manual id -> machine id */
-  var MECH_PAIRS = { et002: 'et001', et003: 'et004', et005: 'et006', et007: 'et008', et010: 'et011' };
+  var MECH_PAIRS = { et002: 'et001', et003: 'et004', et005: 'et006', et007: 'et008', et010: 'et011', et131: 'et133', et132: 'et134' };
   var ALWAYS_MECH = {};
   Object.keys(NORM_RULES).forEach(function (tr) { NORM_RULES[tr].forEach(function (r) { var id = r.length === 1 ? r[0] : r[1]; if (/^et\d/.test(id) && !TRADE_OF_NORM[id]) TRADE_OF_NORM[id] = tr; }); });
   function legacyById(id) { for (var i = 0; i < TEMPLATES.length; i++) if (TEMPLATES[i].id === id) return TEMPLATES[i]; return null; }
@@ -670,6 +670,8 @@
   });
   /* excavation: the soil class, the depth and the shape (pit / trench or bulk) of the BoQ line pick the manual norm */
   function excavPick(own, both) {
+    var rock = /hard\s?-?rock|\bhardrock/.test(own) ? 'et132' : /soft\s?-?rock|\brock\b|boulder/.test(own) ? 'et131' : /hard\s?-?rock|\bhardrock/.test(both) ? 'et132' : /soft\s?-?rock|\brock\b|boulder/.test(both) ? 'et131' : '';
+    if (rock) return rock;
     var pit = /\bpits?\b|trench/.test(own) || (!/bulk|reduce|strip/.test(own) && /\bpits?\b|trench/.test(both));
     return pit ? 'et005' : 'et003';
   }
@@ -1039,7 +1041,7 @@
   /* ---------- structural ladder: lean, footings, columns, stone foundation, grade beams, slab, elevation columns, tie beams, blockwork ---------- */
   var RE_FOOT = /footing|isolated|pad foundation|raft/, RE_STONE = /ma?sso?nary|stone|foundation wall/, RE_TIE = /tie beam|lintel|top beam|roof beam|ring beam/,
       RE_GRADE = /grade beam|plinth|ground beam|foundation beam|strap beam/, RE_OUT = /roof slab|suspended|stair|landing|canopy|sunshade|cantilever|water tank|septic|retaining|parapet/;
-  var NOT_LAD = { et021: 1, et100: 1, et104: 1, et020: 1, et046: 1, et032: 1, et028: 1 };
+  var NOT_LAD = { et130: 1, et021: 1, et100: 1, et104: 1, et020: 1, et046: 1, et032: 1, et028: 1 };
   function leanRank(t) {
     if (RE_FOOT.test(t)) return 1;
     if (RE_STONE.test(t)) return 4;
@@ -1069,7 +1071,7 @@
       else if (/slab|floor|pavement|apron/.test(t)) r = 8;
     }
     if (r == null && k !== 'rebar') {   // the norm says what it is
-      r = { et014: 2, et015: 2, et016: sub ? 3 : 9, et017: sub ? 3 : 9, et018: 8, et019: 8, et022: 2, et023: sub ? 3 : 9 }[nid];
+      r = { et014: 2, et015: 2, et016: sub ? 3 : 9, et017: sub ? 3 : 9, et018: 8, et019: 8, et022: 2, et023: sub ? 3 : 9, et129: 8 }[nid];
     }
     return { kind: k, rank: r == null ? null : r };
   }
