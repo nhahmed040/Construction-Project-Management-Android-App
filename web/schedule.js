@@ -615,7 +615,7 @@
     formwork: [['et023'], [/beam|lintel/, 'et023'], [/footing|foundation|strip|\bpad\b|plinth|grade/, 'et022']],
     rebar: [['et024']],
     hcb: [['et027'], [/parapet/, 'et026'], [/partition/, 'et025'], [/\b(10|100)\s?(cm|mm)\b/, 'et025'], [/\b(15|150)\s?(cm|mm)\b/, 'et026'], [/\b(20|200)\s?(cm|mm)\b/, 'et027'], [/brick/, 'et028']],
-    masonry: [['et029'], [/foundation|substructure|under|footing|below/, 'et030'], [/above\s*(ngl|ground|g\.?l)|superstructure/, 'et029'], [/dress|faced|face stone|chisel/, 'et029'], [/retaining/, 'et032'], [/stair/, 'et031', ['M']]],
+    masonry: [['et029'], [/foundation|substructure|under|footing|below/, 'et030'], [/above\s*(ngl|ground|g\.?l)|superstructure/, 'et029'], [/dress|faced|face stone|chisel/, 'et029'], [/retaining/, 'et032'], [/stair/, 'et031', ['M³']]],
     pointing: [['et045']],
     plaster: [['et043'], [/ceiling/, 'et044'], [/screed/, 'et046'], [/rough\s?cast|render/, 'et045'], [/skim|two coat|2 coat/, 'et044']],
     paint: [['et061'], [/ceiling/, 'et063'], [/^(?!.*(internal|interior)).*(exterior|outside|external)/, 'et062'], [/metal|steel|iron|oil paint/, 'et099'], [/putty/, 'et064'], [/primer|one coat/, 'et060']],
