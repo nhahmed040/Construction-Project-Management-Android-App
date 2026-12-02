@@ -157,5 +157,33 @@
     };
   }
 
-  return { sheet: sheet, itemKey: itemKey };
+  /* blocks below the measurements, e.g. the steel from the bar schedule sheets:
+     blocks = [{ heads: [text, ...], rows: [{ text, f, v, unit, key }] }]; every row's quantity in column D can be linked to a BoQ item (key) */
+  function appendBlocks(def, blocks) {
+    var rows = def.rows, end = rows.pop();
+    delete def.heights[rows.length + 1];
+    function blank() { return [null, null, null, null, null, null]; }
+    function push(row, h) { rows.push(row); var r = rows.length; if (h) def.heights[r] = h; return r; }
+    function textRow(text, extra) {
+      var r = blank(); for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
+      r[5] = { v: text, s: st(5, extra) };
+      return push(r, Math.max(14.25, lines(text) * 12.75));
+    }
+    (blocks || []).forEach(function (b) {
+      (b.heads || []).forEach(function (t, i) { textRow(t, i === 0 ? { b: true, h: 'center' } : { h: 'center' }); });
+      (b.rows || []).forEach(function (x) {
+        var r = blank(); for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
+        var bd = { t: 'thin', b: 'thin' };
+        r[3] = { v: r4(x.v), f: x.f, s: st(3, { h: 'right', fmt: '0.00', b: true, fill: GREY }, bd) };
+        r[4] = { v: x.unit || 'kg', s: st(4, { h: 'left', b: true, fill: GREY }, bd) };
+        r[5] = { v: x.text, s: st(5, { h: 'left', b: true, fill: GREY }) };
+        var n = push(r, Math.max(14.25, lines(x.text) * 12.75));
+        if (x.key && !def.totals[x.key]) def.totals[x.key] = { row: n, value: r4(x.v) };
+      });
+    });
+    rows.push(end); def.heights[rows.length] = 6;
+    return def;
+  }
+
+  return { sheet: sheet, appendBlocks: appendBlocks, itemKey: itemKey };
 });

@@ -21,7 +21,7 @@
   function ref(col, row) { return col + row; }
 
   /* ---------- BOQ sheet ---------- */
-  function boqSheet(p, progress, sheetName, take, bars) {
+  function boqSheet(p, progress, sheetName, take) {
     var rows = [], merges = [], heights = {};
     function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
     var info = { sz: 12, b: true, font: T };
@@ -101,14 +101,9 @@
       put(r, 4, { v: it.rate, s: rateS });
       put(r, 5, { f: 'E' + r + '*D' + r, v: amt, s: num });
       put(r, 6, { v: pr.prev || null, s: qty });
-      /* current executed quantity of this payment: the Take Off Sheet and Bar Schedule sheets of the payment, when their totals for the item agree with the certificate */
+      /* current executed quantity of this payment: the Take Off Sheet (measurements and the steel block linked to the Bar Schedule sheets), when its total for the item agrees with the certificate */
       var parts = [], sum = 0, ik = QX.itemKey(it), tk = take && take.totals[ik];
       if (tk && tk.row) { parts.push(q(take.name) + 'D' + tk.row); sum += tk.value; }
-      (bars || []).forEach(function (bs) {
-        if (bs.itemKey !== ik) return;
-        var f = BC.unitFactor(it.unit); if (f == null) f = 1;
-        parts.push(q(bs.name) + bs.cell + (f === 1 ? '' : '*' + f)); sum += bs.kg * f;
-      });
       if (parts.length && Math.abs(sum - pr.cur) < 0.005 && pr.cur > 0) put(r, 7, { f: parts.join('+'), v: pr.cur, s: qty });
       else put(r, 7, { v: pr.cur || null, s: qty });
       put(r, 8, { f: 'G' + r + '+H' + r, v: pr.prev + pr.cur, s: qty });
@@ -533,6 +528,22 @@
   }
 
   /* Certificate + summary + BOQ workbook for one certificate. */
+  /* steel block of the Take Off Sheet, like "2.4) Steel reinforcement bar (refer bar bending schedule for Sub-Str.)":
+     one row per diameter, its kg linked to the Total Weight cell of the bar sheet, in the unit of the BoQ item of that part and diameter */
+  function steelBlocks(p, bs) {
+    var ix = BC.index(p);
+    return bs.map(function (b) {
+      var dias = Object.keys(b.cells).map(Number).sort(function (x, y) { return x - y; });
+      return {
+        heads: ['Steel reinforcement bar' + (b.label ? ' — ' + b.label : ''), '(refer bar bending schedule for ' + b.name.replace(/\s/g, '-') + '.)'],
+        rows: dias.map(function (d) {
+          var e = ix.byPD[b.part + '|' + d], f = e ? BC.unitFactor(e.item.unit) : 1; if (f == null) f = 1;
+          var c = b.cells[d];
+          return { f: q(b.name) + c.cell + (f === 1 ? '' : '*' + f), v: c.kg * f, unit: e ? e.item.unit : 'kg', key: e ? e.key : '', text: e ? (e.item.no ? e.item.no + ' ' : '') + e.item.desc : 'Ø' + d + 'mm (no BoQ item for this diameter)' };
+        })
+      };
+    });
+  }
   function certificateWorkbook(project, certId) {
     var p = prep(project);
     var cert = null;
@@ -552,7 +563,8 @@
     var tk = recs.length ? QX.sheet(p, recs) : null;
     var brecs = (p.bars || []).filter(upTo);
     var bs = brecs.length ? BX.sheets(p, brecs) : [];
-    var boq = boqSheet(p, progress, 'BOQ', tk, bs);
+    if (bs.length) { if (!tk) tk = QX.sheet(p, []); QX.appendBlocks(tk, steelBlocks(p, bs)); }
+    var boq = boqSheet(p, progress, 'BOQ', tk);
     var sum = summarySheet(p, boq, 'Summary', 'BOQ');
     var certSheet = certificateSheet(p, cert, sum, 'Summary');
     var sheets = [certSheet, sum.sheet, boq.sheet];

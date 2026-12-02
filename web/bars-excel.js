@@ -2,7 +2,7 @@
    Gamachis PP workbook: Location | B.No | Shape | ømm | Length (m) | Total No Of Bars (Each, Member, Total) | one column per diameter,
    group rows, Total Length / Weight (Kg/m) / Total Weight in Kg, contractor and supervisor lines.
 
-   CPBARX.sheets(project, lines) -> [{ def, itemKey, name, cell, kg }]  (one sheet per BoQ item that has bar lines; cell = total kg) */
+   CPBARX.sheets(project, lines) -> [{ def, part, label, name, cells, kg }]  (one sheet per part of the building: the BoQ heading above the steel items, e.g. Sub-Str / Sup Str; cells = { dia: { cell: Total Weight cell, kg } }) */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./bars-core.js'));
   else root.CPBARX = factory(root.CPBARC);
@@ -10,33 +10,33 @@
   'use strict';
 
   var FONT = 'Calibri', SER = 'Cambria', SZ = 12;
-  var BASE_DIA = C.BASE_DIAS, DIAS = C.DIAS, kgm = C.kgm, isPlain = function (t) { return !C.isCalc(t); }, cleanExpr = C.excelExpr, unitFactor = C.unitFactor, itemKey = C.itemKey;
+  var BASE_DIA = C.BASE_DIAS, DIAS = C.DIAS, kgm = C.kgm, isPlain = function (t) { return !C.isCalc(t); }, cleanExpr = C.excelExpr;
   function round(n, k) { var m = Math.pow(10, k || 6); return Math.round(n * m) / m; }
   function calc(l) { var c = C.calc(l); return c ? { len: c.len, each: c.each, mem: c.mem, bars: c.bars, meters: c.length, kg: c.kg } : null; }
-  function validLines(lines) { return (lines || []).filter(function (r) { return r && r.itemId != null && isFinite(Number(r.kg)) && Number(r.dia) > 0; }); }
+  function validLines(lines) { return (lines || []).filter(function (r) { return r && isFinite(Number(r.kg)) && Number(r.dia) > 0; }); }
 
   function colName(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
   function safeSheet(s) { return String(s).replace(/[\[\]:*?\/\\']/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31); }
 
   function sheets(p, lines) {
-    var by = {}, order = [], items = {};
-    (p.boq || []).forEach(function (it) { if (it) items[itemKey(it)] = it; });
-    validLines(lines).forEach(function (r) { var k = String(r.itemId); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(r); });
-    var rank = {}; (p.boq || []).forEach(function (it, i) { if (it) rank[itemKey(it)] = i; });
+    var ix = C.index(p), by = {}, order = [];
+    validLines(lines).forEach(function (r) { var k = C.partOfLine(ix, r); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(r); });
+    var rank = {}; ix.parts.forEach(function (x, i) { rank[x.key] = i; });
     order.sort(function (a, b) { return (rank[a] == null ? 1e9 : rank[a]) - (rank[b] == null ? 1e9 : rank[b]); });
     var used = {}, out = [];
-    order.forEach(function (k, ix) {
-      var it = items[k] || { no: by[k][0].itemNo, desc: by[k][0].desc, unit: by[k][0].boqUnit };
-      var name = order.length === 1 ? 'Bar Schedule' : safeSheet('Bar Schedule ' + (it.no || ix + 1));
-      while (used[name]) name = safeSheet(name + ' ' + (ix + 1)).slice(0, 31);
+    order.forEach(function (k, n) {
+      var label = ''; ix.parts.forEach(function (x) { if (x.key === k) label = x.label; });
+      if (!label) label = k ? k.replace(/\b\w/g, function (c) { return c.toUpperCase(); }) : '';
+      var name = C.shortName(label) || (label ? safeSheet(label) : 'Bar Schedule');
+      while (used[name]) name = safeSheet(name + ' ' + (n + 1)).slice(0, 31);
       used[name] = 1;
-      var d = build(p, it, k, by[k], name);
-      out.push({ def: d, itemKey: k, name: name, cell: d.link.cell, kg: d.link.kg });
+      var d = build(p, { key: k, label: label }, by[k], name);
+      out.push({ def: d, part: k, label: label, name: name, cells: d.link.cells, kg: d.link.kg });
     });
     return out;
   }
 
-  function build(p, it, key, lines, name) {
+  function build(p, part, lines, name) {
     var diaSet = {}; BASE_DIA.forEach(function (d) { diaSet[d] = 1; });
     lines.forEach(function (r) { if (DIAS.indexOf(Number(r.dia)) >= 0) diaSet[Number(r.dia)] = 1; else diaSet[Math.round(Number(r.dia))] = 1; });
     var dias = Object.keys(diaSet).map(Number).sort(function (a, b) { return a - b; });
@@ -58,7 +58,7 @@
       var n = push(r, 26); merges.push('B' + n + ':' + lastName + n);
     });
     push(blank(), 12);
-    var tr = blank(), title = 'BAR SCHEDULE' + (it.desc ? ' — ' + String(it.desc).toUpperCase().slice(0, 70) : '');
+    var tr = blank(), title = C.titleOf(part.label);
     for (var c = 1; c <= LAST; c++) tr[c] = { v: c === 1 ? title : null, s: s({ font: SER, sz: SZ + 2, b: true, h: 'center', fill: 'D8D8D8' }) };
     var tn = push(tr, 28); merges.push('B' + tn + ':' + lastName + tn);
     push(blank(), 12);
@@ -127,16 +127,16 @@
     tw.forEach(function (c0, c) { if (c0) c0.s.bd.t = null; });
     dias.forEach(function (d, i) { var c = FIRST_D + i, v = round(lenVals[d] * kgm(d), 4); totKg += v; tw[c] = { v: v, f: 'PRODUCT(' + colName(c) + tlN + ':' + colName(c) + wlN + ')', s: s({ font: SER, sz: SZ, b: true, h: 'right', fmt: '#,##0.00', fill: 'BFBFBF' }, { l: M, r: M, b: M }) }; });
     push(tw, 26); merges.push('B' + twN + ':I' + twN);
-    var fac = unitFactor(it.unit), cellRef = 'J' + twN;
-    function oneCell(text, formula, v, fmt, rowN) {
+    var cells = {};
+    var inUse = {}; lines.forEach(function (r) { inUse[Math.round(Number(r.dia))] = 1; });
+    dias.forEach(function (d, i) { if (inUse[d]) cells[d] = { cell: colName(FIRST_D + i) + twN, kg: round(lenVals[d] * kgm(d), 4) }; });
+    function oneCell(text, formula, v, fmt) {
       var r = blank();
       for (var c = 1; c < FIRST_D; c++) r[c] = { v: c === 1 ? text : null, s: s({ font: SER, sz: SZ, b: true, h: 'center', fill: 'D8D8D8' }, { l: c === 1 ? M : null, r: c === FIRST_D - 1 ? T : null, t: T, b: M }) };
       for (var c2 = FIRST_D; c2 <= LAST; c2++) r[c2] = { v: c2 === FIRST_D ? round(v, 4) : null, f: c2 === FIRST_D ? formula : undefined, s: s({ font: SER, sz: SZ, b: true, h: 'center', fmt: fmt, fill: 'BFBFBF' }, { l: c2 === FIRST_D ? M : null, r: c2 === LAST ? M : null, t: T, b: M }) };
       var n = push(r, 26); merges.push('B' + n + ':I' + n); merges.push('J' + n + ':' + lastName + n); return n;
     }
-    var allN = oneCell('Total Weight, all diameters (kg)', 'SUM(J' + twN + ':' + lastName + twN + ')', totKg, '#,##0.00');
-    cellRef = 'J' + allN;
-    if (fac !== null && fac !== 1) oneCell('Quantity in BoQ unit (' + String(it.unit || '') + ')', 'J' + allN + '*' + fac, totKg * fac, '#,##0.000');
+    oneCell('Total Weight, all diameters (kg)', 'SUM(J' + twN + ':' + lastName + twN + ')', totKg, '#,##0.00');
     push(blank(), 24);
     var sg = blank(); sg[1] = { v: 'contractor____________________________________________', s: s({ font: SER, sz: SZ, b: true, h: 'left' }) };
     sg[FIRST_D] = { v: 'supervisor________________________________________________', s: s({ font: SER, sz: SZ, b: true, h: 'left' }) };
@@ -144,11 +144,11 @@
 
     var cols = [4.8, 44, 10, 16, 9, 12, 8, 9, 10]; dias.forEach(function () { cols.push(11); });
     return {
-      key: key, link: { cell: cellRef, kg: round(totKg, 4) },
+      key: part.key, link: { cells: cells, kg: round(totKg, 4) },
       name: name, cols: cols, rows: rows, merges: merges, heights: heights, landscape: true,
       printTitles: [hr1, hr2], freezeRows: hr2, zoom: 70, margins: { l: 0.7, r: 0.7, t: 0.75, b: 0.75 }
     };
   }
 
-  return { sheets: sheets, calc: calc, itemKey: itemKey };
+  return { sheets: sheets, calc: calc };
 });

@@ -57,9 +57,57 @@
   }
   function itemKey(it) { return String(it.id || it.no || it.desc); }
 
+  /* ---- steel items of the BoQ: the part of the building (the heading above, such as "A. Substructure") and the diameter in the text ---- */
+  /* diameter from the BoQ text: "a. Ø8mm plain bars", "c.Ø10mm", "d. Ø12mm", "12mm"; only the number is used */
+  function diaOf(desc) {
+    var t = String(desc || ''), m = /[Øø⌀ΦφÖö]\s*\(?\s*(\d{1,2})(?!\d)/.exec(t) || /(?:^|[^\d.,])(\d{1,2})\s*mm\b/i.exec(t) || /\b(?:dia(?:meter)?|d)\s*[.=:]?\s*(\d{1,2})(?!\d)/i.exec(t);
+    var d = m ? Number(m[1]) : 0;
+    return d >= 5 && d <= 50 ? d : 0;
+  }
+  function isHead(it) { return it && it.kind !== 'sum' && !(Number(it.qty) > 0) && !(Number(it.rate) > 0); }
+  /* a heading that starts a part of the building: "A. Substructure", "B. Super structure" */
+  function partHead(it) {
+    var t = ((it.no ? it.no + ' ' : '') + String(it.desc || '')).replace(/\s+/g, ' ').trim();
+    if (/^(sub|super)\s*-?\s*structure\b/i.test(t)) return t;
+    return /^[A-Z]\s*[.)]\s*\S/.test(t) ? t : '';
+  }
+  function partLabel(t) { return String(t || '').replace(/^[A-Z]\s*[.)]\s*/, '').replace(/\s+/g, ' ').trim(); }
+  function partKey(t) { return partLabel(t).toLowerCase(); }
+  function isSub(l) { return /^sub\s*-?\s*structure/i.test(l); }
+  function isSup(l) { return /^super\s*-?\s*structure|^sup\s*-?\s*str/i.test(l); }
+  function shortName(label) { return isSub(label) ? 'Sub-Str' : isSup(label) ? 'Sup Str' : ''; }
+  function titleOf(label) { return isSub(label) ? 'SUB STRUCTURE BAR SCHEDULE' : isSup(label) ? 'SUPER STRUCTURE BAR SCHEDULE' : label ? label.toUpperCase().slice(0, 60) + ' BAR SCHEDULE' : 'BAR SCHEDULE'; }
+  function isSteel(it) { return it && !isHead(it) && it.kind !== 'sum' && unitFactor(it.unit) != null && diaOf(it.desc) > 0; }
+  /* index of the BoQ: steel items with their part and diameter; parts in BoQ order */
+  function index(p) {
+    var cur = '', parts = [], seen = {}, items = [], byKey = {}, byPD = {};
+    ((p && p.boq) || []).forEach(function (it) {
+      if (!it) return;
+      if (isHead(it)) { var h = partHead(it); if (h) cur = h; return; }
+      if (!isSteel(it)) return;
+      var k = itemKey(it), pk = partKey(cur), d = diaOf(it.desc);
+      var e = { item: it, key: k, part: pk, label: partLabel(cur), dia: d };
+      items.push(e); byKey[k] = e;
+      if (!byPD[pk + '|' + d]) byPD[pk + '|' + d] = e;
+      if (!seen[pk]) { seen[pk] = 1; parts.push({ key: pk, label: partLabel(cur) }); }
+    });
+    return { items: items, byKey: byKey, byPD: byPD, parts: parts };
+  }
+  /* part of a bar line: its own, else the part of the BoQ item it was saved against (older lines) */
+  function partOfLine(ix, r) { if (r && typeof r.part === 'string') return r.part; var e = r && ix.byKey[String(r.itemId)]; return e ? e.part : ''; }
+  /* the BoQ item that receives a bar line: the item of its part with its diameter (the part's items of other lines when the diameter is missing: none) */
+  function itemOfLine(ix, r) {
+    if (r && typeof r.part === 'string') return ix.byPD[r.part + '|' + Math.round(Number(r.dia))] || null;
+    return (r && ix.byKey[String(r.itemId)]) || null;
+  }
+  function keyOfLine(ix, r) { var e = itemOfLine(ix, r); return e ? e.key : ''; }
+
   function totals(p, recs) {
-    var m = Object.create(null);
-    (recs || (p && p.bars) || []).forEach(function (b) { if (b && b.itemId != null) { var k = String(b.itemId); m[k] = (m[k] || 0) + (Number(b.kg) || 0); } });
+    var m = Object.create(null), ix = index(p);
+    (recs || (p && p.bars) || []).forEach(function (b) {
+      if (!b) return; var k = keyOfLine(ix, b); if (!k) return;
+      m[k] = (m[k] || 0) + (Number(b.kg) || 0);
+    });
     return m;
   }
   /* quantity of a BoQ item in its own unit (kg when the unit is not a weight) */
@@ -84,6 +132,6 @@
     return (!pay.from || d > pay.from) && (!pay.to || d <= pay.to);
   }
 
-  return { payments: payments, inPayment: inPayment, KGM: KGM, DIAS: DIAS, BASE_DIAS: BASE_DIAS, kgm: kgm, evalExpr: evalExpr, isCalc: isCalc, excelExpr: excelExpr, calc: calc, lineKg: lineKg,
+  return { diaOf: diaOf, index: index, partOfLine: partOfLine, itemOfLine: itemOfLine, keyOfLine: keyOfLine, partLabel: partLabel, partKey: partKey, shortName: shortName, titleOf: titleOf, isSteel: isSteel, payments: payments, inPayment: inPayment, KGM: KGM, DIAS: DIAS, BASE_DIAS: BASE_DIAS, kgm: kgm, evalExpr: evalExpr, isCalc: isCalc, excelExpr: excelExpr, calc: calc, lineKg: lineKg,
     unitFactor: unitFactor, itemKey: itemKey, totals: totals, totalFor: totalFor, round: round, r3: r3 };
 });

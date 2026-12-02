@@ -337,13 +337,15 @@
      allowed), kg = length x bars each x members x kg/m of the diameter, worked out by the app. */
   function sanitizeBar(b) {
     if (!b || typeof b !== 'object' || b.itemId == null || !isFinite(Number(b.kg))) return null;
-    return {
+    var out = {
       id: validId(b.id) ? b.id : newId(), itemId: str(String(b.itemId), 80), itemNo: str(b.itemNo, 30), desc: str(b.desc, 300), boqUnit: str(b.boqUnit, 12),
       group: str(b.group, 120), mark: str(b.mark, 120), bno: str(b.bno, 20), shape: str(b.shape, 40), dia: num(b.dia, 1, 100),
       len: str(b.len, 80), each: str(b.each, 80), mem: str(b.mem, 80), kg: num(b.kg, 0, 1e9),
       date: isDate(b.date) ? b.date : '', by: str(b.by, 60), name: str(b.name, 60), applied: isDate(b.applied) ? b.applied : '',
       created: isFinite(Number(b.created)) ? Number(b.created) : 0
     };
+    if (typeof b.part === 'string') out.part = str(b.part, 120);
+    return out;
   }
 
   function sanitizeAttendance(a) {
