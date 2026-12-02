@@ -600,67 +600,64 @@
   TEMPLATES.forEach(function (t) { if (t.crew && t.crew.Helper) { t.crew[LAB] = (t.crew[LAB] || 0) + t.crew.Helper; delete t.crew.Helper; } });
   var DEFAULT_TPL = { id: 'general', label: 'General work', crew: { Foreman: 1, 'Daily Labour': 4 }, eq: {} };
 
-  /* ---------- the norms library: 141 activities in 18 categories, matched to BoQ lines in two steps ----------
+  /* ---------- the norms library: 128 activities in 20 categories (the user's own productivity-norms workbook), matched to BoQ lines in two steps ----------
      1. the type of work above (kerb, formwork, plaster...) is found from the words of the BoQ line;
      2. NORM_RULES pick the activity inside that type (footing, column or slab formwork...). Rules are tried on the line's own
         words first, then on the words of the heading above it; the first entry of each list is the default. */
   var NORM_RULES = {
-    clear: [['et001'], [/strip|remov\w* of the top|top\s?soil|organic soil|\btop \d+\s?(cm|mm)/, 'et002']],
-    excav: [['@excav'], [/drain/, 'et115'], [/water (pipe )?trench|pipe trench/, 'et121'], [/\broad\b|machine|mechani/, 'et122']],
-    backfill: [['et006'], [/compact|mechani/, 'et007'], [/in layers|\bram|around (the )?foundation|around (the )?(footing|wall)/, 'et159'], [/plate compactor|compaction of (the )?(sub)?grade|soil compaction/, 'et010', ['M²']], [/under hard\s?core|sprinkl|95\s?%|aashto/, 'et161']],
-    hardcore: [['et162'], [/sand/, 'et008'], [/gravel|murram/, 'et009']],
-    cart: [['et164']],
-    lean: [['et011'], [/screed/, 'et048']],
-    concrete: [['et016'], [/slab|floor|roof|stair/, 'et016'], [/footing|foundation|strip|\bpad\b|tie beam|grade beam|plinth/, 'et012'], [/column/, 'et014'], [/beam|lintel|kerb|curb/, 'et015'], [/walk\s?way|pavement|apron/, 'et112'], [/ditch|drain|channel|culvert|storm|pipe/, 'et116', ['M']], [/ready[- ]?mix|\brmc\b/, 'et017'], [/(footing|foundation)[\s\S]*ready[- ]?mix|ready[- ]?mix[\s\S]*(footing|foundation)/, 'et013']],
-    formwork: [['et023'], [/slab|floor|roof/, 'et023'], [/footing|foundation|strip|\bpad\b|plinth/, 'et020'], [/column/, 'et021'], [/beam|lintel|grade/, 'et022'], [/stair/, 'et024'], [/dismantl|strik/, 'et025']],
-    rebar: [['et031'], [/slab|floor|roof/, 'et031'], [/footing|foundation|strip|\bpad\b/, 'et028'], [/column/, 'et029'], [/beam|lintel|grade/, 'et030'], [/stair/, 'et032']],
-    hcb: [['et035'], [/parapet/, 'et177', ['M²']], [/lintel/, 'et040', ['M']], [/partition/, 'et039'], [/\b(10|100)\s?(cm|mm)\b/, 'et033'], [/\b(15|150)\s?(cm|mm)\b/, 'et034'], [/\b(20|200)\s?(cm|mm)\b/, 'et035'], [/brick/, 'et036']],
-    masonry: [['et037'], [/foundation|substructure|under|footing|below/, 'et038'], [/above\s*(ngl|ground|g\.?l)|superstructure/, 'et037'], [/dress|faced|face stone|chisel/, 'et175'], [/retaining/, 'et176']],
-    pointing: [['et047']],
-    plaster: [['et041'], [/external|outside|exterior/, 'et042'], [/ceiling/, 'et043'], [/screed/, 'et044'], [/rough\s?cast/, 'et045'], [/skim/, 'et046']],
-    paint: [['et073'], [/ceiling/, 'et075'], [/door/, 'et070', ['Nº']], [/^(?!.*(internal|interior)).*(exterior|outside|external)/, 'et074'], [/^(?!.*ceiling).*(wood|varnish|vanish)/, 'et076'], [/metal|steel|iron|oil paint/, 'et077'], [/putty/, 'et078'], [/primer/, 'et071'], [/one coat/, 'et072']],
-    roof: [['et056'], [/gutter/, 'et062'], [/down\s?pipe/, 'et063'], [/truss/, 'et058', ['Nº']], [/membrane|waterproof/, 'et059'], [/insulation/, 'et061'], [/screed/, 'et060']],
-    tile: [['et049'], [/porcel\w*/, 'et050'], [/marble/, 'et051'], [/granite/, 'et052'], [/terrazzo|terrazo/, 'et053'], [/interlock|pavers?\b/, 'et113']],
-    skirting: [['et054']],
-    ceiling: [['et100'], [/pvc/, 'et104'], [/framework|suspended/, 'et101'], [/jointing|taping|joint (tape|filler|compound|treatment)/, 'et103']],
-    carp: [['et174'], [/chord|top\s*(&|and)\s*(lower|bottom)|upper and lower/, 'et166'], [/vert|diag|web member/, 'et167'], [/purlin/, 'et168'], [/fascia|barge/, 'et169']],
-    joiner: [['et171'], [/cabinet|cupboard/, 'et170', ['M²']], [/shel(f|ves|ving)|wardrobe/, 'et171', ['M²']], [/handrail/, 'et172', ['M']], [/window/, 'et173', ['Nº']], [/door/, 'et064', ['Nº']], [/frame/, 'et066', ['Nº']]],
-    hvac: [['et186'], [/air handling|\bahu\b|chiller|\bfan\b(?! ?coil)|exhaust|attenuator|fan capacity|supply air/, 'et187', ['Nº']], [/duct/, 'et188', ['M²']], [/refrigerant|chilled|condensate|pipe|piping/, 'et190', ['M']], [/diffuser|grille|louver|louvre|damper|slot|\bralg|\bsald|register/, 'et189', ['Nº']]],
-    fire: [['et193'], [/sprinkler/, 'et191'], [/pipe|piping|riser|fittings/, 'et192', ['M']], [/alarm|detector|call point|sounder|bell/, 'et194']],
-    elv: [['et195'], [/outlet|socket|spl[ie]+tter|\bdish\b|\blnb\b|amplifier|telephone|\bdata\b|\btv\b|smatv|intercom|speaker|public address/, 'et196', ['Nº']], [/cable|wire|conduit/, 'et197', ['M']], [/tray|ladder/, 'et198', ['M']]],
-    plant: [['et199'], [/lift|elevator|escalator/, 'et200']],
-    lightning: [['et201'], [/tape|conductor|strip/, 'et202', ['M']]],
-    metal: [['metal'], [/door/, 'et065', ['Nº']], [/alumin.{0,30}(window|door)|window/, 'et067', ['Nº']], [/alumin.{0,30}frame/, 'et068', ['M²']]],
-    glaze: [['et069']],
-    sanit: [['et178'], [/heater|meter|mirror|soap|towel|paper|shower|hook/, 'et179']],
-    plumb: [['et079'], [/\b(110|160|200|250|315)\s?mm/, 'et080'], [/ppr|hot|cold|water supply|g\.?i\b/, 'et083'], [/waste|soil pipe|drain/, 'et082'], [/wash\s?basin|hand\s?wash|lavatory/, 'et085', ['Nº']], [/\bwc\b|toilet|water closet|squat|turkish/, 'et086', ['Nº']], [/sink/, 'et087', ['Nº']], [/floor drain|clean\s?out|vent\s?cap/, 'et084', ['Nº']]],
-    elec: [['et093'], [/conduit/, 'et090'], [/cable|conductor/, 'et092'], [/switch/, 'et094'], [/socket|outlet/, 'et095'], [/light|lamp|fixture|luminaire/, 'et096'], [/distribution|\bdb\b|\bpanel(?!\s*light)|breaker|\bacb\b|\bmcc?b\b/, 'et097'], [/earth/, 'et098']],
-    drain: [['et082'], [/sewer/, 'et120'], [/masonry (drain|channel)|stone (drain|channel)/, 'et117', ['M']], [/floor drain|clean\s?out|vent\s?cap/, 'et084', ['Nº']]],
-    septic: [['et118']],
-    tank: [['et088']],
-    kerb: [['et114']],
-    cobble: [['et113']],
-    asphalt: [['et129'], [/\b(ton|tonne)\b/, 'et128']],
-    fence: [['et136'], [/\bposts?\b/, 'et137', ['Nº']]],
-    steel: [['et107'], [/fabricat/, 'et106'], [/weld/, 'et108', ['M']], [/primer/, 'et110'], [/paint/, 'et111']],
-    road: [['et125'], [/subgrade|sub-grade/, 'et123', ['M²']], [/compact/, 'et124', ['M²']], [/sub[- ]?base/, 'et125'], [/base course/, 'et126'], [/gravel/, 'et127'], [/marking|thermoplastic|centre ?line|zebra/, 'et131']],
-    landsc: [['et133'], [/top\s?soil/, 'et132', ['M³']], [/shrub|plant/, 'et135'], [/tree/, 'et134']],
-    demol: [['et140'], [/concrete/, 'et141']],
-    cleanup: [['et138'], [/debris|rubble|waste/, 'et139']]
+    clear: [['et002']],
+    excav: [['@excav'], [/drain/, 'et103'], [/water (pipe )?trench|pipe trench/, 'et107'], [/\broad\b|machine|mechani/, 'et108']],
+    backfill: [['et007'], [/mechani|compactor|roller/, 'et008'], [/plate compactor|compaction of (the )?(sub)?grade|soil compaction/, 'et110', ['M²']]],
+    hardcore: [['et009'], [/sand|gravel|murram/, 'et007']],
+    cart: [['et010']],
+    lean: [['et012'], [/screed/, 'et046']],
+    concrete: [['et016'], [/slab|floor|roof/, 'et018'], [/footing|foundation|strip|\bpad\b|grade beam|plinth/, 'et014'], [/column|stair|lintel|tie beam|ring beam|top beam|roof beam|^(?!.*grade).*\bbeam/, 'et016'], [/kerb|curb/, 'et021', ['M']], [/walk\s?way|pavement|apron/, 'et100'], [/ditch|drain|channel|culvert|storm|pipe/, 'et104', ['M']], [/ready[- ]?mix|\brmc\b/, 'et017'], [/(footing|foundation)[\s\S]*ready[- ]?mix|ready[- ]?mix[\s\S]*(footing|foundation)/, 'et015'], [/slab[\s\S]*ready[- ]?mix|ready[- ]?mix[\s\S]*slab/, 'et019']],
+    formwork: [['et023'], [/beam|lintel/, 'et023'], [/footing|foundation|strip|\bpad\b|plinth|grade/, 'et022']],
+    rebar: [['et024']],
+    hcb: [['et027'], [/parapet/, 'et026'], [/partition/, 'et025'], [/\b(10|100)\s?(cm|mm)\b/, 'et025'], [/\b(15|150)\s?(cm|mm)\b/, 'et026'], [/\b(20|200)\s?(cm|mm)\b/, 'et027'], [/brick/, 'et028']],
+    masonry: [['et029'], [/foundation|substructure|under|footing|below/, 'et030'], [/above\s*(ngl|ground|g\.?l)|superstructure/, 'et029'], [/dress|faced|face stone|chisel/, 'et029'], [/retaining/, 'et032'], [/stair/, 'et031', ['M']]],
+    pointing: [['et045']],
+    plaster: [['et043'], [/ceiling/, 'et044'], [/screed/, 'et046'], [/rough\s?cast|render/, 'et045'], [/skim|two coat|2 coat/, 'et044']],
+    paint: [['et061'], [/ceiling/, 'et063'], [/^(?!.*(internal|interior)).*(exterior|outside|external)/, 'et062'], [/metal|steel|iron|oil paint/, 'et099'], [/putty/, 'et064'], [/primer|one coat/, 'et060']],
+    roof: [['et053'], [/gutter/, 'et054'], [/down\s?pipe/, 'et055']],
+    tile: [['et047'], [/marble/, 'et048'], [/granite/, 'et049'], [/terrazzo|terrazo/, 'et050'], [/interlock|pavers?\b/, 'et101']],
+    skirting: [['et051']],
+    ceiling: [['et040'], [/chip\s?wood/, 'et039'], [/pvc/, 'et041'], [/ribbed/, 'et038', ['M²']], [/armstrong|mineral fi[bv]re|lay[- ]?in/, 'et042']],
+    carp: [['et034'], [/chord|top\s*(&|and)\s*(lower|bottom)|upper and lower/, 'et034'], [/vert|diag|web member/, 'et035'], [/purlin/, 'et036'], [/fascia|barge/, 'et037'], [/ribbed/, 'et038', ['M²']]],
+    joiner: [['et033'], [/window|door|frame/, 'et033', ['Nº']]],
+    hvac: [['et078'], [/air handling|\bahu\b|chiller|\bfan\b(?! ?coil)|exhaust|attenuator|fan capacity|supply air/, 'et079', ['Nº']], [/duct/, 'et080', ['M²']], [/refrigerant|chilled|condensate|pipe|piping/, 'et082', ['M']], [/diffuser|grille|louver|louvre|damper|slot|\bralg|\bsald|register/, 'et081', ['Nº']]],
+    fire: [['et085'], [/sprinkler/, 'et083'], [/pipe|piping|riser|fittings/, 'et084', ['M']], [/alarm|detector|call point|sounder|bell/, 'et086']],
+    elv: [['et087'], [/outlet|socket|spl[ie]+tter|\bdish\b|\blnb\b|amplifier|telephone|\bdata\b|\btv\b|smatv|intercom|speaker|public address/, 'et088', ['Nº']], [/cable|wire|conduit/, 'et089', ['M']], [/tray|ladder/, 'et090', ['M']]],
+    plant: [['et091'], [/lift|elevator|escalator/, 'et092']],
+    lightning: [['et093'], [/tape|conductor|strip/, 'et094', ['M']]],
+    metal: [['metal'], [/door/, 'et057', ['Nº']], [/alumin.{0,30}(window|door)|window/, 'et057', ['Nº']], [/alumin.{0,30}frame/, 'et058', ['M²']]],
+    glaze: [['et059']],
+    sanit: [['et069'], [/heater|meter|mirror|soap|towel|paper|shower|hook/, 'et068']],
+    plumb: [['et065'], [/ppr/, 'et066'], [/hot|cold|water supply|g\.?i\b/, 'et067'], [/waste|soil pipe|drain/, 'et065'], [/wash\s?basin|hand\s?wash|lavatory|\bwc\b|toilet|water closet|squat|turkish|sink|floor drain|clean\s?out|vent\s?cap/, 'et068', ['Nº']]],
+    elec: [['et071'], [/conduit/, 'et075'], [/cable|conductor/, 'et076'], [/switch/, 'et072'], [/socket|outlet/, 'et073'], [/light|lamp|fixture|luminaire/, 'et074'], [/distribution|\bdb\b|\bpanel(?!\s*light)|breaker|\bacb\b|\bmcc?b\b/, 'et070'], [/earth/, 'et077']],
+    drain: [['et065'], [/sewer/, 'et106'], [/masonry (drain|channel)|stone (drain|channel)/, 'et104', ['M']], [/floor drain|clean\s?out|vent\s?cap/, 'et068', ['Nº']]],
+    septic: [['et105']],
+    tank: [['et068']],
+    kerb: [['et102']],
+    cobble: [['et101']],
+    asphalt: [['et115'], [/\b(ton|tonne)\b/, 'et114']],
+    fence: [['et122'], [/\bposts?\b/, 'et123', ['Nº']]],
+    steel: [['et096'], [/fabricat/, 'et095'], [/weld/, 'et097', ['M']], [/primer/, 'et098'], [/paint/, 'et099']],
+    road: [['et111'], [/subgrade|sub-grade/, 'et109', ['M²']], [/compact/, 'et110', ['M²']], [/sub[- ]?base/, 'et111'], [/base course/, 'et112'], [/gravel/, 'et113'], [/marking|thermoplastic|centre ?line|zebra/, 'et117']],
+    landsc: [['et119'], [/top\s?soil/, 'et118', ['M³']], [/shrub|plant/, 'et121'], [/tree/, 'et120']],
+    demol: [['et126'], [/concrete/, 'et127']],
+    cleanup: [['et124'], [/debris|rubble|waste/, 'et125']]
   };
   var NORM_BY_ID = {}, NORM_TEMPLATES = [], TRADE_OF_NORM = {};
   /* norms that no rule returns by themselves (the machine versions and the split earthwork steps) belong to a type of work too */
-  var EXTRA_TRADE = { et142: 'clear', et143: 'clear', et159: 'backfill', et160: 'backfill', et161: 'backfill', et163: 'hardcore', et165: 'cart', et177: 'hcb', et175: 'masonry', et176: 'masonry',
-    et178: 'sanit', et179: 'sanit', et180: 'roof', et181: 'tile', et182: 'concrete', et183: 'fence', et185: 'joiner',
-    et166: 'carp', et167: 'carp', et168: 'carp', et169: 'carp', et170: 'joiner', et171: 'joiner', et172: 'joiner', et173: 'joiner', et174: 'carp',
-    et186: 'hvac', et187: 'hvac', et188: 'hvac', et189: 'hvac', et190: 'hvac', et191: 'fire', et192: 'fire', et193: 'fire', et194: 'fire', et195: 'elv', et196: 'elv', et197: 'elv', et198: 'elv', et199: 'plant', et200: 'plant', et201: 'lightning', et202: 'lightning' };
-  ['et145', 'et146', 'et147', 'et148', 'et149', 'et150', 'et151', 'et152', 'et153', 'et154', 'et155', 'et156', 'et157', 'et158'].forEach(function (k) { EXTRA_TRADE[k] = 'excav'; });
+  var EXTRA_TRADE = { et001: 'clear', et004: 'excav', et006: 'excav', et008: 'backfill', et011: 'cart', et013: 'lean', et015: 'concrete', et017: 'concrete', et019: 'concrete', et020: 'concrete', et021: 'concrete',
+    et052: 'tile', et056: 'roof', et116: 'kerb', et128: 'fence', et003: 'excav', et005: 'excav', et069: 'plumb' };
   var PRESET_OF = {};
-  ['et001', 'et002', 'et003', 'et004', 'et005', 'et145', 'et146', 'et147', 'et148', 'et006', 'et159', 'et161', 'et162', 'et164'].forEach(function (k) { PRESET_OF[k] = 'earth_lab'; });
+  ['et002', 'et003', 'et005', 'et007', 'et009', 'et010'].forEach(function (k) { PRESET_OF[k] = 'earth_lab'; });
+  ['et001', 'et004', 'et006', 'et008', 'et011'].forEach(function (k) { PRESET_OF[k] = 'earth_mach'; });
   /* every excavation, fill, hardcore, clearing and cart-away norm that has a machine version: manual id -> machine id */
-  var MECH_PAIRS = { et001: 'et143', et002: 'et142', et003: 'et151', et145: 'et152', et146: 'et153', et147: 'et154', et004: 'et152', et005: 'et155', et148: 'et156', et149: 'et157', et150: 'et158',
-    et006: 'et007', et159: 'et007', et161: 'et160', et162: 'et163', et164: 'et165' };
-  var ALWAYS_MECH = { et149: 1, et150: 1 };   // hardrock goes to the breaker whatever the quantity
+  var MECH_PAIRS = { et002: 'et001', et003: 'et004', et005: 'et006', et007: 'et008', et010: 'et011' };
+  var ALWAYS_MECH = {};
   Object.keys(NORM_RULES).forEach(function (tr) { NORM_RULES[tr].forEach(function (r) { var id = r.length === 1 ? r[0] : r[1]; if (/^et\d/.test(id) && !TRADE_OF_NORM[id]) TRADE_OF_NORM[id] = tr; }); });
   function legacyById(id) { for (var i = 0; i < TEMPLATES.length; i++) if (TEMPLATES[i].id === id) return TEMPLATES[i]; return null; }
   (NORMS ? NORMS.NORMS : []).forEach(function (n) {
@@ -673,17 +670,8 @@
   });
   /* excavation: the soil class, the depth and the shape (pit / trench or bulk) of the BoQ line pick the manual norm */
   function excavPick(own, both) {
-    function cls(t) { return /hard\s?rock/.test(t) ? 'H' : /rock/.test(t) ? 'S' : /hard (soil|murram|ground)|\bhard\b/.test(t) ? 'HS' : /ordinary|soil|murram|clay|gravel|sand/.test(t) ? 'O' : null; }
-    function depth(t) {
-      var mx = 0, re = /(\d+(?:[.,]\d+)?)\s*(mm|cm|m)\b/g, m;
-      while ((m = re.exec(t))) { var v = parseFloat(m[1].replace(',', '.')) * (m[2] === 'mm' ? 0.001 : m[2] === 'cm' ? 0.01 : 1); if (v >= 0.5 && v <= 12 && v > mx) mx = v; }
-      return mx;
-    }
-    var c = cls(own) || cls(both) || 'O', d = depth(own) || depth(both), deep = d > 1.5, pit = /\bpits?\b|trench/.test(own) || (!/bulk|reduce|strip/.test(own) && /\bpits?\b|trench/.test(both));
-    if (c === 'H') return deep ? 'et150' : 'et149';
-    if (c === 'S') return deep ? 'et148' : 'et005';
-    if (c === 'HS') return 'et004';
-    return pit ? (deep ? 'et147' : 'et146') : (deep ? 'et145' : 'et003');
+    var pit = /\bpits?\b|trench/.test(own) || (!/bulk|reduce|strip/.test(own) && /\bpits?\b|trench/.test(both));
+    return pit ? 'et005' : 'et003';
   }
   /* manual or machine: Auto uses the machine from a quantity (default 100 m³) up, always for hardrock */
   function earthMethod(p, tpl, it) {
@@ -697,13 +685,13 @@
   /* a norm in another unit can still be used when the line gives what is needed to convert it: a thickness (m² to m³) or a size (a count to m²) */
   function convertible(np, it, head) {
     if (np.unit === 'M³' && it.unit === 'M²' && BY_VOLUME[np.trade]) return (thickness(it) || thickness({ desc: head || '' })) > 0;
-    if (np.unit === 'M²' && np.trade === 'lean' && it.unit === 'M³') return (thickness(it) || thickness({ desc: head || '' })) > 0;
+    if (np.unit === 'M²' && (np.trade === 'lean' || np.id === 'et018' || np.id === 'et019') && it.unit === 'M³') return (thickness(it) || thickness({ desc: head || '' })) > 0;
     if (np.unit === 'M²' && canon(it.unit) === 'Nº') return (sizeArea(it) || sizeArea({ desc: head || '' })) > 0;
     return false;
   }
-  var UNIT_DEFAULT = { 'plumb|Nº': [null, 'et178'], 'roof|M': [null, 'et180'], 'elec|M': [/conductor|cable|wire|earth/, 'et092'], 'elec|Nº': [null, 'et093'], 'tile|M': [/sill|cill|threshold|step|nosing/, 'et181'],
-    'concrete|M': [/gutter|channel|curb|kerb|drain|gully|ditch|sill|coping|edge|pavement|apron|walk/, 'et182'], 'masonry|M': [/gutter|channel|curb|kerb|drain|gully/, 'et182'], 'pointing|M': [/gutter|channel|curb|kerb|drain|gully/, 'et182'],
-    'fence|Nº': [/gate/, 'et183'], 'fire|M': [/cable|wire/, 'et197'], 'hvac|M²': [null, 'et188'], 'drain|Nº': [null, 'et084'], 'formwork|M': [/curb|kerb|gutter|channel|drain/, 'et182'], 'joiner|M²': [/door|shutter/, 'et185'] };
+  var UNIT_DEFAULT = { 'plumb|Nº': [null, 'et069'], 'roof|M': [null, 'et056'], 'elec|M': [/conductor|cable|wire|earth/, 'et076'], 'elec|Nº': [null, 'et071'], 'tile|M': [/sill|cill|threshold|step|nosing/, 'et052'],
+    'concrete|M': [/gutter|channel|curb|kerb|drain|gully|ditch|sill|coping|edge|pavement|apron|walk/, 'et021'], 'masonry|M': [/gutter|channel|curb|kerb|drain|gully/, 'et021'], 'pointing|M': [/gutter|channel|curb|kerb|drain|gully/, 'et021'],
+    'fence|Nº': [/gate/, 'et128'], 'fire|M': [/cable|wire/, 'et089'], 'hvac|M²': [null, 'et080'], 'drain|Nº': [null, 'et068'], 'formwork|M': [/curb|kerb|gutter|channel|drain/, 'et021'] };
   /* the picked norm is rated in another unit than the line: look for a norm of the same type of work in the line's own unit */
   function unitPick(tpl, rules, it, own, both) {
     for (var i = rules.length - 1; i >= 1; i--) {
@@ -843,7 +831,7 @@
   }
   // an item measured in m² that states its thickness ("10 cm thick") is a volume for the work types that are rated per m³
   var BY_VOLUME = { concrete: 1, hardcore: 1, backfill: 1, masonry: 1 };
-  function volumeType(tpl) { return !!BY_VOLUME[tpl.trade || tpl.id]; }
+  function volumeType(tpl) { return !!BY_VOLUME[tpl.trade || tpl.id] && tpl.unit !== 'M²'; }   // a slab norm rated in m² takes the line's m² as it is
   function thickness(it) {
     var m = /(\d+(?:\.\d+)?)\s*(cm|mm)\s*(?:thick|thickness|depth|deep)|(?:thick|thickness)\s*(?:of)?\s*(\d+(?:\.\d+)?)\s*(cm|mm)/i.exec(String(it.desc || ''));
     if (!m) return 0;
@@ -874,7 +862,7 @@
       cf: { misc: 2, overhead: 7.5, profit: 7.5, defSplit: [65, 15, 3], presets: [], advPct: 20, interim: 3 } } },
     { id: 'b_road', name: 'Road / corridor', builtin: true, note: 'Kerb, cobble, terrazzo, asphalt, hardcore, road marking. Starting figures: adjust to your crews', parts: {
       prod: { hours: 8, factor: 1, types: {
-        et114: { gangs: 2 }, et113: { gangs: 2 }, et130: { gangs: 2 }, et129: { gangs: 2 }
+        et102: { gangs: 2 }, et101: { gangs: 2 }, et116: { gangs: 2 }, et115: { gangs: 2 }
       } },
       mp: STD_ROLES.map(function (r) { return { name: r[0], type: r[1], person: '', count: r[1] === 'permanent' ? 1 : 0 }; }).concat([{ name: 'Grader Operator', type: 'temporary', person: '', count: 0 }, { name: 'Roller Operator', type: 'temporary', person: '', count: 0 }]),
       eq: STD_EQUIP.map(function (e) { return { name: e[0], source: e[1] }; }).concat([{ name: 'Grader', source: 'Rental' }, { name: 'Road Roller', source: 'Rental' }]),
@@ -1041,17 +1029,17 @@
     paint: [{ t: ['plaster', 'carp', 'joiner', 'roof', 'hcb'], type: 'FS' }]
   };
 
-  var SEQ_OF = { et058: 'rooftruss', et166: 'rooftruss', et167: 'rooftruss', et168: 'rooftruss', et085: 'plumbfit', et086: 'plumbfit', et087: 'plumbfit', et178: 'plumbfit', et179: 'plumbfit', et094: 'elecfit', et095: 'elecfit', et096: 'elecfit', et097: 'elecfit',
-    et186: 'elecfit', et187: 'hvac', et189: 'elecfit', et191: 'elecfit', et194: 'elecfit', et195: 'elecfit', et196: 'elecfit' };
+  var SEQ_OF = { et034: 'rooftruss', et035: 'rooftruss', et036: 'rooftruss', et068: 'plumbfit', et069: 'plumbfit', et072: 'elecfit', et073: 'elecfit', et074: 'elecfit', et070: 'elecfit',
+    et078: 'elecfit', et079: 'hvac', et081: 'elecfit', et083: 'elecfit', et086: 'elecfit', et087: 'elecfit', et088: 'elecfit' };
   function seqOf(bt, it) {
-    if (bt.id === 'et193' && /extinguish/i.test(String((it && it.desc) || ''))) return 'plumbfit';   // extinguishers are hung at the end
+    if (bt.id === 'et085' && /extinguish/i.test(String((it && it.desc) || ''))) return 'plumbfit';   // extinguishers are hung at the end
     return SEQ_OF[bt.id] || bt.trade || bt.id;
   }
 
   /* ---------- structural ladder: lean, footings, columns, stone foundation, grade beams, slab, elevation columns, tie beams, blockwork ---------- */
   var RE_FOOT = /footing|isolated|pad foundation|raft/, RE_STONE = /ma?sso?nary|stone|foundation wall/, RE_TIE = /tie beam|lintel|top beam|roof beam|ring beam/,
       RE_GRADE = /grade beam|plinth|ground beam|foundation beam|strap beam/, RE_OUT = /roof slab|suspended|stair|landing|canopy|sunshade|cantilever|water tank|septic|retaining|parapet/;
-  var NOT_LAD = { et182: 1, et112: 1, et116: 1, et025: 1, et048: 1, et175: 1, et176: 1, et036: 1 };
+  var NOT_LAD = { et021: 1, et100: 1, et104: 1, et020: 1, et046: 1, et032: 1, et028: 1 };
   function leanRank(t) {
     if (RE_FOOT.test(t)) return 1;
     if (RE_STONE.test(t)) return 4;
@@ -1064,7 +1052,7 @@
     var own = String(x.own || '').toLowerCase(), all = (own + ' ' + String(x.head || '')).toLowerCase(), nid = x.nid || '', sub = !!x.sub, k = null, r = null;
     if (NOT_LAD[nid]) return null;
     if (x.type === 'hcb') return { kind: 'hcb', rank: 11 };
-    if (x.type === 'masonry') return nid === 'et037' || nid === 'et038' ? { kind: 'masonry', rank: nid === 'et038' || /below/.test(own) ? 5 : 6 } : null;
+    if (x.type === 'masonry') return nid === 'et029' || nid === 'et030' ? { kind: 'masonry', rank: nid === 'et030' || /below/.test(own) ? 5 : 6 } : null;
     if (x.type === 'formwork') k = 'formwork'; else if (x.type === 'rebar') k = 'rebar'; else if (x.type === 'concrete' || x.type === 'lean') k = 'concrete'; else return null;
     if (k === 'formwork' || k === 'concrete') {
       if (/lean|blinding|plain concrete|bedding|cushion|\bc-?[57]\b/.test(own)) { r = leanRank(own); if (k === 'concrete') k = 'lean'; return { kind: k, rank: r, bed: true }; }
@@ -1081,7 +1069,7 @@
       else if (/slab|floor|pavement|apron/.test(t)) r = 8;
     }
     if (r == null && k !== 'rebar') {   // the norm says what it is
-      r = { et012: 2, et013: 2, et014: sub ? 3 : 9, et015: sub ? 7 : 10, et016: 8, et017: 8, et020: 2, et021: sub ? 3 : 9, et022: sub ? 7 : 10, et023: 8, et024: 10.5 }[nid];
+      r = { et014: 2, et015: 2, et016: sub ? 3 : 9, et017: sub ? 3 : 9, et018: 8, et019: 8, et022: 2, et023: sub ? 3 : 9 }[nid];
     }
     return { kind: k, rank: r == null ? null : r };
   }
@@ -1098,7 +1086,7 @@
       if (x.lad.kind !== 'rebar' || x.lad.rank != null) return;
       var g = L2.filter(function (y) { return y.lad.rank != null && !y.lad.bed && (y.lad.kind === 'concrete' || y.lad.kind === 'formwork') && (y.g1 >= 0 ? y.g1 === x.g1 : y.g0 === x.g0); });
       if (g.length) x.lad.rank = Math.min.apply(null, g.map(function (y) { return y.lad.rank; }));
-      else x.lad.rank = { et028: 2, et029: x.sub ? 3 : 9, et030: x.sub ? 7 : 10, et031: 8, et032: 10.5 }[x.nid] || null;
+      else x.lad.rank = null;
     });
     var items = L2.filter(function (x) { return x.lad.rank != null; });
     if (!items.length) return;
@@ -1239,7 +1227,7 @@
     tpl = base || DEFAULT_TPL;
     var eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd })) : 0;
     if (th) { unit = 'M³'; qty = it.qty * th; }
-    else if (tpl.norm && tpl.unit === 'M²' && tpl.trade === 'lean' && it.unit === 'M³' && (thickness(it) || thickness({ desc: hd }))) { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd })); }
+    else if (tpl.norm && tpl.unit === 'M²' && (tpl.trade === 'lean' || tpl.id === 'et018' || tpl.id === 'et019') && it.unit === 'M³' && (thickness(it) || thickness({ desc: hd }))) { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd })); }
     else if (tpl.norm && tpl.unit === 'M²' && canon(it.unit) === 'Nº') { var ar = sizeArea(it) || sizeArea({ desc: hd }); if (ar) { unit = 'M²'; qty = it.qty * ar; } }
     return { it: it, tpl: eff, base: tpl, per: outputOf(eff, unit) * speedOf(p), qty: qty, matched: !!base, unitWarn: !!(base && tpl.norm && tpl.unit && unit && tpl.unit !== canon(unit)), normUnit: tpl.unit || '' };
   }

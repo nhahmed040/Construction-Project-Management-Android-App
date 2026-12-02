@@ -290,19 +290,19 @@ ok('generate: durations, crews, equipment and splits from the BoQ', function () 
   var q = boqOnly(), r = S.generate(q, {});
   assert.strictEqual(r.tasks, 10); assert.strictEqual(r.matched, 9); assert.strictEqual(r.general, 1);
   var d = function (id) { return q.sched.tasks[String(id)]; };
-  assert.deepStrictEqual([d(1).dur, d(2).dur, d(3).dur, d(4).dur, d(5).dur, d(6).dur], [10.5, 1.5, 8, 27, 12.5, 13]);
+  assert.deepStrictEqual([d(1).dur, d(2).dur, d(3).dur, d(4).dur, d(5).dur, d(6).dur], [16, 7, 8, 27, 20, 10.5]);
   assert.strictEqual(d(5).tpl, 'et016', 'concrete mentioning formwork stays concrete');
-  assert.strictEqual(d(7).tpl, 'et041'); assert.strictEqual(d(8).tpl, 'et079'); assert.strictEqual(d(9).tpl, 'et086'); assert.strictEqual(d(10).tpl, 'general');
-  assert.deepStrictEqual(d(1).split, [3, 65, 15], 'hand trench uses the labour preset'); assert.deepStrictEqual(d(2).split, [40, 20, 23]); assert.deepStrictEqual(d(4).split, [62, 18, 3], 'block work uses its own preset');
+  assert.strictEqual(d(7).tpl, 'et044', 'two coats of plaster'); assert.strictEqual(d(8).tpl, 'et065'); assert.strictEqual(d(9).tpl, 'et068'); assert.strictEqual(d(10).tpl, 'general');
+  assert.deepStrictEqual(d(1).split, [3, 65, 15], 'hand trench uses the labour preset'); assert.deepStrictEqual(d(2).split, [3, 65, 15]); assert.deepStrictEqual(d(4).split, [62, 18, 3], 'block work uses its own preset');
   var role = function (n) { return q.sched.roles.filter(function (x) { return x.name === n; })[0]; };
-  assert.strictEqual(d(1).mp[String(role('Daily Labour').id)], 6); assert.strictEqual(d(4).mp[String(role('Mason').id)], 4);
+  assert.strictEqual(d(1).mp[String(role('Daily Labour').id)], 6); assert.strictEqual(d(4).mp[String(role('Tiler').id)], 4);
   assert.strictEqual(role('Project Manager').type, 'permanent');
   var eq = q.sched.equip.map(function (e) { return e.name; });
-  assert.ok(eq.indexOf('Concrete Mixer') >= 0 && eq.indexOf('Plate Compactor') >= 0);
+  assert.ok(eq.indexOf('Dump Truck') >= 0, 'cart-away brings the dump truck: ' + eq);
   var c = S.compute(q); assert.ok(c.count === 10 && c.start === '2026-12-01');
   var mp = S.manpower(q, c); assert.ok(mp.totalDays > 60 && mp.peak >= 8, 'man-days ' + mp.totalDays + ' peak ' + mp.peak);
   assert.ok(Math.abs(S.cashflow(q).totals.amount - q.boq.reduce(function (s, i) { return s + i.qty * i.rate; }, 0)) < 0.01);
-  q = L.sanitizeProject(q, 1); assert.strictEqual(q.sched.tasks['1'].tpl, 'et146', 'template survives save and load');
+  q = L.sanitizeProject(q, 1); assert.strictEqual(q.sched.tasks['1'].tpl, 'et005', 'template survives save and load');
 });
 ok('generate: only tasks without a duration, keeping manual edits', function () {
   var q = boqOnly({ sched: { tasks: { 4: { dur: 10, mp: {}, eq: {} } } } }), r = S.generate(q, { only: 'empty' });
@@ -577,7 +577,7 @@ ok('excel: equal row heights, long text wrapped and kept whole, header rows repe
     { id: 2, no: '4', desc: 'Supply and fix floor clean out', unit: 'Nº', qty: 1, rate: 400 }] });
   S.generate(p, {});
   var t1 = p.sched.tasks['1'], t2 = p.sched.tasks['2'];
-  assert.ok(t1.dur >= 4 && t1.dur <= 6, 'slab 33 m3 takes a few days, got ' + t1.dur);
+  assert.ok(t1.dur >= 12 && t1.dur <= 14, 'slab 328 m2 at 25 m2 a day, got ' + t1.dur);
   var crew = function (t) { return Object.keys(t.mp).reduce(function (a, k) { return a + t.mp[k]; }, 0); };
   assert.ok(crew(t2) <= 3 && t2.dur >= 0.25, 'one small item gets a small crew: ' + crew(t2) + ' for ' + t2.dur);
   console.log('ok   thickness gives volume; small quantities get small crews');
@@ -619,12 +619,12 @@ ok('earthwork: depth, soil class and machine or manual', function () {
     return q;
   }
   function ids(q) { var h = S.headsOf(q); return q.boq.map(function (i) { return S.planOf(q, i, h).base.id; }); }
-  assert.deepStrictEqual(ids(mk('auto')), ['et151', 'et157', 'et147', 'et146', 'et005', 'et165', 'et163']);
-  assert.deepStrictEqual(ids(mk('manual')), ['et003', 'et149', 'et147', 'et146', 'et005', 'et164', 'et162']);
-  assert.deepStrictEqual(ids(mk('mech')), ['et151', 'et157', 'et154', 'et153', 'et155', 'et165', 'et163']);
+  assert.deepStrictEqual(ids(mk('auto')), ['et004', 'et003', 'et005', 'et005', 'et005', 'et011', 'et009']);
+  assert.deepStrictEqual(ids(mk('manual')), ['et003', 'et003', 'et005', 'et005', 'et005', 'et010', 'et009']);
+  assert.deepStrictEqual(ids(mk('mech')), ['et004', 'et004', 'et006', 'et006', 'et006', 'et011', 'et009']);
   assert.strictEqual(L.sanitizeProd({ earth: 'x', mechMin: -5 }).earth, 'auto'); assert.strictEqual(L.sanitizeProd({ earth: 'mech', mechMin: 30 }).mechMin, 30);
   var q = mk('auto'); S.generate(q, {});
-  var t = q.sched.tasks['1']; assert.strictEqual(t.tpl, 'et151');
+  var t = q.sched.tasks['1']; assert.strictEqual(t.tpl, 'et004');
   assert.ok(q.sched.equip.some(function (e) { return e.name === 'Excavator'; }), 'machine version brings the Excavator');
 });
 ok('carpentry and masonry lines keep their own norms', function () {
@@ -634,7 +634,7 @@ ok('carpentry and masonry lines keep their own norms', function () {
     ['Provide, cut and fix sawn zigba wood or steel form work', 'M²', 20], ['Supply and fix local gypsum ceiling without battens', 'M²', 50]];
   var q = L.sanitizeProject({ name: 'C', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 10 }; }) }, 1), h = S.headsOf(q);
   var got = q.boq.map(function (i) { var b = S.refine(S.templateOf(i, h[String(i.id)]), i, h[String(i.id)]); return b && b.id; });
-  assert.deepStrictEqual(got, ['et166', 'et167', 'et168', 'et064', 'et056', 'et038', 'et037', 'et023', 'et100']);
+  assert.deepStrictEqual(got, ['et034', 'et035', 'et036', 'et033', 'et053', 'et030', 'et029', 'et023', 'et040']);
   var cats = S.NORM_CATS; assert.ok(cats.indexOf('Carpentry and Joinery') > 0 && cats.indexOf('Masonry') > 0);
   assert.ok(S.OTHER_TEMPLATES.every(function (t) { return t.id !== 'carp' && t.id !== 'cart'; }), 'carpentry and cart-away are no longer in Other');
 });
@@ -646,10 +646,10 @@ ok('units: norm unit follows the line unit', function () {
     ['Construct concrete gutter as per the drawing', 'M', 40], ['Supply and install crystal glass mirror for wash basins', 'Nº', 3], ['Unusual lighting LED linear', 'M', 12]];
   var q = L.sanitizeProject({ name: 'U', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 10 }; }) }, 1), h = S.headsOf(q);
   var pl = q.boq.map(function (i) { return S.planOf(q, i, h); });
-  assert.strictEqual(pl[1].base.id, 'et178'); assert.strictEqual(pl[2].base.id, 'et085'); assert.strictEqual(pl[3].base.id, 'et181'); assert.strictEqual(pl[4].base.id, 'et180');
-  assert.strictEqual(pl[5].base.id, 'et077'); assert.ok(Math.abs(pl[5].qty - 4 * 1.5 * 2.75) < 1e-9, 'a count of doors becomes m2 from the size'); assert.ok(!pl[5].unitWarn);
-  assert.strictEqual(pl[6].base.id, 'et011'); assert.strictEqual(pl[6].qty, 100, 'lean concrete stays in m2'); assert.strictEqual(pl[6].base.unit, 'M²');
-  assert.strictEqual(pl[7].base.id, 'et182'); assert.strictEqual(pl[8].base.id, 'et179');
+  assert.strictEqual(pl[1].base.id, 'et069'); assert.strictEqual(pl[2].base.id, 'et068'); assert.strictEqual(pl[3].base.id, 'et052'); assert.strictEqual(pl[4].base.id, 'et056');
+  assert.strictEqual(pl[5].base.id, 'et099'); assert.ok(Math.abs(pl[5].qty - 4 * 1.5 * 2.75) < 1e-9, 'a count of doors becomes m2 from the size'); assert.ok(!pl[5].unitWarn);
+  assert.strictEqual(pl[6].base.id, 'et012'); assert.strictEqual(pl[6].qty, 100, 'lean concrete stays in m2'); assert.strictEqual(pl[6].base.unit, 'M²');
+  assert.strictEqual(pl[7].base.id, 'et021'); assert.strictEqual(pl[8].base.id, 'et068');
   assert.ok(!pl[9].matched && !pl[9].unitWarn, 'a linear light is not a count: general work'); assert.strictEqual(pl[9].per, 50, 'general output for the unit');
   var q2 = L.sanitizeProject({ name: 'U2', boqLines: 2, boq: [{ id: 1, desc: 'Stone masonry wall in cement mortar', unit: 'M²', qty: 20, rate: 10 }] }, 1), h2 = S.headsOf(q2), w = S.planOf(q2, q2.boq[0], h2);
   assert.ok(w.matched && w.unitWarn && w.normUnit === 'M³', 'same kind of unit without a thickness: kept and flagged');
@@ -683,8 +683,8 @@ ok('trade logic: MEP norms, sequence and options', function () {
   }
   var q = mk(false), t = q.sched.tasks, h = S.headsOf(q);
   var types = q.boq.map(function (i) { return S.planOf(q, i, h).base.id; });
-  assert.deepStrictEqual(types.slice(8, 13), ['et186', 'et191', 'et195', 'et199', 'et202']);
-  assert.strictEqual(types[16], 'et064');
+  assert.deepStrictEqual(types.slice(8, 13), ['et078', 'et083', 'et087', 'et091', 'et094']);
+  assert.strictEqual(types[16], 'et033');
   function preds(id) { return (t[String(id)].pred || []).map(function (x) { return String(x.id); }); }
   assert.ok(preds(7).indexOf('6') >= 0, 'roof sheets wait for the timber roof structure');
   assert.ok(preds(14).some(function (x) { return ['15', '16', '8'].indexOf(x) >= 0; }), 'basin goes in after the finishes');
@@ -722,8 +722,8 @@ ok('concrete ladder: order of structure, rebar before formwork before concrete, 
 
 /* Productivity: own norms, notes, effect on the schedule */
 ok('own norms: sanitize, register, use in a plan, and drop when the project changes', function () {
-  var pr = L.sanitizeProd({ types: { et146: { note: '  measured on site  ' } }, custom: [{ id: 'u_k1', name: 'Kerb laying', unit: 'M', out: 18, crew: { Mason: 2 } }, { id: 'bad id', name: 'x', unit: 'm', out: 1 }, { id: 'u_k2', name: '', unit: 'm', out: 1 }] });
-  assert.strictEqual(pr.custom.length, 1); assert.strictEqual(pr.types.et146.note, 'measured on site');
+  var pr = L.sanitizeProd({ types: { et005: { note: '  measured on site  ' } }, custom: [{ id: 'u_k1', name: 'Kerb laying', unit: 'M', out: 18, crew: { Mason: 2 } }, { id: 'bad id', name: 'x', unit: 'm', out: 1 }, { id: 'u_k2', name: '', unit: 'm', out: 1 }] });
+  assert.strictEqual(pr.custom.length, 1); assert.strictEqual(pr.types.et005.note, 'measured on site');
   var q = { sched: { prod: pr }, boq: [] };
   S.prodOf(q);
   var tp = S.templateById('u_k1'); assert.ok(tp && tp.custom && tp.per.M === 18 && tp.cat === 'My norms');
@@ -785,17 +785,17 @@ ok('units: the № sign and ditto marks', function () {
 ok('match: electrical points, accessories and conductors', function () {
   var ids = planIds([['13.2.1', 'Light points fed by PVC sheathed copper conductor of 2x2.5 sqmm through track', '№', 11], ['13.6.1', 'LED Panel lights (size60x60)', '№', 11],
     ['13.10.2', 'Copper conductor of 1x6mm2 from pit to MDB through rigid pvc pipe of 23mm diameter', 'ML', 15], ['13.5.1', 'Socket out let terminal points fed by pvc sheathed copper conductor of 3x2.5 sqmm in thermoplastic conduits', '№', 8]]);
-  assert.deepStrictEqual(ids, ['et096', 'et096', 'et092', 'et095']);
+  assert.deepStrictEqual(ids, ['et074', 'et074', 'et076', 'et073']);
   var db = planIds([['15.1', 'Flush mounted distribution board in sheet steel enclosure with lockable door', '', 0], ['', '2pcs ACB of 16A/1P', 'PCS', 1], ['', 'complete with phase bar, fixing accessories and earthing', '№', 1]]);
-  assert.deepStrictEqual(db.slice(1), ['et097', 'et097']);
+  assert.deepStrictEqual(db.slice(1), ['et070', 'et070']);
 });
 ok('match: concrete slab under a heading that mentions formwork, lean concrete in m³, rebar typos', function () {
   var ids = planIds([['2.1', '5cm thick lean concrete in c-5 under the foundation wall.', '', 0], ['2.1.2', 'under masonery', 'M3', 22],
     ['2.2', 'Reinforced concrete in C-25 filled into form work and vibrated around reinforcement bar (steel and form work m/s)', '', 0], ['2.2.4', 'd. In 10cm thick reinforced concrete floor slab', 'M2', 105],
     ['2.4', 'Steel reinformcement according to structural drawing', '', 0], ['', 'a. Ø8mm', 'kg', 548]]);
-  assert.deepStrictEqual(ids.filter(Boolean), ['et011', 'et016', 'et031']);
+  assert.deepStrictEqual(ids.filter(Boolean), ['et012', 'et018', 'et024']);
   var q = L.sanitizeProject({ name: 'G', startDate: '2026-12-01', boqLines: 2, boq: [{ id: 1, no: '', desc: '5cm thick lean concrete under walls', unit: 'M³', qty: 22, rate: 10 }] }, 1);
-  S.generate(q, {}); near(q.sched.tasks['1'].dur, 22 / 0.05 / 100, 0.6, 'lean concrete 22 m³ at 5 cm = 440 m²');
+  S.generate(q, {}); near(q.sched.tasks['1'].dur * q.sched.tasks['1'].gangs, 22 / 0.05 / 20, 1.6, 'lean concrete 22 m³ at 5 cm = 440 m² at 20 m² a gang-day');
 });
 ok('match: rendering, price-includes words, ditto lines, window and door codes', function () {
   var ids = planIds([['10.3', 'Apply final coats rendering in cement mortar to external HCB wall surface.', 'M2', 175],
@@ -803,5 +803,22 @@ ok('match: rendering, price-includes words, ditto lines, window and door codes',
     ['8.01', 'Apply three coats of plastic paint to plastered surface of internal wall', 'M2', 277], ['8.02', 'Ditto but to chip wood ceiling.', 'M2', 63],
     ['8', 'Steel windows and doors', '', 0], ['', 'W1=size 70*120cm', 'Pcs', 4], ['', 'D1 = 90x210cm', 'Pcs', 2],
     ['9.1', '4mm thick window and door clear glazing', 'M2', 16]]);
-  assert.deepStrictEqual(ids.filter(Boolean), ['et042', 'et100', 'et073', 'et075', 'et067', 'et065', 'et069']);
+  assert.deepStrictEqual(ids.filter(Boolean), ['et045', 'et038', 'et061', 'et063', 'et057', 'et057', 'et059']);
+});
+
+ok('norms library: the user workbook (128 works) and schedules saved with the first library', function () {
+  var N = require('../web/norms.js'), S2 = require('../web/schedule.js');
+  assert.strictEqual(N.NORMS.length, 128); assert.strictEqual(S2.NORM_TEMPLATES.filter(function (t) { return t.norm; }).length, 128);
+  var by = {}; N.NORMS.forEach(function (n) { by[n.id] = n; });
+  assert.deepStrictEqual([by.et002.name, by.et002.out, by.et002.unit], ['Site clearing (manual)', 100, 'M²']);
+  assert.deepStrictEqual([by.et037.name, by.et037.out], ['Fascia / barge board', 30]);
+  assert.deepStrictEqual(by.et053.crew, { Carpenter: [1, 1, 1], 'Assistant Carpenter': [1, 1, 1], 'Daily Labour': [1, 1, 1] });
+  assert.deepStrictEqual(by.et001.eq, { Loader: 1 });
+  assert.ok(N.NORMS.every(function (n) { return n.out > 0 && n.lo < n.out && n.hi > n.out && Object.keys(n.crew).length; }), 'every work has an output and a crew');
+  assert.ok(S2.NORM_TEMPLATES.every(function (t) { return t.trade !== 'misc'; }), 'every work belongs to a type of work');
+  var old = L.sanitizeProject({ name: 'O', boqLines: 2, boq: [{ id: 1, desc: 'x', unit: 'M³', qty: 1, rate: 1 }], sched: { tasks: { 1: { tpl: 'et146', dur: 2 } }, prod: { types: { et146: { note: 'm' } } } } }, 1);
+  assert.strictEqual(old.sched.tasks['1'].tpl, 'et005'); assert.strictEqual(old.sched.prod.types.et005.note, 'm'); assert.strictEqual(old.sched.nv, 2);
+  assert.strictEqual(L.sanitizeProject(JSON.parse(JSON.stringify(old)), 1).sched.tasks['1'].tpl, 'et005', 'migration runs once');
+  var fresh = L.sanitizeProject({ name: 'N', boqLines: 2, boq: [], sched: { nv: 2, tasks: { 1: { tpl: 'et012', dur: 1 } } } }, 1);
+  assert.strictEqual(fresh.sched.tasks['1'].tpl, 'et012', 'new ids are left alone');
 });

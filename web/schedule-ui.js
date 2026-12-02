@@ -774,8 +774,14 @@
             var iID = ix(/^id$/), iOut = ix(/^your output/), iCrew = ix(/^crew/), iEq = ix(/^equip/), iNote = ix(/^note/), iWork = ix(/^work/), iUnit = ix(/^unit/);
             if (iOut < 0) { A.toast(t('sch_prod_import_bad')); return; }
             var upd = 0, add = 0;
+            function nkey(x) { return String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+            var byName = {}; S.NORM_TEMPLATES.forEach(function (n) { byName[nkey(n.label)] = n; });
+            (pr.custom || []).forEach(function (n) { byName[nkey(n.name)] = S.templateById(n.id) || byName[nkey(n.name)]; });
             rows.slice(1).forEach(function (r) {
-              var id = iID >= 0 ? String(r[iID] == null ? '' : r[iID]).trim() : '', tp = id ? S.templateById(id) : null, out = parseFloat(r[iOut]);
+              var id = iID >= 0 ? String(r[iID] == null ? '' : r[iID]).trim() : '', wk = iWork >= 0 ? nkey(r[iWork]) : '', tp = null, out = parseFloat(r[iOut]);
+              /* the work's name decides (ids changed when the library was replaced by the user's norms workbook); the id is used when the file has no name column */
+              if (wk && byName[wk]) tp = byName[wk]; else if (!wk && id) tp = S.templateById(id);
+              if (tp) id = tp.id;
               var crew = iCrew >= 0 ? parseMap(r[iCrew]) : null, eq = iEq >= 0 ? parseMap(r[iEq]) : null, note = iNote >= 0 ? String(r[iNote] == null ? '' : r[iNote]).trim() : '';
               if (tp && tp.norm) {
                 var ch = false;
