@@ -535,7 +535,7 @@
     return bs.map(function (b) {
       var dias = Object.keys(b.cells).map(Number).sort(function (x, y) { return x - y; });
       return {
-        heads: ['Steel reinforcement bar' + (b.label ? ' — ' + b.label : ''), '(refer bar bending schedule for ' + b.name.replace(/\s/g, '-') + '.)'],
+        heads: ['Steel reinforcement bar' + (b.label ? ' — ' + b.label : ''), '(refer bar bending schedule for ' + (b.short || b.name).replace(/\s/g, '-') + '.)'],
         rows: dias.map(function (d) {
           var e = ix.byPD[b.part + '|' + d], f = e ? BC.unitFactor(e.item.unit) : 1; if (f == null) f = 1;
           var c = b.cells[d];

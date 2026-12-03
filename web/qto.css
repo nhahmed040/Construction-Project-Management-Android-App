@@ -53,3 +53,6 @@
  .qtocompact tr:not(.qto-grouphead) td:nth-child(2),.qtocompact tr:not(.qto-grouphead) td:nth-child(3),.qtocompact tr:not(.qto-grouphead) td:nth-child(4),.qtocompact tr:not(.qto-grouphead) td:nth-child(5){text-align:right}
  .qtotablewrap{overflow-x:auto}
 }
+
+.qto-differs{color:#b45309}
+@media(prefers-color-scheme:dark){.qto-differs{color:#fbbf24}}

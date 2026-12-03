@@ -27,11 +27,11 @@
     order.forEach(function (k, n) {
       var label = ''; ix.parts.forEach(function (x) { if (x.key === k) label = x.label; });
       if (!label) label = k ? k.replace(/\b\w/g, function (c) { return c.toUpperCase(); }) : '';
-      var name = C.shortName(label) || (label ? safeSheet(label) : 'Bar Schedule');
+      var short = C.shortName(label) || label || '', name = short ? safeSheet('Bar Schedule ' + short) : 'Bar Schedule';
       while (used[name]) name = safeSheet(name + ' ' + (n + 1)).slice(0, 31);
       used[name] = 1;
       var d = build(p, { key: k, label: label }, by[k], name);
-      out.push({ def: d, part: k, label: label, name: name, cells: d.link.cells, kg: d.link.kg });
+      out.push({ def: d, part: k, label: label, short: short, name: name, cells: d.link.cells, kg: d.link.kg });
     });
     return out;
   }

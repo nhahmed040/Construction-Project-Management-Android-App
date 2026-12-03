@@ -1747,7 +1747,8 @@
       var meta = el('div', 'meta');
       meta.appendChild(el('div', 'title', label));
       meta.appendChild(el('div', 'detail', it.qty + ' ' + it.unit + ' × ' + L.rateStr(it.rate) + ' = ' + money(L.itemAmount(it))));
-      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; meta.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); meta.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))meta.appendChild(btn('🔩 Bars','',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
+      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; var qd = Number.isFinite(Number(p.decimals)) ? Math.min(4, Math.max(0, Math.round(Number(p.decimals)))) : 2, qf = function (n) { return Number(n).toLocaleString(undefined, { minimumFractionDigits: qd, maximumFractionDigits: qd }); }, qdiff = Math.round((Number(it.done) - qtoQty) * 1e6) / 1e6;
+      if (qtoQty > 1e-9) meta.appendChild(el('div', 'detail qto-inline' + (Math.abs(qdiff) >= Math.pow(10, -qd) / 2 ? ' qto-differs' : ''), t('qto_check', { q: qf(qtoQty), d: qf(it.done), u: it.unit }) + (Math.abs(qdiff) >= Math.pow(10, -qd) / 2 ? ' — ' + t('qto_differs', { n: qf(Math.abs(qdiff)) }) : ''))); meta.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))meta.appendChild(btn('🔩 Bars','',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
       top.appendChild(meta);
       top.addEventListener('click', function () { editRow(p, it); });
       top.appendChild(menuBtn());

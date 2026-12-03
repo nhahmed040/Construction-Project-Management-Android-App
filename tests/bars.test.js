@@ -69,7 +69,7 @@ var rules = JSON.stringify(CS.RULES); assert.ok(rules.indexOf('[gqtr][0-9]+') > 
 
 /* sheets: one per part of the building */
 var sh = BX.sheets(p, p.bars);
-assert.deepStrictEqual(sh.map(function (x) { return x.name; }), ['Sub-Str', 'Sup Str']);
+assert.deepStrictEqual(sh.map(function (x) { return x.name; }), ['Bar Schedule Sub-Str', 'Bar Schedule Sup Str']);
 var flat = JSON.stringify(sh[0].def.rows), flat2 = JSON.stringify(sh[1].def.rows);
 ['SUB STRUCTURE BAR SCHEDULE', 'Footing pad', 'Foundation Column', 'Total Length (m)', 'Weight (Kg/m)', 'Total Weight in Kg', 'ømm', 'Total No Of Bars', 'contractor____', 'supervisor____'].forEach(function (t) { assert.ok(flat.indexOf(t) >= 0, 'sheet has ' + t); });
 assert.ok(flat2.indexOf('SUPER STRUCTURE BAR SCHEDULE') > 0 && flat2.indexOf('Gutter') > 0 && flat2.indexOf('Footing pad') < 0, 'super structure sheet');
@@ -79,17 +79,17 @@ assert.ok(sh[0].cells[8] && sh[0].cells[10] && sh[0].cells[12] && /^[A-Z]+\d+$/.
 
 /* certificate workbook: the Take Off Sheet has the steel block linked to the bar sheets, the BoQ links to it */
 var w2 = E.certificateWorkbook(p, 12), n2 = w2.sheets.map(function (x) { return x.name; });
-assert.ok(n2.indexOf('Take Off Sheet') >= 0 && n2.indexOf('Sup Str') >= 0, 'certificate sheets: ' + n2);
-assert.ok(JSON.stringify(w2.sheets.filter(function (x) { return x.name === 'Sub-Str'; })[0].rows).indexOf('Footing pad') < 0, 'IPC-2 holds only its own payment');
+assert.ok(n2.indexOf('Take Off Sheet') >= 0 && n2.indexOf('Bar Schedule Sup Str') >= 0, 'certificate sheets: ' + n2);
+assert.ok(JSON.stringify(w2.sheets.filter(function (x) { return x.name === 'Bar Schedule Sub-Str'; })[0].rows).indexOf('Footing pad') < 0, 'IPC-2 holds only its own payment');
 var tk = w2.sheets.filter(function (x) { return x.name === 'Take Off Sheet'; })[0], tkf = JSON.stringify(tk.rows);
-assert.ok(tkf.indexOf('Steel reinforcement bar') > 0 && tkf.indexOf('refer bar bending schedule for Sup-Str.') > 0 && /'Sup Str'!K\d+/.test(tkf), 'steel block in the Take Off Sheet');
+assert.ok(tkf.indexOf('Steel reinforcement bar') > 0 && tkf.indexOf('refer bar bending schedule for Sup-Str.') > 0 && /'Bar Schedule Sup Str'!K\d+/.test(tkf), 'steel block in the Take Off Sheet');
 var boq2 = w2.sheets.filter(function (x) { return x.name === 'BOQ'; })[0], cur8 = null;
 boq2.rows.forEach(function (r) { if (r && r[1] && r[1].v === 'a. Ø8mm plain bars') cur8 = r[7]; });
 assert.ok(cur8 && /^'Take Off Sheet'!D\d+$/.test(cur8.f), 'BoQ current quantity linked to the Take Off row: ' + JSON.stringify(cur8));
 var w1 = E.certificateWorkbook(p, 11), n1 = w1.sheets.map(function (x) { return x.name; });
-assert.ok(n1.indexOf('Sub-Str') >= 0 && n1.indexOf('Sup Str') < 0, 'IPC-1: ' + n1);
+assert.ok(n1.indexOf('Bar Schedule Sub-Str') >= 0 && n1.indexOf('Bar Schedule Sup Str') < 0, 'IPC-1: ' + n1);
 var tk1 = JSON.stringify(w1.sheets.filter(function (x) { return x.name === 'Take Off Sheet'; })[0].rows);
-assert.ok(tk1.indexOf("'Sub-Str'!K") > 0 && tk1.indexOf("'Sub-Str'!L") > 0 && tk1.indexOf("'Sub-Str'!M") > 0 && tk1.indexOf('*0.001') > 0 && tk1.indexOf('no BoQ item') < 0, 'IPC-1 steel rows, tonnes for the Ton item');
+assert.ok(tk1.indexOf("'Bar Schedule Sub-Str'!K") > 0 && tk1.indexOf("'Bar Schedule Sub-Str'!L") > 0 && tk1.indexOf("'Bar Schedule Sub-Str'!M") > 0 && tk1.indexOf('*0.001') > 0 && tk1.indexOf('no BoQ item') < 0, 'IPC-1 steel rows, tonnes for the Ton item');
 var wb = E.boqWorkbook(p); var nb = wb.sheets.map(function (x) { return x.name; });
-assert.ok(nb.indexOf('Sub-Str') >= 0 && nb.indexOf('Sup Str') >= 0, 'Summary+BOQ has the whole bar schedule: ' + nb);
+assert.ok(nb.indexOf('Bar Schedule Sub-Str') >= 0 && nb.indexOf('Bar Schedule Sup Str') >= 0, 'Summary+BOQ has the whole bar schedule: ' + nb);
 console.log('ok   bar schedule: sharing, Excel sheets and certificate link');
