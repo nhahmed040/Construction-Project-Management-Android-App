@@ -1000,3 +1000,12 @@ table.ptb td:first-child { white-space: nowrap; }
 .prodmodal .btnrow, .prodmodal .actions { position: static; }
 @media (max-width: 899px) { .ptools > button { flex: 1 1 45%; } .ptable { max-height: 60vh; } }
 table.ptb td button.boqmenu { font-size: .72rem; margin-left: 4px; border: 1px solid var(--border); border-radius: 4px; }
+
+/* BoQ page: three small actions in one row, tabs stay in view */
+.boqtrio { flex-wrap: nowrap; }
+.boqtrio > button { flex: 1 1 0; min-width: 0; padding: 10px 4px; font-size: .9rem; white-space: nowrap; }
+.subseg { position: sticky; top: var(--topH, 58px); z-index: 4; background: var(--bg); padding-top: 8px; margin-top: -8px; }
+.sheet { max-width: 420px; }
+.sheet > button { margin-top: 8px; }
+.meta button.mini { display: inline-block; width: auto; flex: none; padding: 3px 12px; margin: 6px 6px 0 0; font-size: 1rem; border-radius: 999px; }
+.meta button.mini { width: 40px; height: 34px; padding: 0; text-align: center; }

@@ -1425,7 +1425,7 @@
 
   var GROUPS = [
     { id: 'overview', icon: '📊', secs: ['overview'] },
-    { id: 'admin', icon: '🗂️', secs: ['boq', 'budget', 'bills', 'client', 'labour', 'diary'] },
+    { id: 'admin', icon: '🗂️', secs: ['boq', 'client', 'budget', 'bills', 'labour', 'diary'] },
     { id: 'pm', icon: '🗓️', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }
   ];
   function groupOf(sec) {
@@ -1433,9 +1433,28 @@
     return GROUPS[0];
   }
 
+  var swipeSecs = [];
+  (function () {
+    var x0 = 0, y0 = 0, t0 = 0, ok = false;
+    document.addEventListener('touchstart', function (e) {
+      var d = $('projDetail'); ok = false;
+      if (!d || !d.contains(e.target) || e.touches.length !== 1 || document.querySelector('.overlay.open')) return;
+      for (var n = e.target; n && n !== d; n = n.parentNode) { if (n.nodeType === 1 && (n.scrollWidth > n.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(n).overflowX) || /INPUT|TEXTAREA|SELECT/.test(n.tagName))) return; }
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); ok = true;
+    }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (!ok || !e.changedTouches.length) return; ok = false;
+      var dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || Date.now() - t0 > 700) return;
+      var i = swipeSecs.indexOf(ui.section), j = i + (dx < 0 ? 1 : -1);
+      if (i < 0 || j < 0 || j >= swipeSecs.length) return;
+      buzz(); ui.section = swipeSecs[j]; renderProjects(); window.scrollTo(0, 0);
+    }, { passive: true });
+  })();
   function renderProjectDetail(root) {
     var p = currentProject();
     root.textContent = '';
+    try { var tp = document.querySelector('.top'); if (tp) document.documentElement.style.setProperty('--topH', tp.offsetHeight + 'px'); } catch (e) {}
     var allow = L.roleSections(curRole(p), p.sync && p.sync.w);
     if (allow && allow.indexOf(ui.section) < 0) ui.section = allow[0];
     var grp = groupOf(ui.section);
@@ -1448,7 +1467,9 @@
         seg.appendChild(btn(label, ui.section === sec ? 'active' : '', function () { ui.section = sec; renderProjects(); }));
       });
       root.appendChild(seg);
+      var act = seg.querySelector('.active'); if (act && act.scrollIntoView) { try { seg.scrollLeft = act.offsetLeft - 14; } catch (e) {} }
     }
+    swipeSecs = gsecs;
     var body = el('div', 'stack');
     root.appendChild(body);
     if (SCHED_SECTIONS.indexOf(ui.section) >= 0) { window.CBSchedUI.render(ui.section, body, p, schedHelpers()); foldAllBar(body); return; }
@@ -1628,15 +1649,17 @@
     pn.appendChild(budgetBar(s.pct, 100));
     body.appendChild(pn);
     if (canWrite(p, 'g') && p.boq.some(function (i) { return L.isItemRow(i); })) {
-      var pb = btn('📏 ' + t('progress_btn'), 'primary block', function () { openProgress(p); });
+      var trio0 = el('div', 'btnrow boqtrio');
+      var pb = btn('📏 ' + (t('progress_short') || 'Progress'), '', function () { openProgress(p); });
       pb.setAttribute('data-ro', '1');
-      body.appendChild(pb);
-      var qb0 = btn('📐 Quantity Takeoff', 'block', function () { try { if (window.CPQTO) window.CPQTO.open(p); } catch (err) { toast('QTO failed to open'); } });
+      trio0.appendChild(pb);
+      var qb0 = btn('📐 Takeoff', '', function () { try { if (window.CPQTO) window.CPQTO.open(p); } catch (err) { toast('QTO failed to open'); } });
       qb0.setAttribute('data-ro', '1');   // site staff measure too: quantities only, no rates
-      body.appendChild(qb0);
-      var bb0 = btn('🔩 Bar Schedule', 'block', function () { try { if (window.CPBARS) window.CPBARS.open(p); } catch (err) { toast('Bar schedule failed to open'); } });
+      trio0.appendChild(qb0);
+      var bb0 = btn('🔩 Bars', '', function () { try { if (window.CPBARS) window.CPBARS.open(p); } catch (err) { toast('Bar schedule failed to open'); } });
       bb0.setAttribute('data-ro', '1');
-      body.appendChild(bb0);
+      trio0.appendChild(bb0);
+      body.appendChild(trio0);
     }
     if (!p.boq.length) { body.appendChild(el('p', 'empty', t('no_items'))); return; }
     var list = panel(null);
@@ -1666,13 +1689,15 @@
     if (differs && p.contractSum > 0) pn.appendChild(kv(t('boq_vs_contract'), money(L.round2(s.total - p.contractSum)), 'neg'));
     body.appendChild(pn);
 
+    var trio = el('div', 'btnrow boqtrio');
     if (p.boq.some(function (i) { return L.isItemRow(i); })) {
-      var pgb = btn('📏 ' + t('progress_btn'), 'block', function () { openProgress(p); });
+      var pgb = btn('📏 ' + (t('progress_short') || 'Progress'), '', function () { openProgress(p); });
       if (canWrite(p, 'g')) pgb.setAttribute('data-ro', '1');   // supervisors enter progress even where the rest of the BoQ is read-only
-      body.appendChild(pgb);
+      trio.appendChild(pgb);
     }
-    body.appendChild(btn('📐 Quantity Takeoff', 'primary block', function () { try { if (!window.CPQTO || typeof window.CPQTO.open !== 'function') { toast('QTO module did not load. Reload the app and try again.'); return; } window.CPQTO.open(p); } catch (err) { console.error('QTO open failed:', err); toast('QTO failed to open: ' + (err && err.message ? err.message : err)); } }));
-    body.appendChild(btn('🔩 Bar Schedule', 'primary block', function () { try { if (!window.CPBARS || typeof window.CPBARS.open !== 'function') { toast('Bar schedule module did not load. Reload the app and try again.'); return; } window.CPBARS.open(p); } catch (err) { console.error('Bar schedule open failed:', err); toast('Bar schedule failed to open: ' + (err && err.message ? err.message : err)); } }));
+    trio.appendChild(btn('📐 Takeoff', '', function () { try { if (!window.CPQTO || typeof window.CPQTO.open !== 'function') { toast('QTO module did not load. Reload the app and try again.'); return; } window.CPQTO.open(p); } catch (err) { console.error('QTO open failed:', err); toast('QTO failed to open: ' + (err && err.message ? err.message : err)); } }));
+    trio.appendChild(btn('🔩 Bars', '', function () { try { if (!window.CPBARS || typeof window.CPBARS.open !== 'function') { toast('Bar schedule module did not load. Reload the app and try again.'); return; } window.CPBARS.open(p); } catch (err) { console.error('Bar schedule open failed:', err); toast('Bar schedule failed to open: ' + (err && err.message ? err.message : err)); } }));
+    body.appendChild(trio);
     body.appendChild(btn(t('cert_from_progress'), 'primary block', function () {
       var proposed = L.proposeCertGross(p);
       if (s.total <= 0 || proposed <= 0) { toast(t('nothing_to_certify')); return; }
@@ -1681,22 +1706,20 @@
       editCert(p, null, { gross: proposed });
     }));
     var row = el('div', 'btnrow');
-    row.appendChild(btn(t('add_item'), '', function () { editRow(p, null, null, 'item'); }));
-    row.appendChild(btn(t('add_row_type'), '', function () { editRow(p, null, null, 'line'); }));
-    if (p.boq.length && !p.boq.some(L.isSumRow)) row.appendChild(btn(t('make_lines'), '', function () {
-      if (!window.confirm(t('make_lines_ask'))) return;
-      p.boq = L.migrateBoq(p.boq); save(); renderAll();
+    row.appendChild(btn('＋ ' + t('add_boq'), '', function () {
+      actionSheet(t('add_boq_ask'), ['item', 'note', 'line', 'sum', 'group'].map(function (k) { return { label: t('rt_' + k), run: function () { editRow(p, null, null, k); } }; }));
     }));
-    row.appendChild(btn(t('import_boq'), '', function () { boqNew = null; boqTarget = p; $('boqFile').click(); }));
-    if (p.boq.length) row.appendChild(btn(t('export_boq'), '', function () {
-      saveFile('cashbook-boq-' + safeName(p.name) + '-' + L.todayStr() + '.csv', 'text/csv', L.boqCsv(p));
+    row.appendChild(btn('⋯ ' + t('more_btn'), '', function () {
+      var acts = [{ label: t('import_boq'), run: function () { boqNew = null; boqTarget = p; $('boqFile').click(); } }];
+      if (p.boq.length) acts.push({ label: t('export_boq_xlsx'), run: function () { saveWorkbook('Summary-BOQ-' + safeName(p.name), window.CBExcel.boqWorkbook(p)); } });
+      if (p.boq.length && !p.boq.some(L.isSumRow)) acts.push({ label: t('make_lines'), run: function () {
+        if (!window.confirm(t('make_lines_ask'))) return;
+        p.boq = L.migrateBoq(p.boq); save(); renderAll();
+      } });
+      if (differs) acts.push({ label: t('set_contract_from_boq'), run: function () { p.contractSum = s.total; save(); renderAll(); } });
+      actionSheet(t('more_btn'), acts);
     }));
-    if (p.boq.length) row.appendChild(btn(t('export_boq_xlsx'), '', function () {
-      saveWorkbook('Summary-BOQ-' + safeName(p.name), window.CBExcel.boqWorkbook(p));
-    }));
-    if (differs) row.appendChild(btn(t('set_contract_from_boq'), '', function () { p.contractSum = s.total; save(); renderAll(); }));
     body.appendChild(row);
-    body.appendChild(el('p', 'note', t('boq_csv_note')));
 
     if (!p.boq.length) { body.appendChild(el('p', 'empty', t('no_items'))); return; }
     var list = panel(null);
@@ -1748,7 +1771,7 @@
       meta.appendChild(el('div', 'title', label));
       meta.appendChild(el('div', 'detail', it.qty + ' ' + it.unit + ' × ' + L.rateStr(it.rate) + ' = ' + money(L.itemAmount(it))));
       var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; var qd = Number.isFinite(Number(p.decimals)) ? Math.min(4, Math.max(0, Math.round(Number(p.decimals)))) : 2, qf = function (n) { return Number(n).toLocaleString(undefined, { minimumFractionDigits: qd, maximumFractionDigits: qd }); }, qdiff = Math.round((Number(it.done) - qtoQty) * 1e6) / 1e6;
-      if (qtoQty > 1e-9) meta.appendChild(el('div', 'detail qto-inline' + (Math.abs(qdiff) >= Math.pow(10, -qd) / 2 ? ' qto-differs' : ''), t('qto_check', { q: qf(qtoQty), d: qf(it.done), u: it.unit }) + (Math.abs(qdiff) >= Math.pow(10, -qd) / 2 ? ' — ' + t('qto_differs', { n: qf(Math.abs(qdiff)) }) : ''))); meta.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))meta.appendChild(btn('🔩 Bars','',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
+      if (qtoQty > 1e-9) meta.appendChild(el('div', 'detail qto-inline' + (Math.abs(qdiff) >= Math.pow(10, -qd) / 2 ? ' qto-differs' : ''), t('qto_check', { q: qf(qtoQty), d: qf(it.done), u: it.unit }) + (Math.abs(qdiff) >= Math.pow(10, -qd) / 2 ? ' — ' + t('qto_differs', { n: qf(Math.abs(qdiff)) }) : ''))); (function(b){b.setAttribute('aria-label','Takeoff');meta.appendChild(b);})(btn('📐','mini',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))(function(b){b.setAttribute('aria-label','Bars');meta.appendChild(b);})(btn('🔩','mini',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
       top.appendChild(meta);
       top.addEventListener('click', function () { editRow(p, it); });
       top.appendChild(menuBtn());
