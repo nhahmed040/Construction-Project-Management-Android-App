@@ -89,7 +89,7 @@
         r++; return;
       }
       if (L.isHeading(it)) {
-        put(r, 0, { v: it.no, s: st(NOTE, cell) }); put(r, 1, { v: it.desc, s: st(NOTE, cell) });
+        put(r, 0, { v: it.no, s: st({ b: true, v: 'top', h: 'center' }, cell) }); put(r, 1, { v: it.desc, s: st({ b: true, wrap: true, v: 'top' }, cell) });
         for (var k2 = 2; k2 <= 11; k2++) put(r, k2, { s: cell });
         r++; return;
       }
