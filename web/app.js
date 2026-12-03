@@ -1634,6 +1634,9 @@
       var qb0 = btn('📐 Quantity Takeoff', 'block', function () { try { if (window.CPQTO) window.CPQTO.open(p); } catch (err) { toast('QTO failed to open'); } });
       qb0.setAttribute('data-ro', '1');   // site staff measure too: quantities only, no rates
       body.appendChild(qb0);
+      var bb0 = btn('🔩 Bar Schedule', 'block', function () { try { if (window.CPBARS) window.CPBARS.open(p); } catch (err) { toast('Bar schedule failed to open'); } });
+      bb0.setAttribute('data-ro', '1');
+      body.appendChild(bb0);
     }
     if (!p.boq.length) { body.appendChild(el('p', 'empty', t('no_items'))); return; }
     var list = panel(null);
@@ -1669,6 +1672,7 @@
       body.appendChild(pgb);
     }
     body.appendChild(btn('📐 Quantity Takeoff', 'primary block', function () { try { if (!window.CPQTO || typeof window.CPQTO.open !== 'function') { toast('QTO module did not load. Reload the app and try again.'); return; } window.CPQTO.open(p); } catch (err) { console.error('QTO open failed:', err); toast('QTO failed to open: ' + (err && err.message ? err.message : err)); } }));
+    body.appendChild(btn('🔩 Bar Schedule', 'primary block', function () { try { if (!window.CPBARS || typeof window.CPBARS.open !== 'function') { toast('Bar schedule module did not load. Reload the app and try again.'); return; } window.CPBARS.open(p); } catch (err) { console.error('Bar schedule open failed:', err); toast('Bar schedule failed to open: ' + (err && err.message ? err.message : err)); } }));
     body.appendChild(btn(t('cert_from_progress'), 'primary block', function () {
       var proposed = L.proposeCertGross(p);
       if (s.total <= 0 || proposed <= 0) { toast(t('nothing_to_certify')); return; }

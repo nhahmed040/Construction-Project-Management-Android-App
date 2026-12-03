@@ -39,7 +39,7 @@
   }
 
   function sheet(p, records) {
-    var rows = [], heights = {}, merges = [], totalRows = {};
+    var rows = [], heights = {}, merges = [], totalRows = {}, refFix = [];
     function blank() { return [null, null, null, null, null, null]; }
     function push(row, h) { rows.push(row); var r = rows.length; if (h) heights[r] = h; return r; }
 
@@ -100,10 +100,11 @@
 
       recs.forEach(function (r) {
         var sign = r.deduction ? -1 : 1, t = r.type;
-        var dimList = t === 'Length' ? [['L', r.L]] : t === 'Area' ? [['L', r.L], ['W', r.W]] : t === 'Volume' ? [['L', r.L], ['W', r.W], ['H', r.H]] : [['Q', r.direct]];
+        var isRef = t === 'Ref';
+        var dimList = isRef ? [] : t === 'Length' ? [['L', r.L]] : t === 'Area' ? [['L', r.L], ['W', r.W]] : t === 'Volume' ? [['L', r.L], ['W', r.W], ['H', r.H]] : [['Q', r.direct]];
         var cnt = t === 'Weight' || t === 'Pieces' || t === 'Number' ? 1 : (has(r.N) ? num(r.N) : 1);
         var who = [r.date || '', r.name || ''].filter(Boolean).join(' · ');
-        var note = [(r.deduction ? 'Deduction — ' : '') + (r.note || ''), who ? '(' + who + ')' : ''].filter(function (x) { return x; }).join(' ');
+        var note = [(isRef ? 'From ' + (r.refNo ? r.refNo + ' ' : '') + (r.refDesc || '') + (has(r.factor) && num(r.factor) !== 1 ? ' × ' + fmtNum(num(r.factor)) : '') + (r.note ? ' — ' : '') : '') + (r.deduction ? 'Deduction — ' : '') + (r.note || ''), who ? '(' + who + ')' : ''].filter(function (x) { return x; }).join(' ');
         if (note) textRow(note, { h: 'left' });
         var firstRow = 0, dimCells = [], prod = cnt;
         dimList.forEach(function (d, i) {
@@ -119,9 +120,9 @@
           dimCells.push('C' + n);
         });
         /* result row: B * C [* C * C] with a live formula */
-        var value = r4(sign * prod), res = blank();
+        var value = isRef ? r4(num(r.qty)) : r4(sign * prod), res = blank();
         for (var c = 1; c <= 5; c++) res[c] = { v: null, s: st(c) };
-        var formula = (sign < 0 ? '-(' : '') + 'B' + firstRow + '*' + dimCells.join('*') + (sign < 0 ? ')' : '');
+        var formula = isRef ? undefined : (sign < 0 ? '-(' : '') + 'B' + firstRow + '*' + dimCells.join('*') + (sign < 0 ? ')' : '');
         var tot = single;
         var bdTot = tot ? { t: 'thin', b: 'double' } : { t: null, b: null };
         res[3] = { v: value, f: formula, s: st(3, { h: 'right', fmt: '0.00', b: tot, fill: tot ? GREY : null }, bdTot) };
@@ -129,6 +130,7 @@
         res[5] = { v: tot ? 'Total ' + String(it.desc || '').slice(0, 70) : (sign < 0 ? '(-)' : '(+)'), s: st(5, { h: 'left', b: tot, fill: tot ? GREY : null }) };
         var rn = push(res, tot ? Math.max(14.25, lines(res[5].v) * 12.75) : 14.25);
         resultRows.push(rn);
+        if (isRef) refFix.push({ row: rn, r: r });
         total += value;
       });
 
@@ -143,6 +145,14 @@
         tr[5] = { v: label, s: st(5, { h: 'left', b: true, fill: GREY }) };
         totalRows[itemKey(it)].row = push(tr, Math.max(14.25, lines(label) * 12.75));
       }
+    });
+
+    /* "from another BoQ item" lines: a live formula on the total of that item's block (when it is in this sheet) */
+    refFix.forEach(function (x) {
+      var src = totalRows[String(x.r.refId)], c = rows[x.row - 1][3];
+      if (!src || !src.row || src.row === x.row) return;
+      var f = num(x.r.factor == null ? 1 : x.r.factor);
+      c.f = (x.r.deduction ? '-' : '') + (f !== 1 ? fmtNum(f) + '*' : '') + 'D' + src.row;
     });
 
     /* closing rule under the table */

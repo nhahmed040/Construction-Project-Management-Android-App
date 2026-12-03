@@ -9,3 +9,22 @@
 .bar-inline{color:var(--in);font-weight:600}
 
 .bar-payrow{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-weight:600}.bar-payrow select{padding:8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;max-width:100%}
+
+/* register: compact, fits a phone */
+.barmodal .bartable{font-size:.88rem}
+.barmodal .bartable td:nth-child(n+4):nth-child(-n+10){text-align:right;white-space:nowrap}
+.barmodal .bartable tr.qto-grouphead td{text-align:left}
+.barmodal .bartable td:nth-child(2),.barmodal .bartable td:nth-child(3){white-space:nowrap}
+.barmodal .bar-short{display:none}
+.barmodal .bar-sum table+table{margin-top:10px}
+.qto-edit-modal.barmodal .bar-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:600px){
+ .barmodal .bar-full{display:none}.barmodal .bar-short{display:inline}
+ .barmodal .bartable{font-size:.62rem;width:100%}
+ .barmodal .bartable td,.barmodal .bartable th{padding:3px 1px}
+ .barmodal .bartable td:first-child{word-break:break-word;min-width:48px}
+ .barmodal .bartable td:nth-child(2),.barmodal .bartable td:nth-child(3){white-space:normal;word-break:break-word}
+ .barmodal .bartable .qto-act button{padding:2px 4px;min-width:22px}
+ .barmodal .bar-sumtable{font-size:.72rem}
+ .barmodal .bar-sumtable td,.barmodal .bar-sumtable th{padding:4px 5px}
+}

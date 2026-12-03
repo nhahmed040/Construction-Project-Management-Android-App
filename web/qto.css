@@ -31,3 +31,25 @@
 .qto-edit-modal .qto-edit-note{display:block;width:100%;min-height:44px;}
 .qto-edit-modal .qto-edit-dims{display:flex;flex-direction:column;gap:10px;}
 .qto-edit-modal .qto-edit-dims label{width:100%;}
+
+/* Takeoff and bar schedule registers: compact columns, no sideways scrolling on a phone */
+.qtocompact{min-width:0;width:100%;table-layout:auto}
+.qtocompact td.qto-bn{font-weight:700;white-space:nowrap}
+.qtocompact .qto-q{text-align:right;font-weight:600;white-space:nowrap}
+.qtocompact .qto-act{white-space:nowrap;text-align:right}
+.qtocompact .qto-act button{padding:4px 8px;min-width:30px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
+.qtocompact .qto-act button+button{margin-left:4px}
+.qtocompact .qto-nt{min-width:90px}
+.qto-top{margin-top:12px}
+@media(max-width:600px){
+ .qtomodal{padding:10px}
+ .qtocompact{font-size:.74rem}
+ .qtocompact td,.qtocompact th{padding:5px 3px}
+ .qtocompact small{font-size:.66rem}
+ .qtocompact .qto-act{white-space:normal}
+ .qtocompact .qto-act button{display:block;margin:0 0 3px;padding:3px 6px;min-width:26px}
+ .qtocompact .qto-act button+button{margin-left:0}
+ .qtocompact .qto-nt{min-width:0;word-break:break-word}
+ .qtocompact tr:not(.qto-grouphead) td:nth-child(2),.qtocompact tr:not(.qto-grouphead) td:nth-child(3),.qtocompact tr:not(.qto-grouphead) td:nth-child(4),.qtocompact tr:not(.qto-grouphead) td:nth-child(5){text-align:right}
+ .qtotablewrap{overflow-x:auto}
+}

@@ -319,11 +319,11 @@
   }
 
   /* Take-off line: one measurement of a BoQ item, dated and signed, shared with the team (key t<id>).  'applied' = the day it was added to progress. */
-  var TAKE_TYPES = ['Length', 'Area', 'Volume', 'Weight', 'Pieces', 'Number'];
+  var TAKE_TYPES = ['Length', 'Area', 'Volume', 'Weight', 'Pieces', 'Number', 'Ref'];   // Ref = a share of another BoQ item's take-off total (cartaway = clearing + excavations)
   function sanitizeTake(t) {
     if (!t || typeof t !== 'object' || t.itemId == null || !isFinite(Number(t.qty))) return null;
     function dim(v) { return v === '' || v == null ? '' : (isFinite(Number(v)) ? Number(v) : ''); }
-    return {
+    var out = {
       id: validId(t.id) ? t.id : newId(), itemId: str(String(t.itemId), 80), itemNo: str(t.itemNo, 30), desc: str(t.desc, 300),
       boqUnit: str(t.boqUnit, 12), unit: str(t.unit, 12), type: TAKE_TYPES.indexOf(t.type) >= 0 ? t.type : '',
       L: dim(t.L), W: dim(t.W), H: dim(t.H), N: dim(t.N), direct: dim(t.direct),
@@ -331,6 +331,8 @@
       date: isDate(t.date) ? t.date : '', by: str(t.by, 60), name: str(t.name, 60), applied: isDate(t.applied) ? t.applied : '',
       created: isFinite(Number(t.created)) ? Number(t.created) : 0
     };
+    if (out.type === 'Ref' && t.refId != null) { out.refId = str(String(t.refId), 80); out.refNo = str(t.refNo, 30); out.refDesc = str(t.refDesc, 120); out.factor = num(t.factor == null ? 1 : t.factor, 0, 1e6); }
+    return out;
   }
 
   /* Bar-schedule line: one bar mark of a rebar BoQ item (key r<id>).  len / each / mem keep what was typed (a sum such as 10.65+12+10.6 is

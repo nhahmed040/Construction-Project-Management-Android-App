@@ -10,6 +10,16 @@ var hooks={};
 function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
 function recordsFor(p){return (p&&Array.isArray(p.takeoff)?p.takeoff:[]).filter(function(x){return x&&typeof x==='object'&&x.itemId!=null&&Number.isFinite(Number(x.qty));});}
 function legacyFor(p){var key='cpm.qto.v1.'+p.id;try{if(localStorage.getItem('cpm.qto.mig.'+p.id))return[];var r=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(r)?r.filter(function(x){return x&&typeof x==='object'&&x.itemId!=null&&Number.isFinite(Number(x.qty));}):[];}catch(e){return[];}}
+/* "From another BoQ item" lines (type Ref) follow the take-off total of the item they point to (plus its bar weight): qty = factor × that total, signed.
+   Recomputed whenever the take-off is drawn or saved, so cartaway = 0.2 × clearing + bulk + pit + trench stays right when those items change. */
+function refresh(p){if(!p||!Array.isArray(p.takeoff))return false;var recs=p.takeoff,changed=false;
+ for(var pass=0;pass<4;pass++){var again=false;
+  recs.forEach(function(r){if(!r||r.type!=='Ref'||r.refId==null)return;var src=0;recs.forEach(function(x){if(x!==r&&x&&String(x.itemId)===String(r.refId)&&Number.isFinite(Number(x.qty)))src+=Number(x.qty);});
+   var it=null;(p.boq||[]).forEach(function(b){if(b&&itemKey(b)===String(r.refId))it=b;});var bars=window.CPBARC&&it?Number(window.CPBARC.totalFor(p,it))||0:0;
+   var f=Number(r.factor);if(!Number.isFinite(f))f=1;var q=Math.round(f*(src+bars)*1e6)/1e6,v=r.deduction?-q:q;
+   if(Math.abs(v-Number(r.qty))>1e-9||!Number.isFinite(Number(r.qty))){r.qty=v;again=true;changed=true;}});
+  if(!again)break;}
+ return changed;}
 function totals(p){var map=Object.create(null);recordsFor(p).forEach(function(r){var k=String(r.itemId==null?'':r.itemId);var q=Number(r.qty);if(k&&Number.isFinite(q))map[k]=(map[k]||0)+q;});return map;}
 function totalFor(p,it){if(!it)return 0;var m=totals(p);var k=itemKey(it);var bars=window.CPBARC?window.CPBARC.totalFor(p,it):0;return Number(m[k]||0)+Number(bars||0);}
 function open(p,selectedId){
@@ -18,69 +28,91 @@ function open(p,selectedId){
  var records=p.takeoff;
  var ov=document.createElement('div');ov.className='overlay open qtoov';
  var modal=document.createElement('div');modal.className='modal qtomodal';
- modal.innerHTML='<div class="qtobar"><div><h2>Quantity Takeoff</h2><small>'+esc(p.name)+'</small></div><button class="qto-close">Close</button></div><div class="qtoselect"><label>BoQ item<select class="qto-item"></select></label><label>Measurement type<select class="qto-type"><option value="Length">Length (L × N)</option><option value="Area">Area (L × W × N)</option><option value="Volume">Volume (L × W × H × N)</option><option value="Weight">Weight (kg)</option><option value="Pieces">Pieces (pcs)</option><option value="Number">Number (No.)</option></select></label></div><label class="qto-deduct"><input type="checkbox" class="qto-negative"> Deduction (subtract)</label><div class="qtodesc"></div><div class="qtodims"></div><label class="qto-location">Date measured<input type="date" class="qto-date"></label><label class="qto-location">Description / Location<input class="qto-note" placeholder="Building, floor, room, drawing reference"></label><div class="qtocalc"><small>Calculated quantity</small><strong class="qto-result">0</strong></div><div class="btnrow"><button class="primary qto-add">Add measurement</button><button class="qto-export">Export Excel</button></div><div class="btnrow qto-prog"><button class="qto-toprog">Add new measurements to progress</button><button class="qto-legacy" hidden>Import measurements saved on this device</button></div><p class="qto-foot qto-progmsg"></p><label class="bar-payrow">Show payment <select class="qto-pay"></select></label><div class="qtoregister"><div class="qtoregisterhead"><h3>Take-off register</h3><small>BoQ order · grouped measurements · item totals</small></div><div class="qtotablewrap"><table class="qtotable"><thead><tr><th>BoQ</th><th>T</th><th>D</th><th>S</th><th>N</th><th>Unit</th><th>Description</th><th>Qty</th><th></th></tr></thead><tbody></tbody></table></div></div><p class="qto-foot">Takeoff totals are calculated from these measurement records. Original contract BoQ quantities are not overwritten.</p>';
+ modal.innerHTML='<div class="qtobar"><div><h2>Quantity Takeoff</h2><small>'+esc(p.name)+'</small></div><button class="qto-close">Close</button></div><div class="btnrow qto-top"><button class="primary qto-add">+ Add measurement</button><button class="qto-export">Export Excel</button></div><div class="btnrow qto-prog"><button class="qto-toprog">Add new measurements to progress</button><button class="qto-legacy" hidden>Import measurements saved on this device</button></div><p class="qto-foot qto-progmsg"></p><label class="bar-payrow">Show payment <select class="qto-pay"></select></label><div class="qtoregister"><div class="qtoregisterhead"><h3>Take-off register</h3><small>BoQ order · grouped measurements · item totals</small></div><div class="qtotablewrap"><table class="qtotable qtocompact"><thead><tr><th>BoQ</th><th>N</th><th>L</th><th>W</th><th>H</th><th>Qty</th><th>Unit</th><th>Note</th><th></th></tr></thead><tbody></tbody></table></div></div><p class="qto-foot">Takeoff totals are calculated from these measurement records. Original contract BoQ quantities are not overwritten.</p>';
  ov.appendChild(modal);document.body.appendChild(ov);
- var dateIn=modal.querySelector('.qto-date');dateIn.value=today();
- var sel=modal.querySelector('.qto-item'),type=modal.querySelector('.qto-type'),dims=modal.querySelector('.qtodims'),note=modal.querySelector('.qto-note'),desc=modal.querySelector('.qtodesc'),res=modal.querySelector('.qto-result'),tbody=modal.querySelector('tbody'),negative=modal.querySelector('.qto-negative');
+ var tbody=modal.querySelector('tbody');
  var items=p.boq.filter(function(it){return it&&it.desc&&it.unit&&!(it.type==='group'||it.type==='line'||it.type==='sum'||it.kind==='group'||it.kind==='line'||it.kind==='sum');});
- items.forEach(function(it,i){var o=document.createElement('option');o.value=String(i);o.textContent=(it.no?it.no+' — ':'')+it.desc+' ('+it.unit+')';sel.appendChild(o);});
- if(selectedId!=null){var wanted=String(selectedId);for(var si=0;si<items.length;si++){if(itemKey(items[si])===wanted){sel.value=String(si);break;}}}
-var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyCounts[k]||0)+1;});if(Object.keys(keyCounts).some(function(k){return keyCounts[k]>1;})){var warning=document.createElement('p');warning.className='qto-foot';warning.textContent='Warning: duplicate BoQ identifiers detected. Measurements may be grouped together for items sharing the same identifier.';modal.querySelector('.qtoselect').appendChild(warning);}
-  var chosen=null;
- function item(){return items[Number(sel.value)]||null;}
-
- function build(){chosen=item();var unit=chosen?chosen.unit:'';desc.textContent=chosen?chosen.desc+' · BoQ Unit: '+unit:'';var auto=modeForUnit(unit);if(auto)type.value=auto;renderDims();draw();}
- function renderDims(){var t=type.value;var fields=(t==='Length'?['L','N']:t==='Area'?['L','W','N']:t==='Volume'?['L','W','H','N']:[]);dims.innerHTML='';if(fields.length){fields.forEach(function(f){var lab=document.createElement('label');lab.textContent=f;var inp=document.createElement('input');inp.type='number';inp.step='any';inp.min='0';inp.value=f==='N'?'1':'';inp.dataset.dim=f;lab.appendChild(inp);dims.appendChild(lab);});}else{var lab=document.createElement('label');lab.textContent='Quantity ('+(t==='Weight'?'kg':t==='Pieces'?'pcs':'No.')+')';var inp=document.createElement('input');inp.type='number';inp.step='any';inp.min='0';inp.dataset.dim='Q';lab.appendChild(inp);dims.appendChild(lab);}dims.querySelectorAll('input').forEach(function(i){i.addEventListener('input',calc);});calc();}
- function calc(){var t=type.value,vals={},invalid=false;dims.querySelectorAll('input').forEach(function(i){var raw=i.value.trim(),v=raw===''?NaN:Number(raw);if(!Number.isFinite(v)||v<0)invalid=true;vals[i.dataset.dim]=v;});var q=t==='Length'?vals.L*vals.N:t==='Area'?vals.L*vals.W*vals.N:t==='Volume'?vals.L*vals.W*vals.H*vals.N:vals.Q;if(!Number.isFinite(q)||invalid)q=NaN;res.textContent=(Number.isFinite(q)?q.toLocaleString(undefined,{maximumFractionDigits:4}):'—')+' '+(t==='Length'?'m':t==='Area'?'m²':t==='Volume'?'m³':t==='Weight'?'kg':t==='Pieces'?'pcs':'No.');res.dataset.qty=Number.isFinite(q)?String(q):'';}
+ var presel=selectedId!=null?String(selectedId):'';
+var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyCounts[k]||0)+1;});if(Object.keys(keyCounts).some(function(k){return keyCounts[k]>1;})){var warning=document.createElement('p');warning.className='qto-foot';warning.textContent='Warning: duplicate BoQ identifiers detected. Measurements may be grouped together for items sharing the same identifier.';modal.insertBefore(warning,modal.querySelector('.bar-payrow'));}
+ refresh(p);
  function mayWrite(){if(hooks.canWrite&&!hooks.canWrite(p)){alert('You can view the take-off but not change it.');return false;}return true;}
- function save(){try{if(hooks.onChange)hooks.onChange(p);return true;}catch(e){alert('Could not save takeoff records on this device.');return false;}}
+ function save(){try{refresh(p);if(hooks.onChange)hooks.onChange(p);return true;}catch(e){alert('Could not save takeoff records on this device.');return false;}}
  var pays=window.CPBARC?window.CPBARC.payments(p):[],paySel=modal.querySelector('.qto-pay');paySel.innerHTML='<option value="all">All payments</option>'+pays.map(function(x){return '<option value="'+x.key+'">'+esc(x.label)+'</option>';}).join('');paySel.value=pays.length?'open':'all';paySel.addEventListener('change',function(){draw();});
  function inPay(r){var k=paySel.value;if(k==='all'||!window.CPBARC)return true;for(var i=0;i<pays.length;i++)if(pays[i].key===k)return window.CPBARC.inPayment(r,pays[i]);return true;}
  function orderedRecords(){var order=new Map();items.forEach(function(it,i){order.set(itemKey(it),i);});return records.map(function(r,ix){return{r:r,ix:ix};}).filter(function(x){return inPay(x.r);}).sort(function(a,b){var ai=order.has(String(a.r.itemId))?order.get(String(a.r.itemId)):999999,bi=order.has(String(b.r.itemId))?order.get(String(b.r.itemId)):999999;return ai-bi||a.ix-b.ix;});}
- function draw(){tbody.innerHTML='';var frag=document.createDocumentFragment(),ordered=orderedRecords(),groups=new Map();ordered.forEach(function(x){var k=String(x.r.itemId);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});groups.forEach(function(group){var sum=group.reduce(function(s,x){return s+Number(x.r.qty||0);},0);var gh=document.createElement('tr');gh.className='qto-grouphead';gh.innerHTML='<td colspan="9">'+esc(group[0].r.itemNo||'')+' — '+esc(group[0].r.desc||'BoQ item')+'</td>';frag.appendChild(gh);group.forEach(function(x){var r=x.r,ix=x.ix,tr=document.createElement('tr');tr.className=r.deduction?'qto-deduction-row':'';tr.innerHTML='<td>'+esc(r.itemNo)+'</td><td>'+esc(r.L||'')+'</td><td>'+esc(r.W||'')+'</td><td>'+esc(r.H||'')+'</td><td>'+esc(r.N||r.direct||'')+'</td><td>'+esc(r.unit)+'</td><td>'+esc((r.deduction?'DEDUCTION — ':'')+(r.note||r.desc))+'<br><small>'+esc((r.date||'no date')+(r.name?' · '+r.name:'')+(r.applied?' · ✓ in progress '+r.applied:''))+'</small></td><td>'+Number(r.qty).toLocaleString(undefined,{maximumFractionDigits:4})+'</td><td><button type="button" data-edit="'+ix+'" aria-label="Edit measurement">Edit</button> <button type="button" data-del="'+ix+'" aria-label="Delete measurement">×</button></td>';frag.appendChild(tr);});var sr=document.createElement('tr');sr.className='qto-subtotal';sr.innerHTML='<td colspan="7"><strong>SUM — '+esc(group[0].r.itemNo)+' · '+esc(group[0].r.desc)+'</strong></td><td><strong>'+sum.toLocaleString(undefined,{maximumFractionDigits:4})+'</strong></td><td></td>';frag.appendChild(sr);});tbody.appendChild(frag);}
- function editRecord(index){
-  var er=records[index];if(!er)return;
+ function fq(n){return Number(n).toLocaleString(undefined,{maximumFractionDigits:4});}
+ function draw(){refresh(p);tbody.innerHTML='';var frag=document.createDocumentFragment(),ordered=orderedRecords(),groups=new Map();
+  ordered.forEach(function(x){var k=String(x.r.itemId);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
+  groups.forEach(function(group){var sum=group.reduce(function(s,x){return s+Number(x.r.qty||0);},0),r0=group[0].r;
+   var gh=document.createElement('tr');gh.className='qto-grouphead';gh.innerHTML='<td class="qto-bn">'+esc(r0.itemNo||'')+'</td><td colspan="8">'+esc(r0.desc||'BoQ item')+'</td>';frag.appendChild(gh);
+   group.forEach(function(x){var r=x.r,ix=x.ix,tr=document.createElement('tr'),isRef=r.type==='Ref';tr.className=r.deduction?'qto-deduction-row':'';
+    var note=(isRef?'From '+(r.refNo?r.refNo+' ':'')+(r.refDesc||'')+' × '+fq(r.factor==null?1:r.factor)+(r.note?' · ':''):'')+(r.deduction?'DEDUCTION — ':'')+(r.note||''),who=(r.date||'no date')+(r.name?' · '+r.name:'')+(r.applied?' · ✓ in progress '+r.applied:'');
+    tr.innerHTML='<td></td><td>'+esc(isRef?'':(r.N||r.direct||''))+'</td><td>'+esc(r.L||'')+'</td><td>'+esc(r.W||'')+'</td><td>'+esc(r.H||'')+'</td><td class="qto-q">'+fq(r.qty)+'</td><td>'+esc(r.unit||r.boqUnit||'')+'</td><td class="qto-nt">'+esc(note)+'<br><small>'+esc(who)+'</small></td><td class="qto-act"><button type="button" data-edit="'+ix+'" aria-label="Edit measurement">✎</button><button type="button" data-del="'+ix+'" aria-label="Delete measurement">×</button></td>';frag.appendChild(tr);});
+   var sr=document.createElement('tr');sr.className='qto-subtotal';sr.innerHTML='<td colspan="5"><strong>Total</strong></td><td class="qto-q"><strong>'+fq(sum)+'</strong></td><td>'+esc(r0.boqUnit||'')+'</td><td colspan="2"></td>';frag.appendChild(sr);});
+  tbody.appendChild(frag);}
+ /* one popup for a new measurement and for editing (index = null: new) */
+ var lastKey=presel;
+ function unitOf(t){return t==='Length'?'m':t==='Area'?'m²':t==='Volume'?'m³':t==='Weight'?'kg':t==='Pieces'?'pcs':'No.';}
+ function editor(index){
+  var er=index==null?null:records[index];if(index!=null&&!er)return;
   var eo=document.createElement('div');eo.className='overlay open qto-edit-overlay';
   var em=document.createElement('div');em.className='modal qto-edit-modal';
-  em.style.maxWidth='680px';em.style.width='min(680px,96vw)';
-  em.innerHTML='<div class="qtobar"><div><h2>Edit Measurement</h2><small>Update item, dimensions and calculation</small></div><button type="button" class="qto-edit-close">Cancel</button></div><div class="qtoselect"><label>BoQ item<select class="qto-edit-item"></select></label><label>Measurement type<select class="qto-edit-type"><option value="Length">Length (L × N)</option><option value="Area">Area (L × W × N)</option><option value="Volume">Volume (L × W × H × N)</option><option value="Weight">Weight (kg)</option><option value="Pieces">Pieces (pcs)</option><option value="Number">Number (No.)</option></select></label></div><label class="qto-deduct"><input type="checkbox" class="qto-edit-negative"> Deduction (subtract)</label><div class="qto-edit-dims"></div><label class="qto-location">Description / Location<input class="qto-edit-note"></label><div class="qtocalc"><small>Calculated quantity</small><strong class="qto-edit-result">—</strong></div><div class="btnrow"><button type="button" class="primary qto-edit-save">Save changes</button><button type="button" class="qto-edit-cancel">Cancel</button></div>';
+  em.innerHTML='<div class="qtobar"><div><h2>'+(er?'Edit Measurement':'New Measurement')+'</h2><small>'+(er?'Update item, dimensions and calculation':'Item, dimensions and calculation')+'</small></div><button type="button" class="qto-edit-close">Cancel</button></div><div class="qtoselect"><label>BoQ item<select class="qto-edit-item"></select></label><label>Measurement type<select class="qto-edit-type"><option value="Length">Length (L × N)</option><option value="Area">Area (L × W × N)</option><option value="Volume">Volume (L × W × H × N)</option><option value="Weight">Weight (kg)</option><option value="Pieces">Pieces (pcs)</option><option value="Number">Number (No.)</option><option value="Ref">From another BoQ item (× factor)</option></select></label></div><label class="qto-deduct"><input type="checkbox" class="qto-edit-negative"> Deduction (subtract)</label><div class="qto-edit-dims"></div><label class="qto-location">Date measured<input type="date" class="qto-edit-date"></label><label class="qto-location">Description / Location<input class="qto-edit-note" placeholder="Building, floor, room, drawing reference"></label><div class="qtocalc"><small>Calculated quantity</small><strong class="qto-edit-result">—</strong></div><div class="btnrow"><button type="button" class="primary qto-edit-save">'+(er?'Save changes':'Add measurement')+'</button>'+(er?'':'<button type="button" class="qto-edit-again">Save and add another</button>')+'<button type="button" class="qto-edit-cancel">Cancel</button></div>';
   eo.appendChild(em);document.body.appendChild(eo);
-  var es=em.querySelector('.qto-edit-item'),et=em.querySelector('.qto-edit-type'),ed=em.querySelector('.qto-edit-dims'),en=em.querySelector('.qto-edit-note'),eg=em.querySelector('.qto-edit-negative'),erx=em.querySelector('.qto-edit-result');
+  var es=em.querySelector('.qto-edit-item'),et=em.querySelector('.qto-edit-type'),ed=em.querySelector('.qto-edit-dims'),en=em.querySelector('.qto-edit-note'),eg=em.querySelector('.qto-edit-negative'),erx=em.querySelector('.qto-edit-result'),edt=em.querySelector('.qto-edit-date');
   items.forEach(function(it,i){var op=document.createElement('option');op.value=i;op.textContent=(it.no?it.no+' — ':'')+it.desc+' ('+it.unit+')';es.appendChild(op);});
-  var currentIndex=items.findIndex(function(it){return itemKey(it)===String(er.itemId);});if(currentIndex>=0)es.value=String(currentIndex);
-  et.value=er.type||modeForUnit(er.unit)||'Number';eg.checked=!!er.deduction;en.value=er.note||'';
-  var oldValues={L:er.L,W:er.W,H:er.H,N:er.N,Q:er.direct};
+  var wantKey=er?String(er.itemId):lastKey,ci=items.findIndex(function(it){return itemKey(it)===wantKey;});if(ci>=0)es.value=String(ci);
+  et.value=er?(er.type||modeForUnit(er.unit)||'Number'):(items[Number(es.value)]&&modeForUnit(items[Number(es.value)].unit))||'Length';
+  eg.checked=!!(er&&er.deduction);en.value=er?er.note||'':'';edt.value=er?(er.date||''):today();
+  var oldValues=er?{L:er.L,W:er.W,H:er.H,N:er.N,Q:er.direct,ref:er.refId,factor:er.factor}:{};
+  function srcTotal(key){var s=0;records.forEach(function(x,i){if(x&&i!==index&&String(x.itemId)===String(key)&&Number.isFinite(Number(x.qty)))s+=Number(x.qty);});var it=null;items.forEach(function(b){if(itemKey(b)===String(key))it=b;});return s+(window.CPBARC&&it?Number(window.CPBARC.totalFor(p,it))||0:0);}
   function editDims(){
    var t=et.value,fields=t==='Length'?['L','N']:t==='Area'?['L','W','N']:t==='Volume'?['L','W','H','N']:[];
    ed.innerHTML='';
+   if(t==='Ref'){
+    var l1=document.createElement('label');l1.textContent='Take from BoQ item';var rs=document.createElement('select');rs.className='qto-edit-ref';
+    items.forEach(function(it,i){if(i===Number(es.value))return;var op=document.createElement('option');op.value=itemKey(it);op.textContent=(it.no?it.no+' — ':'')+it.desc+' ('+it.unit+')';rs.appendChild(op);});
+    if(oldValues.ref!=null)rs.value=String(oldValues.ref);l1.appendChild(rs);ed.appendChild(l1);
+    var l2=document.createElement('label');l2.textContent='Factor (× its take-off total, e.g. 0.2 for a 0.20 m depth)';var fi=document.createElement('input');fi.type='number';fi.step='any';fi.min='0';fi.dataset.dim='F';fi.value=oldValues.factor!=null?oldValues.factor:'1';l2.appendChild(fi);ed.appendChild(l2);
+    rs.addEventListener('change',editCalc);fi.addEventListener('input',editCalc);editCalc();return;
+   }
    if(fields.length){fields.forEach(function(f){var lab=document.createElement('label');lab.textContent=f;var inp=document.createElement('input');inp.type='number';inp.step='any';inp.min='0';inp.dataset.dim=f;inp.value=oldValues[f]!=null&&oldValues[f]!==''?oldValues[f]:(f==='N'?'1':'');lab.appendChild(inp);ed.appendChild(lab);});}
-   else{var lab=document.createElement('label');lab.textContent='Quantity ('+(t==='Weight'?'kg':t==='Pieces'?'pcs':'No.')+')';var inp=document.createElement('input');inp.type='number';inp.step='any';inp.min='0';inp.dataset.dim='Q';inp.value=oldValues.Q||Math.abs(Number(er.qty)||0);lab.appendChild(inp);ed.appendChild(lab);}
+   else{var lab=document.createElement('label');lab.textContent='Quantity ('+(t==='Weight'?'kg':t==='Pieces'?'pcs':'No.')+')';var inp=document.createElement('input');inp.type='number';inp.step='any';inp.min='0';inp.dataset.dim='Q';inp.value=oldValues.Q||(er&&er.type!=='Ref'?Math.abs(Number(er.qty)||0):'');lab.appendChild(inp);ed.appendChild(lab);}
    ed.querySelectorAll('input').forEach(function(inp){inp.addEventListener('input',editCalc);});editCalc();
   }
+  function showQty(q,t){erx.textContent=q.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(t==='Ref'?((items[Number(es.value)]||{}).unit||''):unitOf(t));erx.dataset.qty=String(q);}
   function editCalc(){
+   var t=et.value;
+   if(t==='Ref'){var rs=ed.querySelector('.qto-edit-ref'),fi=ed.querySelector('[data-dim=F]');if(!rs||!rs.value||!fi||fi.value.trim()===''||!(Number(fi.value)>=0)){erx.textContent='—';erx.dataset.qty='';return;}showQty(Math.round(Number(fi.value)*srcTotal(rs.value)*1e6)/1e6,t);return;}
    var v={},bad=false;ed.querySelectorAll('input').forEach(function(inp){var raw=inp.value.trim(),n=raw===''?NaN:Number(raw);if(!Number.isFinite(n)||n<0)bad=true;v[inp.dataset.dim]=n;});
-   var t=et.value,q=t==='Length'?v.L*v.N:t==='Area'?v.L*v.W*v.N:t==='Volume'?v.L*v.W*v.H*v.N:v.Q;
+   var q=t==='Length'?v.L*v.N:t==='Area'?v.L*v.W*v.N:t==='Volume'?v.L*v.W*v.H*v.N:v.Q;
    if(bad||!Number.isFinite(q)||q<=0){erx.textContent='—';erx.dataset.qty='';return;}
-   erx.textContent=q.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(t==='Length'?'m':t==='Area'?'m²':t==='Volume'?'m³':t==='Weight'?'kg':t==='Pieces'?'pcs':'No.');erx.dataset.qty=String(q);
+   showQty(q,t);
   }
   function closeEditor(){eo.remove();}
-  et.addEventListener('change',editDims);es.addEventListener('change',function(){oldValues={};var u=items[Number(es.value)]&&items[Number(es.value)].unit,auto=modeForUnit(u);if(auto)et.value=auto;editDims();});
+  et.addEventListener('change',function(){oldValues={};editDims();});es.addEventListener('change',function(){oldValues={};var u=items[Number(es.value)]&&items[Number(es.value)].unit,auto=modeForUnit(u);if(auto&&et.value!=='Ref')et.value=auto;editDims();});
   em.querySelector('.qto-edit-close').onclick=closeEditor;em.querySelector('.qto-edit-cancel').onclick=closeEditor;eo.addEventListener('click',function(ev){if(ev.target===eo)closeEditor();});
-  em.querySelector('.qto-edit-save').onclick=function(){
-   var q=Number(erx.dataset.qty);if(!Number.isFinite(q)||q<=0){alert('Enter valid positive dimensions or quantity.');return;}
-   var selected=items[Number(es.value)];if(!selected){alert('Select a BoQ item.');return;}
-   var t=et.value,u=t==='Length'?'m':t==='Area'?'m²':t==='Volume'?'m³':t==='Weight'?'kg':t==='Pieces'?'pcs':'No.';
-   if(!unitsCompatible(selected.unit,u)&&!confirm('Selected BoQ unit is '+selected.unit+', but this measurement mode is '+u+'. Save anyway?'))return;
+  function doSave(again){
+   var t=et.value,q=Number(erx.dataset.qty),isRef=t==='Ref';
+   if(erx.dataset.qty===''||!Number.isFinite(q)||(!isRef&&q<=0)){alert(isRef?'Choose the BoQ item and enter a factor.':'Enter valid positive dimensions or quantity.');return false;}
+   var selected=items[Number(es.value)];if(!selected){alert('Select a BoQ item.');return false;}
+   var u=isRef?selected.unit:unitOf(t);
+   if(!isRef&&!unitsCompatible(selected.unit,u)&&!confirm('Selected BoQ unit is '+selected.unit+', but this measurement mode is '+u+'. Save anyway?'))return false;
    var vals={};ed.querySelectorAll('input').forEach(function(inp){vals[inp.dataset.dim]=inp.value;});
-   var prev=Object.assign({},er),signed=eg.checked?-q:q;
-   records[index]=Object.assign({},er,{itemId:itemKey(selected),itemNo:selected.no||'',desc:selected.desc,boqUnit:selected.unit,unit:u,type:t,L:vals.L||'',W:vals.W||'',H:vals.H||'',N:vals.N||'',direct:vals.Q||'',qty:signed,deduction:eg.checked,note:en.value});
-   if(!save()){records[index]=prev;return;}closeEditor();draw();
-  };
+   var signed=eg.checked?-q:q,core={itemId:itemKey(selected),itemNo:selected.no||'',desc:selected.desc,boqUnit:selected.unit,unit:u,type:t,L:vals.L||'',W:vals.W||'',H:vals.H||'',N:vals.N||'',direct:vals.Q||'',qty:signed,deduction:eg.checked,note:en.value,date:edt.value||today()};
+   if(isRef){var rs=ed.querySelector('.qto-edit-ref'),ref=null;items.forEach(function(b){if(itemKey(b)===rs.value)ref=b;});core.refId=rs.value;core.refNo=ref?ref.no||'':'';core.refDesc=ref?String(ref.desc||'').slice(0,100):'';core.factor=Number(vals.F);}
+   if(er){var prev=Object.assign({},er),nr=Object.assign({},er,core);if(!isRef){delete nr.refId;delete nr.refNo;delete nr.refDesc;delete nr.factor;}records[index]=nr;if(!save()){records[index]=prev;return false;}}
+   else{var rec=Object.assign({created:Date.now(),id:hooks.newId?hooks.newId():Date.now(),by:hooks.me||'',name:hooks.name||'',applied:''},core);records.push(rec);if(!save()){records.pop();return false;}}
+   lastKey=core.itemId;draw();showPending();return true;
+  }
+  em.querySelector('.qto-edit-save').onclick=function(){if(doSave(false))closeEditor();};
+  var ag=em.querySelector('.qto-edit-again');if(ag)ag.onclick=function(){if(doSave(true)){oldValues={};eg.checked=false;en.value='';editDims();var f=ed.querySelector('input,select');if(f)f.focus();}};
   editDims();
  }
- tbody.addEventListener('click',function(e){var eb=e.target.closest('[data-edit]');if(eb&&tbody.contains(eb)){var ei=Number(eb.dataset.edit);if(Number.isInteger(ei)&&ei>=0&&ei<records.length&&mayWrite())editRecord(ei);return;}var b=e.target.closest('[data-del]');if(!b||!tbody.contains(b))return;var ix=Number(b.dataset.del);if(!Number.isInteger(ix)||ix<0||ix>=records.length)return;if(!mayWrite())return;if(records[ix].applied&&!confirm('This line was already added to progress ('+records[ix].applied+'). Deleting it does not change the progress. Delete anyway?'))return;var removed=records.splice(ix,1)[0];if(!save()){records.splice(ix,0,removed);}draw();});
- sel.addEventListener('change',build);type.addEventListener('change',renderDims);
- modal.querySelector('.qto-add').onclick=function(){chosen=item();if(!chosen){alert('This project has no BoQ items.');return;}var t=type.value,vals={};dims.querySelectorAll('input').forEach(function(i){vals[i.dataset.dim]=Number(i.value)||0;});var q=Number(res.dataset.qty);if(!Number.isFinite(q)||q<=0){alert('Enter valid positive dimensions or quantity in all required fields.');return;}var unit=t==='Length'?'m':t==='Area'?'m²':t==='Volume'?'m³':t==='Weight'?'kg':t==='Pieces'?'pcs':'No.';if(!unitsCompatible(chosen.unit,unit)){if(!confirm('Selected BoQ unit is '+chosen.unit+', but this measurement mode is '+unit+'. Add anyway?'))return;}var deduction=negative.checked,record={itemId:itemKey(chosen),itemNo:chosen.no||'',desc:chosen.desc,boqUnit:chosen.unit,unit:unit,type:t,L:vals.L||'',W:vals.W||'',H:vals.H||'',N:vals.N||'',direct:vals.Q||'',qty:deduction?-q:q,deduction:deduction,note:note.value,created:Date.now(),id:hooks.newId?hooks.newId():Date.now(),date:(dateIn.value||today()),by:hooks.me||'',name:hooks.name||'',applied:''};if(!mayWrite())return;records.push(record);if(!save()){records.pop();return;}negative.checked=false;note.value='';draw();};
+ /* kept for older callers */
+ function editRecord(index){editor(index);}
+ tbody.addEventListener('click',function(e){var eb=e.target.closest('[data-edit]');if(eb&&tbody.contains(eb)){var ei=Number(eb.dataset.edit);if(Number.isInteger(ei)&&ei>=0&&ei<records.length&&mayWrite())editor(ei);return;}var b=e.target.closest('[data-del]');if(!b||!tbody.contains(b))return;var ix=Number(b.dataset.del);if(!Number.isInteger(ix)||ix<0||ix>=records.length)return;if(!mayWrite())return;var rr=records[ix];if(!confirm('Delete this measurement?\n\n'+(rr.itemNo?rr.itemNo+' ':'')+String(rr.desc||'').slice(0,50)+': '+fq(rr.qty)+' '+(rr.unit||'')+(rr.applied?'\n\nIt was already added to progress ('+rr.applied+'). Deleting it does not change the progress.':'')))return;var removed=records.splice(ix,1)[0];if(!save()){records.splice(ix,0,removed);}draw();showPending();});
+ modal.querySelector('.qto-add').onclick=function(){if(mayWrite())editor(null);};
  var progBtn=modal.querySelector('.qto-toprog'),legBtn=modal.querySelector('.qto-legacy'),progMsg=modal.querySelector('.qto-progmsg');
  function pending(){var m=Object.create(null);records.forEach(function(r){if(!r.applied&&Number.isFinite(Number(r.qty))){var k=String(r.itemId);m[k]=(m[k]||0)+Number(r.qty);}});return m;}
  function showPending(){var m=pending(),ks=Object.keys(m).filter(function(k){return Math.abs(m[k])>1e-9;});progBtn.disabled=!ks.length||!hooks.addProgress;progMsg.textContent=ks.length?ks.length+' item(s) have measurements not yet in progress.':'Every measurement is already in progress.';}
@@ -123,7 +155,7 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
    }
   }catch(err){console.error('QTO Excel export failed',err);alert('Excel export failed: '+(err&&err.message?err.message:err));}
  };
- build();showPending();
+ draw();showPending();
 }
-window.CPQTO={hooks:hooks,open:open,totals:totals,totalFor:totalFor,recordsFor:recordsFor,itemKey:itemKey,modeForUnit:modeForUnit,unitsCompatible:unitsCompatible};
+window.CPQTO={hooks:hooks,open:open,refresh:refresh,totals:totals,totalFor:totalFor,recordsFor:recordsFor,itemKey:itemKey,modeForUnit:modeForUnit,unitsCompatible:unitsCompatible};
 })();

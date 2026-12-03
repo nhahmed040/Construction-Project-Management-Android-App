@@ -50,3 +50,33 @@ console.log(n+' QTO checks passed');
   assert.ok(JSON.stringify(bw.sheets[2].rows).indexOf('Concrete') >= 0 && JSON.stringify(bw.sheets[2].rows).indexOf('Block') >= 0, 'all measurements, not one payment');
   console.log('ok   certificate workbook: take-off sheet and linked current quantities');
 })();
+
+/* "From another BoQ item" lines: cartaway = 0.2 × clearing + bulk + pit + trench, live in Excel */
+(function () {
+  var L = require('../web/logic.js'), QX = require('../web/qto-excel.js'), X = require('../web/xlsx.js');
+  var p = L.sanitizeProject({ name: 'R', boqLines: 2, boq: [
+    { id: 1, no: '1.1', desc: 'Site clearance', unit: 'M²', qty: 600, rate: 1 }, { id: 2, no: '1.2', desc: 'Bulk excavation', unit: 'M³', qty: 400, rate: 1 },
+    { id: 3, no: '1.4', desc: 'Trench excavation', unit: 'M³', qty: 200, rate: 1 }, { id: 4, no: '1.7', desc: 'Disposal of surplus', unit: 'M³', qty: 700, rate: 1 }],
+    takeoff: [
+      { id: 1, itemId: '1', type: 'Area', L: 24, W: 26, N: 1, qty: 624, unit: 'm²', boqUnit: 'M²', date: '2026-12-01' },
+      { id: 2, itemId: '2', type: 'Volume', L: 10, W: 10, H: 4.47, N: 1, qty: 447, unit: 'm³', boqUnit: 'M³', date: '2026-12-01' },
+      { id: 3, itemId: '3', type: 'Volume', L: 20, W: 1, H: 13, N: 1, qty: 260, unit: 'm³', boqUnit: 'M³', date: '2026-12-01' },
+      { id: 4, itemId: '4', type: 'Ref', refId: '1', refNo: '1.1', refDesc: 'Site clearance', factor: 0.2, qty: 0, unit: 'M³', boqUnit: 'M³', date: '2026-12-01' },
+      { id: 5, itemId: '4', type: 'Ref', refId: '2', refNo: '1.2', refDesc: 'Bulk excavation', factor: 1, qty: 0, unit: 'M³', boqUnit: 'M³', date: '2026-12-01' },
+      { id: 6, itemId: '4', type: 'Ref', refId: '3', refNo: '1.4', refDesc: 'Trench excavation', factor: 1, qty: 0, unit: 'M³', boqUnit: 'M³', date: '2026-12-01' },
+      { id: 7, itemId: '4', type: 'Ref', refId: '2', refNo: '1.2', refDesc: 'Bulk excavation', factor: 0.5, deduction: true, qty: 0, unit: 'M³', boqUnit: 'M³', date: '2026-12-01', note: 'backfill from the site' }] }, 1);
+  assert.strictEqual(p.takeoff[3].type, 'Ref'); assert.strictEqual(p.takeoff[3].factor, 0.2);
+  global.window = global.window || {}; require('../web/qto.js');
+  var Q = global.window.CPQTO; assert.ok(Q.refresh(p), 'refresh recomputes the lines');
+  var q = p.takeoff.map(function (r) { return r.qty; });
+  assert.ok(Math.abs(q[3] - 124.8) < 1e-9 && q[4] === 447 && q[5] === 260 && Math.abs(q[6] + 223.5) < 1e-9, 'quantities: ' + q);
+  assert.ok(Math.abs(Q.totals(p)['4'] - (124.8 + 447 + 260 - 223.5)) < 1e-6, 'item total');
+  p.takeoff[1].qty = 500; Q.refresh(p); assert.strictEqual(p.takeoff[4].qty, 500, 'follows the source when it changes');
+  p.takeoff[1].qty = 447; Q.refresh(p);
+  var sh = QX.sheet(p, p.takeoff), fs = [];
+  sh.rows.forEach(function (r, i) { r.forEach(function (c, j) { if (c && typeof c === 'object' && c.f) fs.push(String.fromCharCode(65 + j) + (i + 1) + ' ' + c.f); }); });
+  var txt = fs.join('\n'); assert.ok(/0\.2\*D\d+/.test(txt) && /-0\.5\*D\d+/.test(txt), 'live formulas on the source totals: ' + txt);
+  assert.ok(/From 1\.1 Site clearance × 0\.2/.test(JSON.stringify(sh.rows)), 'the line says where it comes from');
+  var bytes = X.build({ sheets: [sh] }); assert.ok(bytes[0] === 0x50);
+  console.log('ok   take-off: lines from another BoQ item (cartaway)');
+})();
