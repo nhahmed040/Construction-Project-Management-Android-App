@@ -36,6 +36,7 @@
     return out;
   }
 
+  function nf(p, thousands) { var d = Number(p && p.decimals); d = isFinite(d) ? Math.min(4, Math.max(0, Math.round(d))) : 2; return (thousands ? '#,##0' : '0') + (d ? '.' + new Array(d + 1).join('0') : ''); }
   function build(p, part, lines, name) {
     var diaSet = {}; BASE_DIA.forEach(function (d) { diaSet[d] = 1; });
     lines.forEach(function (r) { if (DIAS.indexOf(Number(r.dia)) >= 0) diaSet[Number(r.dia)] = 1; else diaSet[Math.round(Number(r.dia))] = 1; });
@@ -103,7 +104,7 @@
         dias.forEach(function (dd, i) {
           var c = FIRST_D + i, hit = dd === d, val = hit ? round(cv.meters, 4) : '';
           if (hit) byDia[dd] += cv.meters;
-          row[c] = { v: val, f: 'IF($E' + n + '=' + dd + ',PRODUCT($F' + n + ':$H' + n + '),"")', s: s({ h: 'right', fmt: '0.00' }, { l: T, r: i === dias.length - 1 ? M : T, t: T, b: T }) };
+          row[c] = { v: val, f: 'IF($E' + n + '=' + dd + ',PRODUCT($F' + n + ':$H' + n + '),"")', s: s({ h: 'right', fmt: nf(p) }, { l: T, r: i === dias.length - 1 ? M : T, t: T, b: T }) };
         });
         if (!first) first = n; last = n;
         push(row, 24);
@@ -118,14 +119,14 @@
       return r;
     }
     var tl = label('Total Length (m)', 'D8D8D8', null), tlN = rows.length + 1, lenVals = {};
-    dias.forEach(function (d, i) { var c = FIRST_D + i; lenVals[d] = round(byDia[d], 4); tl[c] = { v: lenVals[d], f: 'SUM(' + colName(c) + first + ':' + colName(c) + last + ')', s: s({ font: SER, sz: SZ, h: 'right', fmt: '0.00', fill: 'D0D0D0' }, { l: M, r: M, t: M }) }; });
+    dias.forEach(function (d, i) { var c = FIRST_D + i; lenVals[d] = round(byDia[d], 4); tl[c] = { v: lenVals[d], f: 'SUM(' + colName(c) + first + ':' + colName(c) + last + ')', s: s({ font: SER, sz: SZ, h: 'right', fmt: nf(p), fill: 'D0D0D0' }, { l: M, r: M, t: M }) }; });
     push(tl, 26); merges.push('B' + tlN + ':I' + tlN);
     var wl = label('Weight (Kg/m)', 'D8D8D8', M), wlN = rows.length + 1;
     dias.forEach(function (d, i) { var c = FIRST_D + i; wl[c] = { v: kgm(d), s: s({ font: SER, sz: SZ, b: true, h: 'right', fmt: '0.000', fill: 'D0D0D0' }, { l: M, r: M, t: M, b: M }) }; });
     push(wl, 26); merges.push('B' + wlN + ':I' + wlN);
     var tw = label('Total Weight in Kg', 'D8D8D8', M), twN = rows.length + 1, totKg = 0;
     tw.forEach(function (c0, c) { if (c0) c0.s.bd.t = null; });
-    dias.forEach(function (d, i) { var c = FIRST_D + i, v = round(lenVals[d] * kgm(d), 4); totKg += v; tw[c] = { v: v, f: 'PRODUCT(' + colName(c) + tlN + ':' + colName(c) + wlN + ')', s: s({ font: SER, sz: SZ, b: true, h: 'right', fmt: '#,##0.00', fill: 'BFBFBF' }, { l: M, r: M, b: M }) }; });
+    dias.forEach(function (d, i) { var c = FIRST_D + i, v = round(lenVals[d] * kgm(d), 4); totKg += v; tw[c] = { v: v, f: 'PRODUCT(' + colName(c) + tlN + ':' + colName(c) + wlN + ')', s: s({ font: SER, sz: SZ, b: true, h: 'right', fmt: nf(p, true), fill: 'BFBFBF' }, { l: M, r: M, b: M }) }; });
     push(tw, 26); merges.push('B' + twN + ':I' + twN);
     var cells = {};
     var inUse = {}; lines.forEach(function (r) { inUse[Math.round(Number(r.dia))] = 1; });
@@ -136,7 +137,7 @@
       for (var c2 = FIRST_D; c2 <= LAST; c2++) r[c2] = { v: c2 === FIRST_D ? round(v, 4) : null, f: c2 === FIRST_D ? formula : undefined, s: s({ font: SER, sz: SZ, b: true, h: 'center', fmt: fmt, fill: 'BFBFBF' }, { l: c2 === FIRST_D ? M : null, r: c2 === LAST ? M : null, t: T, b: M }) };
       var n = push(r, 26); merges.push('B' + n + ':I' + n); merges.push('J' + n + ':' + lastName + n); return n;
     }
-    oneCell('Total Weight, all diameters (kg)', 'SUM(J' + twN + ':' + lastName + twN + ')', totKg, '#,##0.00');
+    oneCell('Total Weight, all diameters (kg)', 'SUM(J' + twN + ':' + lastName + twN + ')', totKg, nf(p, true));
     push(blank(), 24);
     var sg = blank(); sg[1] = { v: 'contractor____________________________________________', s: s({ font: SER, sz: SZ, b: true, h: 'left' }) };
     sg[FIRST_D] = { v: 'supervisor________________________________________________', s: s({ font: SER, sz: SZ, b: true, h: 'left' }) };

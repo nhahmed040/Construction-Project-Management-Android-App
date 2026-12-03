@@ -629,6 +629,7 @@
       wht: num(p.wht, 0, 100),
       retention: num(p.retention, 0, 100),
       approveDays: p.approveDays == null || p.approveDays === '' ? CERT_APPROVE_DAYS : Math.round(num(p.approveDays, 1, 365)),
+      decimals: p.decimals == null || p.decimals === '' ? 2 : Math.round(num(p.decimals, 0, 4)),
       payDays: p.payDays == null || p.payDays === '' ? CERT_PAY_DAYS : Math.round(num(p.payDays, 1, 365)),
       advance: adv.amount,
       advancePct: adv.pct,

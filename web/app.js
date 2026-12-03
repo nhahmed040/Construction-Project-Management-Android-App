@@ -2170,7 +2170,8 @@
       { key: 'startDate', label: t('start_date'), type: 'date', value: p.startDate },
       { key: 'endDate', label: t('end_date'), type: 'date', value: p.endDate },
       { key: 'approveDays', label: t('approve_days'), type: 'number', min: 1, max: 365, value: p.approveDays, noCalc: true },
-      { key: 'payDays', label: t('pay_days'), type: 'number', min: 1, max: 365, value: p.payDays, noCalc: true }
+      { key: 'payDays', label: t('pay_days'), type: 'number', min: 1, max: 365, value: p.payDays, noCalc: true },
+      { key: 'decimals', label: t('qty_decimals'), type: 'number', min: 0, max: 4, value: p.decimals == null ? 2 : p.decimals, noCalc: true }
     ];
   }
   function applyProjectValues(p, v) {
@@ -2187,6 +2188,7 @@
     p.contractor = v.contractor.slice(0, 60); p.variation = Math.max(0, L.round2(v.variation)); p.rebate = Math.min(100, Math.max(0, L.round2(v.rebate)));
     p.startDate = L.isDate(v.startDate) ? v.startDate : '';
     p.endDate = L.isDate(v.endDate) ? v.endDate : '';
+    p.decimals = Math.min(4, Math.max(0, Math.round(v.decimals))); if (!isFinite(p.decimals)) p.decimals = 2;
     p.approveDays = Math.min(365, Math.max(1, Math.round(v.approveDays) || 14));
     p.payDays = Math.min(365, Math.max(1, Math.round(v.payDays) || 21));
   }

@@ -6,13 +6,17 @@
   var C = window.CPBARC, hooks = {};
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  var DEC = 2;
   function fmt(n, d) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: d == null ? 2 : d }); }
+  /* lengths and weights: the project's number of decimals */
+  function fq(n) { return Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: DEC, maximumFractionDigits: DEC }); }
     function weightUnit(u) { return C.unitFactor(u) != null; }
 
   function open(p, selectedKey) {
     if (!p || !Array.isArray(p.boq)) return;
     if (!Array.isArray(p.bars)) p.bars = [];
     var recs = p.bars, editing = -1;
+    DEC = Number.isFinite(Number(p.decimals)) ? Math.min(4, Math.max(0, Math.round(Number(p.decimals)))) : 2;
     var ix = C.index(p), parts = ix.parts.length ? ix.parts : [{ key: '', label: '' }];
     function partName(k) { for (var i = 0; i < parts.length; i++) if (parts[i].key === k) return parts[i].label || 'Bar schedule'; return k ? k : 'Bar schedule'; }
 
@@ -63,8 +67,8 @@
         var ds = Object.keys(sums[k].byDia).map(Number).sort(function (a, b) { return a - b; }), byDia = sums[k].byDia;
         function boqName(d) { var e = ix.byPD[k + '|' + d]; return e ? esc((e.item.no ? e.item.no + ' ' : '') + e.item.desc.slice(0, 18) + ' (' + e.item.unit + ')') : '<em>no BoQ item</em>'; }
         return '<table class="qtotable bar-sumtable"><thead><tr><th>' + esc(partName(k)) + '</th>' + ds.map(function (d) { return '<th>ø' + d + '</th>'; }).join('') + '<th>Total</th></tr></thead><tbody>' +
-          '<tr><td>Length (m)</td>' + ds.map(function (d) { return '<td>' + fmt(byDia[d].len) + '</td>'; }).join('') + '<td></td></tr>' +
-          '<tr class="qto-subtotal"><td>Weight (kg)</td>' + ds.map(function (d) { return '<td>' + fmt(byDia[d].kg) + '</td>'; }).join('') + '<td>' + fmt(sums[k].kg) + '</td></tr>' +
+          '<tr><td>Length (m)</td>' + ds.map(function (d) { return '<td>' + fq(byDia[d].len) + '</td>'; }).join('') + '<td></td></tr>' +
+          '<tr class="qto-subtotal"><td>Weight (kg)</td>' + ds.map(function (d) { return '<td>' + fq(byDia[d].kg) + '</td>'; }).join('') + '<td>' + fq(sums[k].kg) + '</td></tr>' +
           '<tr><td>BoQ item</td>' + ds.map(function (d) { return '<td><small>' + boqName(d) + '</small></td>'; }).join('') + '<td></td></tr></tbody></table>';
       }).join('');
       tbody.innerHTML = '';
@@ -76,7 +80,7 @@
           var h = document.createElement('tr'); h.className = 'qto-grouphead'; h.innerHTML = '<td colspan="11">' + esc(partName(ik)) + '</td>'; frag.appendChild(h);
         }
         var c = C.calc(r), tr = document.createElement('tr');
-        tr.innerHTML = '<td>' + (r.group ? '<small><b>' + esc(r.group) + '</b></small><br>' : '') + esc(r.mark) + '<br><small>' + esc((r.date || 'no date') + (r.name ? ' · ' + r.name : '') + (r.applied ? ' · ✓ in progress ' + r.applied : '')) + '</small></td><td>' + esc(r.bno) + '</td><td>' + esc(r.shape) + '</td><td>ø' + esc(r.dia) + '</td><td>' + esc(r.len) + '</td><td>' + esc(r.each) + '</td><td>' + esc(r.mem) + '</td><td>' + (c ? fmt(c.bars) : '') + '</td><td class="qto-q">' + (c ? fmt(c.length) : '') + '</td><td class="qto-q">' + fmt(r.kg) + '</td><td class="qto-act"><button type="button" data-edit="' + x.ix + '" aria-label="Edit bar line">✎</button><button type="button" data-del="' + x.ix + '" aria-label="Delete bar line">×</button></td>';
+        tr.innerHTML = '<td>' + (r.group ? '<small><b>' + esc(r.group) + '</b></small><br>' : '') + esc(r.mark) + '<br><small>' + esc((r.date || 'no date') + (r.name ? ' · ' + r.name : '') + (r.applied ? ' · ✓ in progress ' + r.applied : '')) + '</small></td><td>' + esc(r.bno) + '</td><td>' + esc(r.shape) + '</td><td>ø' + esc(r.dia) + '</td><td>' + esc(r.len) + '</td><td>' + esc(r.each) + '</td><td>' + esc(r.mem) + '</td><td>' + (c ? fmt(c.bars) : '') + '</td><td class="qto-q">' + (c ? fq(c.length) : '') + '</td><td class="qto-q">' + fq(r.kg) + '</td><td class="qto-act"><button type="button" data-edit="' + x.ix + '" aria-label="Edit bar line">✎</button><button type="button" data-del="' + x.ix + '" aria-label="Delete bar line">×</button></td>';
         frag.appendChild(tr);
       });
       tbody.appendChild(frag);
@@ -122,7 +126,7 @@
       set('.bar-e-date', er ? er.date || today() : today());
       function calcNow() {
         var c = C.calc({ len: f('.bar-e-len'), each: f('.bar-e-each'), mem: f('.bar-e-mem'), dia: f('.bar-e-dia') });
-        res.textContent = c ? fmt(c.bars, 2) + ' bars · ' + fmt(c.length, 2) + ' m · ' + fmt(c.kg, 2) + ' kg' : '—';
+        res.textContent = c ? fmt(c.bars, 2) + ' bars · ' + fq(c.length) + ' m · ' + fq(c.kg) + ' kg' : '—';
         return c;
       }
       function info() {
@@ -166,7 +170,7 @@
       if (eb) { var eix = Number(eb.dataset.edit); if (recs[eix] && mayWrite()) editor(eix); return; }
       if (db) {
         var dx = Number(db.dataset.del), r = recs[dx]; if (!r || !mayWrite()) return;
-        if (!confirm('Delete this bar line?\n\n' + (r.group ? r.group + ' · ' : '') + (r.mark || '') + ' ø' + r.dia + ' · ' + fmt(r.kg) + ' kg' + (r.applied ? '\n\nIt was already added to progress (' + r.applied + '). Deleting it does not change the progress.' : ''))) return;
+        if (!confirm('Delete this bar line?\n\n' + (r.group ? r.group + ' · ' : '') + (r.mark || '') + ' ø' + r.dia + ' · ' + fq(r.kg) + ' kg' + (r.applied ? '\n\nIt was already added to progress (' + r.applied + '). Deleting it does not change the progress.' : ''))) return;
         var removed = recs.splice(dx, 1)[0];
         if (!save()) recs.splice(dx, 0, removed);
         draw();

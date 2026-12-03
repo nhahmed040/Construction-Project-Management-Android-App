@@ -40,13 +40,15 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
  var pays=window.CPBARC?window.CPBARC.payments(p):[],paySel=modal.querySelector('.qto-pay');paySel.innerHTML='<option value="all">All payments</option>'+pays.map(function(x){return '<option value="'+x.key+'">'+esc(x.label)+'</option>';}).join('');paySel.value=pays.length?'open':'all';paySel.addEventListener('change',function(){draw();});
  function inPay(r){var k=paySel.value;if(k==='all'||!window.CPBARC)return true;for(var i=0;i<pays.length;i++)if(pays[i].key===k)return window.CPBARC.inPayment(r,pays[i]);return true;}
  function orderedRecords(){var order=new Map();items.forEach(function(it,i){order.set(itemKey(it),i);});return records.map(function(r,ix){return{r:r,ix:ix};}).filter(function(x){return inPay(x.r);}).sort(function(a,b){var ai=order.has(String(a.r.itemId))?order.get(String(a.r.itemId)):999999,bi=order.has(String(b.r.itemId))?order.get(String(b.r.itemId)):999999;return ai-bi||a.ix-b.ix;});}
- function fq(n){return Number(n).toLocaleString(undefined,{maximumFractionDigits:4});}
+ function decs(){var d=Number(p&&p.decimals);return Number.isFinite(d)?Math.min(4,Math.max(0,Math.round(d))):2;}
+ function fq(n){var d=decs();return Number(n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});}
+ function fnum(n){return Number(n).toLocaleString(undefined,{maximumFractionDigits:6});}
  function draw(){refresh(p);tbody.innerHTML='';var frag=document.createDocumentFragment(),ordered=orderedRecords(),groups=new Map();
   ordered.forEach(function(x){var k=String(x.r.itemId);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
   groups.forEach(function(group){var sum=group.reduce(function(s,x){return s+Number(x.r.qty||0);},0),r0=group[0].r;
    var gh=document.createElement('tr');gh.className='qto-grouphead';gh.innerHTML='<td class="qto-bn">'+esc(r0.itemNo||'')+'</td><td colspan="8">'+esc(r0.desc||'BoQ item')+'</td>';frag.appendChild(gh);
    group.forEach(function(x){var r=x.r,ix=x.ix,tr=document.createElement('tr'),isRef=r.type==='Ref';tr.className=r.deduction?'qto-deduction-row':'';
-    var note=(isRef?'From '+(r.refNo?r.refNo+' ':'')+(r.refDesc||'')+' × '+fq(r.factor==null?1:r.factor)+(r.note?' · ':''):'')+(r.deduction?'DEDUCTION — ':'')+(r.note||''),who=(r.date||'no date')+(r.name?' · '+r.name:'')+(r.applied?' · ✓ in progress '+r.applied:'');
+    var note=(isRef?'From '+(r.refNo?r.refNo+' ':'')+(r.refDesc||'')+' × '+fnum(r.factor==null?1:r.factor)+(r.note?' · ':''):'')+(r.deduction?'DEDUCTION — ':'')+(r.note||''),who=(r.date||'no date')+(r.name?' · '+r.name:'')+(r.applied?' · ✓ in progress '+r.applied:'');
     tr.innerHTML='<td></td><td>'+esc(isRef?'':(r.N||r.direct||''))+'</td><td>'+esc(r.L||'')+'</td><td>'+esc(r.W||'')+'</td><td>'+esc(r.H||'')+'</td><td class="qto-q">'+fq(r.qty)+'</td><td>'+esc(r.unit||r.boqUnit||'')+'</td><td class="qto-nt">'+esc(note)+'<br><small>'+esc(who)+'</small></td><td class="qto-act"><button type="button" data-edit="'+ix+'" aria-label="Edit measurement">✎</button><button type="button" data-del="'+ix+'" aria-label="Delete measurement">×</button></td>';frag.appendChild(tr);});
    var sr=document.createElement('tr');sr.className='qto-subtotal';sr.innerHTML='<td colspan="5"><strong>Total</strong></td><td class="qto-q"><strong>'+fq(sum)+'</strong></td><td>'+esc(r0.boqUnit||'')+'</td><td colspan="2"></td>';frag.appendChild(sr);});
   tbody.appendChild(frag);}
@@ -80,7 +82,7 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
    else{var lab=document.createElement('label');lab.textContent='Quantity ('+(t==='Weight'?'kg':t==='Pieces'?'pcs':'No.')+')';var inp=document.createElement('input');inp.type='number';inp.step='any';inp.min='0';inp.dataset.dim='Q';inp.value=oldValues.Q||(er&&er.type!=='Ref'?Math.abs(Number(er.qty)||0):'');lab.appendChild(inp);ed.appendChild(lab);}
    ed.querySelectorAll('input').forEach(function(inp){inp.addEventListener('input',editCalc);});editCalc();
   }
-  function showQty(q,t){erx.textContent=q.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(t==='Ref'?((items[Number(es.value)]||{}).unit||''):unitOf(t));erx.dataset.qty=String(q);}
+  function showQty(q,t){erx.textContent=fq(q)+' '+(t==='Ref'?((items[Number(es.value)]||{}).unit||''):unitOf(t));erx.dataset.qty=String(q);}
   function editCalc(){
    var t=et.value;
    if(t==='Ref'){var rs=ed.querySelector('.qto-edit-ref'),fi=ed.querySelector('[data-dim=F]');if(!rs||!rs.value||!fi||fi.value.trim()===''||!(Number(fi.value)>=0)){erx.textContent='—';erx.dataset.qty='';return;}showQty(Math.round(Number(fi.value)*srcTotal(rs.value)*1e6)/1e6,t);return;}

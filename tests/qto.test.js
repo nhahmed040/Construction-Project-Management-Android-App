@@ -80,3 +80,18 @@ console.log(n+' QTO checks passed');
   var bytes = X.build({ sheets: [sh] }); assert.ok(bytes[0] === 0x50);
   console.log('ok   take-off: lines from another BoQ item (cartaway)');
 })();
+
+/* the project's number of decimals sets how results and totals are shown (calculation stays at full precision) */
+(function () {
+  var QX = require('../web/qto-excel.js'), L = require('../web/logic.js');
+  assert.strictEqual(L.sanitizeProject({ name: 'D', boqLines: 1, boq: [] }, 1).decimals, 2, 'default 2');
+  assert.strictEqual(L.sanitizeProject({ name: 'D', boqLines: 1, decimals: 9, boq: [] }, 1).decimals, 4, 'at most 4');
+  assert.strictEqual(L.sanitizeProject({ name: 'D', boqLines: 1, decimals: 0, boq: [] }, 1).decimals, 0, 'zero is allowed');
+  function fmts(dec) {
+    var p = { name: 'D', decimals: dec, boq: [{ id: 1, no: '1', desc: 'X', unit: 'M³' }] }, sh = QX.sheet(p, [{ itemId: '1', type: 'Volume', L: 1.234, W: 1, H: 1, N: 1, qty: 1.234, unit: 'm³', boqUnit: 'M³' }]), out = {};
+    sh.rows.forEach(function (r) { if (r && r[3] && r[3].f) out[r[3].f.slice(0, 3)] = r[3].s && r[3].s.fmt || JSON.stringify(r[3].s); });
+    return JSON.stringify(sh.rows).match(/"fmt":"[^"]*"/g) || [];
+  }
+  assert.ok(fmts(3).join('').indexOf('0.000') >= 0 && fmts(0).join('').indexOf('"0"') >= 0 && fmts(2).join('').indexOf('0.00') >= 0, 'number format follows the setting: ' + fmts(3));
+  console.log('ok   decimals setting: project field and Excel number format');
+})();

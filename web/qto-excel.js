@@ -16,6 +16,8 @@
   function itemKey(it) { return String(it.id || it.no || it.desc); }
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
   function has(v) { return v !== '' && v != null && isFinite(Number(v)); }
+  /* number format of results and totals: the project's decimals (0-4, default 2) */
+  function nf(p) { var d = Number(p && p.decimals); d = isFinite(d) ? Math.min(4, Math.max(0, Math.round(d))) : 2; return d ? '0.' + new Array(d + 1).join('0') : '0'; }
   function r4(n) { return Math.round(n * 10000) / 10000; }
   function fmtNum(n) { return String(Math.round(n * 1000) / 1000); }
   function unitText(u) {
@@ -39,7 +41,7 @@
   }
 
   function sheet(p, records) {
-    var rows = [], heights = {}, merges = [], totalRows = {}, refFix = [];
+    var rows = [], heights = {}, merges = [], totalRows = {}, refFix = [], NF = nf(p);
     function blank() { return [null, null, null, null, null, null]; }
     function push(row, h) { rows.push(row); var r = rows.length; if (h) heights[r] = h; return r; }
 
@@ -125,7 +127,7 @@
         var formula = isRef ? undefined : (sign < 0 ? '-(' : '') + 'B' + firstRow + '*' + dimCells.join('*') + (sign < 0 ? ')' : '');
         var tot = single;
         var bdTot = tot ? { t: 'thin', b: 'double' } : { t: null, b: null };
-        res[3] = { v: value, f: formula, s: st(3, { h: 'right', fmt: '0.00', b: tot, fill: tot ? GREY : null }, bdTot) };
+        res[3] = { v: value, f: formula, s: st(3, { h: 'right', fmt: NF, b: tot, fill: tot ? GREY : null }, bdTot) };
         res[4] = { v: unitText(r.unit || it.unit), s: st(4, { h: 'left', b: tot, fill: tot ? GREY : null }, bdTot) };
         res[5] = { v: tot ? 'Total ' + String(it.desc || '').slice(0, 70) : (sign < 0 ? '(-)' : '(+)'), s: st(5, { h: 'left', b: tot, fill: tot ? GREY : null }) };
         var rn = push(res, tot ? Math.max(14.25, lines(res[5].v) * 12.75) : 14.25);
@@ -139,7 +141,7 @@
         var tr = blank();
         for (var c = 1; c <= 5; c++) tr[c] = { v: null, s: st(c) };
         var bd = { t: 'thin', b: 'double' };
-        tr[3] = { v: r4(total), f: 'SUM(D' + resultRows[0] + ':D' + resultRows[resultRows.length - 1] + ')', s: st(3, { h: 'right', fmt: '0.00', b: true, fill: GREY }, bd) };
+        tr[3] = { v: r4(total), f: 'SUM(D' + resultRows[0] + ':D' + resultRows[resultRows.length - 1] + ')', s: st(3, { h: 'right', fmt: NF, b: true, fill: GREY }, bd) };
         tr[4] = { v: unitText(it.unit), s: st(4, { h: 'left', b: true, fill: GREY }, bd) };
         var label = 'Total ' + String(it.desc || '').slice(0, 70);
         tr[5] = { v: label, s: st(5, { h: 'left', b: true, fill: GREY }) };
@@ -162,6 +164,7 @@
 
     return {
       name: 'Take Off Sheet', cols: COLS, rows: rows, merges: merges, heights: heights, landscape: false,
+      project: { decimals: p && p.decimals },
       printTitles: [1, hr], freezeRows: hr, zoom: 93, margins: { l: 0.71, r: 0.71, t: 0.75, b: 0.75 },
       totals: totalRows   // BoQ item key -> { row of its total in column D, value }
     };
@@ -184,7 +187,7 @@
       (b.rows || []).forEach(function (x) {
         var r = blank(); for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
         var bd = { t: 'thin', b: 'thin' };
-        r[3] = { v: r4(x.v), f: x.f, s: st(3, { h: 'right', fmt: '0.00', b: true, fill: GREY }, bd) };
+        r[3] = { v: r4(x.v), f: x.f, s: st(3, { h: 'right', fmt: nf(def.project || null), b: true, fill: GREY }, bd) };
         r[4] = { v: x.unit || 'kg', s: st(4, { h: 'left', b: true, fill: GREY }, bd) };
         r[5] = { v: x.text, s: st(5, { h: 'left', b: true, fill: GREY }) };
         var n = push(r, Math.max(14.25, lines(x.text) * 12.75));
