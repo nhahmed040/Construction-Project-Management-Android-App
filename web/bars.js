@@ -34,6 +34,10 @@
     ov.appendChild(modal); document.body.appendChild(ov);
     function q(c) { return modal.querySelector(c); }
     var tbody = q('tbody');
+    var only = selectedKey != null && ix.byKey[String(selectedKey)] ? String(selectedKey) : '';
+    function vis(r) { return !only || C.keyOfLine(ix, r) === only; }
+    var onlyBar = document.createElement('div'); onlyBar.className = 'btnrow qto-only'; modal.insertBefore(onlyBar, q('.bar-payrow'));
+    function drawOnly() { onlyBar.innerHTML = ''; onlyBar.hidden = !only; if (!only) return; var e = ix.byKey[only], sp = document.createElement('span'); sp.className = 'qto-foot'; sp.textContent = 'Showing only: ' + (e ? ((e.item.no ? e.item.no + ' ' : '') + e.item.desc) : 'BoQ item'); var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Show all items'; bt.addEventListener('click', function () { only = ''; drawOnly(); draw(); }); onlyBar.appendChild(sp); onlyBar.appendChild(bt); }
     var lastPart = parts[0].key, lastDia = '12';
     if (selectedKey != null && ix.byKey[String(selectedKey)]) { lastPart = ix.byKey[String(selectedKey)].part; lastDia = String(ix.byKey[String(selectedKey)].dia); }
     function mayWrite() { if (hooks.canWrite && !hooks.canWrite(p)) { alert('You can view the bar schedule but not change it.'); return false; } return true; }
@@ -46,7 +50,7 @@
     function payNow() { for (var i = 0; i < pays.length; i++) if (pays[i].key === paySel.value) return pays[i]; return null; }
     function order() {
       var pos = {}; parts.forEach(function (x, i) { pos[x.key] = i; });
-      return recs.map(function (r, n) { return { r: r, ix: n }; }).filter(function (x) { return C.inPayment(x.r, payNow()); }).sort(function (a, b) {
+      return recs.map(function (r, n) { return { r: r, ix: n }; }).filter(function (x) { return C.inPayment(x.r, payNow()) && vis(x.r); }).sort(function (a, b) {
         var ka = C.partOfLine(ix, a.r), kb = C.partOfLine(ix, b.r), pa = pos[ka] == null ? 1e6 : pos[ka], pb = pos[kb] == null ? 1e6 : pos[kb];
         return pa - pb || a.ix - b.ix;
       });
@@ -55,7 +59,7 @@
       /* diameter summary of every part (the lines of the shown payment) */
       var sums = {}, keys = [];
       recs.forEach(function (r) {
-        if (!C.inPayment(r, payNow())) return;
+        if (!C.inPayment(r, payNow()) || !vis(r)) return;
         var k = C.partOfLine(ix, r), c = C.calc(r), d = Number(r.dia);
         if (!sums[k]) { sums[k] = { byDia: {}, kg: 0 }; keys.push(k); }
         var o = sums[k].byDia[d] = sums[k].byDia[d] || { len: 0, kg: 0 };
@@ -204,7 +208,7 @@
     };
     q('.bar-close').onclick = function () { ov.remove(); };
     ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
-    draw();
+    drawOnly(); draw();
   }
 
   window.CPBARS = { hooks: hooks, open: open, totals: C.totals, totalFor: C.totalFor, itemKey: C.itemKey, weightUnit: weightUnit };

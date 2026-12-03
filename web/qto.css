@@ -56,3 +56,5 @@
 
 .qto-differs{color:#b45309}
 @media(prefers-color-scheme:dark){.qto-differs{color:#fbbf24}}
+.qto-only{align-items:center;gap:8px;margin:6px 0}
+.qto-only[hidden]{display:none}

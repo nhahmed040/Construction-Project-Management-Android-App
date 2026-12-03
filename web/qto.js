@@ -32,14 +32,17 @@ function open(p,selectedId){
  ov.appendChild(modal);document.body.appendChild(ov);
  var tbody=modal.querySelector('tbody');
  var items=p.boq.filter(function(it){return it&&it.desc&&it.unit&&!(it.type==='group'||it.type==='line'||it.type==='sum'||it.kind==='group'||it.kind==='line'||it.kind==='sum');});
- var presel=selectedId!=null?String(selectedId):'';
+ var presel=selectedId!=null?String(selectedId):'',only=presel;
+ var onlyBar=document.createElement('div');onlyBar.className='btnrow qto-only';modal.insertBefore(onlyBar,modal.querySelector('.bar-payrow'));
+ function drawOnly(){onlyBar.innerHTML='';onlyBar.hidden=!only;if(!only)return;var it=items.filter(function(x){return itemKey(x)===only;})[0],sp=document.createElement('span');sp.className='qto-foot';sp.textContent='Showing only: '+(it?((it.no?it.no+' ':'')+it.desc):'BoQ item');var b=document.createElement('button');b.type='button';b.textContent='Show all items';b.addEventListener('click',function(){only='';drawOnly();draw();});onlyBar.appendChild(sp);onlyBar.appendChild(b);}
+
 var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyCounts[k]||0)+1;});if(Object.keys(keyCounts).some(function(k){return keyCounts[k]>1;})){var warning=document.createElement('p');warning.className='qto-foot';warning.textContent='Warning: duplicate BoQ identifiers detected. Measurements may be grouped together for items sharing the same identifier.';modal.insertBefore(warning,modal.querySelector('.bar-payrow'));}
  refresh(p);
  function mayWrite(){if(hooks.canWrite&&!hooks.canWrite(p)){alert('You can view the take-off but not change it.');return false;}return true;}
  function save(){try{refresh(p);if(hooks.onChange)hooks.onChange(p);return true;}catch(e){alert('Could not save takeoff records on this device.');return false;}}
  var pays=window.CPBARC?window.CPBARC.payments(p):[],paySel=modal.querySelector('.qto-pay');paySel.innerHTML='<option value="all">All payments</option>'+pays.map(function(x){return '<option value="'+x.key+'">'+esc(x.label)+'</option>';}).join('');paySel.value=pays.length?'open':'all';paySel.addEventListener('change',function(){draw();});
  function inPay(r){var k=paySel.value;if(k==='all'||!window.CPBARC)return true;for(var i=0;i<pays.length;i++)if(pays[i].key===k)return window.CPBARC.inPayment(r,pays[i]);return true;}
- function orderedRecords(){var order=new Map();items.forEach(function(it,i){order.set(itemKey(it),i);});return records.map(function(r,ix){return{r:r,ix:ix};}).filter(function(x){return inPay(x.r);}).sort(function(a,b){var ai=order.has(String(a.r.itemId))?order.get(String(a.r.itemId)):999999,bi=order.has(String(b.r.itemId))?order.get(String(b.r.itemId)):999999;return ai-bi||a.ix-b.ix;});}
+ function orderedRecords(){var order=new Map();items.forEach(function(it,i){order.set(itemKey(it),i);});return records.map(function(r,ix){return{r:r,ix:ix};}).filter(function(x){return inPay(x.r)&&(!only||String(x.r.itemId)===only);}).sort(function(a,b){var ai=order.has(String(a.r.itemId))?order.get(String(a.r.itemId)):999999,bi=order.has(String(b.r.itemId))?order.get(String(b.r.itemId)):999999;return ai-bi||a.ix-b.ix;});}
  function decs(){var d=Number(p&&p.decimals);return Number.isFinite(d)?Math.min(4,Math.max(0,Math.round(d))):2;}
  function fq(n){var d=decs();return Number(n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});}
  function fnum(n){return Number(n).toLocaleString(undefined,{maximumFractionDigits:6});}
@@ -51,6 +54,7 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
     var note=(isRef?'From '+(r.refNo?r.refNo+' ':'')+(r.refDesc||'')+' × '+fnum(r.factor==null?1:r.factor)+(r.note?' · ':''):'')+(r.deduction?'DEDUCTION — ':'')+(r.note||''),who=(r.date||'no date')+(r.name?' · '+r.name:'')+(r.applied?' · ✓ in progress '+r.applied:'');
     tr.innerHTML='<td></td><td>'+esc(isRef?'':(r.N||r.direct||''))+'</td><td>'+esc(r.L||'')+'</td><td>'+esc(r.W||'')+'</td><td>'+esc(r.H||'')+'</td><td class="qto-q">'+fq(r.qty)+'</td><td>'+esc(r.unit||r.boqUnit||'')+'</td><td class="qto-nt">'+esc(note)+'<br><small>'+esc(who)+'</small></td><td class="qto-act"><button type="button" data-edit="'+ix+'" aria-label="Edit measurement">✎</button><button type="button" data-del="'+ix+'" aria-label="Delete measurement">×</button></td>';frag.appendChild(tr);});
    var sr=document.createElement('tr');sr.className='qto-subtotal';sr.innerHTML='<td colspan="5"><strong>Total</strong></td><td class="qto-q"><strong>'+fq(sum)+'</strong></td><td>'+esc(r0.boqUnit||'')+'</td><td colspan="2"></td>';frag.appendChild(sr);});
+  if(!groups.size&&only){var er=document.createElement('tr');er.innerHTML='<td colspan="9"><small>No measurements for this item yet. Tap + Add measurement.</small></td>';frag.appendChild(er);}
   tbody.appendChild(frag);}
  /* one popup for a new measurement and for editing (index = null: new) */
  var lastKey=presel;
@@ -157,7 +161,7 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
    }
   }catch(err){console.error('QTO Excel export failed',err);alert('Excel export failed: '+(err&&err.message?err.message:err));}
  };
- draw();showPending();
+ drawOnly();draw();showPending();
 }
 window.CPQTO={hooks:hooks,open:open,refresh:refresh,totals:totals,totalFor:totalFor,recordsFor:recordsFor,itemKey:itemKey,modeForUnit:modeForUnit,unitsCompatible:unitsCompatible};
 })();
