@@ -133,8 +133,8 @@
         var isRef = t === 'Ref';
         var dimList = isRef ? [] : t === 'Length' ? [['L', r.L]] : t === 'Area' ? [['L', r.L], ['W', r.W]] : t === 'Volume' ? [['L', r.L], ['W', r.W], ['H', r.H]] : [['Q', r.direct]];
         var cnt = t === 'Weight' || t === 'Pieces' || t === 'Number' ? 1 : (has(r.N) ? num(r.N) : 1);
-        var who = [r.date || '', r.name || ''].filter(Boolean).join(' · ');
-        var note = [(isRef ? 'From ' + (r.refNo ? r.refNo + ' ' : '') + (r.refDesc || '') + (has(r.factor) && num(r.factor) !== 1 ? ' × ' + fmtNum(num(r.factor)) : '') + (r.note ? ' — ' : '') : '') + (r.deduction ? 'Deduction — ' : '') + (r.note || ''), who ? '(' + who + ')' : ''].filter(function (x) { return x; }).join(' ');
+        /* the line above a measurement: where it comes from (a "from another item" line) and the note typed with it; no note, no row */
+        var note = (isRef ? 'From ' + (r.refNo ? r.refNo + ' ' : '') + (r.refDesc || '') + (has(r.factor) && num(r.factor) !== 1 ? ' × ' + fmtNum(num(r.factor)) : '') + (r.note ? ' — ' : '') : '') + (r.note || '');
         if (note) textRow(note, { h: 'left' });
         var firstRow = 0, dimCells = [], prod = cnt;
         dimList.forEach(function (d, i) {

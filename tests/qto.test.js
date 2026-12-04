@@ -148,3 +148,19 @@ console.log(n+' QTO checks passed');
   }
   console.log('ok   take-off sheet: nothing lost when flowed into columns');
 })();
+
+/* the line above a measurement is the user's note; without a note there is no such row, and no name or date */
+(function () {
+  var assert = require('assert'), QX = require('../web/qto-excel.js');
+  var boq = [{ id: 1, no: '1', desc: 'Concrete', unit: 'M³', qty: 1, rate: 1 }];
+  var base = { itemId: '1', itemNo: '1', desc: 'Concrete', boqUnit: 'M³', unit: 'm3', type: 'Volume', N: 1, L: 2, W: 2, H: 1, qty: 4, date: '2026-12-03', name: 'Noah Ahmed' };
+  var d = QX.sheet({ name: 'P', boq: boq }, [Object.assign({}, base, { note: 'Footing F1, grid A-C' }), Object.assign({}, base, { deduction: true, qty: -4 })]);
+  var txt = JSON.stringify(d.rows);
+  assert.ok(txt.indexOf('Footing F1, grid A-C') > 0, 'the note is shown');
+  assert.ok(txt.indexOf('Noah') < 0 && txt.indexOf('2026-12-03') < 0 && txt.indexOf('Deduction') < 0, 'no name, date or "Deduction" text');
+  var texts = [];
+  d.rows.forEach(function (r) { [5, 11].forEach(function (c) { if (r[c] && r[c].v) texts.push(r[c].v); }); });
+  assert.strictEqual(texts.filter(function (t) { return /^L=|^W=|^H=/.test(t); }).length, 6);
+  assert.ok(texts.indexOf('(-)') >= 0, 'a deduction is still marked (-)');
+  console.log('ok   take-off sheet: note line only when a note is written');
+})();
