@@ -40,13 +40,14 @@
     function drawOnly() { onlyBar.innerHTML = ''; onlyBar.hidden = !only; if (!only) return; var e = ix.byKey[only], sp = document.createElement('span'); sp.className = 'qto-foot'; sp.textContent = 'Showing only: ' + (e ? ((e.item.no ? e.item.no + ' ' : '') + e.item.desc) : 'BoQ item'); var bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Show all items'; bt.addEventListener('click', function () { only = ''; drawOnly(); draw(); }); onlyBar.appendChild(sp); onlyBar.appendChild(bt); }
     var lastPart = parts[0].key, lastDia = '12';
     if (selectedKey != null && ix.byKey[String(selectedKey)]) { lastPart = ix.byKey[String(selectedKey)].part; lastDia = String(ix.byKey[String(selectedKey)].dia); }
+    function lockOk(r) { var c = C.certOf(p, r); return !c || confirm('This line is locked into ' + C.certName(c) + '. Change it anyway?'); }
     function mayWrite() { if (hooks.canWrite && !hooks.canWrite(p)) { alert('You can view the bar schedule but not change it.'); return false; } return true; }
     function save() { try { if (hooks.onChange) hooks.onChange(p); return true; } catch (e) { alert('Could not save the bar schedule on this device.'); return false; } }
     function groupsOf(key) { var g = {}, out = []; recs.forEach(function (r) { if (C.partOfLine(ix, r) === key && r.group && !g[r.group]) { g[r.group] = 1; out.push(r.group); } }); return out; }
 
     var pays = C.payments(p), paySel = q('.bar-pay');
     paySel.innerHTML = '<option value="all">All payments</option>' + pays.map(function (x) { return '<option value="' + x.key + '">' + esc(x.label) + '</option>'; }).join('');
-    paySel.value = 'open'; paySel.addEventListener('change', function () { draw(); });
+    paySel.value = C.defaultPay(pays); paySel.addEventListener('change', function () { draw(); });
     function payNow() { for (var i = 0; i < pays.length; i++) if (pays[i].key === paySel.value) return pays[i]; return null; }
     function order() {
       var pos = {}; parts.forEach(function (x, i) { pos[x.key] = i; });
@@ -171,9 +172,9 @@
     q('.bar-add').onclick = function () { if (mayWrite()) editor(null); };
     tbody.addEventListener('click', function (e) {
       var eb = e.target.closest('[data-edit]'), db = e.target.closest('[data-del]');
-      if (eb) { var eix = Number(eb.dataset.edit); if (recs[eix] && mayWrite()) editor(eix); return; }
+      if (eb) { var eix = Number(eb.dataset.edit); if (recs[eix] && mayWrite() && lockOk(recs[eix])) editor(eix); return; }
       if (db) {
-        var dx = Number(db.dataset.del), r = recs[dx]; if (!r || !mayWrite()) return;
+        var dx = Number(db.dataset.del), r = recs[dx]; if (!r || !mayWrite() || !lockOk(r)) return;
         if (!confirm('Delete this bar line?\n\n' + (r.group ? r.group + ' · ' : '') + (r.mark || '') + ' ø' + r.dia + ' · ' + fq(r.kg) + ' kg' + (r.applied ? '\n\nIt was already added to progress (' + r.applied + '). Deleting it does not change the progress.' : ''))) return;
         var removed = recs.splice(dx, 1)[0];
         if (!save()) recs.splice(dx, 0, removed);

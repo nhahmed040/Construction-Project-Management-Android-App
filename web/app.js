@@ -2433,6 +2433,7 @@
       row.appendChild(btn(t('print'), '', function () { printCertificate(p, cert); }));
       row.appendChild(btn(t('export_cert_xlsx'), '', function () {
         saveWorkbook('Certificate-' + safeName(p.name) + '-' + safeName(L.certLabel(cert) || cert.date), window.CBExcel.certificateWorkbook(p, cert.id));
+        try { var inc = L.certIncludes(p, cert.id); if (inc.take.length || inc.bars.length) toast(t('cert_includes', { a: inc.take.length, b: inc.bars.length })); } catch (e2) {}
       }));
       row.appendChild(btn(t('variation_orders') + (cert.variations.length ? ' (' + cert.variations.length + ')' : ''), '', function () { variationList(p, cert); }));
       row.appendChild(btn(t('tax_receipts'), '', function () { editTaxReceipts(cert); }));
@@ -2714,6 +2715,7 @@
           var nc = L.sanitizeCert({ no: v.no, date: date, gross: v.gross, advanceRecovery: adv, penalty: pen, final: isFinal, snap: L.boqSnapshot(p) });
           if (!nc) return t('required');
           p.certs.push(nc);
+          L.stampNewCert(p, nc);   // the take-off and bar lines made so far are locked into this certificate
         } else {
           cert.no = v.no.slice(0, 20); cert.date = date; cert.gross = gross;
           cert.advanceRecovery = adv; cert.penalty = pen; cert.final = isFinal;
@@ -3713,7 +3715,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.26.0', APP_BUILD = 53;
+  var APP_VERSION = '2.27.0', APP_BUILD = 54;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
   $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });

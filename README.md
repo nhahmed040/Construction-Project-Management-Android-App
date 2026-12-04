@@ -30,6 +30,7 @@ BoQ with progress and variation orders, interim payment certificates (VAT, reten
 
 ```bash
 node tests/schedule.test.js
+node tests/payments.test.js
 ```
 
 ## Build

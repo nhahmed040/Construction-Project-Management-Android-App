@@ -119,19 +119,28 @@
   function round(n, d) { var f = Math.pow(10, d == null ? 6 : d); return Math.round(n * f) / f; }
 
   /* payments: the periods between certificates, by date.  [{ key, label, from (exclusive), to (inclusive, '' = open) }]; 'all' is not a period. */
+  /* payments: "open" = current lines (not in any certificate yet), then each certificate, newest first.  n = number of lines. */
   function payments(p) {
-    var list = ((p && p.certs) || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }), out = [], prev = '';
-    list.forEach(function (c) { out.push({ key: 'c' + c.id, label: (c.final ? 'Final' : c.no ? 'Payment ' + c.no : 'Payment ' + c.date) + (c.date ? ' (' + c.date + ')' : ''), from: prev, to: c.date || '' }); prev = c.date || prev; });
-    out.push({ key: 'open', label: 'After the last certificate', from: prev, to: '' });
+    var list = ((p && p.certs) || []).slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id; }), valid = {}, cnt = {}, open = 0;
+    list.forEach(function (c) { valid[c.id] = 1; });
+    ((p && p.takeoff) || []).concat((p && p.bars) || []).forEach(function (r) { if (r && valid[r.cert]) cnt[r.cert] = (cnt[r.cert] || 0) + 1; else open++; });
+    var out = [{ key: 'open', label: 'Current – not in a certificate yet (' + open + ' lines)', open: true, valid: valid, n: open }];
+    list.forEach(function (c) { var n = cnt[c.id] || 0; out.push({ key: 'c' + c.id, certId: c.id, n: n, label: (c.final ? 'Final' : c.no ? 'Payment ' + c.no : 'Payment ' + c.date) + (c.date ? ' (' + c.date + ')' : '') + ' – ' + n + ' lines' }); });
     return out;
   }
   function inPayment(r, pay) {
     if (!pay) return true;
-    var d = r && r.date;
-    if (!d) return pay.key === 'open';
-    return (!pay.from || d > pay.from) && (!pay.to || d <= pay.to);
+    return pay.open ? !(r && pay.valid[r.cert]) : !!r && r.cert === pay.certId;
   }
+  /* the certificate a line is locked into, or null */
+  function certOf(p, r) {
+    var c = r && r.cert, list = (p && p.certs) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === c) return list[i];
+    return null;
+  }
+  function certName(c) { return c.final ? 'Final' : c.no ? 'Payment ' + c.no : 'Payment ' + c.date; }
+  function defaultPay(pays) { return pays.length && pays[0].n > 0 ? 'open' : 'all'; }
 
-  return { diaOf: diaOf, index: index, partOfLine: partOfLine, itemOfLine: itemOfLine, keyOfLine: keyOfLine, partLabel: partLabel, partKey: partKey, shortName: shortName, titleOf: titleOf, isSteel: isSteel, payments: payments, inPayment: inPayment, KGM: KGM, DIAS: DIAS, BASE_DIAS: BASE_DIAS, kgm: kgm, evalExpr: evalExpr, isCalc: isCalc, excelExpr: excelExpr, calc: calc, lineKg: lineKg,
+  return { certOf: certOf, certName: certName, defaultPay: defaultPay, diaOf: diaOf, index: index, partOfLine: partOfLine, itemOfLine: itemOfLine, keyOfLine: keyOfLine, partLabel: partLabel, partKey: partKey, shortName: shortName, titleOf: titleOf, isSteel: isSteel, payments: payments, inPayment: inPayment, KGM: KGM, DIAS: DIAS, BASE_DIAS: BASE_DIAS, kgm: kgm, evalExpr: evalExpr, isCalc: isCalc, excelExpr: excelExpr, calc: calc, lineKg: lineKg,
     unitFactor: unitFactor, itemKey: itemKey, totals: totals, totalFor: totalFor, round: round, r3: r3 };
 });

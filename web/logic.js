@@ -331,6 +331,7 @@
       date: isDate(t.date) ? t.date : '', by: str(t.by, 60), name: str(t.name, 60), applied: isDate(t.applied) ? t.applied : '',
       created: isFinite(Number(t.created)) ? Number(t.created) : 0
     };
+    if (validId(t.cert)) out.cert = t.cert;   /* the certificate this line is locked into (none = current payment) */
     if (out.type === 'Ref' && t.refId != null) { out.refId = str(String(t.refId), 80); out.refNo = str(t.refNo, 30); out.refDesc = str(t.refDesc, 120); out.factor = num(t.factor == null ? 1 : t.factor, 0, 1e6); }
     return out;
   }
@@ -347,6 +348,7 @@
       created: isFinite(Number(b.created)) ? Number(b.created) : 0
     };
     if (typeof b.part === 'string') out.part = str(b.part, 120);
+    if (validId(b.cert)) out.cert = b.cert;
     return out;
   }
 
@@ -629,6 +631,7 @@
       wht: num(p.wht, 0, 100),
       retention: num(p.retention, 0, 100),
       approveDays: p.approveDays == null || p.approveDays === '' ? CERT_APPROVE_DAYS : Math.round(num(p.approveDays, 1, 365)),
+      stampV: p.stampV === 1 ? 1 : 0,
       decimals: p.decimals == null || p.decimals === '' ? 2 : Math.round(num(p.decimals, 0, 4)),
       payDays: p.payDays == null || p.payDays === '' ? CERT_PAY_DAYS : Math.round(num(p.payDays, 1, 365)),
       advance: adv.amount,
@@ -658,6 +661,7 @@
       pend: sanitizePend(p.pend),
       edited: isFinite(Number(p.edited)) && Number(p.edited) > 0 ? Math.round(Number(p.edited)) : 0
     };
+    stampLegacy(out);
     var psy = sanitizeProjSync(p.sync);
     if (psy) out.sync = psy;
     return out;
@@ -1517,6 +1521,37 @@
   function sortedCerts(project) {
     return project.certs.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; });
   }
+
+  /* ---------- take-off / bar lines belong to a payment ----------
+     A line without a (valid) cert is "current": not in any certificate yet.  Creating a certificate locks every current line into it.
+     Projects made before this existed are stamped once from the old rule (the line date against the certificate dates). */
+  function stampLegacy(p) {
+    if (p.stampV === 1) return;
+    p.stampV = 1;
+    if (!p.certs || !p.certs.length) return;
+    var order = sortedCerts(p);
+    [p.takeoff || [], p.bars || []].forEach(function (list) {
+      list.forEach(function (r) {
+        if (r.cert || !r.date) return;
+        for (var k = 0; k < order.length; k++) {
+          var prev = k ? order[k - 1].date : '';
+          if ((!prev || r.date > prev) && (!order[k].date || r.date <= order[k].date)) { r.cert = order[k].id; return; }
+        }
+      });
+    });
+  }
+  function certValid(p, r) { var c = r && r.cert; return !!c && (p.certs || []).some(function (x) { return x.id === c; }); }
+  function stampNewCert(p, cert) {
+    [p.takeoff || [], p.bars || []].forEach(function (list) {
+      list.forEach(function (r) { if (!certValid(p, r) || r.cert === cert.id) r.cert = cert.id; });
+    });
+  }
+  /* the lines in a certificate's Excel: those locked into it, and for the newest certificate also the current ones */
+  function certIncludes(p, certId) {
+    var order = sortedCerts(p), latest = order.length && order[order.length - 1].id === certId;
+    function pick(list) { return (list || []).filter(function (r) { return certValid(p, r) ? r.cert === certId : latest; }); }
+    return { take: pick(p.takeoff), bars: pick(p.bars) };
+  }
   /* Client tab: IPC-Final first, then the highest IPC number down to IPC-1 (the advance is shown last, below them) */
   function certsNewestFirst(project) {
     return sortedCerts(project).reverse();
@@ -2057,7 +2092,7 @@
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
-    certsNewestFirst: certsNewestFirst, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
+    certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
     boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem

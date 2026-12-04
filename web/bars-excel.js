@@ -137,7 +137,6 @@
       for (var c2 = FIRST_D; c2 <= LAST; c2++) r[c2] = { v: c2 === FIRST_D ? round(v, 4) : null, f: c2 === FIRST_D ? formula : undefined, s: s({ font: SER, sz: SZ, b: true, h: 'center', fmt: fmt, fill: 'BFBFBF' }, { l: c2 === FIRST_D ? M : null, r: c2 === LAST ? M : null, t: T, b: M }) };
       var n = push(r, 26); merges.push('B' + n + ':I' + n); merges.push('J' + n + ':' + lastName + n); return n;
     }
-    oneCell('Total Weight, all diameters (kg)', 'SUM(J' + twN + ':' + lastName + twN + ')', totKg, nf(p, true));
     push(blank(), 24);
     var sg = blank(); sg[1] = { v: 'contractor____________________________________________', s: s({ font: SER, sz: SZ, b: true, h: 'left' }) };
     sg[FIRST_D] = { v: 'supervisor________________________________________________', s: s({ font: SER, sz: SZ, b: true, h: 'left' }) };

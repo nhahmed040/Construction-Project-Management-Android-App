@@ -550,18 +550,11 @@
     p.certs.forEach(function (c) { if (c.id === certId) cert = c; });
     if (!cert) return null;
     var progress = L.boqProgress(p, certId);
-    /* Take Off Sheet and Bar Schedule are per payment: the lines dated after the previous certificate up to this one.
-       The latest certificate also takes the lines dated after it (the payment being prepared) and the undated ones. */
-    var order = L.sortedCerts(p), at = 0;
-    order.forEach(function (c, k) { if (c.id === cert.id) at = k; });
-    var prevDate = at > 0 ? order[at - 1].date : '', latest = at === order.length - 1;
-    function upTo(r) {
-      if (!r.date) return latest;
-      return (!prevDate || r.date > prevDate) && (latest || !cert.date || r.date <= cert.date);
-    }
-    var recs = (p.takeoff || []).filter(upTo);
+    /* Take Off Sheet and Bar Schedule hold the lines locked into this certificate; the newest certificate also takes the current ones. */
+    var inc = L.certIncludes(p, certId);
+    var recs = inc.take;
     var tk = recs.length ? QX.sheet(p, recs) : null;
-    var brecs = (p.bars || []).filter(upTo);
+    var brecs = inc.bars;
     var bs = brecs.length ? BX.sheets(p, brecs) : [];
     if (bs.length) { if (!tk) tk = QX.sheet(p, []); QX.appendBlocks(tk, steelBlocks(p, bs)); }
     var boq = boqSheet(p, progress, 'BOQ', tk);
