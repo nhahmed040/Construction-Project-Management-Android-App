@@ -95,3 +95,32 @@ console.log(n+' QTO checks passed');
   assert.ok(fmts(3).join('').indexOf('0.000') >= 0 && fmts(0).join('').indexOf('"0"') >= 0 && fmts(2).join('').indexOf('0.00') >= 0, 'number format follows the setting: ' + fmts(3));
   console.log('ok   decimals setting: project field and Excel number format');
 })();
+
+/* the Take Off Sheet flows into two columns per A4 page; totals that continue in the next column sum several ranges */
+(function () {
+  var assert = require('assert'), QX = require('../web/qto-excel.js');
+  var boq = [{ id: 1, no: '1', desc: 'Concrete', unit: 'M3', qty: 1, rate: 1 }, { id: 2, no: '2', desc: 'Block', unit: 'M2', qty: 1, rate: 1 }];
+  var recs = [];
+  for (var i = 0; i < 90; i++) recs.push({ itemId: '1', itemNo: '1', desc: 'Concrete', boqUnit: 'M3', unit: 'm3', type: 'Volume', N: 1, L: 2, W: 2, H: 1 + (i % 3), qty: 4 * (1 + (i % 3)), date: '2026-12-01' });
+  for (var j = 0; j < 20; j++) recs.push({ itemId: '2', itemNo: '2', desc: 'Block', boqUnit: 'M2', unit: 'm2', type: 'Area', N: 2, L: 3, W: 3, qty: 18, date: '2026-12-01' });
+  var d = QX.sheet({ name: 'P', boq: boq }, recs);
+  assert.ok(d.rowBreaks.length >= 1 && d.printTitles[1] === 6 && d.footer, 'page breaks, repeated title block, page numbers');
+  assert.ok(d.rows.every(function (r) { return r.length === 12; }), 'two groups of columns');
+  var flat = {};
+  d.rows.forEach(function (r, ri) { r.forEach(function (c, ci) { if (c && typeof c === 'object' && c.v != null) flat[String.fromCharCode(65 + ci) + (ri + 1)] = c; }); });
+  function cellsOf(ref) {
+    var m = /^([A-Z])(\d+)(?::([A-Z])(\d+))?$/.exec(ref), out = [];
+    for (var r = Number(m[2]); r <= Number(m[4] || m[2]); r++) out.push(m[1] + r);
+    return out;
+  }
+  function evalSum(f) { var t = 0; f.slice(4, -1).split(',').forEach(function (rg) { cellsOf(rg).forEach(function (a) { t += Number(flat[a] && flat[a].v) || 0; }); }); return t; }
+  var sums = Object.keys(flat).filter(function (a) { return flat[a].f && /^SUM\(/.test(flat[a].f); });
+  assert.strictEqual(sums.length, 2);
+  sums.forEach(function (a) { assert.ok(Math.abs(evalSum(flat[a].f) - flat[a].v) < 1e-6, 'total ' + a + ' ' + flat[a].f); });
+  assert.ok(sums.some(function (a) { return flat[a].f.indexOf(',') > 0; }), 'a total that continues in the next column sums two ranges');
+  assert.ok(JSON.stringify(d.rows).indexOf('(cont.)') > 0, 'continued items say so');
+  var mult = Object.keys(flat).filter(function (a) { return flat[a].f && /^B\d+\*/.test(flat[a].f) === false && /^[HIJ]/.test(a) && /^H\d+\*I/.test(flat[a].f); });
+  assert.ok(mult.length > 0, 'results in the right group use the right group columns');
+  assert.ok(d.totals['1'].cell && d.totals['2'].cell, 'totals know their cell for the BoQ links');
+  console.log('ok   take-off sheet: two columns per A4 page');
+})();

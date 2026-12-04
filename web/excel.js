@@ -103,7 +103,7 @@
       put(r, 6, { v: pr.prev || null, s: qty });
       /* current executed quantity of this payment: the Take Off Sheet (measurements and the steel block linked to the Bar Schedule sheets), when its total for the item agrees with the certificate */
       var parts = [], sum = 0, ik = QX.itemKey(it), tk = take && take.totals[ik];
-      if (tk && tk.row) { parts.push(q(take.name) + 'D' + tk.row); sum += tk.value; }
+      if (tk && tk.row) { parts.push(q(take.name) + (tk.cell || 'D' + tk.row)); sum += tk.value; }
       if (parts.length && Math.abs(sum - pr.cur) < 0.005 && pr.cur > 0) put(r, 7, { f: parts.join('+'), v: pr.cur, s: qty });
       else put(r, 7, { v: pr.cur || null, s: qty });
       put(r, 8, { f: 'G' + r + '+H' + r, v: pr.prev + pr.cur, s: qty });
