@@ -25,10 +25,13 @@
   function nf(p) { var d = Number(p && p.decimals); d = isFinite(d) ? Math.min(4, Math.max(0, Math.round(d))) : 2; return d ? '0.' + new Array(d + 1).join('0') : '0'; }
   function r4(n) { return Math.round(n * 10000) / 10000; }
   function fmtNum(n) { return String(Math.round(n * 1000) / 1000); }
-  function unitText(u) {
-    var m = { 'm²': 'm2', 'm³': 'm3', 'M²': 'm2', 'M³': 'm3', 'ML': 'ML', 'Nº': '№', 'No.': '№', 'pcs': 'pcs' };
-    return m[u] || String(u || '');
-  }
+  /* units are shown exactly as in the BoQ (M³, M², ML ...) */
+  function unitText(u) { return String(u || ''); }
+  /* one line of text: cut with an ellipsis when it is far too long (the BoQ sheet has the full description) */
+  function fit(text, max) { text = String(text || '').replace(/\s+/g, ' ').trim(); return text.length > max ? text.slice(0, max - 1).trim() + '…' : text; }
+  var TITLE_MAX = 78;                              // longest title kept on one row (shrunk to fit)
+  var TOTAL_MAX = 40;
+  function totalLabel(it) { return fit('Total ' + (it.no ? it.no + ' ' : '') + (it.desc || ''), TOTAL_MAX); }                              // "Total 1.2 Bulk excavation in ..." on one row
   function lines(text) { return Math.max(1, Math.ceil(String(text || '').length / CH)); }
   /* long text is split over several normal-height rows, so a tall title in one column never stretches the rows of the other */
   function wrapLines(text) {
@@ -57,7 +60,7 @@
   }
 
   function sheet(p, records) {
-    var rows = [], heights = {}, chunks = [], totalRows = {}, refFix = [], NF = nf(p);
+    var rows = [], heights = {}, chunks = [], lmerges = [], totalRows = {}, refFix = [], NF = nf(p);
     function blank() { return [null, null, null, null, null, null]; }
     function push(row, h) { rows.push(row); var r = rows.length; if (h) heights[r] = h; return r; }
 
@@ -83,15 +86,12 @@
       sequence.push({ heads: [], item: { no: r0.itemNo, desc: r0.desc, unit: r0.boqUnit || r0.unit }, recs: byItem[k] });
     });
 
+    /* a title, heading or note: always one row across the five columns of the group, text shrunk to fit */
     function textRow(text, extra) {
-      var first = 0;
-      wrapLines(text).forEach(function (l, i) {
-        var r = blank();
-        for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
-        r[5] = { v: l, s: st(5, extra) };
-        var n = push(r, TH); if (!i) first = n;
-      });
-      return first;
+      var r = blank();
+      for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
+      r[1] = { v: fit(text, TITLE_MAX), s: st(1, Object.assign({ wrap: false, shrink: true }, extra)) };
+      var n = push(r, TH); lmerges.push(n); return n;
     }
     /* a result or total: value and unit on the first row, the label may carry on in the rows below it */
     function pushResult(value, formula, unit, label, tot, bottom) {
@@ -146,7 +146,7 @@
         var value = isRef ? r4(num(r.qty)) : r4(sign * prod);
         var formula = isRef ? undefined : (sign < 0 ? '-(' : '') + 'B' + firstRow + '*' + dimCells.join('*') + (sign < 0 ? ')' : '');
         var tot = single;
-        var rn = pushResult(value, formula, unitText(r.unit || it.unit), tot ? 'Total ' + String(it.desc || '').slice(0, 70) : (sign < 0 ? '(-)' : '(+)'), tot);
+        var rn = pushResult(value, formula, unitText(it.unit || r.boqUnit || r.unit), tot ? totalLabel(it) : (sign < 0 ? '(-)' : '(+)'), tot);
         resultRows.push(rn);
         if (isRef) refFix.push({ row: rn, r: r });
         total += value;
@@ -154,7 +154,7 @@
 
       totalRows[itemKey(it)] = { row: single ? resultRows[0] : null, value: r4(total) };
       if (!single) {
-        totalRows[itemKey(it)].row = pushResult(r4(total), 'SUM(D' + resultRows[0] + ':D' + resultRows[resultRows.length - 1] + ')', unitText(it.unit), 'Total ' + String(it.desc || '').slice(0, 70), true);
+        totalRows[itemKey(it)].row = pushResult(r4(total), 'SUM(D' + resultRows[0] + ':D' + resultRows[resultRows.length - 1] + ')', unitText(it.unit), totalLabel(it), true);
       }
     });
 
@@ -169,7 +169,7 @@
     var def = {
       name: 'Take Off Sheet', cols: COLS, landscape: false, project: { decimals: p && p.decimals },
       zoom: 93, margins: MARGIN, footer: true,
-      _lin: { rows: rows, heights: heights, chunks: chunks, totals: totalRows, head: [p.name, p.location, p.client] }
+      _lin: { rows: rows, heights: heights, chunks: chunks, merges: lmerges, totals: totalRows, head: [p.name, p.location, p.client] }
     };
     return layout(def);
   }
@@ -219,12 +219,10 @@
       var out = [];
       list.forEach(function (c, i) {
         if (i === 0 && !c.first && c.title) {
-          wrapLines(c.title + ' (cont.)').forEach(function (l) {
-            var cr = [null, null, null, null, null, null];
-            for (var k = 1; k <= 5; k++) cr[k] = { v: null, s: st(k) };
-            cr[5] = { v: l, s: st(5, { b: true, h: 'center' }) };
-            out.push({ cells: cr, h: TH, lin: 0 });
-          });
+          var cr = [null, null, null, null, null, null];
+          for (var k = 1; k <= 5; k++) cr[k] = { v: null, s: st(k) };
+          cr[1] = { v: fit(c.title + ' (cont.)', TITLE_MAX), s: st(1, { b: true, h: 'center', wrap: false, shrink: true }) };
+          out.push({ cells: cr, h: TH, lin: 0, merge: true });
         }
         for (var r = c.start; r <= c.end; r++) out.push({ cells: src[r - 1], h: SH[r] || 12.75, lin: r });
       });
@@ -249,8 +247,8 @@
         L = colRows(left); R = colRows(right); n = Math.max(L.length, R.length);
         var tot = 0; for (var k = 0; k < n; k++) tot += Math.max(L[k] ? L[k].h : 0, R[k] ? R[k].h : 0);
         if (tot <= CAP || (!right.length && left.length <= 1)) break;
-        if (right.length && right.length >= left.length - 0) right = right.slice(0, -1); else left = left.slice(0, -1);
-        if (!left.length) break;
+        if (right.length && right.length >= left.length) right = right.slice(0, -1);
+        else { left = left.slice(0, -1); if (!left.length) break; right = take(i + left.length, CAP); }
       }
       i += left.length + right.length;
       for (var k2 = 0; k2 < n; k2++) {
@@ -261,6 +259,8 @@
           for (var c = 1; c <= 5; c++) row[off + c] = spec.cells[c];
         });
         var rn = push(row, h);
+        if (L[k2] && L[k2].merge) merges.push('B' + rn + ':F' + rn);
+        if (R[k2] && R[k2].merge) merges.push('H' + rn + ':L' + rn);
         if (L[k2] && L[k2].lin) map[L[k2].lin] = { off: 0, row: rn };
         if (R[k2] && R[k2].lin) map[R[k2].lin] = { off: SHIFT, row: rn };
       }
@@ -285,6 +285,7 @@
         return segs.map(function (g) { var L1 = colLetter(c1.charCodeAt(0) - 65 + g.off); return g.from === g.to ? L1 + g.from : L1 + g.from + ':' + L1 + g.to; }).join(',');
       });
     }
+    (lin.merges || []).forEach(function (lr) { var m = map[lr]; if (m) merges.push(colLetter(1 + m.off) + m.row + ':' + colLetter(5 + m.off) + m.row); });
     rows.forEach(function (r, ri) {
       if (ri < HEAD_ROWS) return;
       r.forEach(function (c, ci) { if (c && typeof c === 'object' && c.f) { if (c.f0 == null) c.f0 = c.f; } });
@@ -313,13 +314,9 @@
     function blank() { return [null, null, null, null, null, null]; }
     function push(row, h) { rows.push(row); var r = rows.length; if (h) lin.heights[r] = h; return r; }
     function textRow(text, extra) {
-      var first = 0;
-      wrapLines(text).forEach(function (l, i) {
-        var r = blank(); for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
-        r[5] = { v: l, s: st(5, extra) };
-        var n = push(r, TH); if (!i) first = n;
-      });
-      return first;
+      var r = blank(); for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
+      r[1] = { v: fit(text, TITLE_MAX), s: st(1, Object.assign({ wrap: false, shrink: true }, extra)) };
+      var n = push(r, TH); (lin.merges = lin.merges || []).push(n); return n;
     }
     (blocks || []).forEach(function (b) {
       lin.chunks.push({ start: rows.length + 1, title: '', first: true });

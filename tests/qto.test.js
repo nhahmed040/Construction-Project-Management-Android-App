@@ -124,3 +124,27 @@ console.log(n+' QTO checks passed');
   assert.ok(d.totals['1'].cell && d.totals['2'].cell, 'totals know their cell for the BoQ links');
   console.log('ok   take-off sheet: two columns per A4 page');
 })();
+
+/* no measurement may be lost when the columns are flowed: every item's total is on the sheet, whatever the item sizes */
+(function () {
+  var assert = require('assert'), QX = require('../web/qto-excel.js');
+  for (var seed = 1; seed <= 40; seed++) {
+    var boq = [], recs = [], x = seed * 7919;
+    function rnd(n) { x = (x * 1103515245 + 12345) % 2147483648; return x % n; }
+    var items = 5 + rnd(25), expect = {};
+    for (var k = 1; k <= items; k++) {
+      boq.push({ id: k, no: String(k), desc: 'Item number ' + k + ' with a fairly long description text to wrap', unit: 'M³', qty: 1, rate: 1 });
+      var m = 1 + rnd(k % 5 === 0 ? 40 : 6); expect[k] = 0;
+      for (var j = 0; j < m; j++) { var h = 1 + rnd(3); expect[k] += 2 * 2 * h; recs.push({ itemId: String(k), itemNo: String(k), desc: 'Item ' + k, boqUnit: 'M³', unit: 'm3', type: 'Volume', N: 1, L: 2, W: 2, H: h, qty: 4 * h, date: '2026-12-01' }); }
+    }
+    var d = QX.sheet({ name: 'P', boq: boq }, recs), flat = {};
+    d.rows.forEach(function (r, ri) { r.forEach(function (c, ci) { if (c && typeof c === 'object' && c.v != null) flat[String.fromCharCode(65 + ci) + (ri + 1)] = c; }); });
+    Object.keys(expect).forEach(function (k) {
+      var t = d.totals[k]; assert.ok(t && t.cell && flat[t.cell], 'seed ' + seed + ': total of item ' + k + ' is on the sheet');
+      assert.ok(Math.abs(flat[t.cell].v - expect[k]) < 1e-6, 'seed ' + seed + ': item ' + k + ' total');
+    });
+    var results = Object.keys(flat).filter(function (a) { return /^[DJ]/.test(a) && flat[a].f && /^-?\(?[BH]\d+\*/.test(flat[a].f); }).length;
+    assert.strictEqual(results, recs.length, 'seed ' + seed + ': every measurement is on the sheet');
+  }
+  console.log('ok   take-off sheet: nothing lost when flowed into columns');
+})();
