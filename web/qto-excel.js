@@ -27,11 +27,14 @@
   function fmtNum(n) { return String(Math.round(n * 1000) / 1000); }
   /* units are shown exactly as in the BoQ (M³, M², ML ...) */
   function unitText(u) { return String(u || ''); }
-  /* one line of text: cut with an ellipsis when it is far too long (the BoQ sheet has the full description) */
-  function fit(text, max) { text = String(text || '').replace(/\s+/g, ' ').trim(); return text.length > max ? text.slice(0, max - 1).trim() + '…' : text; }
-  var TITLE_MAX = 78;                              // longest title kept on one row (shrunk to fit)
-  var TOTAL_MAX = 40;
-  function totalLabel(it) { return fit('Total ' + (it.no ? it.no + ' ' : '') + (it.desc || ''), TOTAL_MAX); }                              // "Total 1.2 Bulk excavation in ..." on one row
+  /* long text goes on at most two rows (the BoQ sheet has the full description); the cut is marked with an ellipsis */
+  function capLines(ls, max) {
+    if (ls.length <= max) return ls;
+    ls = ls.slice(0, max);
+    ls[max - 1] = ls[max - 1].slice(0, CH - 1).replace(/\s+$/, '') + '…';
+    return ls;
+  }
+  function totalLabel() { return 'Total'; }
   function lines(text) { return Math.max(1, Math.ceil(String(text || '').length / CH)); }
   /* long text is split over several normal-height rows, so a tall title in one column never stretches the rows of the other */
   function wrapLines(text) {
@@ -86,12 +89,16 @@
       sequence.push({ heads: [], item: { no: r0.itemNo, desc: r0.desc, unit: r0.boqUnit || r0.unit }, recs: byItem[k] });
     });
 
-    /* a title, heading or note: always one row across the five columns of the group, text shrunk to fit */
+    /* a title, heading or note: in the Description column, at most two rows */
     function textRow(text, extra) {
-      var r = blank();
-      for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
-      r[1] = { v: fit(text, TITLE_MAX), s: st(1, Object.assign({ wrap: false, shrink: true }, extra)) };
-      var n = push(r, TH); lmerges.push(n); return n;
+      var first = 0;
+      capLines(wrapLines(text), 2).forEach(function (l, i) {
+        var r = blank();
+        for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
+        r[5] = { v: l, s: st(5, extra) };
+        var n = push(r, TH); if (!i) first = n;
+      });
+      return first;
     }
     /* a result or total: value and unit on the first row, the label may carry on in the rows below it */
     function pushResult(value, formula, unit, label, tot, bottom) {
@@ -146,7 +153,7 @@
         var value = isRef ? r4(num(r.qty)) : r4(sign * prod);
         var formula = isRef ? undefined : (sign < 0 ? '-(' : '') + 'B' + firstRow + '*' + dimCells.join('*') + (sign < 0 ? ')' : '');
         var tot = single;
-        var rn = pushResult(value, formula, unitText(it.unit || r.boqUnit || r.unit), tot ? totalLabel(it) : (sign < 0 ? '(-)' : '(+)'), tot);
+        var rn = pushResult(value, formula, unitText(it.unit || r.boqUnit || r.unit), tot ? totalLabel() : (sign < 0 ? '(-)' : '(+)'), tot);
         resultRows.push(rn);
         if (isRef) refFix.push({ row: rn, r: r });
         total += value;
@@ -154,7 +161,7 @@
 
       totalRows[itemKey(it)] = { row: single ? resultRows[0] : null, value: r4(total) };
       if (!single) {
-        totalRows[itemKey(it)].row = pushResult(r4(total), 'SUM(D' + resultRows[0] + ':D' + resultRows[resultRows.length - 1] + ')', unitText(it.unit), totalLabel(it), true);
+        totalRows[itemKey(it)].row = pushResult(r4(total), 'SUM(D' + resultRows[0] + ':D' + resultRows[resultRows.length - 1] + ')', unitText(it.unit), totalLabel(), true);
       }
     });
 
@@ -219,10 +226,12 @@
       var out = [];
       list.forEach(function (c, i) {
         if (i === 0 && !c.first && c.title) {
-          var cr = [null, null, null, null, null, null];
-          for (var k = 1; k <= 5; k++) cr[k] = { v: null, s: st(k) };
-          cr[1] = { v: fit(c.title + ' (cont.)', TITLE_MAX), s: st(1, { b: true, h: 'center', wrap: false, shrink: true }) };
-          out.push({ cells: cr, h: TH, lin: 0, merge: true });
+          capLines(wrapLines(c.title + ' (cont.)'), 2).forEach(function (l) {
+            var cr = [null, null, null, null, null, null];
+            for (var k = 1; k <= 5; k++) cr[k] = { v: null, s: st(k) };
+            cr[5] = { v: l, s: st(5, { b: true, h: 'center' }) };
+            out.push({ cells: cr, h: TH, lin: 0 });
+          });
         }
         for (var r = c.start; r <= c.end; r++) out.push({ cells: src[r - 1], h: SH[r] || 12.75, lin: r });
       });
@@ -314,9 +323,13 @@
     function blank() { return [null, null, null, null, null, null]; }
     function push(row, h) { rows.push(row); var r = rows.length; if (h) lin.heights[r] = h; return r; }
     function textRow(text, extra) {
-      var r = blank(); for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
-      r[1] = { v: fit(text, TITLE_MAX), s: st(1, Object.assign({ wrap: false, shrink: true }, extra)) };
-      var n = push(r, TH); (lin.merges = lin.merges || []).push(n); return n;
+      var first = 0;
+      capLines(wrapLines(text), 2).forEach(function (l, i) {
+        var r = blank(); for (var c = 1; c <= 5; c++) r[c] = { v: null, s: st(c) };
+        r[5] = { v: l, s: st(5, extra) };
+        var n = push(r, TH); if (!i) first = n;
+      });
+      return first;
     }
     (blocks || []).forEach(function (b) {
       lin.chunks.push({ start: rows.length + 1, title: '', first: true });

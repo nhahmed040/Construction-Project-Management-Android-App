@@ -10,8 +10,8 @@ android {
         applicationId 'com.nhahmed.constructionpm'
         minSdk 26
         targetSdk 34
-        versionCode 56
-        versionName '2.28.1'
+        versionCode 57
+        versionName '2.28.2'
     }
 
     // A fixed key, so every build is signed the same way and a new APK can be
