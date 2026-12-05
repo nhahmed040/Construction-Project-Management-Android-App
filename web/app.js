@@ -2348,6 +2348,7 @@
           meta: [[t('dz_consultant'), d.info.consultant || '–'], [t('dz_description'), d.info.description || '–']], blocks: blocks, note: '' }));
       },
       docOnly: isDocOnly,
+      lib: function () { if (!state.settings.priceLib) state.settings.priceLib = L.sanitizePriceLib(null); return state.settings.priceLib; },
       startContract: function (p) {
         openForm({
           title: t('dz_start_contract'),
@@ -3891,7 +3892,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.36.0', APP_BUILD = 66;
+  var APP_VERSION = '2.37.0', APP_BUILD = 67;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
   $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });

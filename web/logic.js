@@ -602,6 +602,81 @@
   }
 
 
+  /* ---------- price library: material, labour and equipment prices and concrete / mortar mixes, kept once for every project ---------- */
+  function priceOrNull(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.min(v, 1e12) : null; }
+  function sanitizeMat(x) {
+    if (!x || typeof x !== 'object' || !str(x.desc, 120)) return null;
+    var conv = Number(x.conv);
+    return { id: validId(x.id) ? x.id : newId(), code: str(x.code, 20), desc: str(x.desc, 120), pUnit: str(x.pUnit, 20), price: priceOrNull(x.price),
+      aUnit: str(x.aUnit, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, note: str(x.note, 200), sub: x.sub === true };
+  }
+  function sanitizeLab(x) {
+    if (!x || typeof x !== 'object' || !str(x.trade, 60)) return null;
+    return { id: validId(x.id) ? x.id : newId(), trade: str(x.trade, 60), wage: priceOrNull(x.wage) };
+  }
+  function sanitizeEqp(x) {
+    if (!x || typeof x !== 'object' || !str(x.name, 80)) return null;
+    return { id: validId(x.id) ? x.id : newId(), name: str(x.name, 80), rental: priceOrNull(x.rental), note: str(x.note, 200) };
+  }
+  function nonNeg(v) { v = Number(v); return isFinite(v) && v >= 0 ? Math.min(v, 1e9) : 0; }
+  function sanitizeMix(x) {
+    if (!x || typeof x !== 'object' || !str(x.name, 100)) return null;
+    return { id: validId(x.id) ? x.id : newId(), name: str(x.name, 100), cement: nonNeg(x.cement), sand: nonNeg(x.sand), agg: nonNeg(x.agg), water: nonNeg(x.water), note: str(x.note, 300) };
+  }
+  function sanitizePriceLib(x) {
+    x = x && typeof x === 'object' ? x : {};
+    var pr = Number(x.profit);
+    return {
+      profit: isFinite(pr) && pr >= 0 && pr <= 1 ? pr : 0.2,
+      materials: mapList(x.materials, sanitizeMat, 2000), labour: mapList(x.labour, sanitizeLab, 300),
+      equipment: mapList(x.equipment, sanitizeEqp, 300), mixes: mapList(x.mixes, sanitizeMix, 100)
+    };
+  }
+  /* unit price of a material in the analysis unit (list price / conversion); 0 when the price is missing */
+  function matUnitPrice(m) { return m && m.price ? m.price / (m.conv || 1) : 0; }
+  function cellNum(v) { if (typeof v === 'number') return v; var n = Number(String(v == null ? '' : v).replace(/,/g, '')); return String(v).trim() === '' || !isFinite(n) ? null : n; }
+  function lcase(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
+  /* read a price library from workbook sheets laid out like the Materials, Rates and Mixes sheets of the rate-analysis workbook */
+  function priceLibFromSheets(sheets) {
+    var out = { materials: [], labour: [], equipment: [], mixes: [], profit: null };
+    function findHead(rows, test) { for (var i = 0; i < rows.length; i++) { var r = (rows[i] || []).map(lcase); if (test(r)) return i; } return -1; }
+    sheets.forEach(function (sh) {
+      var rows = sh.rows || [];
+      var hm = findHead(rows, function (r) { return r.indexOf('description') >= 0 && r.indexOf('list price') >= 0; });
+      if (hm >= 0) {
+        var h = rows[hm].map(lcase), col = function (n) { return h.indexOf(n); };
+        for (var i = hm + 1; i < rows.length; i++) {
+          var r = rows[i] || [], d = String(r[col('description')] || '').trim();
+          if (!d) { if (i > hm + 1 && !r.some(function (c) { return String(c).trim(); })) break; continue; }
+          var m = sanitizeMat({ code: r[col('code')], desc: d, pUnit: r[col('price unit')], price: cellNum(r[col('list price')]), aUnit: r[col('analysis unit')],
+            conv: cellNum(r[col('conversion')]) || 1, note: r[col('note')], sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
+          if (m) out.materials.push(m);
+        }
+      }
+      var hl = findHead(rows, function (r) { return r[0] === 'trade' && /daily/.test(r[1] || ''); });
+      if (hl >= 0) for (var a = hl + 1; a < rows.length; a++) {
+        var ra = rows[a] || []; if (!String(ra[0] || '').trim()) break;
+        var lb = sanitizeLab({ trade: ra[0], wage: cellNum(ra[1]) }); if (lb) out.labour.push(lb);
+      }
+      var he = findHead(rows, function (r) { return r[0] === 'equipment' && /daily|rental/.test(r[1] || ''); });
+      if (he >= 0) for (var b = he + 1; b < rows.length; b++) {
+        var rb = rows[b] || []; if (!String(rb[0] || '').trim()) break;
+        var eq = sanitizeEqp({ name: rb[0], rental: cellNum(rb[1]), note: /placeholder/i.test(String(rb[2] || '')) ? String(rb[3] || 'Placeholder: replace with your rental rate') : '' }); if (eq) out.equipment.push(eq);
+      }
+      rows.forEach(function (r) {
+        if (out.profit == null && /profit/i.test(String(r[0] || ''))) {
+          for (var c = 1; c < r.length; c++) { var n = cellNum(r[c]); if (n != null) { out.profit = n > 1 ? n / 100 : n; break; } }
+        }
+      });
+      var hx = findHead(rows, function (r) { return r[0] === 'mix' && /cement/.test(r[1] || ''); });
+      if (hx >= 0) for (var k = hx + 1; k < rows.length; k++) {
+        var rk = rows[k] || []; if (!String(rk[0] || '').trim()) break;
+        var mx = sanitizeMix({ name: rk[0], cement: cellNum(rk[1]), sand: cellNum(rk[2]), agg: cellNum(rk[3]), water: cellNum(rk[4]), note: rk[5] }); if (mx) out.mixes.push(mx);
+      }
+    });
+    return out;
+  }
+
   /* ---------- design documents: a project's own BoQ, takeoff and bar schedule, kept apart from the contract ones ---------- */
   var DOC_KEYS = ['boq', 'takeoff', 'bars'], DOC_STATUS = ['draft', 'checked', 'approved'], DOC_PREFIX = { boq: 'BOQ', takeoff: 'TO', bars: 'BBS' };
   function sanitizeSignoff(x) {
@@ -667,6 +742,7 @@
       info: filled === 0 ? 'empty' : filled === 3 ? 'complete' : 'progress',
       boq: !d.boq.length ? 'empty' : priced ? 'complete' : 'progress',
       takeoff: doc('takeoff', d.takeoff.length), bars: doc('bars', d.bars.length),
+      rates: 'empty',
       approvals: st.every(function (x) { return x === 'approved'; }) ? 'complete' : st.some(function (x) { return x !== 'draft'; }) ? 'progress' : 'empty'
     };
   }
@@ -996,6 +1072,7 @@
     if (rs.prodDefault && typeof rs.prodDefault === 'object') s.settings.prodDefault = sanitizeProd(rs.prodDefault);
     s.settings.newType = typeof rs.newType === 'string' ? rs.newType.slice(0, 40) : '';
     s.settings.presets = sanitizePresetList(rs.presets);
+    s.settings.priceLib = sanitizePriceLib(rs.priceLib);
     s.settings.hiddenTypes = (Array.isArray(rs.hiddenTypes) ? rs.hiddenTypes : []).filter(function (x) { return typeof x === 'string' && /^[a-z0-9_]{1,24}$/.test(x); }).slice(0, 200);
     s.settings.hiddenPresets = (Array.isArray(rs.hiddenPresets) ? rs.hiddenPresets : []).filter(function (x) { return typeof x === 'string' && x.length < 41; }).slice(0, 30);
     if (keepPin && typeof rs.pinHash === 'string' && typeof rs.pinSalt === 'string' && rs.pinHash && rs.pinSalt) {
@@ -2165,7 +2242,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, sanitizeMix: sanitizeMix, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });

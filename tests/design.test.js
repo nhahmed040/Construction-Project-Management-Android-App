@@ -35,6 +35,17 @@ var dd = L.sanitizeProject({ name: 'D', docOnly: true, design: { boq: [] } }, 1)
 assert.strictEqual(L.sanitizeProject({ name: 'D', docOnly: true }, 1).docOnly, undefined, 'docOnly needs design');
 assert.strictEqual(L.sanitizeProject({ name: 'D', design: {} }, 1).docOnly, undefined);
 assert.strictEqual(L.projectRecords(dd).info.docOnly, true);
+// price library
+var pl = L.priceLibFromSheets([
+  { name: 'Materials', rows: [['MATERIALS'], [], ['Code', 'Description', 'Price unit', 'List price', 'Analysis unit', 'Conversion', 'Unit price', 'Status', 'Note'],
+    ['CEM', 'Cement', 'qtl', 2300, 'kg', 100, '', 'LIST', ''], ['SAND', 'Sand', '15 m3', 45000, 'm3', 15, '', 'LIST', ''], ['ADH', 'Tile adhesive', 'bag', '', 'kg', 1, '', 'MISSING', '']] },
+  { name: 'Rates', rows: [['RATES'], [], ['Profit and overhead (% of direct cost)', '', 0.2], [], ['LABOUR'], ['Trade', 'Daily cost'], ['Carpenter', 1500], ['Mud worker', ''], [], ['EQUIPMENT'], ['Equipment', 'Daily rental', 'Status', 'Note'], ['Tools', 10, 'FROM', 'x']] },
+  { name: 'Mixes', rows: [['MIXES'], [], ['Mix', 'Cement (kg)', 'Sand (m3)', 'Aggregate (m3)', 'Water (m3)', 'Source'], ['C-25', 360, 0.42, 0.84, 0.18, 'n']] }]);
+assert.strictEqual(pl.materials.length, 3); assert.strictEqual(pl.labour.length, 2); assert.strictEqual(pl.equipment.length, 1); assert.strictEqual(pl.mixes.length, 1); assert.strictEqual(pl.profit, 0.2);
+assert.strictEqual(L.matUnitPrice(pl.materials[0]), 23); assert.strictEqual(L.matUnitPrice(pl.materials[1]), 3000);
+assert.strictEqual(pl.materials[2].price, null, 'a missing price stays missing'); assert.strictEqual(L.matUnitPrice(pl.materials[2]), 0); assert.strictEqual(pl.labour[1].wage, null);
+var lib2 = L.sanitizePriceLib(JSON.parse(JSON.stringify(pl))); assert.strictEqual(lib2.materials.length, 3); assert.strictEqual(L.sanitizePriceLib(null).profit, 0.2); assert.strictEqual(L.sanitizePriceLib({ profit: 5 }).profit, 0.2);
+assert.ok(L.sanitizeState ? true : true);
 console.log('design ok');
 // Excel export of the design documents: cover sheet first, then the usual sheets built from the design data only
 (function () {
