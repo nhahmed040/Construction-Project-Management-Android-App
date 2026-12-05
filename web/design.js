@@ -134,6 +134,7 @@
     ex.appendChild(A.el('p', 'muted small', t('dz_export_note')));
     var exb = A.btn('📊 ' + t('dz_export'), 'primary', function () { A.exportXlsx(p); }); exb.setAttribute('data-ro', '1');
     ex.appendChild(exb);
+    var pdfb = A.btn('🖨 ' + t('dz_print'), '', function () { A.printDesign(p); }); pdfb.setAttribute('data-ro', '1'); ex.appendChild(pdfb);
     if (edit && d.docs.boq.status === 'approved' && d.boq.length) ex.appendChild(A.btn(t('dz_use_contract'), '', function () { A.useContract(p); }));
     body.appendChild(ex);
     L.DOC_KEYS.forEach(function (k) {

@@ -2256,6 +2256,33 @@
       actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign,
       /* the takeoff and bar editors work on anything shaped like a project: this stand-in hands them the design data */
       view: designView,
+      printDesign: function (p) {
+        var d = p.design, DN = { boq: t('dz_step_boq'), takeoff: t('dz_step_takeoff'), bars: t('dz_step_bars') };
+        var blocks = [{ title: t('dz_title'), head: [{ h: t('dz_doc') }, { h: t('dz_doc_no') }, { h: t('dz_rev') }, { h: t('date') }, { h: t('dz_status') }, { h: t('dz_doc_title') }],
+          rows: L.DOC_KEYS.map(function (k) { var x = d.docs[k]; return [DN[k], x.no, x.rev, x.date, t('dz_s_' + x.status), x.title]; }) }];
+        L.DOC_KEYS.forEach(function (k) {
+          var x = d.docs[k];
+          var rows = [[t('dz_prepared'), x.prep.name, x.prep.pos, x.prep.date, ''], [t('dz_checked'), x.chk.name, x.chk.pos, x.chk.date, ''], [t('dz_approved'), x.app.name, x.app.pos, x.app.date, '']];
+          blocks.push({ title: DN[k] + ' · ' + x.no + ' · ' + t('dz_rev') + ' ' + x.rev + (x.purpose ? ' · ' + x.purpose : ''),
+            head: [{ h: '' }, { h: t('dz_name') }, { h: t('dz_position') }, { h: t('date') }, { h: t('dz_signature') }], rows: rows });
+        });
+        var v = designView(p), items = d.boq.filter(L.isItemRow);
+        blocks.push({ title: t('dz_step_boq'), head: [{ h: t('item_no') }, { h: t('item_desc') }, { h: t('unit') }, { h: t('qty'), n: 1 }, { h: t('rate'), n: 1 }, { h: t('dz_amount'), n: 1 }],
+          rows: d.boq.map(function (i) { return L.isItemRow(i) ? [i.no, i.desc, i.unit, String(i.qty), L.rateStr(i.rate), money(L.itemAmount(i))] : [i.no, i.desc, '', '', '', '']; }),
+          totals: [[t('dz_total'), money(window.CBDesignUI.total(d)), 'b']] });
+        var meas = [];
+        items.forEach(function (it) {
+          var q = 0, kg = 0;
+          try { q = Number(window.CPQTO.totals(v)[window.CPQTO.itemKey(it)]) || 0; } catch (e) {}
+          try { kg = Number(window.CPBARC.totalFor(v, it)) || 0; } catch (e) {}
+          if (q) meas.push([it.no, it.desc, it.unit, String(Math.round(q * 1e4) / 1e4), String(it.qty)]);
+          if (kg) meas.push([it.no, it.desc + ' (' + t('dz_step_bars') + ')', it.unit, String(Math.round(kg * 1e3) / 1e3), String(it.qty)]);
+        });
+        if (meas.length) blocks.push({ title: t('dz_measured'), head: [{ h: t('item_no') }, { h: t('item_desc') }, { h: t('unit') }, { h: t('dz_measured_col'), n: 1 }, { h: t('dz_boq_col'), n: 1 }], rows: meas });
+        var ttl = t('dz_title') + ' – ' + p.name;
+        printDoc(ttl, window.CBPrint.tableHtml({ title: ttl, lang: state.settings.lang, sub: [d.info.projectNo, p.client, p.location].filter(Boolean).join(' · '),
+          meta: [[t('dz_consultant'), d.info.consultant || '–'], [t('dz_contractor'), d.info.contractor || p.contractor || '–'], [t('dz_description'), d.info.description || '–']], blocks: blocks, note: '' }));
+      },
       exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p)); },
       useContract: function (p) {
         var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.done = 0; delete c.hist; return c; });
@@ -3787,7 +3814,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.33.0', APP_BUILD = 63;
+  var APP_VERSION = '2.34.0', APP_BUILD = 64;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
   $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });
