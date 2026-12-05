@@ -33,6 +33,7 @@
       '<p class="qto-foot">Weights are calculated from these lines. The BoQ quantities are not overwritten.</p>';
     ov.appendChild(modal); document.body.appendChild(ov);
     function q(c) { return modal.querySelector(c); }
+    if (p.isDesign) { var pr = q('.bar-toprog'); if (pr && pr.parentNode) pr.parentNode.hidden = true; ['.bar-progmsg', '.bar-payrow'].forEach(function (c) { var e = q(c); if (e) e.hidden = true; }); var sm = q('.qtobar small'); if (sm) sm.textContent = p.name + ' \u00b7 Design documents'; }
     var tbody = q('tbody');
     var only = selectedKey != null && ix.byKey[String(selectedKey)] ? String(selectedKey) : '';
     function vis(r) { return !only || C.keyOfLine(ix, r) === only; }

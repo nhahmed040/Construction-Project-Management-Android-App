@@ -14,6 +14,7 @@
     var step = view[p.id] || '';
     if (step === 'info') return infoStep(body, p, A);
     if (step === 'boq') return boqStep(body, p, A);
+    if (step === 'takeoff' || step === 'bars') return measureStep(body, p, A, step);
     stepsPage(body, p, A);
   }
   function go(p, k, A) { view[p.id] = k; A.renderAll(); window.scrollTo(0, 0); }
@@ -34,7 +35,7 @@
       row.appendChild(A.el('div', 'title', DOT[st[s.k]] + '  ' + s.icon + ' ' + t('dz_step_' + s.k)));
       row.appendChild(A.el('div', 'detail', t('dz_st_' + st[s.k]) + ' · ' + detail(p, s.k, A)));
       function open() {
-        if (s.k === 'info' || s.k === 'boq') go(p, s.k, A); else A.toast(t('dz_soon'));
+        if (s.k === 'approvals') A.toast(t('dz_soon')); else go(p, s.k, A);
       }
       row.addEventListener('click', open);
       row.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
@@ -116,6 +117,35 @@
         r.tabIndex = 0; r.setAttribute('role', 'button');
         r.addEventListener('click', function () { editRow(p, A, it, pos); });
       }
+      list.appendChild(r);
+    });
+    body.appendChild(list);
+  }
+
+  /* --- steps 3 and 4: the existing takeoff and bar-schedule editors, handed the design lines --- */
+  function measureStep(body, p, A, k) {
+    var t = A.t, d = p.design, bars = k === 'bars', lines = bars ? d.bars : d.takeoff, C = bars ? window.CPBARC : window.CPQTO;
+    back(body, p, A);
+    var pn = A.panel(t('dz_step_' + k));
+    pn.appendChild(A.kv(t('dz_n_lines_lbl'), String(lines.length)));
+    var items = d.boq.filter(L.isItemRow);
+    if (!items.length) pn.appendChild(A.el('div', 'warn', t('dz_need_boq')));
+    var go2 = A.btn((bars ? '🔩 ' : '📐 ') + t(bars ? 'dz_open_bars' : 'dz_open_take'), 'primary', function () { if (bars) A.openBars(p); else A.openTakeoff(p); });
+    go2.setAttribute('data-ro', '1');
+    if (items.length) pn.appendChild(go2);
+    body.appendChild(pn);
+    var v = A.view(p), done = [];
+    items.forEach(function (it) {
+      var q = 0; try { q = bars ? Number(C.totalFor(v, it)) || 0 : Number(C.totals(v)[C.itemKey(it)]) || 0; } catch (e) { q = 0; }
+      if (!q) return;
+      done.push([it, q]);
+    });
+    if (!done.length) return;
+    var list = A.panel(t('dz_measured'));
+    done.forEach(function (x) {
+      var r = A.el('div', 'boqrow');
+      r.appendChild(A.el('div', 'title', (x[0].no ? x[0].no + '  ' : '') + x[0].desc));
+      r.appendChild(A.el('div', 'detail', (bars ? t('dz_bars_kg', { n: x[1].toLocaleString(undefined, { maximumFractionDigits: 3 }), u: x[0].unit }) : t('dz_take_qty', { n: x[1].toLocaleString(undefined, { maximumFractionDigits: 4 }), u: x[0].unit, b: x[0].qty }))));
       list.appendChild(r);
     });
     body.appendChild(list);

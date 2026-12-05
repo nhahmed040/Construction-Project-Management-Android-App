@@ -92,7 +92,7 @@
     var qh = window.CPQTO.hooks;
     qh.onChange = function () { save(); };
     qh.newId = L.newId;
-    qh.canWrite = function (p) { return canWrite(p, 't'); };
+    qh.canWrite = function (p) { return p.isDesign ? canDesign(p.real) : canWrite(p, 't'); };
     qh.canProgress = function (p) { return canWrite(p, 'g'); };
     qh.addProgress = function () { toast(t('qto_added')); };
     Object.defineProperty(qh, 'me', { get: function () { try { return window.__cloudCfg().uid || ''; } catch (e) { return ''; } } });
@@ -103,7 +103,7 @@
     var bh = window.CPBARS.hooks;
     bh.onChange = function () { save(); };
     bh.newId = L.newId;
-    bh.canWrite = function (p) { return canWrite(p, 'r'); };
+    bh.canWrite = function (p) { return p.isDesign ? canDesign(p.real) : canWrite(p, 'r'); };
     bh.canProgress = function (p) { return canWrite(p, 'g'); };
     bh.addProgress = function () { toast(t('qto_added')); };
     bh.saveWorkbook = function (base, wb) { saveWorkbook(base, wb); };
@@ -2255,8 +2255,17 @@
     return {
       t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
       actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign,
+      /* the takeoff and bar editors work on anything shaped like a project: this stand-in hands them the design data */
+      view: designView,
+      openTakeoff: function (p) { try { window.CPQTO.open(designView(p)); } catch (err) { toast('Takeoff failed to open'); } },
+      openBars: function (p) { try { window.CPBARS.open(designView(p)); } catch (err) { toast('Bar schedule failed to open'); } },
       importBoq: function (facade) { boqNew = null; boqTarget = facade; $('boqFile').click(); }
     };
+  }
+  function designView(p) {
+    var d = p.design, v = { id: p.id, name: p.name, decimals: p.decimals, certs: [], isDesign: true, real: p };
+    ['boq', 'takeoff', 'bars'].forEach(function (k) { Object.defineProperty(v, k, { get: function () { return d[k]; }, set: function (x) { d[k] = x; } }); });
+    return v;
   }
   function secDesign(body, p) { window.CBDesignUI.render(body, p, designHelpers()); }
   function startDesign(p, copy) {
@@ -3761,7 +3770,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.29.0', APP_BUILD = 59;
+  var APP_VERSION = '2.30.0', APP_BUILD = 60;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
   $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });

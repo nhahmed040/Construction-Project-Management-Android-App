@@ -11,6 +11,7 @@
     dz_not_filled: 'Not filled in', dz_n_items: '{n} items', dz_n_lines: '{n} lines', dz_doc_status: '{n} of 3 approved',
     dz_info_note: 'Name, client and location are changed in the project details.',
     dz_project_no: 'Project number', dz_consultant: 'Consultant', dz_contractor: 'Contractor', dz_description: 'Description',
+    dz_n_lines_lbl: 'Lines', dz_need_boq: 'Add the BoQ items first: every measurement belongs to a BoQ item.', dz_open_take: 'Open takeoff', dz_open_bars: 'Open bar schedule', dz_measured: 'Measured so far', dz_take_qty: '{n} {u} measured · BoQ {b}', dz_bars_kg: '{n} {u} of bars',
     dz_n_items_lbl: 'Items', dz_total: 'Total', dz_unpriced: '{n} items still need a quantity and a rate before the BoQ can be approved.',
     dz_rate_needed: 'rate needed', dz_rate_optional: 'The rate may stay empty while you prepare; it is needed before approval.',
     dz_copy_boq: 'Copy from project BoQ', dz_copy_replace: 'Replace the design BoQ', dz_copy_add: 'Add to the design BoQ',
