@@ -227,6 +227,9 @@
   Object.assign(en, {"sp_cost": "Cost"});
   Object.assign(om, {"sp_cost": "Baasii"});
   Object.assign(am, {"sp_cost": "ወጪ"});
+  Object.assign(en, {"na_title": "Needs attention", "na_clear": "Nothing needs attention now.", "na_overdue": "{n} overdue", "na_soon": "{n} due soon", "na_late": "{n} late task(s)"});
+  Object.assign(om, {"na_title": "Of-eeggannoo barbaachisu", "na_clear": "Amma wanti of-eeggannoo barbaachisu hin jiru.", "na_overdue": "{n} yeroon darbeera", "na_soon": "{n} dhiyeenyatti", "na_late": "hojiin {n} oleera"});
+  Object.assign(am, {"na_title": "ትኩረት የሚፈልግ", "na_clear": "አሁን ትኩረት የሚፈልግ ነገር የለም።", "na_overdue": "{n} ጊዜው አልፏል", "na_soon": "{n} በቅርቡ የሚደርስ", "na_late": "{n} የዘገየ ሥራ"});
   var d = window.CB_I18N || (window.CB_I18N = {});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});

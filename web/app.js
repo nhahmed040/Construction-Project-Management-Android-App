@@ -1562,12 +1562,58 @@
   }
 
   /* --- overview --- */
+  /* what needs the manager's attention in one project: unpaid and due items, late tasks, budget overrun */
+  function attentionPanel(p, s) {
+    var rmap = remMap(), today0 = L.todayStr(), costs = seesCosts(p), rows = [];
+    if (costs) rows = L.reminders(state, today0, 7).filter(function (r) { return r.projectId === p.id && !L.reminderHidden(rmap, L.reminderKey(r), today0); });
+    var nOver = rows.filter(function (r) { return r.level === 'overdue'; }).length, nSoon = rows.filter(function (r) { return r.level === 'soon'; }).length;
+    var late = 0;
+    try { if (window.CBSched && p.sched && p.boq.length) late = window.CBSched.progress(p).lateCount || 0; } catch (e) { late = 0; }
+    var over = costs && s.budgetTotal > 0 && s.costTotal > s.budgetTotal;
+    var n = rows.length + (late ? 1 : 0) + (over ? 1 : 0);
+    var parts = [];
+    if (nOver) parts.push(t('na_overdue', { n: nOver }));
+    if (nSoon) parts.push(t('na_soon', { n: nSoon }));
+    if (late) parts.push(t('na_late', { n: late }));
+    var pn = panel(t('na_title'), { key: 'ov_attn', open: n > 0, sum: n ? parts.join(' · ') || String(n) : '✔' });
+    if (!n) { pn.appendChild(el('p', 'muted small', t('na_clear'))); return pn; }
+    if (over) pn.appendChild(el('div', 'warn', t('over_budget', { n: money(L.round2(s.costTotal - s.budgetTotal)) })));
+    if (late) {
+      var lr = el('button', 'remrow overdue'); lr.type = 'button';
+      var tx = el('span', 'stext'); tx.appendChild(el('b', null, t('na_late', { n: late })));
+      lr.appendChild(tx);
+      lr.addEventListener('click', function () { ui.tab = 'pm'; ui.lastSec = ui.lastSec || {}; ui.section = 'schedule'; ui.listOpen = ''; showView('projects'); renderProjects(); window.scrollTo(0, 0); });
+      pn.appendChild(lr);
+    }
+    rows.slice(0, 6).forEach(function (r) {
+      var row = el('button', 'remrow ' + r.level); row.type = 'button';
+      var tx2 = el('span', 'stext');
+      tx2.appendChild(el('b', null, r.kind === 'wages' ? t('fc_wages') : r.kind === 'advance' ? t('adv_title') : r.kind === 'retention' ? t('ret_title') : (r.kind === 'cert' ? t('unpaid_cert') + ': ' : '') + (r.who || '')));
+      tx2.appendChild(el('small', 'muted', [r.desc, r.due ? t('due_label') + ' ' + fmtDate(r.due) : ''].filter(Boolean).join(' · ')));
+      row.appendChild(tx2);
+      row.appendChild(el('span', 'amt ' + (r.level === 'overdue' ? 'out' : ''), money(r.amount)));
+      row.addEventListener('click', function () { reminderActions(r); });
+      pn.appendChild(row);
+    });
+    return pn;
+  }
+  function keyFigures(p, s) {
+    var g = el('div', 'kfs');
+    function k(label, value, cls) { var c = el('div', 'kf' + (cls ? ' ' + cls : '')); c.appendChild(el('div', 'kfv', value)); c.appendChild(el('div', 'kfl', label)); g.appendChild(c); }
+    var phys = seesCosts(p) ? s.physicalPct : L.boqSummary(p).pct;
+    k(t('physical_pct'), pct(phys));
+    if (seesCosts(p)) {
+      k(t('certified'), money(s.certified));
+      k(t('due_from_client'), money(s.clientOutstanding), s.clientOutstanding > 0 ? 'pos' : '');
+      k(t('actual_cost'), money(s.costTotal) + (s.budgetTotal > 0 ? ' / ' + money(s.budgetTotal) : ''), s.budgetTotal > 0 && s.costTotal > s.budgetTotal ? 'neg' : '');
+    }
+    return g;
+  }
   function secOverview(body, p) {
     var s = L.projectSummary(state, p.id);
+    body.appendChild(keyFigures(p, s));
+    body.appendChild(attentionPanel(p, s));
     body.appendChild(btn('📥 ' + t('new_from_boq'), 'primary', newProjectFromBoq));
-    if (s.budgetTotal > 0 && s.costTotal > s.budgetTotal) {
-      body.appendChild(el('div', 'warn', t('over_budget', { n: money(L.round2(s.costTotal - s.budgetTotal)) })));
-    }
     var c = panel(t('client_section'), { key: 'ov_client', sum: money(s.contractSum) });
     if (p.client) c.appendChild(kv(t('client_name'), p.client));
     if (p.location) c.appendChild(kv(t('location'), p.location));
@@ -3240,6 +3286,17 @@
     dps.forEach(function (p) { window.CBLogic.DOC_KEYS.forEach(function (k) { total++; if (p.design.docs[k].status === 'approved') approved++; }); });
     var lib = state.settings.priceLib;
     box.appendChild(el('h2', 'listhead', t('sp_home')));
+    var mine = cps.filter(function (p) { return curRole(p) === 'owner'; });
+    if (mine.length) {
+      var cert = 0, due = 0, urgent = 0, today0 = L.todayStr(), rmap0 = remMap();
+      mine.forEach(function (p) { var s0 = L.projectSummary(state, p.id); cert += s0.certified; due += s0.clientOutstanding; });
+      urgent = L.reminders(state, today0, 7).filter(function (r) { return (r.level === 'overdue' || r.level === 'soon') && !L.reminderHidden(rmap0, L.reminderKey(r), today0); }).length;
+      var sp = el('div', 'kfs');
+      [[t('certified'), money(L.round2(cert)), ''], [t('due_from_client'), money(L.round2(due)), due > 0 ? 'pos' : ''], [t('na_title'), String(urgent), urgent ? 'neg' : '']].forEach(function (x) {
+        var c0 = el('div', 'kf' + (x[2] ? ' ' + x[2] : '')); c0.appendChild(el('div', 'kfv', x[1])); c0.appendChild(el('div', 'kfl', x[0])); sp.appendChild(c0);
+      });
+      box.appendChild(sp);
+    }
     var cards = el('div', 'homecards');
     function card(ico, title, lines, fn) {
       var c = el('button', 'homecard'); c.type = 'button';
@@ -4001,7 +4058,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.40.0', APP_BUILD = 70;
+  var APP_VERSION = '2.41.0', APP_BUILD = 71;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

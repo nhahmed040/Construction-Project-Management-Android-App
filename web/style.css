@@ -1024,3 +1024,10 @@ body.space-home #fab, body.space-design #fab { display: none; }
 .homecard .hc-ico { font-size: 1.8rem; }
 .homecard h3 { margin: 4px 0; font-size: 1.1rem; }
 .homecard .muted { margin: 2px 0; }
+
+/* key figures strip */
+.kfs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 0 0 12px; }
+.kf { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.kf .kfv { font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
+.kf .kfl { color: var(--muted); font-size: .75rem; margin-top: 2px; }
+.kf.pos .kfv { color: var(--in, #1b873f); } .kf.neg .kfv { color: var(--out, #c0392b); }
