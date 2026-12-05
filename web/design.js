@@ -13,6 +13,7 @@
   function render(body, p, A) {
     var step = view[p.id] || '';
     if (step === 'info') return infoStep(body, p, A);
+    if (step === 'approvals') return approvalsStep(body, p, A);
     if (step === 'boq') return boqStep(body, p, A);
     if (step === 'takeoff' || step === 'bars') return measureStep(body, p, A, step);
     stepsPage(body, p, A);
@@ -35,7 +36,7 @@
       row.appendChild(A.el('div', 'title', DOT[st[s.k]] + '  ' + s.icon + ' ' + t('dz_step_' + s.k)));
       row.appendChild(A.el('div', 'detail', t('dz_st_' + st[s.k]) + ' · ' + detail(p, s.k, A)));
       function open() {
-        if (s.k === 'approvals') A.toast(t('dz_soon')); else go(p, s.k, A);
+        go(p, s.k, A);
       }
       row.addEventListener('click', open);
       row.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
@@ -86,8 +87,9 @@
   /* --- step 2: the design BoQ (its own rows, rates optional until the document is approved) --- */
   function total(d) { return d.boq.reduce(function (s, i) { return s + (L.isItemRow(i) ? L.itemAmount(i) : 0); }, 0); }
   function boqStep(body, p, A) {
-    var t = A.t, d = p.design, edit = A.canEdit(p);
+    var t = A.t, d = p.design, locked = L.designLocked(p, 'boq'), edit = A.canEdit(p) && !locked;
     back(body, p, A);
+    if (locked) body.appendChild(A.el('div', 'warn', t('dz_locked')));
     var items = d.boq.filter(L.isItemRow), unpriced = items.filter(function (i) { return !(i.rate > 0) || !(i.qty > 0); }).length;
     var pn = A.panel(t('dz_step_boq'));
     pn.appendChild(A.kv(t('dz_n_items_lbl'), String(items.length)));
@@ -122,10 +124,97 @@
     body.appendChild(list);
   }
 
+
+  /* --- step 5: document details, sign-off and approval --- */
+  var DOCNAME = { boq: 'dz_step_boq', takeoff: 'dz_step_takeoff', bars: 'dz_step_bars' };
+  function approvalsStep(body, p, A) {
+    var t = A.t, d = p.design, edit = A.canEdit(p);
+    back(body, p, A);
+    L.DOC_KEYS.forEach(function (k) {
+      var doc = d.docs[k], locked = doc.status === 'approved';
+      var pn = A.panel(t(DOCNAME[k]) + ' · ' + doc.no + ' · ' + t('dz_rev') + ' ' + doc.rev);
+      pn.appendChild(A.kv(t('dz_status'), (locked ? '🔒 ' : '') + t('dz_s_' + doc.status), locked ? 'pos' : ''));
+      if (doc.title) pn.appendChild(A.kv(t('dz_doc_title'), doc.title));
+      if (doc.date) pn.appendChild(A.kv(t('date'), doc.date));
+      if (doc.purpose) pn.appendChild(A.kv(t('dz_purpose'), doc.purpose));
+      [['prep', 'dz_prepared'], ['chk', 'dz_checked'], ['app', 'dz_approved']].forEach(function (x) {
+        var s = doc[x[0]];
+        pn.appendChild(A.kv(t(x[1]), s.name ? s.name + (s.pos ? ' (' + s.pos + ')' : '') + (s.date ? ' · ' + s.date : '') : '–'));
+      });
+      if (doc.remarks) pn.appendChild(A.kv(t('dz_remarks'), doc.remarks));
+      var pr = L.designProblems(p, k);
+      if (!locked && pr.length) pn.appendChild(A.el('div', 'warn', t('dz_err_' + pr[0])));
+      if (edit) {
+        var row = A.el('div', 'btnrow');
+        if (!locked) row.appendChild(A.btn(t('dz_edit_details'), '', function () { editDetails(p, A, k); }));
+        if (doc.status === 'draft') row.appendChild(A.btn(t('dz_mark_checked'), '', function () { signOff(p, A, k, 'chk'); }));
+        if (!locked) row.appendChild(A.btn(t('dz_approve'), 'primary', function () {
+          var pr2 = L.designProblems(p, k);
+          if (pr2.length) { A.toast(t('dz_err_' + pr2[0])); return; }
+          signOff(p, A, k, 'app');
+        }));
+        if (locked) row.appendChild(A.btn(t('dz_revise'), '', function () { revise(p, A, k); }));
+        if (doc.status === 'checked') row.appendChild(A.btn(t('dz_back_draft'), '', function () { doc.status = 'draft'; A.save(); A.renderAll(); }));
+        pn.appendChild(row);
+      }
+      body.appendChild(pn);
+    });
+  }
+  function editDetails(p, A, k) {
+    var t = A.t, doc = p.design.docs[k];
+    A.openForm({
+      title: t(DOCNAME[k]),
+      fields: [
+        { key: 'title', label: t('dz_doc_title'), type: 'text', value: doc.title, max: 120 },
+        { key: 'no', label: t('dz_doc_no'), type: 'text', value: doc.no, max: 30, required: true },
+        { key: 'rev', label: t('dz_rev'), type: 'text', value: doc.rev, max: 6, required: true },
+        { key: 'date', label: t('date'), type: 'date', value: doc.date },
+        { key: 'purpose', label: t('dz_purpose'), type: 'text', value: doc.purpose, max: 200 },
+        { key: 'remarks', label: t('dz_remarks'), type: 'text', value: doc.remarks, max: 500 },
+        { key: 'pname', label: t('dz_prepared') + ' – ' + t('dz_name'), type: 'text', value: doc.prep.name, max: 60 },
+        { key: 'ppos', label: t('dz_prepared') + ' – ' + t('dz_position'), type: 'text', value: doc.prep.pos, max: 60 },
+        { key: 'pdate', label: t('dz_prepared') + ' – ' + t('date'), type: 'date', value: doc.prep.date }
+      ],
+      onSubmit: function (v) {
+        doc.title = v.title; doc.no = v.no; doc.rev = v.rev; doc.date = v.date; doc.purpose = v.purpose; doc.remarks = v.remarks;
+        doc.prep = { name: v.pname, pos: v.ppos, date: v.pdate };
+        p.design = L.sanitizeDesign(p.design);
+        A.save(); A.renderAll(); return null;
+      }
+    });
+  }
+  function signOff(p, A, k, who) {
+    var t = A.t, doc = p.design.docs[k], cur = doc[who];
+    A.openForm({
+      title: t(DOCNAME[k]) + ' – ' + t(who === 'app' ? 'dz_approve' : 'dz_mark_checked'),
+      fields: [
+        { key: 'name', label: t('dz_name'), type: 'text', value: cur.name, max: 60, required: true },
+        { key: 'pos', label: t('dz_position'), type: 'text', value: cur.pos, max: 60 },
+        { key: 'date', label: t('date'), type: 'date', value: cur.date || L.todayStr(), required: true },
+        { type: 'note', text: t(who === 'app' ? 'dz_approve_note' : 'dz_check_note') }
+      ],
+      onSubmit: function (v) {
+        if (who === 'app' && L.designProblems(p, k).length) return t('dz_err_' + L.designProblems(p, k)[0]);
+        doc[who] = { name: v.name, pos: v.pos, date: v.date };
+        doc.status = who === 'app' ? 'approved' : 'checked';
+        if (who === 'app' && !doc.date) doc.date = v.date;
+        A.save(); A.renderAll(); return null;
+      }
+    });
+  }
+  function revise(p, A, k) {
+    var t = A.t, doc = p.design.docs[k], nr = L.nextRev(doc.rev);
+    if (!window.confirm(t('dz_revise_ask', { r: nr }))) return;
+    doc.rev = nr; doc.status = 'draft'; doc.date = L.todayStr();
+    doc.chk = { name: '', pos: '', date: '' }; doc.app = { name: '', pos: '', date: '' };
+    A.save(); A.renderAll();
+  }
+
   /* --- steps 3 and 4: the existing takeoff and bar-schedule editors, handed the design lines --- */
   function measureStep(body, p, A, k) {
     var t = A.t, d = p.design, bars = k === 'bars', lines = bars ? d.bars : d.takeoff, C = bars ? window.CPBARC : window.CPQTO;
     back(body, p, A);
+    if (L.designLocked(p, k)) body.appendChild(A.el('div', 'warn', t('dz_locked')));
     var pn = A.panel(t('dz_step_' + k));
     pn.appendChild(A.kv(t('dz_n_lines_lbl'), String(lines.length)));
     var items = d.boq.filter(L.isItemRow);

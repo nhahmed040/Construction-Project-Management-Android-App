@@ -92,7 +92,7 @@
     var qh = window.CPQTO.hooks;
     qh.onChange = function () { save(); };
     qh.newId = L.newId;
-    qh.canWrite = function (p) { return p.isDesign ? canDesign(p.real) : canWrite(p, 't'); };
+    qh.canWrite = function (p) { return p.isDesign ? canDesign(p.real) && !L.designLocked(p.real, 'takeoff') : canWrite(p, 't'); };
     qh.canProgress = function (p) { return canWrite(p, 'g'); };
     qh.addProgress = function () { toast(t('qto_added')); };
     Object.defineProperty(qh, 'me', { get: function () { try { return window.__cloudCfg().uid || ''; } catch (e) { return ''; } } });
@@ -103,7 +103,7 @@
     var bh = window.CPBARS.hooks;
     bh.onChange = function () { save(); };
     bh.newId = L.newId;
-    bh.canWrite = function (p) { return p.isDesign ? canDesign(p.real) : canWrite(p, 'r'); };
+    bh.canWrite = function (p) { return p.isDesign ? canDesign(p.real) && !L.designLocked(p.real, 'bars') : canWrite(p, 'r'); };
     bh.canProgress = function (p) { return canWrite(p, 'g'); };
     bh.addProgress = function () { toast(t('qto_added')); };
     bh.saveWorkbook = function (base, wb) { saveWorkbook(base, wb); };
@@ -3770,7 +3770,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.30.0', APP_BUILD = 60;
+  var APP_VERSION = '2.31.0', APP_BUILD = 61;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
   $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });

@@ -635,6 +635,23 @@
     d.boq.forEach(function (i) { i.id = newId(); });
     return d;
   }
+
+  /* what still stops a design document from being approved: [] = ready */
+  function designProblems(p, k) {
+    var d = p && p.design, out = [];
+    if (!d) return ['empty'];
+    if (k === 'boq') {
+      var items = d.boq.filter(isItemRow);
+      if (!items.length) out.push('empty');
+      else if (items.some(function (i) { return !(i.qty > 0) || !(i.rate > 0); })) out.push('rates');
+    } else if (!(k === 'takeoff' ? d.takeoff : d.bars).length) out.push('empty');
+    return out;
+  }
+  function designLocked(p, k) { return !!(p && p.design && p.design.docs[k].status === 'approved'); }
+  function nextRev(r) {
+    r = String(r || 'A');
+    return /^[A-Y]$/.test(r) ? String.fromCharCode(r.charCodeAt(0) + 1) : r + '1';
+  }
   /* status of each of the five steps: 'empty' | 'progress' | 'complete' */
   function designSteps(p) {
     var d = p && p.design; if (!d) return null;
@@ -2148,7 +2165,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, newDesign: newDesign, designSteps: designSteps, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });
