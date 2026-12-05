@@ -130,6 +130,12 @@
   function approvalsStep(body, p, A) {
     var t = A.t, d = p.design, edit = A.canEdit(p);
     back(body, p, A);
+    var ex = A.panel(t('dz_export_title'));
+    ex.appendChild(A.el('p', 'muted small', t('dz_export_note')));
+    var exb = A.btn('📊 ' + t('dz_export'), 'primary', function () { A.exportXlsx(p); }); exb.setAttribute('data-ro', '1');
+    ex.appendChild(exb);
+    if (edit && d.docs.boq.status === 'approved' && d.boq.length) ex.appendChild(A.btn(t('dz_use_contract'), '', function () { A.useContract(p); }));
+    body.appendChild(ex);
     L.DOC_KEYS.forEach(function (k) {
       var doc = d.docs[k], locked = doc.status === 'approved';
       var pn = A.panel(t(DOCNAME[k]) + ' · ' + doc.no + ' · ' + t('dz_rev') + ' ' + doc.rev);

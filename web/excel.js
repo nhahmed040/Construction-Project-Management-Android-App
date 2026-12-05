@@ -591,6 +591,53 @@
     return { sheets: sheets };
   }
 
+
+  /* ---------- design documents: cover sheet + the same Summary, BOQ, Take Off Sheet and Bar Schedule sheets as above, built from the design data ---------- */
+  function coverSheet(p) {
+    var d = p.design, rows = [], merges = [];
+    function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
+    var big = { b: true, sz: 18, h: 'center' }, lab = { b: true, border: 'thin', fill: SEC_FILL }, val = { border: 'thin' };
+    var hs = { b: true, border: 'thin', fill: HEAD_FILL, h: 'center' }, tick = { border: 'thin', h: 'center' };
+    put(2, 1, { v: 'DESIGN DOCUMENTS', s: big }); merges.push('B2:G2');
+    var info = [['Project', p.name], ['Project No.', d.info.projectNo], ['Client', p.client], ['Location', p.location],
+      ['Consultant', d.info.consultant], ['Contractor', d.info.contractor || p.contractor], ['Description', d.info.description]];
+    var r = 4;
+    info.forEach(function (x) { put(r, 1, { v: x[0], s: lab }); put(r, 2, { v: x[1] || '', s: val }); for (var c = 3; c <= 6; c++) put(r, c, { s: val }); merges.push('C' + r + ':G' + r); r++; });
+    r++;
+    ['Document', 'Document No.', 'Rev', 'Date', 'Status', 'Title'].forEach(function (h, i) { put(r, 1 + i, { v: h, s: hs }); });
+    r++;
+    var NAME = { boq: 'Bill of Quantities', takeoff: 'Take Off Sheet', bars: 'Bar Bending Schedule' }, STAT = { draft: 'Draft', checked: 'Checked', approved: 'Approved' };
+    L.DOC_KEYS.forEach(function (k) {
+      var x = d.docs[k];
+      [NAME[k], x.no, x.rev, x.date, STAT[x.status], x.title].forEach(function (v, i) { put(r, 1 + i, { v: v || '', s: i === 0 || i === 5 ? val : tick }); });
+      r++;
+    });
+    r++;
+    L.DOC_KEYS.forEach(function (k) {
+      var x = d.docs[k];
+      put(r, 1, { v: NAME[k] + '  (' + x.no + ', Rev ' + x.rev + ')', s: hs }); for (var c = 2; c <= 6; c++) put(r, c, { s: hs }); merges.push('B' + r + ':G' + r); r++;
+      ['Name', 'Position', 'Date', 'Signature'].forEach(function (h, i) { put(r, 3 + i, { v: h, s: hs }); }); put(r, 1, { s: hs }); put(r, 2, { s: hs }); r++;
+      [['Prepared by', x.prep], ['Checked by', x.chk], ['Approved by', x.app]].forEach(function (y) {
+        put(r, 1, { v: y[0], s: lab }); put(r, 2, { s: lab });
+        put(r, 3, { v: y[1].name, s: val }); put(r, 4, { v: y[1].pos, s: val }); put(r, 5, { v: y[1].date, s: tick }); put(r, 6, { s: val });
+        r++;
+      });
+      if (x.purpose) { put(r, 1, { v: 'Issue purpose', s: lab }); put(r, 2, { s: lab }); put(r, 3, { v: x.purpose, s: val }); for (var c = 4; c <= 6; c++) put(r, c, { s: val }); merges.push('D' + r + ':G' + r); r++; }
+      if (x.remarks) { put(r, 1, { v: 'Remarks', s: lab }); put(r, 2, { s: lab }); put(r, 3, { v: x.remarks, s: val }); for (var c2 = 4; c2 <= 6; c2++) put(r, c2, { s: val }); merges.push('D' + r + ':G' + r); r++; }
+      r++;
+    });
+    rows = rows.map(function (x) { return x || []; });
+    return { name: 'Cover', cols: [3, 22, 18, 18, 14, 14, 28], rows: rows, merges: merges };
+  }
+  function designWorkbook(project) {
+    var d = project.design;
+    var v = JSON.parse(JSON.stringify(project));
+    v.boq = d.boq; v.takeoff = d.takeoff; v.bars = d.bars; v.certs = []; v.contractor = d.info.contractor || v.contractor;
+    var wb = boqWorkbook(v);
+    wb.sheets.unshift(coverSheet(prep(project)));
+    return wb;
+  }
+
   /* ---------- date-range report ---------- */
   /* opts: { state, from, to, bookIds, title, labels: {...} } */
   function reportWorkbook(opts) {
@@ -653,6 +700,6 @@
   function toBytes(wb) { return X.build(wb); }
 
   return {
-    certificateWorkbook: certificateWorkbook, advanceWorkbook: advanceWorkbook, retentionWorkbook: retentionWorkbook, boqWorkbook: boqWorkbook, reportWorkbook: reportWorkbook, toBytes: toBytes
+    certificateWorkbook: certificateWorkbook, advanceWorkbook: advanceWorkbook, retentionWorkbook: retentionWorkbook, boqWorkbook: boqWorkbook, designWorkbook: designWorkbook, reportWorkbook: reportWorkbook, toBytes: toBytes
   };
 });

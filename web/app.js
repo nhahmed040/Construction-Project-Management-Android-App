@@ -1715,7 +1715,6 @@
     }));
     row.appendChild(btn('⋯ ' + t('more_btn'), '', function () {
       var acts = [{ label: t('import_boq'), run: function () { boqNew = null; boqTarget = p; $('boqFile').click(); } }];
-      if (p.boq.length) acts.push({ label: t('export_boq_xlsx'), run: function () { saveWorkbook('Summary-BOQ-' + safeName(p.name), window.CBExcel.boqWorkbook(p)); } });
       if (p.boq.length && !p.boq.some(L.isSumRow)) acts.push({ label: t('make_lines'), run: function () {
         if (!window.confirm(t('make_lines_ask'))) return;
         p.boq = L.migrateBoq(p.boq); save(); renderAll();
@@ -2257,6 +2256,24 @@
       actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign,
       /* the takeoff and bar editors work on anything shaped like a project: this stand-in hands them the design data */
       view: designView,
+      exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p)); },
+      useContract: function (p) {
+        var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.done = 0; delete c.hist; return c; });
+        function apply(replace) {
+          var before = p.boq.slice();
+          p.boq = (replace ? src : p.boq.concat(src)).slice(0, 3000); p.boqLines = 2;
+          save(); renderAll();
+          toast(t('dz_used', { n: src.length }), { label: t('undo'), run: function () { p.boq = before; save(); renderAll(); } });
+        }
+        if (!p.boq.length) { apply(true); return; }
+        actionSheet(t('dz_use_contract'), [
+          { label: t('dz_use_replace'), run: function () {
+            if (p.certs.length) { toast(t('dz_no_replace')); return; }
+            if (window.confirm(t('dz_use_replace_ask', { n: p.boq.length }))) apply(true);
+          } },
+          { label: t('dz_use_add'), run: function () { apply(false); } }
+        ]);
+      },
       openTakeoff: function (p) { try { window.CPQTO.open(designView(p)); } catch (err) { toast('Takeoff failed to open'); } },
       openBars: function (p) { try { window.CPBARS.open(designView(p)); } catch (err) { toast('Bar schedule failed to open'); } },
       importBoq: function (facade) { boqNew = null; boqTarget = facade; $('boqFile').click(); }
@@ -3770,7 +3787,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.31.0', APP_BUILD = 61;
+  var APP_VERSION = '2.32.0', APP_BUILD = 62;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
   $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });

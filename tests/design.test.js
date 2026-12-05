@@ -32,3 +32,20 @@ assert.strictEqual(L.nextRev('A'), 'B'); assert.strictEqual(L.nextRev('Y'), 'Z')
 var z2 = L.sanitizeProject(JSON.parse(JSON.stringify(z)), 1); assert.strictEqual(z2.design.docs.boq.status, 'approved');
 assert.strictEqual(L.designSteps(z2).approvals, 'progress');
 console.log('design ok');
+// Excel export of the design documents: cover sheet first, then the usual sheets built from the design data only
+(function () {
+  var E = require('../web/excel.js'), X = require('../web/xlsx.js');
+  var p = L.sanitizeProject({ name: 'Villa', client: 'C', boqLines: 2, boq: [{ id: 9, no: '9', desc: 'Contract only', unit: 'M2', qty: 1, rate: 1 }] }, 1);
+  p.design = L.newDesign([]);
+  p.design.boq = L.sanitizeDesign({ boq: [{ id: 1, no: '1', desc: 'Concrete', unit: 'M³', qty: 10, rate: 100 }] }).boq;
+  p.design.takeoff = L.sanitizeDesign({ takeoff: [{ id: 5, itemId: '1', itemNo: '1', desc: 'Concrete', unit: 'm³', boqUnit: 'M³', type: 'Volume', L: 2, W: 1, H: 1, N: 3, qty: 6, date: '2026-12-10' }] }).takeoff;
+  p.design.info.projectNo = 'P-7'; p.design.docs.boq.status = 'approved'; p.design.docs.boq.app = { name: 'Eng. A', pos: 'PM', date: '2026-12-05' };
+  var wb = E.designWorkbook(p), names = wb.sheets.map(function (s) { return s.name; });
+  assert.strictEqual(names[0], 'Cover'); assert.ok(names.indexOf('Summary') > 0 && names.indexOf('BOQ') > 0 && names.indexOf('Take Off Sheet') > 0);
+  var txt = JSON.stringify(wb.sheets);
+  assert.ok(txt.indexOf('Concrete') > 0 && txt.indexOf('Contract only') < 0, 'only design rows');
+  assert.ok(txt.indexOf('Eng. A') > 0 && txt.indexOf('BOQ-001') > 0);
+  var bytes = X.build(wb); assert.ok(bytes.length > 1000);
+  require('fs').writeFileSync(process.env.DZ_OUT || '/dev/null', Buffer.from(bytes));
+  console.log('design export ok');
+})();
