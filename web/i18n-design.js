@@ -224,6 +224,9 @@
   Object.assign(en, {"sp_home": "Home", "sp_design": "Design Documents", "sp_contract": "Contract Projects", "sp_libs": "Libraries", "sp_projects": "Projects", "sp_docs": "Documents", "sp_rates": "Rates", "sp_more": "More", "sp_n_projects": "{n} projects", "sp_docs_approved": "Documents approved", "sp_recent": "Recently opened", "sp_no_rates_project": "Create a design documents project first.", "sp_docs_empty": "No documents yet. Start a design documents project.", "sp_no_design": "No design documents projects yet. Tap ＋ to start one."});
   Object.assign(om, {"sp_home": "Mana", "sp_design": "Sanadoota Dizaayinii", "sp_contract": "Pirojektoota Koontiraataa", "sp_libs": "Galmeewwan", "sp_projects": "Pirojektoota", "sp_docs": "Sanadoota", "sp_rates": "Gatii", "sp_more": "Dabalata", "sp_n_projects": "Pirojektoonni {n}", "sp_docs_approved": "Sanadoonni mirkanaa'an", "sp_recent": "Dhiyeenya banaman", "sp_no_rates_project": "Dura pirojektii sanadoota dizaayinii uumi.", "sp_docs_empty": "Sanadni hin jiru. Pirojektii sanadoota dizaayinii jalqabi.", "sp_no_design": "Pirojektiin sanadoota dizaayinii hin jiru. ＋ tuqi."});
   Object.assign(am, {"sp_home": "ዋና ገጽ", "sp_design": "የዲዛይን ሰነዶች", "sp_contract": "የውል ፕሮጀክቶች", "sp_libs": "ቤተ-ዝርዝሮች", "sp_projects": "ፕሮጀክቶች", "sp_docs": "ሰነዶች", "sp_rates": "ዋጋዎች", "sp_more": "ተጨማሪ", "sp_n_projects": "{n} ፕሮጀክቶች", "sp_docs_approved": "የጸደቁ ሰነዶች", "sp_recent": "በቅርብ የተከፈቱ", "sp_no_rates_project": "መጀመሪያ የዲዛይን ሰነዶች ፕሮጀክት ይፍጠሩ።", "sp_docs_empty": "ገና ሰነድ የለም። የዲዛይን ሰነዶች ፕሮጀክት ይጀምሩ።", "sp_no_design": "ገና የዲዛይን ሰነዶች ፕሮጀክት የለም። ＋ ይንኩ።"});
+  Object.assign(en, {"sp_cost": "Cost"});
+  Object.assign(om, {"sp_cost": "Baasii"});
+  Object.assign(am, {"sp_cost": "ወጪ"});
   var d = window.CB_I18N || (window.CB_I18N = {});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});

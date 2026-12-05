@@ -932,10 +932,10 @@
     h.classList.toggle('pick', !!p);
   }
   function updateTabs() {
-    var cur = ui.view === 'settings' ? '' : ui.projectId && !listMode() ? groupOf(ui.section).id : (ui.tab || 'overview');
+    var cur = ui.view === 'settings' || ui.view === 'space' ? '' : ui.projectId && !listMode() ? groupOf(ui.section).id : (ui.tab || 'overview');
     var dp = ui.projectId && currentProject();
     var docOnly = ui.view !== 'settings' && isDocOnly(dp) && !(ui.listOpen === ui.projectId);
-    Array.prototype.forEach.call(document.querySelectorAll('.tabs:not(.dznav) button'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs:not(.dznav) button[data-tab]'), function (b) {
       var tb = b.getAttribute('data-tab');
       b.hidden = docOnly && tb !== 'overview';
       b.classList.toggle('active', tb === cur);
@@ -3182,6 +3182,8 @@
     var h = $('topHome'); if (h) h.hidden = ui.space === 'home';
     var cur = ui.view === 'settings' ? 'more' : ui.view === 'space' ? ui.spacePage : ui.dzTab === 'rates' && ui.projectId ? 'rates' : 'projects';
     Array.prototype.forEach.call(document.querySelectorAll('#dzNav button'), function (x) { x.classList.toggle('active', x.getAttribute('data-dz') === cur); });
+    var cc = ui.view === 'settings' ? 'more' : ui.view === 'space' ? ui.spacePage : '';
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs button[data-ct]'), function (x) { x.classList.toggle('active', x.getAttribute('data-ct') === cc); });
   }
   /* a project belongs to the space its kind says; a converted project opens in whichever space asked */
   function syncSpace() {
@@ -3196,6 +3198,7 @@
   function showSpacePage(page) {
     ui.spacePage = page;
     if (page === 'home') ui.space = 'home'; else if (ui.space === 'home') ui.space = 'design';
+    if (page !== 'home' && ui.space === 'contract') ui.projectId = '';
     ui.dzTab = page;
     showView('space'); renderSpace(); window.scrollTo(0, 0);
   }
@@ -3888,7 +3891,7 @@
     }
   });
   if (window.matchMedia) { var wideMq = window.matchMedia('(min-width: 900px)'); var onWide = function () { try { renderAll(); } catch (e) {} }; if (wideMq.addEventListener) wideMq.addEventListener('change', onWide); else if (wideMq.addListener) wideMq.addListener(onWide); }
-  Array.prototype.forEach.call(document.querySelectorAll('.tabs:not(.dznav) button'), function (b) {
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs:not(.dznav) button[data-tab]'), function (b) {
     b.addEventListener('click', function () { buzz(); selectTab(b.getAttribute('data-tab')); });
   });
   $('topTitle').addEventListener('click', function () {
@@ -3988,7 +3991,7 @@
       return 'handled';
     }
     if (ui.view === 'settings') { leaveSettings(); return 'handled'; }
-    if (ui.view === 'space' && ui.spacePage !== 'home') { dzGo('projects'); return 'handled'; }
+    if (ui.view === 'space' && ui.spacePage !== 'home') { if (ui.space === 'contract') enterSpace('contract'); else dzGo('projects'); return 'handled'; }
     if (ui.view === 'projects' && ui.space !== 'home') { goHome(); return 'handled'; }
     if (ui.view !== 'projects' && ui.view !== 'space') { showView('projects'); return 'handled'; }
     var now = Date.now();
@@ -3998,11 +4001,17 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.39.0', APP_BUILD = 69;
+  var APP_VERSION = '2.40.0', APP_BUILD = 70;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
   $('topHome').addEventListener('click', goHome);
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button[data-ct]'), function (b) {
+    b.addEventListener('click', function () {
+      buzz(); ui.space = 'contract';
+      if (b.getAttribute('data-ct') === 'libs') showSpacePage('libs'); else { showView('settings'); renderSettings(); window.scrollTo(0, 0); }
+    });
+  });
   Array.prototype.forEach.call(document.querySelectorAll('#dzNav button'), function (b) { b.addEventListener('click', function () { dzGo(b.getAttribute('data-dz')); }); });
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
