@@ -655,7 +655,7 @@
   /* status of each of the five steps: 'empty' | 'progress' | 'complete' */
   function designSteps(p) {
     var d = p && p.design; if (!d) return null;
-    var inf = d.info, filled = [inf.projectNo, inf.consultant, inf.contractor, inf.description].filter(function (v) { return !!v; }).length;
+    var inf = d.info, filled = [inf.projectNo, inf.consultant, inf.description].filter(function (v) { return !!v; }).length;
     var items = d.boq.filter(isItemRow);
     var priced = items.length > 0 && items.every(function (i) { return i.qty > 0 && i.rate > 0; });
     function doc(k, n) {
@@ -664,7 +664,7 @@
     }
     var st = DOC_KEYS.map(function (k) { return d.docs[k].status; });
     return {
-      info: filled === 0 ? 'empty' : filled === 4 ? 'complete' : 'progress',
+      info: filled === 0 ? 'empty' : filled === 3 ? 'complete' : 'progress',
       boq: !d.boq.length ? 'empty' : priced ? 'complete' : 'progress',
       takeoff: doc('takeoff', d.takeoff.length), bars: doc('bars', d.bars.length),
       approvals: st.every(function (x) { return x === 'approved'; }) ? 'complete' : st.some(function (x) { return x !== 'draft'; }) ? 'progress' : 'empty'
@@ -731,7 +731,7 @@
       pend: sanitizePend(p.pend),
       edited: isFinite(Number(p.edited)) && Number(p.edited) > 0 ? Math.round(Number(p.edited)) : 0
     };
-    var dz = sanitizeDesign(p.design); if (dz) out.design = dz;
+    var dz = sanitizeDesign(p.design); if (dz) { out.design = dz; if (p.docOnly === true) out.docOnly = true; }
     stampLegacy(out);
     var psy = sanitizeProjSync(p.sync);
     if (psy) out.sync = psy;

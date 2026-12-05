@@ -28,7 +28,7 @@
     put(2, 1, { v: 'Project :- ' + p.name, s: info });
     put(3, 1, { v: 'Location :- ' + p.location, s: info });
     put(4, 1, { v: 'Client :- ' + p.client, s: info });
-    put(5, 1, { v: 'Contractor :- ' + p.contractor, s: info });
+    if (!DESIGN_EXPORT) put(5, 1, { v: 'Contractor :- ' + p.contractor, s: info });
     var hs = { b: true, sz: 12, font: T, h: 'center', border: 'thin', fill: HEAD_FILL, wrap: true };
     put(7, 1, { v: 'Specification and Bill of Quantity for ' + p.name, s: st({ h: 'left', border: null, fill: null }, hs) });
     put(7, 3, { v: 'Contract', s: hs }); put(7, 4, { s: hs }); put(7, 5, { s: hs });
@@ -188,7 +188,7 @@
     put(2, 2, { v: 'Project :- ' + p.name, s: info });
     put(3, 2, { v: 'Location :- ' + p.location, s: info });
     put(4, 2, { v: 'Client :- ' + p.client, s: info });
-    put(5, 2, { v: 'Contractor :- ' + p.contractor, s: info });
+    if (!DESIGN_EXPORT) put(5, 2, { v: 'Contractor :- ' + p.contractor, s: info });
     var hs = { b: true, sz: 14, border: 'medium', fill: HEAD_FILL, h: 'center' };
     put(7, 2, { v: 'SUMMARY', s: hs });
     ['AMOUNT', 'Previous', 'Current', 'Total To Date'].forEach(function (h, i) { put(7, 3 + i, { v: h, s: hs }); });
@@ -240,12 +240,14 @@
       f = parts.length ? parts.map(function (g) { return c[0] + g; }).join('+') : '0';
       put(r, 3 + k, { f: f, v: grand[c[2]], s: st({ fill: HEAD_FILL }, cellN) });
     });
+    if (!DESIGN_EXPORT) {   // design documents carry no tax lines
     r++;
     put(r, 1, { s: cell }); put(r, 2, { v: 'VAT (' + vat + '%)', s: cell });
     cols.forEach(function (c, k) { put(r, 3 + k, { f: c[0] + totRow + '*' + (vat / 100), v: grand[c[2]] * vat / 100, s: cellN }); });
     r++;
     put(r, 1, { s: cell }); put(r, 2, { v: 'GRAND TOTAL WITH VAT', s: st({ fill: HEAD_FILL }, cell) });
     cols.forEach(function (c, k) { put(r, 3 + k, { f: c[0] + totRow + '+' + c[0] + (r - 1), v: grand[c[2]] * (1 + vat / 100), s: st({ fill: HEAD_FILL }, cellN) }); });
+    }
     return {
       sheet: { name: sheetName, cols: [2, 6, 56, 20, 20, 20, 20], rows: rows, landscape: true },
       totalRow: totRow, totals: grand
@@ -600,7 +602,7 @@
     var hs = { b: true, border: 'thin', fill: HEAD_FILL, h: 'center' }, tick = { border: 'thin', h: 'center' };
     put(2, 1, { v: 'DESIGN DOCUMENTS', s: big }); merges.push('B2:G2');
     var info = [['Project', p.name], ['Project No.', d.info.projectNo], ['Client', p.client], ['Location', p.location],
-      ['Consultant', d.info.consultant], ['Contractor', d.info.contractor || p.contractor], ['Description', d.info.description]];
+      ['Consultant', d.info.consultant], ['Description', d.info.description]];
     var r = 4;
     info.forEach(function (x) { put(r, 1, { v: x[0], s: lab }); put(r, 2, { v: x[1] || '', s: val }); for (var c = 3; c <= 6; c++) put(r, c, { s: val }); merges.push('C' + r + ':G' + r); r++; });
     r++;
@@ -629,13 +631,13 @@
     rows = rows.map(function (x) { return x || []; });
     return { name: 'Cover', cols: [3, 22, 18, 18, 14, 14, 28], rows: rows, merges: merges };
   }
+  var DESIGN_EXPORT = false;   // while building the design workbook: no contractor line and no VAT lines
   function designWorkbook(project) {
     var d = project.design;
     var v = JSON.parse(JSON.stringify(project));
-    v.boq = d.boq; v.takeoff = d.takeoff; v.bars = d.bars; v.certs = []; v.contractor = d.info.contractor || v.contractor;
-    var wb = boqWorkbook(v);
-    wb.sheets.unshift(coverSheet(prep(project)));
-    return wb;
+    v.boq = d.boq; v.takeoff = d.takeoff; v.bars = d.bars; v.certs = []; v.docOnly = !!project.docOnly;
+    DESIGN_EXPORT = true;
+    try { var wb = boqWorkbook(v); wb.sheets.unshift(coverSheet(prep(project))); return wb; } finally { DESIGN_EXPORT = false; }
   }
 
   /* ---------- date-range report ---------- */

@@ -933,11 +933,16 @@
   }
   function updateTabs() {
     var cur = ui.view === 'settings' ? '' : ui.projectId && !listMode() ? groupOf(ui.section).id : (ui.tab || 'overview');
+    var dp = ui.projectId && currentProject();
+    var docOnly = ui.view !== 'settings' && isDocOnly(dp) && !(ui.listOpen === ui.projectId);
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
-      b.classList.toggle('active', b.getAttribute('data-tab') === cur);
+      var tb = b.getAttribute('data-tab');
+      b.hidden = docOnly && tb !== 'overview';
+      b.classList.toggle('active', tb === cur);
     });
   }
   function selectTab(tab) {
+    if (isDocOnly(currentProject())) tab = 'overview';
     ui.tab = tab;
     ui.lastSec = ui.lastSec || {};
     if (ui.projectId && currentProject()) {
@@ -968,20 +973,24 @@
     if (state.projects.length && state.projects.every(seesCosts)) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
     list.appendChild(topRow);
     if (!state.projects.length) { list.appendChild(el('p', 'empty', t('no_projects'))); return; }
-    state.projects.slice().sort(function (a, b) { return (b.edited || 0) - (a.edited || 0); }).forEach(function (p) {
+    var hasDocs = state.projects.some(isDocOnly), lastKind = null;
+    state.projects.slice().sort(function (a, b) { return (isDocOnly(b) ? 1 : 0) - (isDocOnly(a) ? 1 : 0) || (b.edited || 0) - (a.edited || 0); }).forEach(function (p) {
       var s = L.projectSummary(state, p.id);
+      if (hasDocs && lastKind !== isDocOnly(p)) { lastKind = isDocOnly(p); list.appendChild(el('h2', 'listhead', t(lastKind ? 'dz_sec_design' : 'dz_sec_contract'))); }
       var card = el('div', 'pcard');
       card.tabIndex = 0;
       card.setAttribute('role', 'button');
       card.appendChild(el('h3', null, (window.__projIcon ? window.__projIcon(p) : '') + p.name + (p.status === 'completed' ? ' ✔' : '')));
       if (p.status === 'completed') card.appendChild(el('div', 'muted small', t('proj_completed') + (p.defectsEnd ? ' · ' + t('defects_end') + ' ' + fmtDate(p.defectsEnd) : '')));
       if (p.client || p.location) card.appendChild(el('div', 'muted small', [p.client, p.location].filter(Boolean).join(' · ')));
-      if (!seesCosts(p)) {
+      if (isDocOnly(p)) {
+        card.appendChild(kv(t('dz_title'), t('dz_doc_status', { n: L.DOC_KEYS.filter(function (k) { return p.design.docs[k].status === 'approved'; }).length })));
+      } else if (!seesCosts(p)) {
         var bs0 = L.boqSummary(p);
         card.appendChild(kv(t('physical_pct'), pct(bs0.pct)));
         card.appendChild(budgetBar(bs0.pct, 100));
       } else card.appendChild(kv(t('contract_sum'), money(s.contractSum)));
-      if (!seesCosts(p)) { /* no money for this role */ } else {
+      if (isDocOnly(p) || !seesCosts(p)) { /* no money for this role, or no contract yet */ } else {
       card.appendChild(kv(t('due_from_client'), money(s.clientOutstanding)));
       if (s.budgetTotal > 0) {
         card.appendChild(kv(t('actual_cost') + ' / ' + t('budget'), money(s.costTotal) + ' / ' + money(s.budgetTotal), s.costTotal > s.budgetTotal ? 'neg' : ''));
@@ -995,7 +1004,7 @@
       var open = function () {
         ui.projectId = p.id; ui.listOpen = '';
         ui.lastSec = ui.lastSec || {};
-        ui.section = ui.tab === 'admin' ? (ui.lastSec.admin || 'boq') : ui.tab === 'pm' ? (ui.lastSec.pm || 'schedule') : 'overview';
+        ui.section = isDocOnly(p) ? 'design' : ui.tab === 'admin' ? (ui.lastSec.admin || 'boq') : ui.tab === 'pm' ? (ui.lastSec.pm || 'schedule') : 'overview';
         renderProjects(); window.scrollTo(0, 0);
       };
       card.addEventListener('click', open);
@@ -1457,11 +1466,17 @@
     root.textContent = '';
     try { var tp = document.querySelector('.top'); if (tp) document.documentElement.style.setProperty('--topH', tp.offsetHeight + 'px'); } catch (e) {}
     var allow = L.roleSections(curRole(p), p.sync && p.sync.w);
+    if (isDocOnly(p)) {
+      ui.section = 'design';
+      if (allow && allow.indexOf('design') < 0) { root.appendChild(el('p', 'empty', t('dz_no_access'))); swipeSecs = []; return; }
+      allow = null;
+    }
     if (allow && allow.indexOf(ui.section) < 0) ui.section = allow[0];
     var grp = groupOf(ui.section);
     ui.lastSec = ui.lastSec || {}; ui.lastSec[grp.id] = ui.section;
     var gsecs = allow ? grp.secs.filter(function (s) { return allow.indexOf(s) >= 0; }) : grp.secs;
     gsecs = gsecs.filter(function (s) { return s !== 'design' || p.design; });
+    if (isDocOnly(p)) gsecs = ['design'];
     if (ui.section === 'design' && !p.design) ui.section = 'overview';
     if (gsecs.length > 1) {
       var seg = el('div', 'seg subseg');
@@ -2201,6 +2216,23 @@
       { key: 'decimals', label: t('qty_decimals'), type: 'number', min: 0, max: 4, value: p.decimals == null ? 2 : p.decimals, noCalc: true }
     ];
   }
+  /* a project that is still only design documents has no contract terms: no sum, advance, retention, taxes, contractor */
+  function isDocOnly(p) { return !!(p && p.design && p.docOnly); }
+  function designFields(p) {
+    return [
+      { key: 'name', label: t('proj_name'), type: 'text', value: p.name, required: true },
+      { key: 'client', label: t('client_name'), type: 'text', value: p.client },
+      { key: 'location', label: t('location'), type: 'text', value: p.location },
+      { key: 'startDate', label: t('dz_plan_start'), type: 'date', value: p.startDate },
+      { key: 'endDate', label: t('dz_plan_end'), type: 'date', value: p.endDate },
+      { key: 'decimals', label: t('qty_decimals'), type: 'number', min: 0, max: 4, value: p.decimals == null ? 2 : p.decimals, noCalc: true }
+    ];
+  }
+  function applyDesignValues(p, v) {
+    p.name = v.name.slice(0, 60); p.client = v.client.slice(0, 60); p.location = v.location.slice(0, 60);
+    p.startDate = L.isDate(v.startDate) ? v.startDate : ''; p.endDate = L.isDate(v.endDate) ? v.endDate : '';
+    p.decimals = Math.min(4, Math.max(0, Math.round(v.decimals))); if (!isFinite(p.decimals)) p.decimals = 2;
+  }
   function applyProjectValues(p, v) {
     p.name = v.name.slice(0, 60); p.client = v.client.slice(0, 60); p.location = v.location.slice(0, 60);
     p.contractSum = Math.max(0, L.round2(v.contractSum));
@@ -2222,8 +2254,8 @@
   function editProject(p) {
     openForm({
       title: t('edit_project'),
-      fields: projectFields(p),
-      onSubmit: function (v) { applyProjectValues(p, v); save(); renderAll(); return null; },
+      fields: isDocOnly(p) ? designFields(p) : projectFields(p),
+      onSubmit: function (v) { if (isDocOnly(p)) applyDesignValues(p, v); else applyProjectValues(p, v); save(); renderAll(); return null; },
       focus: false
     });
   }
@@ -2281,7 +2313,20 @@
         if (meas.length) blocks.push({ title: t('dz_measured'), head: [{ h: t('item_no') }, { h: t('item_desc') }, { h: t('unit') }, { h: t('dz_measured_col'), n: 1 }, { h: t('dz_boq_col'), n: 1 }], rows: meas });
         var ttl = t('dz_title') + ' – ' + p.name;
         printDoc(ttl, window.CBPrint.tableHtml({ title: ttl, lang: state.settings.lang, sub: [d.info.projectNo, p.client, p.location].filter(Boolean).join(' · '),
-          meta: [[t('dz_consultant'), d.info.consultant || '–'], [t('dz_contractor'), d.info.contractor || p.contractor || '–'], [t('dz_description'), d.info.description || '–']], blocks: blocks, note: '' }));
+          meta: [[t('dz_consultant'), d.info.consultant || '–'], [t('dz_description'), d.info.description || '–']], blocks: blocks, note: '' }));
+      },
+      docOnly: isDocOnly,
+      startContract: function (p) {
+        openForm({
+          title: t('dz_start_contract'),
+          fields: [{ type: 'note', text: t('dz_start_contract_ask') }].concat(projectFields(p).filter(function (f) { return ['name', 'client', 'location', 'startDate', 'endDate', 'decimals'].indexOf(f.key) < 0; })),
+          onSubmit: function (v) {
+            applyProjectValues(p, Object.assign({ name: p.name, client: p.client, location: p.location, startDate: p.startDate, endDate: p.endDate, decimals: p.decimals }, v));
+            p.boq = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.done = 0; delete c.hist; return c; }); p.boqLines = 2;
+            p.docOnly = false; ui.section = 'overview'; ui.tab = 'overview'; ui.listOpen = '';
+            save(); renderAll(); toast(t('dz_contract_started')); return null;
+          }
+        });
       },
       exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p)); },
       useContract: function (p) {
@@ -2331,10 +2376,10 @@
     p.name = '';
     openForm({
       title: t('new_project_docs'),
-      fields: projectFields(p),
+      fields: designFields(p),
       onSubmit: function (v) {
-        applyProjectValues(p, v);
-        p.design = L.newDesign([]);
+        applyDesignValues(p, v);
+        p.design = L.newDesign([]); p.docOnly = true;
         state.projects.push(p);
         ui.projectId = p.id; ui.section = 'design';
         save(); renderAll();
@@ -3814,7 +3859,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.34.0', APP_BUILD = 64;
+  var APP_VERSION = '2.35.0', APP_BUILD = 65;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
   $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });

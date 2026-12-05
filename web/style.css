@@ -1009,3 +1009,5 @@ table.ptb td button.boqmenu { font-size: .72rem; margin-left: 4px; border: 1px s
 .sheet > button { margin-top: 8px; }
 .meta button.mini { display: inline-block; width: auto; flex: none; padding: 3px 12px; margin: 6px 6px 0 0; font-size: 1rem; border-radius: 999px; }
 .meta button.mini { width: 40px; height: 34px; padding: 0; text-align: center; }
+
+.listhead { font-size: 15px; margin: 18px 4px 6px; color: var(--muted, #666); }

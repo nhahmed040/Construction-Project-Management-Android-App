@@ -31,6 +31,10 @@ z.design.docs.boq.status = 'approved'; assert.ok(L.designLocked(z, 'boq')); asse
 assert.strictEqual(L.nextRev('A'), 'B'); assert.strictEqual(L.nextRev('Y'), 'Z'); assert.strictEqual(L.nextRev('Z'), 'Z1');
 var z2 = L.sanitizeProject(JSON.parse(JSON.stringify(z)), 1); assert.strictEqual(z2.design.docs.boq.status, 'approved');
 assert.strictEqual(L.designSteps(z2).approvals, 'progress');
+var dd = L.sanitizeProject({ name: 'D', docOnly: true, design: { boq: [] } }, 1); assert.strictEqual(dd.docOnly, true);
+assert.strictEqual(L.sanitizeProject({ name: 'D', docOnly: true }, 1).docOnly, undefined, 'docOnly needs design');
+assert.strictEqual(L.sanitizeProject({ name: 'D', design: {} }, 1).docOnly, undefined);
+assert.strictEqual(L.projectRecords(dd).info.docOnly, true);
 console.log('design ok');
 // Excel export of the design documents: cover sheet first, then the usual sheets built from the design data only
 (function () {

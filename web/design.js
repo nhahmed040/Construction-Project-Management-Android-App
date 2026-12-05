@@ -43,6 +43,15 @@
       pn.appendChild(row);
     });
     body.appendChild(pn);
+    startBanner(body, p, A);
+  }
+  function startBanner(body, p, A) {
+    if (!A.docOnly(p)) return;
+    var t = A.t, ready = p.design.docs.boq.status === 'approved' && A.canEdit(p);
+    var pn = A.panel(t('dz_start_contract'));
+    pn.appendChild(A.el('p', 'muted small', t(ready ? 'dz_start_contract_ready' : 'dz_start_contract_wait')));
+    if (ready) pn.appendChild(A.btn(t('dz_start_contract'), 'primary', function () { A.startContract(p); }));
+    body.appendChild(pn);
   }
   function detail(p, k, A) {
     var d = p.design, t = A.t;
@@ -64,7 +73,6 @@
     pn.appendChild(A.el('p', 'muted small', t('dz_info_note')));
     pn.appendChild(A.kv(t('dz_project_no'), d.info.projectNo || '–'));
     pn.appendChild(A.kv(t('dz_consultant'), d.info.consultant || '–'));
-    pn.appendChild(A.kv(t('dz_contractor'), d.info.contractor || '–'));
     pn.appendChild(A.kv(t('dz_description'), d.info.description || '–'));
     if (A.canEdit(p)) pn.appendChild(A.btn(t('edit'), 'primary', function () {
       A.openForm({
@@ -72,11 +80,10 @@
         fields: [
           { key: 'projectNo', label: t('dz_project_no'), type: 'text', value: d.info.projectNo, max: 40 },
           { key: 'consultant', label: t('dz_consultant'), type: 'text', value: d.info.consultant, max: 80 },
-          { key: 'contractor', label: t('dz_contractor'), type: 'text', value: d.info.contractor, max: 80 },
           { key: 'description', label: t('dz_description'), type: 'text', value: d.info.description, max: 300 }
         ],
         onSubmit: function (v) {
-          d.info = { projectNo: v.projectNo, consultant: v.consultant, contractor: v.contractor, description: v.description };
+          d.info = { projectNo: v.projectNo, consultant: v.consultant, contractor: d.info.contractor, description: v.description };
           A.save(); A.renderAll(); return null;
         }
       });
@@ -135,7 +142,7 @@
     var exb = A.btn('📊 ' + t('dz_export'), 'primary', function () { A.exportXlsx(p); }); exb.setAttribute('data-ro', '1');
     ex.appendChild(exb);
     var pdfb = A.btn('🖨 ' + t('dz_print'), '', function () { A.printDesign(p); }); pdfb.setAttribute('data-ro', '1'); ex.appendChild(pdfb);
-    if (edit && d.docs.boq.status === 'approved' && d.boq.length) ex.appendChild(A.btn(t('dz_use_contract'), '', function () { A.useContract(p); }));
+    if (edit && !A.docOnly(p) && d.docs.boq.status === 'approved' && d.boq.length) ex.appendChild(A.btn(t('dz_use_contract'), '', function () { A.useContract(p); }));
     body.appendChild(ex);
     L.DOC_KEYS.forEach(function (k) {
       var doc = d.docs[k], locked = doc.status === 'approved';
