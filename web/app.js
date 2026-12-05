@@ -962,6 +962,7 @@
     if (ui.tab && ui.tab !== 'overview') list.appendChild(el('div', 'warn', t('choose_project')));
     var topRow = el('div', 'btnrow');
     topRow.appendChild(btn('＋ ' + t('new_project'), 'primary', newProject));
+    topRow.appendChild(btn('📑 ' + t('new_project_docs'), '', newProjectWithDocs));
     topRow.appendChild(btn('📥 ' + t('new_from_boq'), '', newProjectFromBoq));
     topRow.appendChild(btn('🔑 ' + t('join_by_code'), '', function () { if (window.__joinByCode) window.__joinByCode(); }));
     if (state.projects.length && state.projects.every(seesCosts)) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
@@ -1424,7 +1425,7 @@
   }
 
   var GROUPS = [
-    { id: 'overview', icon: '📊', secs: ['overview'] },
+    { id: 'overview', icon: '📊', secs: ['overview', 'design'] },
     { id: 'admin', icon: '🗂️', secs: ['boq', 'client', 'budget', 'bills', 'labour', 'diary'] },
     { id: 'pm', icon: '🗓️', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }
   ];
@@ -1460,6 +1461,8 @@
     var grp = groupOf(ui.section);
     ui.lastSec = ui.lastSec || {}; ui.lastSec[grp.id] = ui.section;
     var gsecs = allow ? grp.secs.filter(function (s) { return allow.indexOf(s) >= 0; }) : grp.secs;
+    gsecs = gsecs.filter(function (s) { return s !== 'design' || p.design; });
+    if (ui.section === 'design' && !p.design) ui.section = 'overview';
     if (gsecs.length > 1) {
       var seg = el('div', 'seg subseg');
       gsecs.forEach(function (sec) {
@@ -1473,12 +1476,12 @@
     var body = el('div', 'stack');
     root.appendChild(body);
     if (SCHED_SECTIONS.indexOf(ui.section) >= 0) { window.CBSchedUI.render(ui.section, body, p, schedHelpers()); foldAllBar(body); return; }
-    ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, labour: secLabour, diary: secDiary, books: secBooks })[ui.section](body, p);
+    ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, labour: secLabour, diary: secDiary, books: secBooks, design: secDesign })[ui.section](body, p);
     foldAllBar(body);
   }
 
   /* shared projects: block the edit actions of the section a role may not change; reading, printing and exporting stay */
-  var SEC_AREAS = { overview: ['info'], boq: ['b'], budget: ['info'], bills: ['l'], client: ['c', 'info'], labour: ['w', 'a'], diary: ['d'], books: ['info'], schedule: ['info'], gantt: ['info'], manpower: ['info'], equipment: ['info'], cashflow: ['info'] };
+  var SEC_AREAS = { overview: ['info'], design: ['info'], boq: ['b'], budget: ['info'], bills: ['l'], client: ['c', 'info'], labour: ['w', 'a'], diary: ['d'], books: ['info'], schedule: ['info'], gantt: ['info'], manpower: ['info'], equipment: ['info'], cashflow: ['info'] };
   function sectionWritable(p, sec) {
     var role = curRole(p);
     if (role === 'owner') return true;
@@ -1635,6 +1638,7 @@
       if (!window.confirm(t('confirm_delete_project'))) return;
       proceed();
     }));
+    if (!p.design && canDesign(p)) body.appendChild(designStartCard(p));
   }
 
   /* --- bill of quantities --- */
@@ -2238,6 +2242,48 @@
         applyProjectValues(p, v); startFrom(p, pre);
         state.projects.push(p);
         ui.projectId = p.id; ui.section = 'overview';
+        save(); renderAll();
+        return null;
+      }
+    });
+  }
+
+
+  /* --- design documents (own BoQ, takeoff and bars, apart from the contract ones) --- */
+  function canDesign(p) { return curRole(p) !== 'site' && canWrite(p, 'info'); }
+  function designHelpers() {
+    return {
+      t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
+      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign,
+      importBoq: function (facade) { boqNew = null; boqTarget = facade; $('boqFile').click(); }
+    };
+  }
+  function secDesign(body, p) { window.CBDesignUI.render(body, p, designHelpers()); }
+  function startDesign(p, copy) {
+    p.design = L.newDesign(copy ? JSON.parse(JSON.stringify(p.boq)) : []);
+    window.CBDesignUI.reset(p.id);
+    ui.section = 'design'; save(); renderAll(); window.scrollTo(0, 0);
+  }
+  function designStartCard(p) {
+    var pn = panel(t('dz_title'));
+    pn.appendChild(el('p', 'muted small', t('dz_start_ask')));
+    var row = el('div', 'btnrow');
+    if (p.boq.length) row.appendChild(btn(t('dz_start_copy'), 'primary', function () { startDesign(p, true); }));
+    row.appendChild(btn(t('dz_start_empty'), p.boq.length ? '' : 'primary', function () { startDesign(p, false); }));
+    pn.appendChild(row);
+    return pn;
+  }
+  function newProjectWithDocs() {
+    var p = L.sanitizeProject({ name: '', vat: 15, wht: 3, retention: 5, advancePct: 20, recoveryPct: 20, vatWhtPct: 50, sched: { prod: state.settings.prodDefault || undefined } }, state.projects.length + 1);
+    p.name = '';
+    openForm({
+      title: t('new_project_docs'),
+      fields: projectFields(p),
+      onSubmit: function (v) {
+        applyProjectValues(p, v);
+        p.design = L.newDesign([]);
+        state.projects.push(p);
+        ui.projectId = p.id; ui.section = 'design';
         save(); renderAll();
         return null;
       }
@@ -3715,7 +3761,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.28.3', APP_BUILD = 58;
+  var APP_VERSION = '2.29.0', APP_BUILD = 59;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
   $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });

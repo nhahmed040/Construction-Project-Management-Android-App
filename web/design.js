@@ -1,0 +1,193 @@
+/* Design documents: a project's own BoQ, takeoff and bar schedule prepared before (or apart from) the contract.
+   The app's helper bag `A` is passed in, so this file has no private access to the app. */
+(function () {
+  'use strict';
+  var L = window.CBLogic;
+  var view = {};   // project id -> open step ('' = the steps page)
+
+  var STEPS = [
+    { k: 'info', icon: '📋' }, { k: 'boq', icon: '📑' }, { k: 'takeoff', icon: '📐' }, { k: 'bars', icon: '🔩' }, { k: 'approvals', icon: '✅' }
+  ];
+  var DOT = { empty: '○', progress: '◐', complete: '●' };
+
+  function render(body, p, A) {
+    var step = view[p.id] || '';
+    if (step === 'info') return infoStep(body, p, A);
+    if (step === 'boq') return boqStep(body, p, A);
+    stepsPage(body, p, A);
+  }
+  function go(p, k, A) { view[p.id] = k; A.renderAll(); window.scrollTo(0, 0); }
+  function back(body, p, A) {
+    var b = A.btn('← ' + A.t('dz_steps'), 'backlink', function () { go(p, '', A); });
+    b.setAttribute('data-ro', '1');
+    body.appendChild(b);
+  }
+
+  function stepsPage(body, p, A) {
+    var t = A.t, st = L.designSteps(p);
+    var pn = A.panel(t('dz_title'));
+    pn.appendChild(A.el('p', 'muted small', t('dz_intro')));
+    STEPS.forEach(function (s) {
+      var row = A.el('div', 'boqrow dzstep');
+      row.setAttribute('data-ro', '1');
+      row.tabIndex = 0; row.setAttribute('role', 'button');
+      row.appendChild(A.el('div', 'title', DOT[st[s.k]] + '  ' + s.icon + ' ' + t('dz_step_' + s.k)));
+      row.appendChild(A.el('div', 'detail', t('dz_st_' + st[s.k]) + ' · ' + detail(p, s.k, A)));
+      function open() {
+        if (s.k === 'info' || s.k === 'boq') go(p, s.k, A); else A.toast(t('dz_soon'));
+      }
+      row.addEventListener('click', open);
+      row.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+      pn.appendChild(row);
+    });
+    body.appendChild(pn);
+  }
+  function detail(p, k, A) {
+    var d = p.design, t = A.t;
+    if (k === 'info') return d.info.projectNo || d.info.description || t('dz_not_filled');
+    if (k === 'boq') { var n = d.boq.filter(L.isItemRow).length; return t('dz_n_items', { n: n }); }
+    if (k === 'takeoff') return t('dz_n_lines', { n: d.takeoff.length });
+    if (k === 'bars') return t('dz_n_lines', { n: d.bars.length });
+    return t('dz_doc_status', { n: L.DOC_KEYS.filter(function (x) { return d.docs[x].status === 'approved'; }).length });
+  }
+
+  /* --- step 1: project information --- */
+  function infoStep(body, p, A) {
+    var t = A.t, d = p.design;
+    back(body, p, A);
+    var pn = A.panel(t('dz_step_info'));
+    pn.appendChild(A.kv(t('proj_name'), p.name));
+    if (p.client) pn.appendChild(A.kv(t('client_name'), p.client));
+    if (p.location) pn.appendChild(A.kv(t('location'), p.location));
+    pn.appendChild(A.el('p', 'muted small', t('dz_info_note')));
+    pn.appendChild(A.kv(t('dz_project_no'), d.info.projectNo || '–'));
+    pn.appendChild(A.kv(t('dz_consultant'), d.info.consultant || '–'));
+    pn.appendChild(A.kv(t('dz_contractor'), d.info.contractor || '–'));
+    pn.appendChild(A.kv(t('dz_description'), d.info.description || '–'));
+    if (A.canEdit(p)) pn.appendChild(A.btn(t('edit'), 'primary', function () {
+      A.openForm({
+        title: t('dz_step_info'),
+        fields: [
+          { key: 'projectNo', label: t('dz_project_no'), type: 'text', value: d.info.projectNo, max: 40 },
+          { key: 'consultant', label: t('dz_consultant'), type: 'text', value: d.info.consultant, max: 80 },
+          { key: 'contractor', label: t('dz_contractor'), type: 'text', value: d.info.contractor, max: 80 },
+          { key: 'description', label: t('dz_description'), type: 'text', value: d.info.description, max: 300 }
+        ],
+        onSubmit: function (v) {
+          d.info = { projectNo: v.projectNo, consultant: v.consultant, contractor: v.contractor, description: v.description };
+          A.save(); A.renderAll(); return null;
+        }
+      });
+    }));
+    body.appendChild(pn);
+  }
+
+  /* --- step 2: the design BoQ (its own rows, rates optional until the document is approved) --- */
+  function total(d) { return d.boq.reduce(function (s, i) { return s + (L.isItemRow(i) ? L.itemAmount(i) : 0); }, 0); }
+  function boqStep(body, p, A) {
+    var t = A.t, d = p.design, edit = A.canEdit(p);
+    back(body, p, A);
+    var items = d.boq.filter(L.isItemRow), unpriced = items.filter(function (i) { return !(i.rate > 0) || !(i.qty > 0); }).length;
+    var pn = A.panel(t('dz_step_boq'));
+    pn.appendChild(A.kv(t('dz_n_items_lbl'), String(items.length)));
+    pn.appendChild(A.kv(t('dz_total'), A.money(total(d)), 'pos', true));
+    if (unpriced) pn.appendChild(A.el('div', 'warn', t('dz_unpriced', { n: unpriced })));
+    body.appendChild(pn);
+    if (edit) {
+      var row = A.el('div', 'btnrow');
+      row.appendChild(A.btn('＋ ' + t('add_row'), 'primary', function () { editRow(p, A, null, null); }));
+      row.appendChild(A.btn('📥 ' + t('import_boq'), '', function () { importInto(p, A); }));
+      if (p.boq.length) row.appendChild(A.btn(t('dz_copy_boq'), '', function () { copyFromBoq(p, A); }));
+      body.appendChild(row);
+    }
+    if (!d.boq.length) { body.appendChild(A.el('p', 'empty', t('no_items'))); return; }
+    var list = A.panel(null);
+    d.boq.forEach(function (it, pos) {
+      var r = A.el('div', 'boqrow');
+      if (L.isItemRow(it)) {
+        r.appendChild(A.el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));
+        var ok = it.rate > 0 && it.qty > 0;
+        r.appendChild(A.el('div', 'detail', it.unit + ' · ' + it.qty + ' × ' + L.rateStr(it.rate) + ' = ' + A.money(L.itemAmount(it)) + (ok ? '' : '  ⚠ ' + t('dz_rate_needed'))));
+      } else {
+        r.classList.add('boqhead');
+        r.appendChild(A.el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));
+      }
+      if (edit) {
+        r.tabIndex = 0; r.setAttribute('role', 'button');
+        r.addEventListener('click', function () { editRow(p, A, it, pos); });
+      }
+      list.appendChild(r);
+    });
+    body.appendChild(list);
+  }
+
+  function editRow(p, A, it, pos) {
+    var t = A.t, d = p.design, isNew = !it;
+    var x = it || { no: '', desc: '', unit: '', qty: '', rate: '' };
+    var SHOW_NO = { key: 'kind', values: ['item', 'note'] }, SHOW_ITEM = { key: 'kind', values: ['item'] };
+    A.openForm({
+      title: isNew ? t('add_row') : t('edit_item'),
+      fields: [
+        { key: 'kind', label: t('row_type'), type: 'select', value: isNew ? 'item' : A.rowKind(it), options: [
+          { value: 'item', label: t('rt_item') }, { value: 'note', label: t('rt_note') }, { value: 'line', label: t('rt_line') },
+          { value: 'sum', label: t('rt_sum') }, { value: 'group', label: t('rt_group') }] },
+        { key: 'no', label: t('item_no'), type: 'text', value: x.no, max: 20, showFor: SHOW_NO },
+        { key: 'desc', label: t('item_desc'), type: 'text', value: x.desc, max: 120 },
+        { key: 'unit', label: t('unit'), type: 'text', value: x.unit, max: 12, showFor: SHOW_ITEM },
+        { key: 'qty', label: t('qty'), type: 'number', min: 0, value: x.qty || '', showFor: SHOW_ITEM },
+        { key: 'rate', label: t('rate'), type: 'number', min: 0, value: x.rate || '', showFor: SHOW_ITEM },
+        { type: 'note', text: t('dz_rate_optional'), showFor: SHOW_ITEM }
+      ],
+      onSubmit: function (v) {
+        var desc = v.desc;
+        if (v.kind === 'sum' && !desc) desc = L.SUM_DEFAULT;
+        if (!desc) return t('required');
+        var f = { id: it ? it.id : 0, desc: desc, no: '', unit: '', qty: 0, rate: 0, done: 0 };
+        if (v.kind === 'item' || v.kind === 'note') f.no = v.no;
+        if (v.kind === 'item') { f.unit = v.unit; f.qty = v.qty; f.rate = v.rate; }
+        if (v.kind === 'line' || v.kind === 'sum' || v.kind === 'group') f.kind = v.kind;
+        var ni = L.sanitizeBoqItem(f);
+        if (!ni) return t('required');
+        if (isNew) {
+          if (d.boq.length >= 3000) return t('required');
+          d.boq.push(ni);
+        } else {
+          var at = d.boq.indexOf(it); if (at >= 0) d.boq[at] = ni;
+        }
+        A.save(); A.renderAll(); return null;
+      },
+      onDelete: isNew ? null : function () {
+        if (!window.confirm(t('cf_delete_row', { name: (it.no ? it.no + ' ' : '') + it.desc }))) return false;
+        d.boq = d.boq.filter(function (a) { return a.id !== it.id; });
+        A.save(); A.renderAll(); return true;
+      }
+    });
+  }
+
+  /* the existing Excel/CSV BoQ import works on anything with .boq, so the design BoQ is handed over as such a stand-in */
+  function importInto(p, A) {
+    var d = p.design;
+    var facade = { name: p.name, boqLines: 2 };
+    Object.defineProperty(facade, 'boq', {
+      get: function () { return d.boq; },
+      set: function (v) { d.boq = (v || []).map(function (i) { var c = L.sanitizeBoqItem(i); if (c) { c.done = 0; delete c.hist; } return c; }).filter(Boolean); }
+    });
+    A.importBoq(facade);
+  }
+  function copyFromBoq(p, A) {
+    var t = A.t, d = p.design;
+    function add(replace) {
+      var src = JSON.parse(JSON.stringify(p.boq)).map(function (i) { i.id = L.newId(); i.done = 0; delete i.hist; return i; });
+      d.boq = (replace ? src : d.boq.concat(src)).slice(0, 3000);
+      d.boq = L.sanitizeDesign({ boq: d.boq }).boq;
+      A.save(); A.renderAll(); A.toast(t('dz_copied', { n: src.length }));
+    }
+    if (!d.boq.length) { add(true); return; }
+    A.actionSheet(t('dz_copy_boq'), [
+      { label: t('dz_copy_replace'), run: function () { if (window.confirm(t('dz_copy_replace_ask', { n: d.boq.length }))) add(true); } },
+      { label: t('dz_copy_add'), run: function () { add(false); } }
+    ]);
+  }
+
+  window.CBDesignUI = { render: render, total: total, reset: function (id) { delete view[id]; } };
+})();

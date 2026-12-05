@@ -601,6 +601,59 @@
     };
   }
 
+
+  /* ---------- design documents: a project's own BoQ, takeoff and bar schedule, kept apart from the contract ones ---------- */
+  var DOC_KEYS = ['boq', 'takeoff', 'bars'], DOC_STATUS = ['draft', 'checked', 'approved'], DOC_PREFIX = { boq: 'BOQ', takeoff: 'TO', bars: 'BBS' };
+  function sanitizeSignoff(x) {
+    x = x && typeof x === 'object' ? x : {};
+    return { name: str(x.name, 60), pos: str(x.pos, 60), date: isDate(x.date) ? x.date : '' };
+  }
+  function sanitizeDesignDoc(k, x) {
+    x = x && typeof x === 'object' ? x : {};
+    return {
+      title: str(x.title, 120), no: str(x.no, 30) || (DOC_PREFIX[k] + '-001'), rev: str(x.rev, 6) || 'A', date: isDate(x.date) ? x.date : '',
+      prep: sanitizeSignoff(x.prep), chk: sanitizeSignoff(x.chk), app: sanitizeSignoff(x.app),
+      status: DOC_STATUS.indexOf(x.status) >= 0 ? x.status : 'draft', remarks: str(x.remarks, 500), purpose: str(x.purpose, 200)
+    };
+  }
+  function sanitizeDesign(d) {
+    if (!d || typeof d !== 'object') return undefined;
+    var inf = d.info && typeof d.info === 'object' ? d.info : {}, docs = {};
+    DOC_KEYS.forEach(function (k) { docs[k] = sanitizeDesignDoc(k, d.docs && d.docs[k]); });
+    var boq = mapList(d.boq, sanitizeBoqItem, 3000);
+    boq.forEach(function (i) { i.done = 0; delete i.hist; });
+    var take = mapList(d.takeoff, sanitizeTake, 20000), bars = mapList(d.bars, sanitizeBar, 20000);
+    take.forEach(function (x) { delete x.cert; }); bars.forEach(function (x) { delete x.cert; });
+    return {
+      info: { projectNo: str(inf.projectNo, 40), consultant: str(inf.consultant, 80), contractor: str(inf.contractor, 80), description: str(inf.description, 300) },
+      boq: boq, takeoff: take, bars: bars, docs: docs,
+      created: isDate(d.created) ? d.created : ''
+    };
+  }
+  function newDesign(copyBoq) {
+    var d = sanitizeDesign({ created: todayStr(), boq: copyBoq || [] });
+    d.boq.forEach(function (i) { i.id = newId(); });
+    return d;
+  }
+  /* status of each of the five steps: 'empty' | 'progress' | 'complete' */
+  function designSteps(p) {
+    var d = p && p.design; if (!d) return null;
+    var inf = d.info, filled = [inf.projectNo, inf.consultant, inf.contractor, inf.description].filter(function (v) { return !!v; }).length;
+    var items = d.boq.filter(isItemRow);
+    var priced = items.length > 0 && items.every(function (i) { return i.qty > 0 && i.rate > 0; });
+    function doc(k, n) {
+      if (!n) return 'empty';
+      return d.docs[k].status === 'draft' ? 'progress' : 'complete';
+    }
+    var st = DOC_KEYS.map(function (k) { return d.docs[k].status; });
+    return {
+      info: filled === 0 ? 'empty' : filled === 4 ? 'complete' : 'progress',
+      boq: !d.boq.length ? 'empty' : priced ? 'complete' : 'progress',
+      takeoff: doc('takeoff', d.takeoff.length), bars: doc('bars', d.bars.length),
+      approvals: st.every(function (x) { return x === 'approved'; }) ? 'complete' : st.some(function (x) { return x !== 'draft'; }) ? 'progress' : 'empty'
+    };
+  }
+
   function sanitizeProject(p, n) {
     p = p && typeof p === 'object' ? p : {};
     var budgets = {};
@@ -661,6 +714,7 @@
       pend: sanitizePend(p.pend),
       edited: isFinite(Number(p.edited)) && Number(p.edited) > 0 ? Math.round(Number(p.edited)) : 0
     };
+    var dz = sanitizeDesign(p.design); if (dz) out.design = dz;
     stampLegacy(out);
     var psy = sanitizeProjSync(p.sync);
     if (psy) out.sync = psy;
@@ -2094,7 +2148,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, newDesign: newDesign, designSteps: designSteps, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });
