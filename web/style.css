@@ -1011,3 +1011,16 @@ table.ptb td button.boqmenu { font-size: .72rem; margin-left: 4px; border: 1px s
 .meta button.mini { width: 40px; height: 34px; padding: 0; text-align: center; }
 
 .listhead { font-size: 15px; margin: 18px 4px 6px; color: var(--muted, #666); }
+
+/* spaces: Home and the Design Documents navigation */
+.tabs.dznav { display: none; }
+body.space-design .tabs.dznav { display: flex; }
+body.space-design .tabs:not(.dznav), body.space-home .tabs:not(.dznav) { display: none; }
+body.space-home #fab, body.space-design #fab { display: none; }
+.homecards { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 700px) { .homecards { grid-template-columns: 1fr 1fr; } }
+.homecard { text-align: left; display: block; width: 100%; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; color: inherit; }
+.homecard:hover, .homecard:focus-visible { border-color: var(--accent); }
+.homecard .hc-ico { font-size: 1.8rem; }
+.homecard h3 { margin: 4px 0; font-size: 1.1rem; }
+.homecard .muted { margin: 2px 0; }

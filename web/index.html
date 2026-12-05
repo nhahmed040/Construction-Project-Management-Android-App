@@ -25,6 +25,7 @@
   <header class="top">
     <h1 id="topTitle">Construction PM</h1>
     <div class="topbtns">
+      <button type="button" id="topHome" class="icon" aria-label="Home" title="Home" hidden>🏠</button>
       <button type="button" id="topSettings" class="icon" aria-label="Settings" title="Settings">⚙️</button>
       <button type="button" id="topAbout" class="icon" aria-label="About" title="About">ℹ️</button>
     </div>
@@ -115,6 +116,9 @@
       <div id="projList"></div>
       <div id="projDetail" hidden></div>
     </section>
+
+    <!-- SPACES: Home, Documents list, Libraries -->
+    <section id="view-space" class="view" hidden></section>
 
     <!-- REPORTS -->
     <section id="view-reports" class="view" hidden>
@@ -231,6 +235,14 @@
     <button type="button" data-tab="overview" class="active"><span>📊</span><b data-i18n="grp_overview">Projects</b></button>
     <button type="button" data-tab="admin"><span>🗂️</span><b data-i18n="grp_admin">Contract &amp; Cost</b></button>
     <button type="button" data-tab="pm"><span>🗓️</span><b data-i18n="grp_pm">Planning</b></button>
+  </nav>
+
+  <nav class="tabs dznav" id="dzNav" aria-label="Design documents">
+    <button type="button" data-dz="projects" class="active"><span>📁</span><b data-i18n="sp_projects">Projects</b></button>
+    <button type="button" data-dz="docs"><span>📑</span><b data-i18n="sp_docs">Documents</b></button>
+    <button type="button" data-dz="rates"><span>🧮</span><b data-i18n="sp_rates">Rates</b></button>
+    <button type="button" data-dz="libs"><span>📚</span><b data-i18n="sp_libs">Libraries</b></button>
+    <button type="button" data-dz="more"><span>⋯</span><b data-i18n="sp_more">More</b></button>
   </nav>
 
   <!-- Entry add / edit -->

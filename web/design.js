@@ -139,7 +139,7 @@
   var libTab = 'materials';
   var fnum = function (v) { return v == null ? '–' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 }); };
   function libPage(body, p, A) {
-    var t = A.t, lib = A.lib(), edit = A.canEdit(p);
+    var t = A.t, lib = A.lib(), edit = p ? A.canEdit(p) : true;
     var pn = A.panel(t('dz_lib_title'));
     pn.appendChild(A.el('p', 'muted small', t('dz_lib_note')));
     pn.appendChild(A.kv(t('dz_lib_profit'), (Math.round(lib.profit * 10000) / 100) + ' %'));
@@ -665,5 +665,28 @@
     ]);
   }
 
-  window.CBDesignUI = { render: render, total: total, reset: function (id) { delete view[id]; } };
+  /* the spaces: price library page, the list of all documents, and opening a step directly */
+  function library(body, A) { libPage(body, null, A); }
+  function documents(body, A, projects, openDoc) {
+    var t = A.t, any = false, NAME = { boq: t('dz_step_boq'), takeoff: t('dz_step_takeoff'), bars: t('dz_step_bars') };
+    var rows = [];
+    projects.forEach(function (p) { L.DOC_KEYS.forEach(function (k) { rows.push({ p: p, k: k, d: p.design.docs[k] }); }); });
+    var pn = A.panel(t('sp_docs'));
+    pn.appendChild(A.kv(t('sp_docs_approved'), rows.filter(function (r) { return r.d.status === 'approved'; }).length + ' / ' + rows.length));
+    body.appendChild(pn);
+    if (!rows.length) { body.appendChild(A.el('p', 'empty', t('sp_docs_empty'))); return; }
+    projects.forEach(function (p) {
+      var box = A.panel(p.name);
+      L.DOC_KEYS.forEach(function (k) {
+        var x = p.design.docs[k], r = A.el('div', 'boqrow');
+        r.appendChild(A.el('div', 'title', NAME[k] + '  ' + x.no + ' · ' + t('dz_rev') + ' ' + x.rev));
+        r.appendChild(A.el('div', 'detail', t('dz_s_' + x.status) + (x.date ? ' · ' + x.date : '')));
+        r.tabIndex = 0; r.setAttribute('role', 'button'); r.addEventListener('click', function () { openDoc(p, k); });
+        box.appendChild(r);
+      });
+      body.appendChild(box);
+    });
+  }
+  function openStep(id, k) { view[id] = k; if (k === 'rates') rv({ id: id }).item = 0; }
+  window.CBDesignUI = { render: render, total: total, reset: function (id) { delete view[id]; }, library: library, documents: documents, openStep: openStep };
 })();

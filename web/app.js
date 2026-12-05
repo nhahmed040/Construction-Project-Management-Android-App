@@ -19,7 +19,7 @@
     q: '', type: 'all', from: '', to: '', mode: '', by: '', category: '', contactId: 0, cq: '', ckind: 'all', rFrom: '', rTo: '', rScope: 'book',
     month: CAL.get(state.settings.calendar).monthKey(L.todayStr()),
     editingId: null,
-    projectId: '', section: 'overview',
+    projectId: '', section: 'overview', space: 'home', spacePage: 'home', dzTab: 'projects',
     labourDate: L.todayStr()
   };
 
@@ -928,14 +928,14 @@
   function listMode() { return !ui.projectId || ui.listOpen === ui.projectId || ui.tab !== groupOf(ui.section).id && !ui.projectId; }
   function updateTitle() {
     var h = $('topTitle'), p = ui.view === 'projects' && ui.projectId && currentProject();
-    h.textContent = p ? p.name + ' ▾' : 'Construction PM';
+    h.textContent = p ? p.name + ' ▾' : ui.space === 'design' && ui.view !== 'settings' ? t('sp_design') : 'Construction PM';
     h.classList.toggle('pick', !!p);
   }
   function updateTabs() {
     var cur = ui.view === 'settings' ? '' : ui.projectId && !listMode() ? groupOf(ui.section).id : (ui.tab || 'overview');
     var dp = ui.projectId && currentProject();
     var docOnly = ui.view !== 'settings' && isDocOnly(dp) && !(ui.listOpen === ui.projectId);
-    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll('.tabs:not(.dznav) button'), function (b) {
       var tb = b.getAttribute('data-tab');
       b.hidden = docOnly && tb !== 'overview';
       b.classList.toggle('active', tb === cur);
@@ -955,6 +955,7 @@
   function renderProjects() {
     var list = $('projList'), detail = $('projDetail');
     if (ui.projectId && !currentProject()) ui.projectId = '';
+    syncSpace();
     var asList = listMode();
     if (!asList) ui.tab = groupOf(ui.section).id;
     list.hidden = !asList;
@@ -966,15 +967,19 @@
     list.textContent = '';
     if (ui.tab && ui.tab !== 'overview') list.appendChild(el('div', 'warn', t('choose_project')));
     var topRow = el('div', 'btnrow');
-    topRow.appendChild(btn('＋ ' + t('new_project'), 'primary', newProject));
-    topRow.appendChild(btn('📑 ' + t('new_project_docs'), '', newProjectWithDocs));
-    topRow.appendChild(btn('📥 ' + t('new_from_boq'), '', newProjectFromBoq));
+    var inDz = ui.space === 'design';
+    if (inDz) topRow.appendChild(btn('＋ ' + t('new_project_docs'), 'primary', newProjectWithDocs));
+    else {
+      topRow.appendChild(btn('＋ ' + t('new_project'), 'primary', newProject));
+      topRow.appendChild(btn('📥 ' + t('new_from_boq'), '', newProjectFromBoq));
+    }
     topRow.appendChild(btn('🔑 ' + t('join_by_code'), '', function () { if (window.__joinByCode) window.__joinByCode(); }));
-    if (state.projects.length && state.projects.every(seesCosts)) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
+    if (!inDz && state.projects.length && state.projects.every(seesCosts)) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
     list.appendChild(topRow);
-    if (!state.projects.length) { list.appendChild(el('p', 'empty', t('no_projects'))); return; }
-    var hasDocs = state.projects.some(isDocOnly), lastKind = null;
-    state.projects.slice().sort(function (a, b) { return (isDocOnly(b) ? 1 : 0) - (isDocOnly(a) ? 1 : 0) || (b.edited || 0) - (a.edited || 0); }).forEach(function (p) {
+    var plist = state.projects.filter(function (p) { return inDz ? !!p.design : !isDocOnly(p); });
+    if (!plist.length) { list.appendChild(el('p', 'empty', t(inDz ? 'sp_no_design' : 'no_projects'))); return; }
+    var hasDocs = false, lastKind = null;
+    plist.slice().sort(function (a, b) { return (isDocOnly(b) ? 1 : 0) - (isDocOnly(a) ? 1 : 0) || (b.edited || 0) - (a.edited || 0); }).forEach(function (p) {
       var s = L.projectSummary(state, p.id);
       if (hasDocs && lastKind !== isDocOnly(p)) { lastKind = isDocOnly(p); list.appendChild(el('h2', 'listhead', t(lastKind ? 'dz_sec_design' : 'dz_sec_contract'))); }
       var card = el('div', 'pcard');
@@ -1004,7 +1009,7 @@
       var open = function () {
         ui.projectId = p.id; ui.listOpen = '';
         ui.lastSec = ui.lastSec || {};
-        ui.section = isDocOnly(p) ? 'design' : ui.tab === 'admin' ? (ui.lastSec.admin || 'boq') : ui.tab === 'pm' ? (ui.lastSec.pm || 'schedule') : 'overview';
+        ui.section = (isDocOnly(p) || ui.space === 'design') ? 'design' : ui.tab === 'admin' ? (ui.lastSec.admin || 'boq') : ui.tab === 'pm' ? (ui.lastSec.pm || 'schedule') : 'overview';
         renderProjects(); window.scrollTo(0, 0);
       };
       card.addEventListener('click', open);
@@ -3168,6 +3173,101 @@
     });
   }
 
+  /* ---------- spaces: Home, Design Documents, Contract Projects ---------- */
+  function applySpace() {
+    var b = document.body;
+    b.classList.toggle('space-home', ui.space === 'home');
+    b.classList.toggle('space-design', ui.space === 'design');
+    b.classList.toggle('space-contract', ui.space === 'contract');
+    var h = $('topHome'); if (h) h.hidden = ui.space === 'home';
+    var cur = ui.view === 'settings' ? 'more' : ui.view === 'space' ? ui.spacePage : ui.dzTab === 'rates' && ui.projectId ? 'rates' : 'projects';
+    Array.prototype.forEach.call(document.querySelectorAll('#dzNav button'), function (x) { x.classList.toggle('active', x.getAttribute('data-dz') === cur); });
+  }
+  /* a project belongs to the space its kind says; a converted project opens in whichever space asked */
+  function syncSpace() {
+    var cp = currentProject();
+    if (!cp) return;
+    if (isDocOnly(cp)) ui.space = 'design';
+    else if (ui.space === 'design' && !cp.design) ui.space = 'contract';
+    else if (ui.space === 'home') ui.space = 'contract';
+    applySpace();
+  }
+  function designProjects() { return state.projects.filter(function (p) { return p.design; }); }
+  function showSpacePage(page) {
+    ui.spacePage = page;
+    if (page === 'home') ui.space = 'home'; else if (ui.space === 'home') ui.space = 'design';
+    ui.dzTab = page;
+    showView('space'); renderSpace(); window.scrollTo(0, 0);
+  }
+  function goHome() { buzz(); ui.projectId = ''; ui.listOpen = ''; showSpacePage('home'); }
+  function enterSpace(kind) {
+    buzz(); ui.space = kind; ui.projectId = ''; ui.listOpen = ''; ui.tab = 'overview'; ui.section = 'overview'; ui.dzTab = 'projects';
+    showView('projects'); renderProjects(); window.scrollTo(0, 0);
+  }
+  function dzGo(tab) {
+    buzz(); ui.space = 'design'; ui.dzTab = tab;
+    if (tab === 'projects') { ui.projectId = ''; ui.listOpen = ''; showView('projects'); renderProjects(); window.scrollTo(0, 0); }
+    else if (tab === 'docs' || tab === 'libs') showSpacePage(tab);
+    else if (tab === 'more') { showView('settings'); renderSettings(); window.scrollTo(0, 0); }
+    else if (tab === 'rates') {
+      var list = designProjects().filter(function (p) { return p.docOnly; });
+      var cp = projectById(ui.lastDz);
+      if (!cp || !cp.design) cp = list.slice().sort(function (a, b) { return (b.edited || 0) - (a.edited || 0); })[0];
+      if (!cp) { toast(t('sp_no_rates_project')); dzGo('projects'); return; }
+      openDesignStep(cp, 'rates');
+    }
+  }
+  function openDesignStep(p, step) {
+    ui.lastDz = p.id; ui.projectId = p.id; ui.section = 'design'; ui.tab = 'overview'; ui.listOpen = ''; ui.space = 'design';
+    ui.dzTab = step === 'rates' ? 'rates' : 'projects';
+    if (window.CBDesignUI) window.CBDesignUI.openStep(p.id, step);
+    showView('projects'); renderProjects(); window.scrollTo(0, 0);
+  }
+  function renderSpace() {
+    if (ui.view !== 'space') return;
+    var box = $('view-space'); box.textContent = '';
+    if (ui.spacePage === 'docs') {
+      if (window.CBDesignUI) window.CBDesignUI.documents(box, designHelpers(), designProjects(), function (p, k) { openDesignStep(p, k === 'approvals' ? 'approvals' : k); });
+      return;
+    }
+    if (ui.spacePage === 'libs') { if (window.CBDesignUI) window.CBDesignUI.library(box, designHelpers()); return; }
+    /* Home */
+    var dps = designProjects().filter(function (p) { return p.docOnly; }), cps = state.projects.filter(function (p) { return !isDocOnly(p); });
+    var approved = 0, total = 0;
+    dps.forEach(function (p) { window.CBLogic.DOC_KEYS.forEach(function (k) { total++; if (p.design.docs[k].status === 'approved') approved++; }); });
+    var lib = state.settings.priceLib;
+    box.appendChild(el('h2', 'listhead', t('sp_home')));
+    var cards = el('div', 'homecards');
+    function card(ico, title, lines, fn) {
+      var c = el('button', 'homecard'); c.type = 'button';
+      c.appendChild(el('div', 'hc-ico', ico)); c.appendChild(el('h3', null, title));
+      lines.forEach(function (x) { c.appendChild(el('div', 'muted small', x)); });
+      c.addEventListener('click', fn); cards.appendChild(c);
+    }
+    card('📑', t('sp_design'), [t('sp_n_projects', { n: dps.length }), t('sp_docs_approved') + ': ' + approved + ' / ' + total], function () { enterSpace('design'); });
+    card('🏗️', t('sp_contract'), [t('sp_n_projects', { n: cps.length })], function () { enterSpace('contract'); });
+    card('📚', t('sp_libs'), lib ? [t('dz_lib_counts', { m: lib.materials.length, l: lib.labour.length, e: lib.equipment.length })] : [], function () { showSpacePage('libs'); });
+    box.appendChild(cards);
+    var recent = state.projects.slice().sort(function (a, b) { return (b.edited || 0) - (a.edited || 0); }).slice(0, 4);
+    if (recent.length) {
+      box.appendChild(el('h2', 'listhead', t('sp_recent')));
+      recent.forEach(function (p) {
+        var r = el('div', 'pcard'); r.tabIndex = 0; r.setAttribute('role', 'button');
+        r.appendChild(el('h3', null, (isDocOnly(p) ? '📑 ' : '🏗️ ') + p.name));
+        if (p.client || p.location) r.appendChild(el('div', 'muted small', [p.client, p.location].filter(Boolean).join(' · ')));
+        r.addEventListener('click', function () {
+          buzz(); ui.projectId = p.id; ui.listOpen = ''; ui.space = isDocOnly(p) ? 'design' : 'contract'; ui.tab = 'overview';
+          ui.section = isDocOnly(p) ? 'design' : 'overview'; showView('projects'); renderProjects(); window.scrollTo(0, 0);
+        });
+        box.appendChild(r);
+      });
+    }
+  }
+  function leaveSettings() {
+    if (ui.space === 'home') showSpacePage('home');
+    else { showView('projects'); renderProjects(); }
+  }
+
   /* ---------- render all / views ---------- */
   function renderAll() {
     applyTheme();
@@ -3178,6 +3278,7 @@
     applyEntriesScreen();
     renderEntries();
     renderProjects();
+    renderSpace();
     renderReports();
     renderSettings();
     renderBiz();
@@ -3186,12 +3287,14 @@
     if (window.__renderCloud) window.__renderCloud();
   }
 
-  var VIEWS = ['entries', 'projects', 'reports', 'settings'];
+  var VIEWS = ['entries', 'projects', 'reports', 'settings', 'space'];
   function showView(name) {
+    if (name === 'projects' && ui.space === 'home') ui.space = 'contract';
     ui.view = name;
     VIEWS.forEach(function (v) { $('view-' + v).hidden = v !== name; });
+    applySpace();
     updateTitle(); updateTabs();
-    document.body.classList.remove('view-entries', 'view-projects', 'view-reports', 'view-settings');
+    document.body.classList.remove('view-entries', 'view-projects', 'view-reports', 'view-settings', 'view-space');
     document.body.classList.add('view-' + name);
     applyEntriesScreen();
     window.scrollTo(0, 0);
@@ -3785,7 +3888,7 @@
     }
   });
   if (window.matchMedia) { var wideMq = window.matchMedia('(min-width: 900px)'); var onWide = function () { try { renderAll(); } catch (e) {} }; if (wideMq.addEventListener) wideMq.addEventListener('change', onWide); else if (wideMq.addListener) wideMq.addListener(onWide); }
-  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs:not(.dznav) button'), function (b) {
     b.addEventListener('click', function () { buzz(); selectTab(b.getAttribute('data-tab')); });
   });
   $('topTitle').addEventListener('click', function () {
@@ -3884,7 +3987,10 @@
       renderProjects(); window.scrollTo(0, 0);
       return 'handled';
     }
-    if (ui.view !== 'projects') { showView('projects'); return 'handled'; }
+    if (ui.view === 'settings') { leaveSettings(); return 'handled'; }
+    if (ui.view === 'space' && ui.spacePage !== 'home') { dzGo('projects'); return 'handled'; }
+    if (ui.view === 'projects' && ui.space !== 'home') { goHome(); return 'handled'; }
+    if (ui.view !== 'projects' && ui.view !== 'space') { showView('projects'); return 'handled'; }
     var now = Date.now();
     if (now - lastBack < 2000) { lastBack = 0; return 'exit'; }
     lastBack = now;
@@ -3892,10 +3998,12 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.38.0', APP_BUILD = 68;
+  var APP_VERSION = '2.39.0', APP_BUILD = 69;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
-  $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
-  $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });
+  $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
+  $('settingsBack').addEventListener('click', leaveSettings);
+  $('topHome').addEventListener('click', goHome);
+  Array.prototype.forEach.call(document.querySelectorAll('#dzNav button'), function (b) { b.addEventListener('click', function () { dzGo(b.getAttribute('data-dz')); }); });
   $('aboutBtn').addEventListener('click', function () { $('aboutVersion').textContent = APP_VERSION + ' (build ' + APP_BUILD + ')'; openModal('aboutModal'); });
   $('aboutBackup').addEventListener('click', function () { closeModal('aboutModal'); var b = $('backupBtn'); b.scrollIntoView({ block: 'center' }); b.click(); });
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
@@ -5356,7 +5464,7 @@
   /* ---------- start ---------- */
   touchProjects();                   // the same for projects (the list shows the latest change first)
   touchBooks();                      // remember how each book looks now, so only later changes count as an update
-  showView('projects');
+  showSpacePage('home');
   purgeExpiredTrashPhotos();
   renderAll();
   showLock();
