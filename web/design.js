@@ -300,7 +300,7 @@
   /* the existing Excel/CSV BoQ import works on anything with .boq, so the design BoQ is handed over as such a stand-in */
   function importInto(p, A) {
     var d = p.design;
-    var facade = { name: p.name, boqLines: 2 };
+    var facade = { name: p.name, boqLines: 2, isDesign: true };
     Object.defineProperty(facade, 'boq', {
       get: function () { return d.boq; },
       set: function (v) { d.boq = (v || []).map(function (i) { var c = L.sanitizeBoqItem(i); if (c) { c.done = 0; delete c.hist; } return c; }).filter(Boolean); }
@@ -309,16 +309,35 @@
   }
   function copyFromBoq(p, A) {
     var t = A.t, d = p.design;
-    function add(replace) {
-      var src = JSON.parse(JSON.stringify(p.boq)).map(function (i) { i.id = L.newId(); i.done = 0; delete i.hist; return i; });
+    function add(replace, withQty, withRate) {
+      var src = JSON.parse(JSON.stringify(p.boq)).map(function (i) {
+        i.id = L.newId(); i.done = 0; delete i.hist;
+        if (L.isItemRow(i)) { if (!withQty) i.qty = 0; if (!withRate) i.rate = 0; }
+        return i;
+      });
       d.boq = (replace ? src : d.boq.concat(src)).slice(0, 3000);
       d.boq = L.sanitizeDesign({ boq: d.boq }).boq;
       A.save(); A.renderAll(); A.toast(t('dz_copied', { n: src.length }));
     }
-    if (!d.boq.length) { add(true); return; }
+    function ask(replace) {
+      A.openForm({
+        title: t('dz_copy_boq'),
+        fields: [
+          { key: 'qty', label: t('dz_imp_qty'), type: 'select', value: '1', options: [{ value: '1', label: t('dz_imp_yes') }, { value: '0', label: t('dz_imp_no') }] },
+          { key: 'rate', label: t('dz_imp_rate'), type: 'select', value: '1', options: [{ value: '1', label: t('dz_imp_yes') }, { value: '0', label: t('dz_imp_no') }] }
+        ],
+        onSubmit: function (v) {
+          var wq = v.qty === '1', wr = v.rate === '1';
+          if (!wq && !wr) return t('dz_imp_one');
+          if (replace && d.boq.length && !window.confirm(t('dz_copy_replace_ask', { n: d.boq.length }))) return t('cancel');
+          add(replace, wq, wr); return null;
+        }
+      });
+    }
+    if (!d.boq.length) { ask(true); return; }
     A.actionSheet(t('dz_copy_boq'), [
-      { label: t('dz_copy_replace'), run: function () { if (window.confirm(t('dz_copy_replace_ask', { n: d.boq.length }))) add(true); } },
-      { label: t('dz_copy_add'), run: function () { add(false); } }
+      { label: t('dz_copy_replace'), run: function () { ask(true); } },
+      { label: t('dz_copy_add'), run: function () { ask(false); } }
     ]);
   }
 

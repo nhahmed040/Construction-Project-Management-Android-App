@@ -2005,7 +2005,9 @@
   /* Excel BoQ import: pick the sheet, check the detected row types, then replace or add */
   function boqImportPreview(p, sheets, onCancel) {
     var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal importmodal');
-    var cur = 0, mode = p.boq.length ? 'replace' : 'add', withDone = true;
+    var cur = 0, mode = p.boq.length ? 'replace' : 'add', withDone = true, dz = !!p.isDesign, withQty = true, withRate = true;
+    /* design documents: quantities and rates can each be left out (at least one stays: an item with neither is just a note row) */
+    function adj(i) { return dz ? { qty: withQty ? i.qty : 0, rate: withRate ? i.rate : 0 } : { qty: i.qty, rate: i.rate }; }
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
     var TAG = { item: 'rt_item', row: 'rt_note', line: 'rt_line', sum: 'rt_sum', group: 'rt_group' };
     function draw() {
@@ -2020,7 +2022,7 @@
         m.appendChild(sel);
       }
       var total = 0;
-      res.items.forEach(function (x) { if (x.type === 'item') total += x.item.qty * x.item.rate; });
+      res.items.forEach(function (x) { if (x.type === 'item') { var ad = adj(x.item); total += ad.qty * ad.rate; } });
       var c = res.counts;
       m.appendChild(el('p', 'small', t('import_counts', { i: c.item, r: c.row, l: c.line, g: c.group, s: c.sum, tot: money(total) })));
       if (res.skipped) m.appendChild(el('p', 'muted small', t('import_skipped', { n: res.skipped })));
@@ -2030,12 +2032,24 @@
         r.appendChild(el('span', 'boqtag', t(TAG[x.type])));
         var tx = el('span', 'stext');
         tx.appendChild(el('b', null, (x.item.no ? x.item.no + ' ' : '') + x.item.desc));
-        if (x.type === 'item') tx.appendChild(el('small', 'muted', x.item.qty + ' ' + x.item.unit + ' × ' + x.item.rate + (withDone && x.item.done > 0 ? ' · ' + t('import_qty_done') + ' ' + x.item.done : '')));
+        if (x.type === 'item') tx.appendChild(el('small', 'muted', adj(x.item).qty + ' ' + x.item.unit + ' × ' + adj(x.item).rate + (!dz && withDone && x.item.done > 0 ? ' · ' + t('import_qty_done') + ' ' + x.item.done : '')));
         r.appendChild(tx);
         list.appendChild(r);
       });
       m.appendChild(list);
-      if (res.withDone) {
+      if (dz) {
+        [['qty', 'dz_imp_qty'], ['rate', 'dz_imp_rate']].forEach(function (o) {
+          var lb = el('label', 'check'), cb = el('input');
+          cb.type = 'checkbox'; cb.checked = o[0] === 'qty' ? withQty : withRate;
+          cb.addEventListener('change', function () {
+            if (o[0] === 'qty') withQty = cb.checked; else withRate = cb.checked;
+            if (!withQty && !withRate) { if (o[0] === 'qty') withRate = true; else withQty = true; toast(t('dz_imp_one')); }
+            draw();
+          });
+          lb.appendChild(cb); lb.appendChild(el('span', null, ' ' + t(o[1]))); m.appendChild(lb);
+        });
+      }
+      if (res.withDone && !dz) {
         var dl = el('label', 'check'), dc = el('input');
         dc.type = 'checkbox'; dc.checked = withDone;
         dc.addEventListener('change', function () { withDone = dc.checked; draw(); });
@@ -2056,7 +2070,7 @@
       m.appendChild(btn(t('import_do'), 'block primary', function () {
         if (mode === 'replace' && p.boq.length && !window.confirm(t('import_replace_confirm', { name: p.name, n: p.boq.length }))) return;
         var before = p.boq.slice();
-        var next = res.items.map(function (x) { var i = x.item; i.id = L.newId(); if (!withDone) i.done = 0; return i; });
+        var next = res.items.map(function (x) { var i = x.item; i.id = L.newId(); if (!withDone || dz) i.done = 0; if (dz) { var ad = adj(i); i.qty = ad.qty; i.rate = ad.rate; } return i; });
         p.boq = (mode === 'replace' ? next : p.boq.concat(next)).slice(0, 3000);
         p.boqLines = 2;
         save(); renderAll(); close();
@@ -2141,6 +2155,24 @@
       input.value = '';
       var res = L.boqFromCsv(String(reader.result || ''));
       if (!res.items.length) { boqNew = null; toast(t('restore_fail')); return; }
+      if (p.isDesign) {   // design documents: choose whether quantities and rates come along
+        var yn = [{ value: '1', label: t('dz_imp_yes') }, { value: '0', label: t('dz_imp_no') }];
+        openForm({
+          title: t('import_preview'),
+          fields: [{ type: 'note', text: t('boq_import_confirm', { n: res.items.length }) },
+            { key: 'qty', label: t('dz_imp_qty'), type: 'select', value: '1', options: yn }, { key: 'rate', label: t('dz_imp_rate'), type: 'select', value: '1', options: yn }],
+          onSubmit: function (v) {
+            if (v.qty !== '1' && v.rate !== '1') return t('dz_imp_one');
+            var before = p.boq.slice();
+            res.items.forEach(function (i) { i.id = L.newId(); i.done = 0; if (v.qty !== '1') i.qty = 0; if (v.rate !== '1') i.rate = 0; p.boq.push(i); });
+            p.boq = p.boq.slice(0, 3000);
+            save(); renderAll();
+            toast(t('import_done', { n: res.items.length }), { label: t('undo'), run: function () { p.boq = before; save(); renderAll(); } });
+            return null;
+          }
+        });
+        return;
+      }
       if (!window.confirm(t('boq_import_confirm', { n: res.items.length }))) { boqNew = null; return; }
       adoptNew(p, file);
       res.items.forEach(function (i) { i.id = L.newId(); p.boq.push(i); });
@@ -3859,7 +3891,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.35.0', APP_BUILD = 65;
+  var APP_VERSION = '2.36.0', APP_BUILD = 66;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
   $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });
