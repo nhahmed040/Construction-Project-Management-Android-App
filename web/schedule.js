@@ -994,7 +994,7 @@
     fence: [{ t: ['clear', 'mobil'], type: 'FS' }],
     waterproof: [{ t: ['concrete', 'hcb'], type: 'FS' }],
     tank: [{ t: ['concrete', 'hcb'], type: 'FS' }],
-    ceiling: [{ t: ['roof', 'plaster', 'hcb'], type: 'FS' }],
+    ceiling: [{ t: ['roof', 'plaster', 'hcb'], type: 'FS' }, { t: ['elec'], type: 'FS' }, { t: ['plumb'], type: 'FS' }, { t: ['hvac'], type: 'FS' }],
     skirting: [{ t: ['tile', 'plaster'], type: 'FS' }],
     cart: [{ t: ['excav'], type: 'SS', lag: 1 }, { t: ['excav'], type: 'FF', lag: 1 }],
     masonry: [{ t: ['excav', 'mobil'], type: 'FS' }],
@@ -1009,7 +1009,7 @@
     carp: [{ t: ['hcb', 'concrete'], type: 'FS' }],
     joiner: [{ t: ['plaster', 'hcb'], type: 'FS' }],
     rooftruss: [{ t: ['hcb', 'concrete', 'masonry'], type: 'FS' }],
-    plaster: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.5 }, { t: ['hcb', 'masonry', 'concrete'], type: 'FF', lag: 1 }],
+    plaster: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.5 }, { t: ['hcb', 'masonry', 'concrete'], type: 'FF', lag: 1 }, { t: ['elec'], type: 'FS' }, { t: ['plumb'], type: 'FS' }],
     pointing: [{ t: ['masonry', 'hcb'], type: 'FS' }],
     plumb: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.4 }],
     elec: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.4 }],
@@ -1027,8 +1027,8 @@
     cleanup: [{ t: ['paint'], type: 'FS' }, { t: ['tile'], type: 'FS' }, { t: ['elecfit'], type: 'FS' }, { t: ['plumbfit'], type: 'FS' }, { t: ['landsc'], type: 'FS' }, { t: ['asphalt', 'cobble'], type: 'FS' }],
     metal: [{ t: ['plaster', 'hcb'], type: 'FS' }],
     glaze: [{ t: ['metal', 'plaster', 'hcb'], type: 'FS' }],
-    tile: [{ t: ['plaster', 'hcb', 'concrete'], type: 'FS' }],
-    paint: [{ t: ['plaster', 'carp', 'joiner', 'roof', 'hcb'], type: 'FS' }]
+    tile: [{ t: ['plaster', 'hcb', 'concrete'], type: 'FS' }, { t: ['waterproof'], type: 'FS' }],
+    paint: [{ t: ['plaster', 'carp', 'joiner', 'roof', 'hcb'], type: 'FS' }, { t: ['ceiling'], type: 'FS' }]
   };
 
   var SEQ_OF = { et034: 'rooftruss', et035: 'rooftruss', et036: 'rooftruss', et068: 'plumbfit', et069: 'plumbfit', et072: 'elecfit', et073: 'elecfit', et074: 'elecfit', et070: 'elecfit',
@@ -1039,7 +1039,7 @@
   }
 
   /* ---------- structural ladder: lean, footings, columns, stone foundation, grade beams, slab, elevation columns, tie beams, blockwork ---------- */
-  var RE_FOOT = /footing|isolated|pad foundation|raft/, RE_STONE = /ma?sso?nary|stone|foundation wall/, RE_TIE = /tie beam|lintel|top beam|roof beam|ring beam/,
+  var RE_FOOT = /footing|isolated|pad foundation|\braft\b/, RE_STONE = /ma?sso?nary|stone|foundation wall/, RE_TIE = /tie beam|lintel|top beam|roof beam|ring beam/,
       RE_GRADE = /grade beam|plinth|ground beam|foundation beam|strap beam/, RE_OUT = /roof slab|suspended|stair|landing|canopy|sunshade|cantilever|water tank|septic|retaining|parapet/;
   var NOT_LAD = { et130: 1, et021: 1, et100: 1, et104: 1, et020: 1, et046: 1, et032: 1, et028: 1 };
   function leanRank(t) {
@@ -1076,10 +1076,17 @@
     return { kind: k, rank: r == null ? null : r };
   }
   var KIND_ORDER = { lean: 0, rebar: 1, formwork: 2, concrete: 3, masonry: 3 };
+  /* the ladder is one chain for the whole BoQ; with a crew of its own for each top-level group (parallel) every group gets its own */
   function applyLadder(list, out, opts) {
+    if (!opts.parallel) return ladderIn(list, out, opts, null);
+    var seen = [];
+    list.forEach(function (x) { if (x.nid && x.own != null && ladderOf(x) && seen.indexOf(x.g0) < 0) seen.push(x.g0); });
+    seen.forEach(function (g) { ladderIn(list, out, opts, { g0: g }); });
+  }
+  function ladderIn(list, out, opts, scope) {
     var L2 = [], byId = {};
     list.forEach(function (x) {
-      var d = x.nid && x.own != null ? ladderOf(x) : null;
+      var d = x.nid && x.own != null && (!scope || x.g0 === scope.g0) ? ladderOf(x) : null;
       if (d) { x.lad = d; L2.push(x); byId[x.id] = x; }
     });
     if (!L2.length) return;
@@ -1138,6 +1145,18 @@
           R.forEach(function (r) { add(x, r, 'FS', 0); });
         }
       });
+      // the ground slab (and its bed) waits for the hardcore, backfill and termite treatment under it
+      if (rk >= 7.5 && rk < 9 && G.length) {
+        var first = G[0];
+        ['hardcore', 'backfill', 'termite'].forEach(function (tp) {
+          var c = list.filter(function (y) { return y.type === tp && y.id !== first.id && (!scope || y.g0 === scope.g0); });
+          var near = c.filter(function (y) { return y.g1 === first.g1; });
+          if (!near.length) near = c;
+          var best = null, bd = 1e9;
+          near.forEach(function (y) { var d = Math.abs(y.k - first.k) + (y.k > first.k ? 0.5 : 0); if (d < bd) { bd = d; best = y; } });
+          add(first, best, 'FS', 0);
+        });
+      }
       var fin = C.length ? [C[C.length - 1]] : G.slice(-1);
       prevFinals = fin;
     });
@@ -1188,11 +1207,48 @@
       for (var j = k - 1; j >= 0; j--) if (list[j].type === x.type && (!opts.parallel || list[j].g0 === x.g0)) { prevSame = list[j]; break; }
       add(prevSame, 'FS', 0);
       // nothing to follow: go after the item before it, except the very first
-      if (!links.length && k > 0) add(list[k - 1], 'FS', 0);
+      if (!links.length && k > 0 && !ROOTS[x.type]) { add(list[k - 1], 'FS', 0); links.forEach(function (q) { q.fb = true; }); }
       out[x.id] = links;
     });
     applyLadder(list, out, opts);
+    breakLoops(out);
     return out;
+  }
+  /* site set-up work has nothing before it: it is not chained to the item above it */
+  var ROOTS = { mobil: 1, demol: 1, clear: 1 };
+  /* a BoQ in an odd order can still make a loop (the "follow the item above" fallback, or a ladder link against the trade links):
+     cut the links that close a loop, a fallback link first, so the schedule always has a finish date */
+  function breakLoops(out) {
+    var state = {}, stack = [];
+    function visit(id) {
+      state[id] = 1; stack.push(id);
+      var ls = out[id] || [];
+      for (var i = 0; i < ls.length; i++) {
+        var q = ls[i], sv = state[q.id];
+        if (sv === 1) {
+          var at = stack.indexOf(String(q.id)), cut = null;
+          if (at < 0) at = stack.indexOf(q.id);
+          for (var j = at; j < stack.length && !cut; j++) {
+            var from = stack[j], to = j + 1 < stack.length ? stack[j + 1] : id;
+            var e = (out[from] || []).filter(function (z) { return String(z.id) === String(to) && z.fb; })[0];
+            if (e) cut = { from: from, e: e };
+          }
+          if (!cut) cut = { from: id, e: q };
+          out[cut.from] = out[cut.from].filter(function (z) { return z !== cut.e; });
+          if (cut.from === id) { ls = out[id]; i--; continue; }
+          state[id] = 0; stack.pop(); return false;   // start again from the top
+        }
+        if (!sv && out[q.id] && visit(q.id) === false) { state[id] = 0; stack.pop(); return false; }
+      }
+      state[id] = 2; stack.pop(); return true;
+    }
+    for (var guard = 0; guard < 5000; guard++) {
+      state = {}; stack = [];
+      var again = false;
+      Object.keys(out).forEach(function (id) { if (!again && !state[id] && visit(id) === false) again = true; });
+      if (!again) break;
+    }
+    Object.keys(out).forEach(function (id) { out[id].forEach(function (q) { delete q.fb; }); });
   }
 
   /* opts: { only: 'all' | 'empty', end: 'YYYY-MM-DD' }. Fills p.sched in place. Returns a summary. */
