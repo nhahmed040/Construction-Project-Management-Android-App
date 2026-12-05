@@ -64,3 +64,18 @@ console.log('design ok');
   require('fs').writeFileSync(process.env.DZ_OUT || '/dev/null', Buffer.from(bytes));
   console.log('design export ok');
 })();
+// rate analysis
+(function () {
+  var an = L.sanitizeAnalysis({ itemId: 1, output: 20, profit: 0.2,
+    mats: [{ desc: 'Pegs', unit: 'pc', qty: 0.5, price: 10 }],
+    labs: [{ trade: 'Daily labour', no: 4, uf: 1, wage: 200 }],
+    eqps: [{ name: 'Dozer', no: 1, uf: 0.5, rental: 0 }] });
+  var c = L.analysisCalc(an);
+  assert.strictEqual(c.a, 5); assert.strictEqual(c.b, 40); assert.strictEqual(c.c, 0);
+  assert.strictEqual(c.ok, false); assert.ok(c.missing >= 1);
+  assert.ok(Math.abs(c.total - 45 * 1.2) < 1e-9);
+  var z = L.sanitizeAnalysis({ itemId: 1, output: 0 }); assert.strictEqual(L.analysisCalc(z).ok, false);
+  var d = L.sanitizeDesign({ boq: [{ id: 1, desc: 'A', unit: 'm2', qty: 1, rate: 1 }], analyses: [an] });
+  assert.strictEqual(d.analyses.length, 1);
+  console.log('analysis ok');
+})();

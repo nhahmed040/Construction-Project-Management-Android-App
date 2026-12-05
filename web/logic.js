@@ -677,6 +677,29 @@
     return out;
   }
 
+  /* ---------- rate analysis: one block per BoQ item (output per day, material, labour, equipment) ---------- */
+  function sanitizeAnalysis(x) {
+    if (!x || typeof x !== 'object' || !validId(x.itemId)) return null;
+    function lines(list, fn) { return (Array.isArray(list) ? list : []).slice(0, 60).map(fn).filter(Boolean); }
+    var pr = Number(x.profit), ap = Number(x.applied);
+    return {
+      id: validId(x.id) ? x.id : newId(), itemId: x.itemId, output: nonNeg(x.output), profit: isFinite(pr) && pr >= 0 && pr <= 1 ? pr : 0.2,
+      mats: lines(x.mats, function (m) { return m && typeof m === 'object' && str(m.desc, 120) ? { id: validId(m.id) ? m.id : newId(), desc: str(m.desc, 120), unit: str(m.unit, 12), qty: nonNeg(m.qty), price: nonNeg(m.price), ref: validId(m.ref) ? m.ref : 0, note: str(m.note, 120) } : null; }),
+      labs: lines(x.labs, function (m) { return m && typeof m === 'object' && str(m.trade, 60) ? { id: validId(m.id) ? m.id : newId(), trade: str(m.trade, 60), no: nonNeg(m.no), uf: nonNeg(m.uf), wage: nonNeg(m.wage), ref: validId(m.ref) ? m.ref : 0 } : null; }),
+      eqps: lines(x.eqps, function (m) { return m && typeof m === 'object' && str(m.name, 80) ? { id: validId(m.id) ? m.id : newId(), name: str(m.name, 80), no: nonNeg(m.no), uf: nonNeg(m.uf), rental: nonNeg(m.rental), ref: validId(m.ref) ? m.ref : 0 } : null; }),
+      note: str(x.note, 300), applied: isFinite(ap) && x.applied != null && x.applied !== '' ? ap : null
+    };
+  }
+  /* unit cost of one analysis: material + (labour daily cost + equipment daily cost) / output, plus profit and overhead */
+  function analysisCalc(an) {
+    var a = 0, ld = 0, ed = 0, miss = 0;
+    an.mats.forEach(function (m) { a += m.qty * m.price; if (m.qty > 0 && !(m.price > 0)) miss++; });
+    an.labs.forEach(function (m) { ld += m.no * m.uf * m.wage; if (m.no > 0 && !(m.wage > 0)) miss++; });
+    an.eqps.forEach(function (m) { ed += m.no * m.uf * m.rental; if (m.no > 0 && !(m.rental > 0)) miss++; });
+    var b = an.output > 0 ? ld / an.output : 0, c = an.output > 0 ? ed / an.output : 0, direct = a + b + c, ov = direct * an.profit;
+    return { a: a, b: b, c: c, labDaily: ld, eqpDaily: ed, direct: direct, ov: ov, total: direct + ov, missing: miss, ok: an.output > 0 && miss === 0 && direct > 0 };
+  }
+
   /* ---------- design documents: a project's own BoQ, takeoff and bar schedule, kept apart from the contract ones ---------- */
   var DOC_KEYS = ['boq', 'takeoff', 'bars'], DOC_STATUS = ['draft', 'checked', 'approved'], DOC_PREFIX = { boq: 'BOQ', takeoff: 'TO', bars: 'BBS' };
   function sanitizeSignoff(x) {
@@ -697,11 +720,12 @@
     DOC_KEYS.forEach(function (k) { docs[k] = sanitizeDesignDoc(k, d.docs && d.docs[k]); });
     var boq = mapList(d.boq, sanitizeBoqItem, 3000);
     boq.forEach(function (i) { i.done = 0; delete i.hist; });
+    var ans = mapList(d.analyses, sanitizeAnalysis, 3000);
     var take = mapList(d.takeoff, sanitizeTake, 20000), bars = mapList(d.bars, sanitizeBar, 20000);
     take.forEach(function (x) { delete x.cert; }); bars.forEach(function (x) { delete x.cert; });
     return {
       info: { projectNo: str(inf.projectNo, 40), consultant: str(inf.consultant, 80), contractor: str(inf.contractor, 80), description: str(inf.description, 300) },
-      boq: boq, takeoff: take, bars: bars, docs: docs,
+      boq: boq, takeoff: take, bars: bars, docs: docs, analyses: ans,
       created: isDate(d.created) ? d.created : ''
     };
   }
@@ -742,7 +766,7 @@
       info: filled === 0 ? 'empty' : filled === 3 ? 'complete' : 'progress',
       boq: !d.boq.length ? 'empty' : priced ? 'complete' : 'progress',
       takeoff: doc('takeoff', d.takeoff.length), bars: doc('bars', d.bars.length),
-      rates: 'empty',
+      rates: !items.length || !d.analyses.length ? 'empty' : (d.analyses.length >= items.length && d.analyses.every(function (z) { return analysisCalc(z).ok; })) ? 'complete' : 'progress',
       approvals: st.every(function (x) { return x === 'approved'; }) ? 'complete' : st.some(function (x) { return x !== 'draft'; }) ? 'progress' : 'empty'
     };
   }
@@ -2242,7 +2266,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, sanitizeMix: sanitizeMix, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, sanitizeMix: sanitizeMix, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });

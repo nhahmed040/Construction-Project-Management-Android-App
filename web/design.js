@@ -138,9 +138,8 @@
   /* --- step 5: rate analysis; this part holds the price library (kept once for every project) --- */
   var libTab = 'materials';
   var fnum = function (v) { return v == null ? '–' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 }); };
-  function ratesStep(body, p, A) {
+  function libPage(body, p, A) {
     var t = A.t, lib = A.lib(), edit = A.canEdit(p);
-    back(body, p, A);
     var pn = A.panel(t('dz_lib_title'));
     pn.appendChild(A.el('p', 'muted small', t('dz_lib_note')));
     pn.appendChild(A.kv(t('dz_lib_profit'), (Math.round(lib.profit * 10000) / 100) + ' %'));
@@ -180,6 +179,205 @@
     });
     body.appendChild(list);
   }
+
+  /* --- rate analysis: the list of BoQ items, and one analysis block per item --- */
+  var rview = {};   // project id -> { tab: 'an' | 'lib', item: BoQ item id or 0 }
+  function rv(p) { return rview[p.id] || (rview[p.id] = { tab: 'an', item: 0 }); }
+  function anOf(p, itemId) { return p.design.analyses.filter(function (z) { return z.itemId === itemId; })[0] || null; }
+  function ratesStep(body, p, A) {
+    var t = A.t, v = rv(p);
+    if (v.item && p.design.boq.some(function (i) { return i.id === v.item; })) return analysisPage(body, p, A, v);
+    v.item = 0;
+    back(body, p, A);
+    var tabs = A.el('div', 'seg subseg');
+    [['an', 'dz_an_tab'], ['lib', 'dz_lib_title']].forEach(function (x) {
+      var b = A.btn(t(x[1]), v.tab === x[0] ? 'active' : '', function () { v.tab = x[0]; A.renderAll(); }); b.setAttribute('data-ro', '1'); tabs.appendChild(b);
+    });
+    body.appendChild(tabs);
+    if (v.tab === 'lib') return libPage(body, p, A);
+    var d = p.design, items = d.boq.filter(L.isItemRow);
+    var pn = A.panel(t('dz_an_tab'));
+    pn.appendChild(A.kv(t('dz_an_done'), d.analyses.filter(function (z) { return d.boq.some(function (i) { return i.id === z.itemId; }); }).length + ' / ' + items.length));
+    pn.appendChild(A.el('p', 'muted small', t('dz_an_note')));
+    body.appendChild(pn);
+    if (!d.boq.length) { body.appendChild(A.el('p', 'empty', t('dz_need_boq'))); return; }
+    var list = A.panel(null);
+    d.boq.forEach(function (it) {
+      var r = A.el('div', 'boqrow');
+      r.appendChild(A.el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));
+      if (L.isItemRow(it)) {
+        var an = anOf(p, it.id), line;
+        if (!an) line = t('dz_an_none');
+        else { var c = L.analysisCalc(an); line = A.money(c.total) + ' / ' + it.unit + (c.ok ? '' : '  ⚠ ' + t('dz_an_incomplete')) + (an.applied != null && Math.abs(an.applied - it.rate) < 0.005 ? '  ✔ ' + t('dz_an_applied') : ''); }
+        r.appendChild(A.el('div', 'detail', line));
+        r.tabIndex = 0; r.setAttribute('role', 'button'); r.setAttribute('data-ro', '1');
+        r.addEventListener('click', function () {
+          if (!anOf(p, it.id)) {
+            if (!A.canEdit(p)) { A.toast(t('dz_an_none')); return; }
+            newAnalysis(p, A, it);
+          }
+          v.item = it.id; A.renderAll(); window.scrollTo(0, 0);
+        });
+      } else r.classList.add('boqhead');
+      list.appendChild(r);
+    });
+    body.appendChild(list);
+  }
+  function libMatch(list, key, name) {
+    name = String(name || '').toLowerCase().trim(); if (!name) return null;
+    var hit = list.filter(function (x) { return String(x[key]).toLowerCase() === name; })[0];
+    return hit || list.filter(function (x) { var k = String(x[key]).toLowerCase(); return k.indexOf(name) >= 0 || name.indexOf(k) >= 0; })[0] || null;
+  }
+  function newAnalysis(p, A, it) {
+    var lib = A.lib(), norm = null;
+    try { norm = window.CBSched.normOf(it, ''); } catch (e) { norm = null; }
+    var an = { id: L.newId(), itemId: it.id, output: norm && norm.out ? norm.out : 0, profit: lib.profit, mats: [], labs: [], eqps: [], note: norm && norm.label ? 'Norm: ' + norm.label : '', applied: null };
+    if (norm) {
+      Object.keys(norm.crew).forEach(function (k) { var m = libMatch(lib.labour, 'trade', k); an.labs.push({ id: L.newId(), trade: k, no: norm.crew[k], uf: 1, wage: m && m.wage ? m.wage : 0, ref: m ? m.id : 0 }); });
+      Object.keys(norm.eq).forEach(function (k) { var m = libMatch(lib.equipment, 'name', k); an.eqps.push({ id: L.newId(), name: k, no: norm.eq[k], uf: 1, rental: m && m.rental ? m.rental : 0, ref: m ? m.id : 0 }); });
+    }
+    p.design.analyses.push(L.sanitizeAnalysis(an)); A.save();
+  }
+  var MIXC = [['CEM', /cement/i, 'cement'], ['SAND', /sand/i, 'sand'], ['AGG', /aggregate|crushed/i, 'agg'], ['WATER', /^water/i, 'water']];
+  function matByCode(lib, code, re) { return lib.materials.filter(function (m) { return String(m.code).toUpperCase() === code; })[0] || lib.materials.filter(function (m) { return re.test(m.desc); })[0] || null; }
+
+  function analysisPage(body, p, A, v) {
+    var t = A.t, d = p.design, it = d.boq.filter(function (i) { return i.id === v.item; })[0], an = anOf(p, it.id), lib = A.lib();
+    var edit = A.canEdit(p), c = L.analysisCalc(an), lockedBoq = L.designLocked(p, 'boq');
+    var bk = A.btn('← ' + t('dz_an_tab'), 'backlink', function () { v.item = 0; A.renderAll(); }); bk.setAttribute('data-ro', '1'); body.appendChild(bk);
+    var hd = A.panel((it.no ? it.no + '  ' : '') + it.desc);
+    hd.appendChild(A.kv(t('unit'), it.unit)); hd.appendChild(A.kv(t('dz_an_boq_qty'), String(it.qty)));
+    hd.appendChild(A.kv(t('dz_an_output'), an.output ? an.output + ' ' + it.unit + ' / ' + t('dz_an_day') : '⚠ –'));
+    if (an.note) hd.appendChild(A.el('p', 'muted small', an.note));
+    if (edit) {
+      var r0 = A.el('div', 'btnrow');
+      r0.appendChild(A.btn(t('edit'), '', function () {
+        A.openForm({ title: t('dz_an_output'), fields: [{ key: 'output', label: t('dz_an_output') + ' (' + it.unit + ' / ' + t('dz_an_day') + ')', type: 'number', min: 0, value: an.output || '' },
+          { key: 'profit', label: t('dz_lib_profit') + ' (%)', type: 'number', min: 0, max: 100, value: Math.round(an.profit * 10000) / 100 }, { key: 'note', label: t('dz_remarks'), type: 'text', value: an.note, max: 300 }],
+          onSubmit: function (x) { an.output = x.output; an.profit = Math.min(1, Math.max(0, x.profit / 100)); an.note = x.note; A.save(); A.renderAll(); return null; } });
+      }));
+      hd.appendChild(r0);
+    }
+    body.appendChild(hd);
+    function section(title, kind, rows, add) {
+      var pn = A.panel(title);
+      if (!rows.length) pn.appendChild(A.el('p', 'muted small', t('dz_lib_empty')));
+      rows.forEach(function (x) {
+        var r = A.el('div', 'boqrow'), ttl, det;
+        if (kind === 'mats') { ttl = x.desc; det = fnum(x.qty) + ' ' + x.unit + ' × ' + (x.price ? fnum(x.price) : '⚠ ' + t('dz_price_missing')) + ' = ' + A.money(x.qty * x.price) + (x.note ? ' · ' + x.note : ''); }
+        else if (kind === 'labs') { ttl = x.trade; det = x.no + ' × ' + x.uf + ' × ' + (x.wage ? fnum(x.wage) : '⚠ ' + t('dz_price_missing')) + ' = ' + A.money(x.no * x.uf * x.wage) + ' / ' + t('dz_an_day'); }
+        else { ttl = x.name; det = x.no + ' × ' + x.uf + ' × ' + (x.rental ? fnum(x.rental) : '⚠ ' + t('dz_price_missing')) + ' = ' + A.money(x.no * x.uf * x.rental) + ' / ' + t('dz_an_day'); }
+        r.appendChild(A.el('div', 'title', ttl)); r.appendChild(A.el('div', 'detail', det));
+        if (edit) { r.tabIndex = 0; r.setAttribute('role', 'button'); r.addEventListener('click', function () { editLine(p, A, an, kind, x); }); }
+        pn.appendChild(r);
+      });
+      if (edit) { var row = A.el('div', 'btnrow'); add.forEach(function (a) { row.appendChild(A.btn(a[0], '', a[1])); }); pn.appendChild(row); }
+      body.appendChild(pn);
+    }
+    section('a) ' + t('dz_lib_materials') + ' — ' + A.money(c.a), 'mats', an.mats, [['＋ ' + t('dz_add_mat'), function () { addMat(p, A, an); }], ['＋ ' + t('dz_add_mix'), function () { addMix(p, A, an); }]]);
+    section('b) ' + t('dz_lib_labour') + ' — ' + A.money(c.b), 'labs', an.labs, [['＋ ' + t('dz_add_lab'), function () { addLab(p, A, an); }]]);
+    section('c) ' + t('dz_lib_equipment') + ' — ' + A.money(c.c), 'eqps', an.eqps, [['＋ ' + t('dz_add_eqp'), function () { addEqp(p, A, an); }]]);
+    var tp = A.panel(t('dz_an_total_title'));
+    tp.appendChild(A.kv(t('dz_an_direct'), A.money(c.direct)));
+    tp.appendChild(A.kv(t('dz_lib_profit') + ' (' + Math.round(an.profit * 10000) / 100 + '%)', A.money(c.ov)));
+    tp.appendChild(A.kv(t('dz_an_unit_cost') + ' (' + it.unit + ')', A.money(c.total), 'pos', true));
+    tp.appendChild(A.el('div', c.ok ? 'muted small' : 'warn', c.ok ? t('dz_an_ok') : t('dz_an_check', { n: c.missing })));
+    if (edit) {
+      var rb = A.el('div', 'btnrow');
+      if (!lockedBoq) rb.appendChild(A.btn(t('dz_an_use'), 'primary', function () {
+        if (!c.ok && !window.confirm(t('dz_an_use_incomplete'))) return;
+        it.rate = Math.round(c.total * 100) / 100; an.applied = it.rate; A.save(); A.renderAll(); A.toast(t('dz_an_used', { r: A.money(it.rate) }));
+      })); else tp.appendChild(A.el('div', 'warn', t('dz_locked')));
+      rb.appendChild(A.btn(t('dz_an_refresh'), '', function () {
+        var n = 0;
+        an.mats.forEach(function (m) { var x = lib.materials.filter(function (y) { return y.id === m.ref; })[0]; if (x && L.matUnitPrice(x) && L.matUnitPrice(x) !== m.price) { m.price = L.matUnitPrice(x); n++; } });
+        an.labs.forEach(function (m) { var x = lib.labour.filter(function (y) { return y.id === m.ref; })[0]; if (x && x.wage && x.wage !== m.wage) { m.wage = x.wage; n++; } });
+        an.eqps.forEach(function (m) { var x = lib.equipment.filter(function (y) { return y.id === m.ref; })[0]; if (x && x.rental && x.rental !== m.rental) { m.rental = x.rental; n++; } });
+        A.save(); A.renderAll(); A.toast(t('dz_an_refreshed', { n: n }));
+      }));
+      rb.appendChild(A.btn(t('delete'), '', function () {
+        if (!window.confirm(t('dz_an_delete'))) return;
+        d.analyses = d.analyses.filter(function (z) { return z !== an; }); v.item = 0; A.save(); A.renderAll();
+      }));
+      tp.appendChild(rb);
+    }
+    body.appendChild(tp);
+  }
+  function pickOpts(t, list, key, extra) { return [{ value: '0', label: '— ' + t('dz_custom') + ' —' }].concat(list.map(function (x) { return { value: String(x.id), label: x[key] + (extra ? extra(x) : '') }; })); }
+  function byId(list, id) { return list.filter(function (x) { return String(x.id) === String(id); })[0] || null; }
+  function addMat(p, A, an) {
+    var t = A.t, lib = A.lib();
+    A.openForm({ title: t('dz_add_mat'), fields: [
+      { key: 'pick', label: t('dz_pick_lib'), type: 'select', value: '0', options: pickOpts(t, lib.materials, 'desc', function (x) { return x.price ? '' : ' ⚠'; }) },
+      { key: 'desc', label: t('item_desc') + ' (' + t('dz_custom') + ')', type: 'text', value: '', max: 120 },
+      { key: 'unit', label: t('unit') + ' (' + t('dz_custom') + ')', type: 'text', value: '', max: 12 },
+      { key: 'price', label: t('dz_f_unit_price') + ' (' + t('dz_custom') + ')', type: 'number', min: 0, value: '' },
+      { key: 'qty', label: t('dz_an_qty_unit'), type: 'number', min: 0, value: '' }],
+      onSubmit: function (v) {
+        var m = byId(lib.materials, v.pick), ln = m ? { desc: m.desc, unit: m.aUnit || m.pUnit, price: L.matUnitPrice(m), ref: m.id } : { desc: v.desc, unit: v.unit, price: v.price, ref: 0 };
+        if (!ln.desc) return t('required');
+        ln.qty = v.qty; ln.id = L.newId(); an.mats.push(L.sanitizeAnalysis({ itemId: an.itemId, mats: [ln] }).mats[0]); A.save(); A.renderAll(); return null;
+      } });
+  }
+  function addMix(p, A, an) {
+    var t = A.t, lib = A.lib();
+    if (!lib.mixes.length) { A.toast(t('dz_no_mixes')); return; }
+    A.openForm({ title: t('dz_add_mix'), fields: [
+      { key: 'mix', label: t('dz_f_mix'), type: 'select', value: String(lib.mixes[0].id), options: pickOpts(t, lib.mixes, 'name').slice(1) },
+      { key: 'vol', label: t('dz_mix_vol'), type: 'number', min: 0, value: '' }],
+      onSubmit: function (v) {
+        var mx = byId(lib.mixes, v.mix); if (!mx || !(v.vol > 0)) return t('required');
+        MIXC.forEach(function (cc) {
+          var per = mx[cc[2]]; if (!(per > 0)) return;
+          var m = matByCode(lib, cc[0], cc[1]);
+          an.mats.push(L.sanitizeAnalysis({ itemId: an.itemId, mats: [{ desc: m ? m.desc : cc[2], unit: m ? (m.aUnit || m.pUnit) : (cc[2] === 'cement' ? 'kg' : 'm3'), qty: Math.round(v.vol * per * 1e6) / 1e6, price: m ? L.matUnitPrice(m) : 0, ref: m ? m.id : 0, note: v.vol + ' m³ × ' + mx.name.slice(0, 40) }] }).mats[0]);
+        });
+        A.save(); A.renderAll(); return null;
+      } });
+  }
+  function addLab(p, A, an) {
+    var t = A.t, lib = A.lib();
+    A.openForm({ title: t('dz_add_lab'), fields: [
+      { key: 'pick', label: t('dz_pick_lib'), type: 'select', value: '0', options: pickOpts(t, lib.labour, 'trade', function (x) { return x.wage ? '' : ' ⚠'; }) },
+      { key: 'trade', label: t('dz_f_trade') + ' (' + t('dz_custom') + ')', type: 'text', value: '', max: 60 },
+      { key: 'wage', label: t('dz_f_wage') + ' (' + t('dz_custom') + ')', type: 'number', min: 0, value: '' },
+      { key: 'no', label: t('dz_an_no'), type: 'number', min: 0, value: 1 }, { key: 'uf', label: t('dz_an_uf'), type: 'number', min: 0, value: 1 }],
+      onSubmit: function (v) {
+        var m = byId(lib.labour, v.pick), ln = m ? { trade: m.trade, wage: m.wage || 0, ref: m.id } : { trade: v.trade, wage: v.wage, ref: 0 };
+        if (!ln.trade) return t('required');
+        ln.no = v.no; ln.uf = v.uf; an.labs.push(L.sanitizeAnalysis({ itemId: an.itemId, labs: [ln] }).labs[0]); A.save(); A.renderAll(); return null;
+      } });
+  }
+  function addEqp(p, A, an) {
+    var t = A.t, lib = A.lib();
+    A.openForm({ title: t('dz_add_eqp'), fields: [
+      { key: 'pick', label: t('dz_pick_lib'), type: 'select', value: '0', options: pickOpts(t, lib.equipment, 'name', function (x) { return x.rental ? '' : ' ⚠'; }) },
+      { key: 'name', label: t('dz_f_equipment') + ' (' + t('dz_custom') + ')', type: 'text', value: '', max: 80 },
+      { key: 'rental', label: t('dz_f_rental') + ' (' + t('dz_custom') + ')', type: 'number', min: 0, value: '' },
+      { key: 'no', label: t('dz_an_no'), type: 'number', min: 0, value: 1 }, { key: 'uf', label: t('dz_an_uf'), type: 'number', min: 0, value: 1 }],
+      onSubmit: function (v) {
+        var m = byId(lib.equipment, v.pick), ln = m ? { name: m.name, rental: m.rental || 0, ref: m.id } : { name: v.name, rental: v.rental, ref: 0 };
+        if (!ln.name) return t('required');
+        ln.no = v.no; ln.uf = v.uf; an.eqps.push(L.sanitizeAnalysis({ itemId: an.itemId, eqps: [ln] }).eqps[0]); A.save(); A.renderAll(); return null;
+      } });
+  }
+  function editLine(p, A, an, kind, x) {
+    var t = A.t, f;
+    if (kind === 'mats') f = [{ key: 'desc', label: t('item_desc'), type: 'text', value: x.desc, max: 120, required: true }, { key: 'unit', label: t('unit'), type: 'text', value: x.unit, max: 12 },
+      { key: 'qty', label: t('dz_an_qty_unit'), type: 'number', min: 0, value: x.qty || '' }, { key: 'price', label: t('dz_f_unit_price'), type: 'number', min: 0, value: x.price || '' }, { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 120 }];
+    else if (kind === 'labs') f = [{ key: 'trade', label: t('dz_f_trade'), type: 'text', value: x.trade, max: 60, required: true }, { key: 'no', label: t('dz_an_no'), type: 'number', min: 0, value: x.no },
+      { key: 'uf', label: t('dz_an_uf'), type: 'number', min: 0, value: x.uf }, { key: 'wage', label: t('dz_f_wage'), type: 'number', min: 0, value: x.wage || '' }];
+    else f = [{ key: 'name', label: t('dz_f_equipment'), type: 'text', value: x.name, max: 80, required: true }, { key: 'no', label: t('dz_an_no'), type: 'number', min: 0, value: x.no },
+      { key: 'uf', label: t('dz_an_uf'), type: 'number', min: 0, value: x.uf }, { key: 'rental', label: t('dz_f_rental'), type: 'number', min: 0, value: x.rental || '' }];
+    A.openForm({ title: t('edit_item'), fields: f,
+      onSubmit: function (v) {
+        var probe = L.sanitizeAnalysis({ itemId: an.itemId, mats: kind === 'mats' ? [Object.assign({}, x, v)] : [], labs: kind === 'labs' ? [Object.assign({}, x, v)] : [], eqps: kind === 'eqps' ? [Object.assign({}, x, v)] : [] });
+        var ni = probe[kind][0]; if (!ni) return t('required');
+        an[kind][an[kind].indexOf(x)] = ni; A.save(); A.renderAll(); return null;
+      },
+      onDelete: function () { an[kind] = an[kind].filter(function (z) { return z !== x; }); A.save(); A.renderAll(); return true; } });
+  }
+
   var LIB_FIELDS = {
     materials: function (t, x) { return [
       { key: 'code', label: t('dz_f_code'), type: 'text', value: x.code, max: 20 },

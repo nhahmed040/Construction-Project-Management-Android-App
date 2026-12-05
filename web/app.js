@@ -3892,7 +3892,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.37.0', APP_BUILD = 67;
+  var APP_VERSION = '2.38.0', APP_BUILD = 68;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); showView(ui.view === 'settings' ? 'projects' : 'settings'); if (ui.view === 'projects') renderProjects(); });
   $('settingsBack').addEventListener('click', function () { showView('projects'); renderProjects(); });
