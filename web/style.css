@@ -1031,3 +1031,12 @@ body.space-home #fab, body.space-design #fab { display: none; }
 .kf .kfv { font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
 .kf .kfl { color: var(--muted); font-size: .75rem; margin-top: 2px; }
 .kf.pos .kfv { color: var(--in, #1b873f); } .kf.neg .kfv { color: var(--out, #c0392b); }
+/* Windows: Home has no side menu, so it uses the whole window */
+@media (min-width: 900px) {
+  body.space-home main { margin-left: 0; }
+  body.space-home .top { padding-left: 16px; }
+  .homecards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  main > #view-space { max-width: 1100px; }
+  .kfs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.homecard { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; }
