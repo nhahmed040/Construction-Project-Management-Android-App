@@ -103,3 +103,27 @@ console.log('design ok');
   require('fs').writeFileSync(process.env.AN_OUT || '/dev/null', Buffer.from(X.build(wb)));
   console.log('analysis excel ok');
 })();
+// analysis templates and import
+(function () {
+  assert.ok(L.descSimilarity('Bulk excavation in ordinary soil', 'Bulk excavation in ordinary soil to 1000mm') >= 0.8);
+  assert.ok(L.descSimilarity('Bulk excavation in ordinary soil', 'Reinforced concrete slab C-25') < 0.5);
+  assert.strictEqual(L.evalFormula('0.05*Mixes!$B$5', [{ name: 'Mixes', rows: [[], [], [], [], ['', 150]] }], { name: 'X', rows: [] }, 0), 7.5);
+  assert.ok(isNaN(L.evalFormula('SUM(A1:A3)', [], { name: 'X', rows: [] }, 0)));
+  var lib = L.sanitizePriceLib({ materials: [{ id: 1, desc: 'Cement', pUnit: 'kg', price: 20, conv: 1 }], labour: [{ id: 2, trade: 'Mason', wage: 1500 }], equipment: [] });
+  var tpl = L.sanitizeTemplate({ name: 'Lean concrete C-5', unit: 'm2', output: 300, mats: [{ desc: 'Cement', unit: 'kg', qty: 7.5 }], labs: [{ trade: 'Mason', no: 1, uf: 1 }], eqps: [] });
+  var an = L.analysisFromTemplate(tpl, 5, lib), c = L.analysisCalc(an);
+  assert.strictEqual(an.mats[0].price, 20); assert.strictEqual(an.labs[0].wage, 1500);
+  assert.ok(Math.abs(c.total - (7.5 * 20 + 1500 / 300) * 1.2) < 1e-9);
+  var items = [{ id: 5, no: '2.1', desc: 'Lean concrete C-5 under foundation', unit: 'M²', qty: 1, rate: 1 }, { id: 6, no: '2.2', desc: 'Painting walls', unit: 'm2', qty: 1, rate: 1 }];
+  var ms = L.matchTemplates(items, [tpl], {});
+  assert.strictEqual(ms.length, 1); assert.strictEqual(ms[0].item.id, 5); assert.ok(ms[0].confident);
+  var blocks = L.analysisBlocks([{ name: 'S', rows: [
+    ['Work item-001   (BOQ item 2.1, row 5)'], ['Lean concrete'], ['Unit of measure', 'm2', 'BOQ qty', '', '', '', '', '', '', '', 'Daily output (units/day)', '', '', 300],
+    ['a) MATERIAL COST'], ['Description', 'Unit', 'Qty per unit', 'Unit price', 'Cost per unit', 'Trade', 'No', 'UF'],
+    ['Cement', 'kg', '', '', '', 'Mason', 1, 1], ['Total material cost per unit (a)']], formulas: [[], [], [], [], [], [null, null, '0.05*150']] }]);
+  assert.strictEqual(blocks.length, 1); assert.strictEqual(blocks[0].no, '2.1'); assert.strictEqual(blocks[0].output, 300);
+  assert.strictEqual(blocks[0].mats[0].qty, 7.5); assert.strictEqual(blocks[0].labs[0].trade, 'Mason');
+  assert.strictEqual(L.matchBlocks(blocks, items)[0].item.id, 5);
+  var st = L.sanitizeState({ settings: { analysisLib: [tpl, { bad: 1 }] } }); assert.strictEqual(st.settings.analysisLib.length, 1);
+  console.log('templates ok');
+})();

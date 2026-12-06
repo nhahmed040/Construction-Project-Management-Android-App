@@ -2399,6 +2399,7 @@
           meta: [[t('dz_consultant'), d.info.consultant || '–'], [t('dz_description'), d.info.description || '–']], blocks: blocks, note: '' }));
       },
       docOnly: isDocOnly,
+      tpls: function () { if (!state.settings.analysisLib) state.settings.analysisLib = []; return state.settings.analysisLib; },
       lib: function () { if (!state.settings.priceLib) state.settings.priceLib = L.sanitizePriceLib(null); return state.settings.priceLib; },
       startContract: function (p) {
         openForm({
@@ -4090,7 +4091,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.44.0', APP_BUILD = 74;
+  var APP_VERSION = '2.45.0', APP_BUILD = 75;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

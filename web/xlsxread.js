@@ -67,7 +67,7 @@
   }
 
   function parseSheet(xml, shared) {
-    var rows = [], rowRe = /<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g, rm, rowNo = 0;
+    var rows = [], fr = [], rowRe = /<row\b[^>]*?(?:\/>|>([\s\S]*?)<\/row>)/g, rm, rowNo = 0;
     while ((rm = rowRe.exec(xml))) {
       var head = /<row\b[^>]*/.exec(rm[0])[0], rn = /\br="(\d+)"/.exec(head);
       rowNo = rn ? parseInt(rn[1], 10) : rowNo + 1;
@@ -88,12 +88,15 @@
           else if (v) { var num = parseFloat(v[1]); val = isFinite(num) ? num : ''; }
           while (row.length < ci) row.push('');
           row[ci] = val;
+          var fm = /<f\b[^>]*>([\s\S]*?)<\/f>/.exec(body);
+          if (fm && fm[1]) { while (fr.length < rowNo) fr.push(null); (fr[rowNo - 1] = fr[rowNo - 1] || [])[ci] = unesc(fm[1]); }
         }
       }
       while (rows.length < rowNo - 1) rows.push([]);
       rows[rowNo - 1] = row;
       if (rows.length > 20000) break;
     }
+    rows.f = fr;   // formula text by [row][column], where a cell has one
     return rows;
   }
 
@@ -116,7 +119,7 @@
       });
       return sheets.reduce(function (chain, sh) {
         return chain.then(function (out) {
-          return get(sh.path).then(function (xml) { out.push({ name: sh.name, rows: parseSheet(xml, shared) }); return out; });
+          return get(sh.path).then(function (xml) { var pr = parseSheet(xml, shared); out.push({ name: sh.name, rows: pr, formulas: pr.f }); return out; });
         });
       }, Promise.resolve([]));
     });

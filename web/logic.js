@@ -700,6 +700,166 @@
     return { a: a, b: b, c: c, labDaily: ld, eqpDaily: ed, direct: direct, ov: ov, total: direct + ov, missing: miss, ok: an.output > 0 && miss === 0 && direct > 0 };
   }
 
+  /* ---------- analysis templates: a library of analyses kept on the device, copied into projects by matching descriptions ---------- */
+  var STOP = { the: 1, and: 1, for: 1, with: 1, per: 1, all: 1, any: 1, not: 1, than: 1, from: 1, that: 1, this: 1, are: 1, its: 1, including: 1, include: 1, shall: 1, price: 1, work: 1, only: 1 };
+  function normUnit(u) { return String(u || '').toLowerCase().replace(/[²]/g, '2').replace(/[³]/g, '3').replace(/[^a-z0-9]/g, ''); }
+  function descTokens(s) {
+    var seen = {}, out = [];
+    String(s || '').toLowerCase().replace(/[²]/g, '2').replace(/[³]/g, '3').split(/[^a-z0-9]+/).forEach(function (w) {
+      if (w.length < 3 && !/^\d+$/.test(w)) return;
+      if (STOP[w] || /^\d{4,}$/.test(w)) return;
+      if (!seen[w]) { seen[w] = 1; out.push(w); }
+    });
+    return out;
+  }
+  /* 0..1: how alike two descriptions are (shared words / all words, with a bonus when one holds the other) */
+  function descSimilarity(a, b) {
+    var ta = descTokens(a), tb = descTokens(b);
+    if (!ta.length || !tb.length) return 0;
+    var set = {}; tb.forEach(function (w) { set[w] = 1; });
+    var common = ta.filter(function (w) { return set[w]; }).length, all = ta.length + tb.length - common, j = common / all;
+    var small = Math.min(ta.length, tb.length), contain = common / small;
+    return Math.max(j, contain >= 1 && small >= 3 ? 0.85 : 0);
+  }
+  function sanitizeTemplate(x) {
+    if (!x || typeof x !== 'object' || !str(x.name, 300)) return null;
+    function lines(list, fn) { return (Array.isArray(list) ? list : []).slice(0, 60).map(fn).filter(Boolean); }
+    return {
+      id: validId(x.id) ? x.id : newId(), name: str(x.name, 300), unit: str(x.unit, 12), output: nonNeg(x.output), note: str(x.note, 300),
+      mats: lines(x.mats, function (m) { return m && typeof m === 'object' && str(m.desc, 120) ? { desc: str(m.desc, 120), unit: str(m.unit, 12), qty: nonNeg(m.qty), price: nonNeg(m.price), note: str(m.note, 120) } : null; }),
+      labs: lines(x.labs, function (m) { return m && typeof m === 'object' && str(m.trade, 60) ? { trade: str(m.trade, 60), no: nonNeg(m.no), uf: nonNeg(m.uf), wage: nonNeg(m.wage) } : null; }),
+      eqps: lines(x.eqps, function (m) { return m && typeof m === 'object' && str(m.name, 80) ? { name: str(m.name, 80), no: nonNeg(m.no), uf: nonNeg(m.uf), rental: nonNeg(m.rental) } : null; })
+    };
+  }
+  function templateFromAnalysis(an, item) {
+    return sanitizeTemplate({ name: item.desc, unit: item.unit, output: an.output, note: an.note,
+      mats: an.mats.map(function (m) { return { desc: m.desc, unit: m.unit, qty: m.qty, price: m.price, note: m.note }; }),
+      labs: an.labs.map(function (m) { return { trade: m.trade, no: m.no, uf: m.uf, wage: m.wage }; }),
+      eqps: an.eqps.map(function (m) { return { name: m.name, no: m.no, uf: m.uf, rental: m.rental }; }) });
+  }
+  function libFind(list, key, name) {
+    var n = String(name || '').toLowerCase().trim(), best = null, bs = 0;
+    if (!n) return null;
+    list.forEach(function (x) {
+      var k = String(x[key]).toLowerCase().trim(), s = k === n ? 2 : descSimilarity(k, n);
+      if (s > bs) { bs = s; best = x; }
+    });
+    return bs >= 0.8 ? best : null;
+  }
+  /* an analysis for a BoQ item from a template; prices come from the price library by name, else the template's own price */
+  function analysisFromTemplate(tpl, itemId, lib) {
+    lib = lib || { materials: [], labour: [], equipment: [], profit: 0.2 };
+    return sanitizeAnalysis({
+      itemId: itemId, output: tpl.output, profit: lib.profit, note: tpl.note,
+      mats: tpl.mats.map(function (m) { var l = libFind(lib.materials, 'desc', m.desc); return { desc: m.desc, unit: m.unit, qty: m.qty, price: l ? matUnitPrice(l) : m.price, ref: l ? l.id : 0, note: m.note }; }),
+      labs: tpl.labs.map(function (m) { var l = libFind(lib.labour, 'trade', m.trade); return { trade: m.trade, no: m.no, uf: m.uf, wage: l ? l.wage : m.wage, ref: l ? l.id : 0 }; }),
+      eqps: tpl.eqps.map(function (m) { var l = libFind(lib.equipment, 'name', m.name); return { name: m.name, no: m.no, uf: m.uf, rental: l ? l.rental : m.rental, ref: l ? l.id : 0 }; })
+    });
+  }
+  /* for BoQ items with no analysis: the best template for each. confident = same unit and similar wording */
+  function matchTemplates(items, tpls, doneIds) {
+    var out = [];
+    items.forEach(function (it) {
+      if (doneIds && doneIds[it.id]) return;
+      var best = null, bs = 0;
+      tpls.forEach(function (t) { var s = descSimilarity(it.desc, t.name); if (s > bs) { bs = s; best = t; } });
+      if (!best || bs < 0.5) return;
+      var sameUnit = !best.unit || !it.unit || normUnit(best.unit) === normUnit(it.unit);
+      out.push({ item: it, tpl: best, score: bs, confident: bs >= 0.8 && sameUnit });
+    });
+    return out;
+  }
+
+  /* ---------- read analysis blocks from a workbook laid out like the rate-analysis workbook ---------- */
+  function cellRef(ref, sheets, here, depth) {
+    var m = /^(?:'?([^'!]+)'?!)?\$?([A-Z]{1,3})\$?(\d+)$/.exec(ref);
+    if (!m) return NaN;
+    var sh = m[1] ? sheets.filter(function (s) { return s.name === m[1]; })[0] : here;
+    if (!sh) return NaN;
+    var c = 0; m[2].split('').forEach(function (ch) { c = c * 26 + ch.charCodeAt(0) - 64; });
+    var r = parseInt(m[3], 10) - 1, v = (sh.rows[r] || [])[c - 1];
+    if (typeof v === 'number') return v;
+    var f = sh.formulas && sh.formulas[r] && sh.formulas[r][c - 1];
+    return f && depth < 5 ? evalFormula(f, sheets, sh, depth + 1) : NaN;
+  }
+  /* numbers, + - * / ( ) and cell references only; anything else is not read (NaN) */
+  function evalFormula(f, sheets, here, depth) {
+    var src = String(f).replace(/^=/, '').replace(/\s+/g, ''), pos = 0;
+    function peek() { return src.charAt(pos); }
+    function num() {
+      var m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(src.slice(pos));
+      if (m) { pos += m[0].length; return parseFloat(m[0]); }
+      var rf = /^(?:(?:'[^']+'|[A-Za-z0-9_]+)!)?\$?[A-Z]{1,3}\$?\d+/.exec(src.slice(pos));
+      if (rf) { pos += rf[0].length; return cellRef(rf[0], sheets, here, depth); }
+      return NaN;
+    }
+    function atom() {
+      if (peek() === '(') { pos++; var v = expr(); if (peek() === ')') pos++; else return NaN; return v; }
+      if (peek() === '-') { pos++; return -atom(); }
+      return num();
+    }
+    function term() { var v = atom(); while (peek() === '*' || peek() === '/') { var o = src.charAt(pos++), w = atom(); v = o === '*' ? v * w : (w ? v / w : NaN); } return v; }
+    function expr() { var v = term(); while (peek() === '+' || peek() === '-') { var o = src.charAt(pos++), w = term(); v = o === '+' ? v + w : v - w; } return v; }
+    var r = expr();
+    return pos === src.length && isFinite(r) ? r : NaN;
+  }
+  function analysisBlocks(sheets) {
+    var blocks = [], unread = 0;
+    sheets.forEach(function (sh) {
+      var rows = sh.rows || [];
+      function val(r, c) {
+        var v = (rows[r] || [])[c];
+        if (typeof v === 'number') return v;
+        if (v !== '' && v != null) { var n = cellNum(v); return n; }
+        var f = sh.formulas && sh.formulas[r] && sh.formulas[r][c];
+        if (f) { var e = evalFormula(f, sheets, sh, 0); if (isFinite(e)) return e; unread++; }
+        return null;
+      }
+      function txt(r, c) { return String((rows[r] || [])[c] == null ? '' : (rows[r] || [])[c]).trim(); }
+      for (var r = 0; r < rows.length; r++) {
+        var head = /^Work item-\d+\s*\(\s*BOQ item\s+([^,)]+)/i.exec(txt(r, 0));
+        if (!head) continue;
+        var b = { sheet: sh.name, no: head[1].trim(), desc: txt(r + 1, 0), unit: '', output: 0, mats: [], labs: [], eqps: [], note: '' }, i;
+        for (i = r + 1; i < r + 6 && i < rows.length; i++) {
+          if (/^unit of measure/i.test(txt(i, 0))) {
+            b.unit = txt(i, 1);
+            for (var c = 2; c < 20; c++) if (/daily output/i.test(txt(i, c))) { for (var d = c + 1; d < c + 6; d++) { var o = val(i, d); if (o != null) { b.output = o; break; } } }
+            break;
+          }
+        }
+        var h = -1;
+        for (i = r; i < r + 12 && i < rows.length; i++) if (/^description$/i.test(txt(i, 0)) && /^trade$/i.test(txt(i, 5))) { h = i; break; }
+        if (h < 0) continue;
+        for (i = h + 1; i < rows.length && !/^total material cost/i.test(txt(i, 0)) && !/^work item-/i.test(txt(i, 0)); i++) {
+          if (txt(i, 0)) b.mats.push({ desc: txt(i, 0), unit: txt(i, 1), qty: val(i, 2) || 0, note: txt(i, 15) });
+          if (txt(i, 5)) b.labs.push({ trade: txt(i, 5), no: val(i, 6) || 0, uf: val(i, 7) == null ? 1 : val(i, 7) });
+          if (txt(i, 10)) b.eqps.push({ name: txt(i, 10), no: val(i, 11) || 0, uf: val(i, 12) == null ? 1 : val(i, 12) });
+        }
+        for (; i < rows.length && i < h + 60; i++) {
+          if (/^notes:?$/i.test(txt(i, 0))) { b.note = txt(i + 1, 0); break; }
+          if (/^work item-/i.test(txt(i, 0))) break;
+        }
+        blocks.push(b);
+      }
+    });
+    blocks.unread = unread;
+    return blocks;
+  }
+  /* which BoQ item each block belongs to: by item number, else by wording */
+  function matchBlocks(blocks, boq) {
+    var items = boq.filter(function (i) { return !isGroupRow(i) && !isLineRow(i) && !isSumRow(i) && (i.unit || i.qty > 0 || i.rate > 0); });
+    return blocks.map(function (b) {
+      var byNo = items.filter(function (i) { return String(i.no).trim() === b.no; });
+      var item = byNo.length === 1 ? byNo[0] : null, how = item ? 'no' : '';
+      if (!item) {
+        var best = null, bs = 0;
+        items.forEach(function (i) { var s = descSimilarity(i.desc, b.desc); if (s > bs) { bs = s; best = i; } });
+        if (best && bs >= 0.8) { item = best; how = 'desc'; }
+      }
+      return { block: b, item: item, how: how };
+    });
+  }
+
   /* ---------- design documents: a project's own BoQ, takeoff and bar schedule, kept apart from the contract ones ---------- */
   var DOC_KEYS = ['boq', 'takeoff', 'bars'], DOC_STATUS = ['draft', 'checked', 'approved'], DOC_PREFIX = { boq: 'BOQ', takeoff: 'TO', bars: 'BBS' };
   function sanitizeSignoff(x) {
@@ -1097,6 +1257,7 @@
     s.settings.newType = typeof rs.newType === 'string' ? rs.newType.slice(0, 40) : '';
     s.settings.presets = sanitizePresetList(rs.presets);
     s.settings.priceLib = sanitizePriceLib(rs.priceLib);
+    s.settings.analysisLib = mapList(rs.analysisLib, sanitizeTemplate, 3000);
     s.settings.hiddenTypes = (Array.isArray(rs.hiddenTypes) ? rs.hiddenTypes : []).filter(function (x) { return typeof x === 'string' && /^[a-z0-9_]{1,24}$/.test(x); }).slice(0, 200);
     s.settings.hiddenPresets = (Array.isArray(rs.hiddenPresets) ? rs.hiddenPresets : []).filter(function (x) { return typeof x === 'string' && x.length < 41; }).slice(0, 30);
     if (keepPin && typeof rs.pinHash === 'string' && typeof rs.pinSalt === 'string' && rs.pinHash && rs.pinSalt) {
@@ -2266,7 +2427,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, sanitizeMix: sanitizeMix, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, normUnit: normUnit, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, sanitizeMix: sanitizeMix, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });
