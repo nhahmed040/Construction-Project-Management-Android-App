@@ -2412,7 +2412,7 @@
           }
         });
       },
-      exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p)); },
+      exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p, state.settings.priceLib)); },
       useContract: function (p) {
         var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.done = 0; delete c.hist; return c; });
         function apply(replace) {
@@ -4058,7 +4058,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.42.0', APP_BUILD = 72;
+  var APP_VERSION = '2.43.0', APP_BUILD = 73;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

@@ -1,0 +1,186 @@
+/* Rate analysis in Excel: one sheet per BoQ section holding the "DETAILS OF UNIT RATE BREAK DOWN AND ANALYSIS" block of every
+   item, plus Materials, Rates, Mixes and Missing Prices sheets. Prices are live formulas into those sheets, so a price typed
+   on Materials (column D) or Rates recalculates every unit cost. Pure functions: no DOM access. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'));
+  else root.CBANX = factory(root.CBLogic);
+})(this, function (L) {
+  'use strict';
+
+  var T = 'Times New Roman';
+  var MONEY = '#,##0.00', QTY = '#,##0.00#';
+  var HEAD = 'D9D9D9', SEC = 'F2F2F2', ORANGE = 'FCE4D6', BLUE = '0000FF';
+  function st(o, base) { var r = {}; Object.keys(base || {}).forEach(function (k) { r[k] = base[k]; }); Object.keys(o || {}).forEach(function (k) { r[k] = o[k]; }); return r; }
+  function r6(x) { return Math.round(x * 1e6) / 1e6; }
+  function qs(name) { return "'" + name.replace(/'/g, "''") + "'!"; }
+  function safeName(s) { return String(s || '').replace(/[\[\]\*\?\/\\:]/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+  /* the sheet name of a BoQ section: its number and title, at most 31 characters, never twice */
+  function sheetNames(groups) {
+    var used = { 'BOQ': 1, 'Summary': 1, 'Cover': 1, 'Materials': 1, 'Rates': 1, 'Mixes': 1, 'Missing Prices': 1 }, out = [];
+    groups.forEach(function (g, i) {
+      var base = safeName((g.no ? g.no + ' ' : '') + (g.desc || '')).slice(0, 31).trim() || 'Analysis ' + (i + 1), nm = base, k = 2;
+      while (used[nm.toLowerCase()]) { var suf = ' ' + k++; nm = base.slice(0, 31 - suf.length) + suf; }
+      used[nm.toLowerCase()] = 1; out.push(nm);
+    });
+    return out;
+  }
+
+  /* project: has design { boq, analyses }; lib: the price library. Returns { sheets, rates: { itemId: formula text }, count } */
+  function build(project, lib) {
+    var d = project.design, boq = d.boq, ans = (d.analyses || []).filter(function (a) { return boq.some(function (i) { return i.id === a.itemId; }); });
+    lib = lib || { materials: [], labour: [], equipment: [], mixes: [], profit: 0.2 };
+    if (!ans.length) return { sheets: [], rates: {}, count: 0 };
+    var byItem = {}; ans.forEach(function (a) { byItem[a.itemId] = a; });
+
+    /* ---- library sheets: rows are fixed here so the blocks can point at them ---- */
+    var matRow = {}, labRow = {}, eqRow = {};
+    lib.materials.forEach(function (m, i) { matRow[m.id] = 5 + i; });
+    lib.labour.forEach(function (m, i) { labRow[m.id] = 7 + i; });
+    var eqHead = 7 + lib.labour.length + 3;
+    lib.equipment.forEach(function (m, i) { eqRow[m.id] = eqHead + 1 + i; });
+    var matById = {}, labById = {}, eqById = {};
+    lib.materials.forEach(function (m) { matById[m.id] = m; }); lib.labour.forEach(function (m) { labById[m.id] = m; }); lib.equipment.forEach(function (m) { eqById[m.id] = m; });
+
+    /* ---- sections: a group row starts one; items before the first group go to "Analysis" ---- */
+    var secs = [], cur = null;
+    boq.forEach(function (it, idx) {
+      if (L.isGroupRow(it)) { cur = { g: it, items: [] }; secs.push(cur); return; }
+      if (!L.isItemRow(it) || !byItem[it.id]) return;
+      if (!cur) { cur = { g: { no: '', desc: 'Analysis' }, items: [] }; secs.push(cur); }
+      cur.items.push({ it: it, row: 9 + idx });
+    });
+    secs = secs.filter(function (s) { return s.items.length; });
+    var names = sheetNames(secs.map(function (s) { return s.g; }));
+
+    var rates = {}, sheets = [], usedIn = {}, seq = 0;
+    var base = { font: T, sz: 11 };
+    var bold = st({ b: true }, base), box = st({ border: 'thin' }, base), boxW = st({ wrap: true, v: 'top' }, box);
+    var head = st({ b: true, fill: HEAD, h: 'center', wrap: true }, box);
+    var inp = st({ color: BLUE, h: 'right' }, box), num = st({ fmt: MONEY, h: 'right' }, box), qty = st({ fmt: QTY, h: 'right' }, box);
+    var inpQty = st({ fmt: QTY, color: BLUE, h: 'right' }, box), inpMoney = st({ fmt: MONEY, color: BLUE, h: 'right' }, box);
+    var secFill = st({ b: true, fill: SEC }, box), total = st({ b: true, fmt: MONEY, h: 'right', fill: SEC }, box);
+
+    secs.forEach(function (sec, si) {
+      var rows = [], merges = [], heights = {};
+      function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
+      var name = names[si];
+      put(1, 0, { v: ((sec.g.no ? sec.g.no + ' - ' : '') + sec.g.desc).toUpperCase(), s: st({ b: true, sz: 14 }, base) });
+      put(2, 0, { f: 'HYPERLINK("#\'BOQ\'!A1","<< Back to BOQ")', v: '<< Back to BOQ', s: st({ color: '0563C1' }, base) });
+      var b = 4;
+      sec.items.forEach(function (x) {
+        var it = x.it, an = byItem[it.id], c = L.analysisCalc(an), n = Math.max(6, an.mats.length, an.labs.length, an.eqps.length);
+        seq += 1;
+        var no = ('00' + seq).slice(-3);
+        put(b, 0, { v: '6. DETAILS OF UNIT RATE BREAK DOWN AND ANALYSIS', s: bold });
+        put(b + 1, 0, { v: 'Work item-' + no + '   (BOQ item ' + (it.no || '-') + ', BOQ row ' + x.row + ')', s: bold });
+        put(b + 2, 0, { v: it.desc, s: boxW }); for (var k = 1; k <= 14; k++) put(b + 2, k, { s: boxW });
+        merges.push('A' + (b + 2) + ':O' + (b + 2)); heights[b + 2] = Math.min(90, 16 * Math.max(1, Math.ceil(it.desc.length / 110)));
+        var out = b + 3;
+        put(out, 0, { v: 'Unit of measure', s: secFill }); put(out, 1, { v: it.unit, s: box }); put(out, 2, { v: 'BOQ qty', s: secFill });
+        put(out, 3, { f: 'BOQ!$D$' + x.row, v: it.qty, s: qty });
+        put(out, 10, { v: 'Daily output (units/day)', s: secFill }); put(out, 13, { v: an.output || null, s: inpQty });
+        put(b + 4, 0, { v: 'a) MATERIAL COST', s: secFill }); put(b + 4, 5, { v: 'b) LABOUR COST', s: secFill }); put(b + 4, 10, { v: 'c) EQUIPMENT COST', s: secFill });
+        ['Description', 'Unit', 'Qty per unit', 'Unit price', 'Cost per unit', 'Trade', 'No', 'UF', 'Wage/day', 'Daily cost', 'Description', 'No', 'UF', 'Rental/day', 'Daily cost', 'Basis of quantity / note']
+          .forEach(function (h, i) { put(b + 5, i, { v: h, s: head }); });
+        var r0 = b + 6, r1 = b + 5 + n;
+        for (var i = 0; i < n; i++) {
+          var r = r0 + i, m = an.mats[i], lb = an.labs[i], eq = an.eqps[i];
+          if (m) {
+            var lm = m.ref && matById[m.ref], link = lm && Math.abs(L.matUnitPrice(lm) - m.price) < 1e-9;
+            put(r, 0, { v: m.desc, s: boxW }); put(r, 1, { v: m.unit, s: st({ h: 'center' }, box) }); put(r, 2, { v: m.qty, s: inpQty });
+            put(r, 3, link ? { f: 'Materials!$G$' + matRow[lm.id], v: m.price, s: num } : { v: m.price || 0, s: inpMoney });
+            put(r, 4, { f: 'C' + r + '*D' + r, v: r6(m.qty * m.price), s: num });
+            if (m.note) put(r, 15, { v: m.note, s: boxW });
+            if (lm && !(L.matUnitPrice(lm) > 0)) (usedIn[lm.id] = usedIn[lm.id] || []).push(it.no || no);
+          } else for (var q1 = 0; q1 <= 4; q1++) put(r, q1, { s: box });
+          if (lb) {
+            var ll = lb.ref && labById[lb.ref], lk = ll && (ll.wage || 0) === lb.wage;
+            put(r, 5, { v: lb.trade, s: boxW }); put(r, 6, { v: lb.no, s: inp }); put(r, 7, { v: lb.uf, s: inp });
+            put(r, 8, lk ? { f: 'Rates!$B$' + labRow[ll.id], v: lb.wage, s: num } : { v: lb.wage || 0, s: inpMoney });
+            put(r, 9, { f: 'G' + r + '*H' + r + '*I' + r, v: r6(lb.no * lb.uf * lb.wage), s: num });
+          } else for (var q2 = 5; q2 <= 9; q2++) put(r, q2, { s: box });
+          if (eq) {
+            var le = eq.ref && eqById[eq.ref], ek = le && (le.rental || 0) === eq.rental;
+            put(r, 10, { v: eq.name, s: boxW }); put(r, 11, { v: eq.no, s: inp }); put(r, 12, { v: eq.uf, s: inp });
+            put(r, 13, ek ? { f: 'Rates!$B$' + eqRow[le.id], v: eq.rental, s: num } : { v: eq.rental || 0, s: inpMoney });
+            put(r, 14, { f: 'L' + r + '*M' + r + '*N' + r, v: r6(eq.no * eq.uf * eq.rental), s: num });
+          } else for (var q3 = 10; q3 <= 14; q3++) put(r, q3, { s: box });
+          if (!m || !m.note) put(r, 15, { s: box });
+        }
+        var t = r1 + 1;
+        put(t, 0, { v: 'Total material cost per unit (a)', s: secFill }); for (var z = 1; z <= 3; z++) put(t, z, { s: secFill });
+        put(t, 4, { f: 'SUM(E' + r0 + ':E' + r1 + ')', v: r6(c.a), s: total });
+        put(t, 5, { v: 'Labour daily cost', s: secFill }); for (var z2 = 6; z2 <= 8; z2++) put(t, z2, { s: secFill });
+        put(t, 9, { f: 'SUM(J' + r0 + ':J' + r1 + ')', v: r6(c.labDaily), s: total });
+        put(t, 10, { v: 'Equipment daily cost', s: secFill }); for (var z3 = 11; z3 <= 13; z3++) put(t, z3, { s: secFill });
+        put(t, 14, { f: 'SUM(O' + r0 + ':O' + r1 + ')', v: r6(c.eqpDaily), s: total });
+        var pc = t + 2;
+        put(pc, 0, { v: 'Price check', s: bold });
+        put(pc, 1, { f: 'IF(SUMPRODUCT((C' + r0 + ':C' + r1 + '>0)*(D' + r0 + ':D' + r1 + '=0))+SUMPRODUCT((G' + r0 + ':G' + r1 + '>0)*(I' + r0 + ':I' + r1 + '=0))+SUMPRODUCT((L' + r0 + ':L' + r1 + '>0)*(N' + r0 + ':N' + r1 + '=0))>0,"INCOMPLETE - missing price","OK")', v: c.missing ? 'INCOMPLETE - missing price' : 'OK', s: bold });
+        var o = '$N$' + out;
+        put(pc, 5, { v: 'Material cost per unit (a)', s: box }); put(pc, 9, { f: 'E' + t, v: r6(c.a), s: num });
+        put(pc + 1, 5, { v: 'Labour cost per unit (b) = daily cost / output', s: box }); put(pc + 1, 9, { f: 'IF(' + o + '>0,J' + t + '/' + o + ',0)', v: r6(c.b), s: num });
+        put(pc + 2, 5, { v: 'Equipment cost per unit (c) = daily cost / output', s: box }); put(pc + 2, 9, { f: 'IF(' + o + '>0,O' + t + '/' + o + ',0)', v: r6(c.c), s: num });
+        put(pc + 3, 5, { v: 'Direct cost per unit (a+b+c)', s: bold }); put(pc + 3, 9, { f: 'SUM(J' + pc + ':J' + (pc + 2) + ')', v: r6(c.direct), s: st({ b: true }, num) });
+        var useLib = Math.abs(an.profit - lib.profit) < 1e-9;
+        put(pc + 4, 5, { v: 'Profit and overhead', s: box });
+        put(pc + 4, 8, useLib ? { f: 'Rates!$C$3', v: an.profit, s: st({ fmt: '0.0%', h: 'right' }, box) } : { v: an.profit, s: st({ fmt: '0.0%', color: BLUE, h: 'right' }, box) });
+        put(pc + 4, 9, { f: 'I' + (pc + 4) + '*J' + (pc + 3), v: r6(c.ov), s: num });
+        put(pc + 5, 5, { v: 'TOTAL UNIT COST (ETB per ' + it.unit + ')', s: secFill });
+        for (var z4 = 6; z4 <= 8; z4++) put(pc + 5, z4, { s: secFill });
+        put(pc + 5, 9, { f: 'J' + (pc + 3) + '+J' + (pc + 4), v: r6(c.total), s: total });
+        put(pc + 7, 0, { v: 'Notes:', s: bold });
+        if (an.note) put(pc + 8, 0, { v: an.note, s: base });
+        if (an.applied != null && Math.abs(an.applied - it.rate) < 0.005) rates[it.id] = 'ROUND(' + qs(name) + 'J' + (pc + 5) + ',2)';
+        b = pc + 11;
+      });
+      sheets.push({ name: name, cols: [38, 8, 11, 12, 13, 24, 6, 6, 12, 14, 26, 6, 6, 12, 14, 40], rows: rows.map(function (x) { return x || []; }), merges: merges, heights: heights, landscape: true });
+    });
+
+    /* ---- Materials ---- */
+    var mr = [[{ v: 'MATERIALS - prices from your price list, converted to the unit used in the analysis', s: st({ b: true, sz: 13 }, base) }],
+      [{ v: 'Unit price = list price / conversion. Blue = input. Orange = price missing (blank) or substitute item. Enter any missing price in column D and every rate recalculates.', s: base }], [],
+      ['Code', 'Description', 'Price unit', 'List price', 'Analysis unit', 'Conversion', 'Unit price', 'Status', 'Note'].map(function (h) { return { v: h, s: head }; })];
+    lib.materials.forEach(function (m, i) {
+      var r = 5 + i, miss = !(m.price > 0), flag = miss || m.sub, rowS = flag ? { fill: ORANGE } : {};
+      mr.push([{ v: m.code, s: st(rowS, box) }, { v: m.desc, s: st(rowS, boxW) }, { v: m.pUnit, s: st(rowS, box) },
+        { v: m.price > 0 ? m.price : null, s: st(st(rowS, inpMoney)) }, { v: m.aUnit || m.pUnit, s: st(rowS, box) }, { v: m.conv || 1, s: st(st(rowS, inpQty)) },
+        { f: 'IF(D' + r + '="",0,D' + r + '/F' + r + ')', v: r6(L.matUnitPrice(m)), s: st(rowS, num) },
+        { v: miss ? 'MISSING' : m.sub ? 'SUBSTITUTE' : 'LIST', s: st(rowS, box) }, { v: m.note, s: st(rowS, boxW) }]);
+    });
+    sheets.push({ name: 'Materials', cols: [11, 62, 12, 12, 12, 11, 12, 13, 60], rows: mr });
+
+    /* ---- Rates ---- */
+    var rr = [[{ v: 'RATES - labour (from your price list) and equipment', s: st({ b: true, sz: 13 }, base) }], [],
+      [{ v: 'Profit and overhead (% of direct cost)', s: bold }, { s: base }, { v: lib.profit, s: st({ fmt: '0.0%', color: BLUE, h: 'right' }, box) }], [],
+      [{ v: 'LABOUR - daily cost (ETB/day)', s: bold }], [{ v: 'Trade', s: head }, { v: 'Daily cost', s: head }]];
+    lib.labour.forEach(function (m) { rr.push([{ v: m.trade, s: box }, { v: m.wage > 0 ? m.wage : null, s: inpMoney }]); });
+    rr.push([], [{ v: 'EQUIPMENT - daily rental (ETB/day, excluding operator)', s: bold }]);
+    rr.push(['Equipment', 'Daily rental', 'Status', 'Note'].map(function (h) { return { v: h, s: head }; }));
+    lib.equipment.forEach(function (m) { rr.push([{ v: m.name, s: box }, { v: m.rental > 0 ? m.rental : null, s: inpMoney }, { v: m.rental > 0 ? (/placeholder/i.test(m.note || '') ? 'PLACEHOLDER' : 'LIST') : 'MISSING', s: box }, { v: m.note, s: boxW }]); });
+    sheets.push({ name: 'Rates', cols: [46, 14, 16, 70], rows: rr });
+
+    /* ---- Mixes ---- */
+    var xr = [[{ v: 'MIXES - material per m3 of mix', s: st({ b: true, sz: 13 }, base) }],
+      [{ v: 'Blue = input. Quantities per m3 of finished concrete or mortar, including normal wastage.', s: base }], [],
+      ['Mix', 'Cement (kg)', 'Sand (m3)', 'Aggregate (m3)', 'Water (m3)', 'Source / note'].map(function (h) { return { v: h, s: head }; })];
+    lib.mixes.forEach(function (m) { xr.push([{ v: m.name, s: box }, { v: m.cement, s: inpQty }, { v: m.sand, s: inpQty }, { v: m.agg, s: inpQty }, { v: m.water, s: inpQty }, { v: m.note, s: boxW }]); });
+    sheets.push({ name: 'Mixes', cols: [44, 12, 11, 14, 11, 80], rows: xr });
+
+    /* ---- Missing Prices ---- */
+    var mp = [[{ v: 'MISSING AND SUBSTITUTED PRICES - enter prices on Materials (column D)', s: st({ b: true, sz: 13 }, base) }], [],
+      ['Code', 'Material', 'Status', 'Note', 'Used in work items', 'Price entered?'].map(function (h) { return { v: h, s: head }; })];
+    lib.materials.forEach(function (m) {
+      var miss = !(m.price > 0); if (!miss && !m.sub) return;
+      var r = matRow[m.id];
+      mp.push([{ v: m.code, s: box }, { v: m.desc, s: boxW }, { v: miss ? 'MISSING' : 'SUBSTITUTE', s: box }, { f: 'IF(Materials!I' + r + '="","",Materials!I' + r + ')', v: m.note || '', s: boxW },
+        { v: (usedIn[m.id] || []).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', '), s: box },
+        miss ? { f: 'IF(Materials!D' + r + '<>"","YES","NO - still blank")', v: 'NO - still blank', s: box } : { v: 'Substitute price in use', s: box }]);
+    });
+    sheets.push({ name: 'Missing Prices', cols: [11, 62, 13, 90, 40, 22], rows: mp });
+    return { sheets: sheets, rates: rates, count: ans.length };
+  }
+
+  return { build: build, sheetNames: sheetNames };
+});

@@ -3,9 +3,9 @@
    each with Previous, Current and Total To Date). Formulas are live and carry cached values.
    Also a date-range report workbook. Pure functions: no DOM access. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'), require('./xlsx.js'), require('./qto-excel.js'), require('./bars-excel.js'), require('./bars-core.js'));
-  else root.CBExcel = factory(root.CBLogic, root.CBXlsx, root.CPQTOX, root.CPBARX, root.CPBARC);
-})(this, function (L, X, QX, BX, BC) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'), require('./xlsx.js'), require('./qto-excel.js'), require('./bars-excel.js'), require('./bars-core.js'), require('./analysis-excel.js'));
+  else root.CBExcel = factory(root.CBLogic, root.CBXlsx, root.CPQTOX, root.CPBARX, root.CPBARC, root.CBANX);
+})(this, function (L, X, QX, BX, BC, ANX) {
   'use strict';
 
   var r2 = L.round2;
@@ -98,7 +98,7 @@
       put(r, 1, { v: it.desc, s: text });
       put(r, 2, { v: it.unit, s: st({ h: 'center', v: 'top' }, cell) });
       put(r, 3, { v: it.qty, s: qty });
-      put(r, 4, { v: it.rate, s: rateS });
+      put(r, 4, ANALYSIS_RATES && ANALYSIS_RATES[it.id] ? { f: ANALYSIS_RATES[it.id], v: it.rate, s: rateS } : { v: it.rate, s: rateS });
       put(r, 5, { f: 'E' + r + '*D' + r, v: amt, s: num });
       put(r, 6, { v: pr.prev || null, s: qty });
       /* current executed quantity of this payment: the Take Off Sheet (measurements and the steel block linked to the Bar Schedule sheets), when its total for the item agrees with the certificate */
@@ -631,13 +631,19 @@
     rows = rows.map(function (x) { return x || []; });
     return { name: 'Cover', cols: [3, 22, 18, 18, 14, 14, 28], rows: rows, merges: merges };
   }
+  var ANALYSIS_RATES = null;   // item id -> formula that links a BOQ rate to its analysis block
   var DESIGN_EXPORT = false;   // while building the design workbook: no contractor line and no VAT lines
-  function designWorkbook(project) {
+  function designWorkbook(project, lib) {
     var d = project.design;
     var v = JSON.parse(JSON.stringify(project));
     v.boq = d.boq; v.takeoff = d.takeoff; v.bars = d.bars; v.certs = []; v.docOnly = !!project.docOnly;
-    DESIGN_EXPORT = true;
-    try { var wb = boqWorkbook(v); wb.sheets.unshift(coverSheet(prep(project))); return wb; } finally { DESIGN_EXPORT = false; }
+    var an = ANX && (d.analyses || []).length ? ANX.build(project, lib) : null;
+    DESIGN_EXPORT = true; ANALYSIS_RATES = an ? an.rates : null;
+    try {
+      var wb = boqWorkbook(v); wb.sheets.unshift(coverSheet(prep(project)));
+      if (an) an.sheets.forEach(function (s) { wb.sheets.push(s); });
+      return wb;
+    } finally { DESIGN_EXPORT = false; ANALYSIS_RATES = null; }
   }
 
   /* ---------- date-range report ---------- */

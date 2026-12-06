@@ -79,3 +79,27 @@ console.log('design ok');
   assert.strictEqual(d.analyses.length, 1);
   console.log('analysis ok');
 })();
+// rate analysis Excel
+(function () {
+  var E = require('../web/excel.js'), X = require('../web/xlsx.js');
+  var p = L.sanitizeProject({ name: 'Villa' }, 1);
+  p.design = L.newDesign([]);
+  p.design.boq = L.sanitizeDesign({ boq: [
+    { id: 1, no: 'A', desc: 'Excavation', unit: '', qty: 0, rate: 0, kind: 'group' },
+    { id: 2, no: '1.1', desc: 'Site clearing', unit: 'm2', qty: 100, rate: 94.2 }] }).boq;
+  var lib = L.sanitizeState({ settings: { priceLib: { materials: [{ id: 11, code: 'PEG', desc: 'Pegs', pUnit: 'pc', price: 10, aUnit: 'pc', conv: 1 }, { id: 12, code: 'TAPE', desc: 'Tape', pUnit: 'pc', price: 0, aUnit: 'pc', conv: 1 }],
+    labour: [{ id: 21, trade: 'Daily labour', wage: 200 }], equipment: [{ id: 31, name: 'Tools', rental: 10 }], mixes: [], profit: 0.2 } } }).settings.priceLib;
+  var mid = lib.materials[0].id, tid = lib.materials[1].id, lid = lib.labour[0].id, eid = lib.equipment[0].id;
+  var iid = p.design.boq[1].id;
+  p.design.analyses = [L.sanitizeAnalysis({ itemId: iid, output: 20, profit: 0.2, applied: 94.2,
+    mats: [{ desc: 'Pegs', unit: 'pc', qty: 0.5, price: 10, ref: mid }, { desc: 'Tape', unit: 'pc', qty: 1, price: 0, ref: tid }],
+    labs: [{ trade: 'Daily labour', no: 8, uf: 1, wage: 200, ref: lid }], eqps: [{ name: 'Tools', no: 1, uf: 1, rental: 10, ref: eid }] })];
+  var wb = E.designWorkbook(p, lib), names = wb.sheets.map(function (s) { return s.name; });
+  ['Cover', 'Summary', 'BOQ', 'Excavation', 'Materials', 'Rates', 'Mixes', 'Missing Prices'].forEach(function (n) { assert.ok(names.indexOf(n) >= 0, 'sheet ' + n + ' in ' + names); });
+  var txt = JSON.stringify(wb.sheets);
+  assert.ok(txt.indexOf('Materials!$G$5') > 0 && txt.indexOf('Rates!$B$7') > 0 && txt.indexOf('Rates!$C$3') > 0, 'links into library sheets');
+  assert.ok(txt.indexOf("ROUND('Excavation'!J") > 0, 'BOQ rate links to the block');
+  assert.ok(X.build(wb).length > 1000);
+  require('fs').writeFileSync(process.env.AN_OUT || '/dev/null', Buffer.from(X.build(wb)));
+  console.log('analysis excel ok');
+})();
