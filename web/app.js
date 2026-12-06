@@ -942,12 +942,13 @@
     });
   }
   function selectTab(tab) {
+    if (tab === 'docs') { ui.projectId = ''; ui.listOpen = ''; ui.space = 'design'; showSpacePage('docs'); return; }
     if (isDocOnly(currentProject())) tab = 'overview';
     ui.tab = tab;
     ui.lastSec = ui.lastSec || {};
     if (ui.projectId && currentProject()) {
       if (tab === 'overview') { ui.listOpen = (ui.view === 'projects' && groupOf(ui.section).id === 'overview' && ui.listOpen !== ui.projectId) ? ui.projectId : ''; ui.section = 'overview'; }
-      else { ui.listOpen = ''; ui.section = ui.lastSec[tab] || groupOf(tab === 'admin' ? 'boq' : 'schedule').secs[0]; }
+      else { var target = GROUPS.filter(function (g) { return g.id === tab; })[0]; ui.listOpen = ''; ui.section = ui.lastSec[tab] || (target ? target.secs[0] : 'overview'); }
     }
     showView('projects'); renderProjects(); window.scrollTo(0, 0);
   }
@@ -1439,9 +1440,11 @@
   }
 
   var GROUPS = [
-    { id: 'overview', icon: '📊', secs: ['overview', 'design'] },
-    { id: 'admin', icon: '🗂️', secs: ['boq', 'client', 'budget', 'bills', 'labour', 'diary'] },
-    { id: 'pm', icon: '🗓️', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }
+    { id: 'overview', icon: '📁', secs: ['overview', 'design'] },
+    { id: 'prep', icon: '📋', secs: ['boq', 'client'] },
+    { id: 'admin', icon: '📑', secs: ['budget', 'bills'] },
+    { id: 'pm', icon: '🗓️', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] },
+    { id: 'site', icon: '🏗️', secs: ['labour', 'diary'] }
   ];
   function groupOf(sec) {
     for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].secs.indexOf(sec) >= 0) return GROUPS[i];
