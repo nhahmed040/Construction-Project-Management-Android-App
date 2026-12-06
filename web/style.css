@@ -1045,3 +1045,18 @@ table.certgrid { min-width: 0; }
 table.certgrid td:nth-child(2), table.certgrid td:nth-child(1), table.certgrid td:nth-child(3) { min-width: 0; white-space: nowrap; }
 table.certgrid th { white-space: nowrap; }
 table.certgrid td.num.pos { color: var(--in); font-weight: 600; }
+
+
+/* Six-workspace navigation: compact on phones, persistent-width navigation on desktop. */
+.workspace-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+.workspace-tabs button { min-width: 0; padding: 7px 2px; }
+.workspace-tabs button b { display: block; font-size: 10px; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; }
+.workspace-tabs button span { display: block; font-size: 17px; line-height: 1.25; }
+@media (max-width: 520px) {
+  .workspace-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .workspace-tabs button { min-height: 48px; }
+}
+@media (min-width: 900px) {
+  .workspace-tabs { grid-template-columns: repeat(6, minmax(92px, 1fr)); max-width: 900px; margin-inline: auto; }
+  .workspace-tabs button b { font-size: 12px; }
+}
