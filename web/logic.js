@@ -604,32 +604,35 @@
 
   /* ---------- price library: material, labour and equipment prices, kept once for every project ---------- */
   function priceOrNull(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.min(v, 1e12) : null; }
+  /* a percentage 0..100 (loading, unloading and transport on top of the supply price) */
+  function pct(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.min(Math.round(v * 100) / 100, 100) : 0; }
   function sanitizeMat(x) {
     if (!x || typeof x !== 'object' || !str(x.desc, 120)) return null;
     var conv = Number(x.conv);
     return { id: validId(x.id) ? x.id : newId(), code: str(x.code, 20), desc: str(x.desc, 120), pUnit: str(x.pUnit, 20), price: priceOrNull(x.price),
-      aUnit: str(x.aUnit, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, note: str(x.note, 200), sub: x.sub === true };
+      aUnit: str(x.aUnit, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, transport: pct(x.transport), group: str(x.group, 30), date: isDate(x.date) ? x.date : '',
+      note: str(x.note, 200), sub: x.sub === true };
   }
   function sanitizeLab(x) {
     if (!x || typeof x !== 'object' || !str(x.trade, 60)) return null;
-    return { id: validId(x.id) ? x.id : newId(), trade: str(x.trade, 60), wage: priceOrNull(x.wage) };
+    return { id: validId(x.id) ? x.id : newId(), trade: str(x.trade, 60), wage: priceOrNull(x.wage), date: isDate(x.date) ? x.date : '' };
   }
   function sanitizeEqp(x) {
     if (!x || typeof x !== 'object' || !str(x.name, 80)) return null;
-    return { id: validId(x.id) ? x.id : newId(), name: str(x.name, 80), rental: priceOrNull(x.rental), note: str(x.note, 200) };
+    return { id: validId(x.id) ? x.id : newId(), name: str(x.name, 80), rental: priceOrNull(x.rental), date: isDate(x.date) ? x.date : '', note: str(x.note, 200) };
   }
   function nonNeg(v) { v = Number(v); return isFinite(v) && v >= 0 ? Math.min(v, 1e9) : 0; }
   function sanitizePriceLib(x) {
     x = x && typeof x === 'object' ? x : {};
     var pr = Number(x.profit);
     return {
-      profit: isFinite(pr) && pr >= 0 && pr <= 1 ? pr : 0.2,
+      profit: isFinite(pr) && pr >= 0 && pr <= 1 ? pr : 0.2, zone: str(x.zone, 60),
       materials: mapList(x.materials, sanitizeMat, 2000), labour: mapList(x.labour, sanitizeLab, 300),
       equipment: mapList(x.equipment, sanitizeEqp, 300)
     };
   }
   /* unit price of a material in the analysis unit (list price / conversion); 0 when the price is missing */
-  function matUnitPrice(m) { return m && m.price ? m.price / (m.conv || 1) : 0; }
+  function matUnitPrice(m) { return m && m.price ? m.price * (1 + (m.transport || 0) / 100) / (m.conv || 1) : 0; }
   function cellNum(v) { if (typeof v === 'number') return v; var n = Number(String(v == null ? '' : v).replace(/,/g, '')); return String(v).trim() === '' || !isFinite(n) ? null : n; }
   function lcase(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
   /* read a price library from workbook sheets laid out like the Materials and Rates sheets of the rate-analysis workbook */
@@ -645,7 +648,7 @@
           var r = rows[i] || [], d = String(r[col('description')] || '').trim();
           if (!d) { if (i > hm + 1 && !r.some(function (c) { return String(c).trim(); })) break; continue; }
           var m = sanitizeMat({ code: r[col('code')], desc: d, pUnit: r[col('price unit')], price: cellNum(r[col('list price')]), aUnit: r[col('analysis unit')],
-            conv: cellNum(r[col('conversion')]) || 1, note: r[col('note')], sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
+            conv: cellNum(r[col('conversion')]) || 1, transport: col('transport %') >= 0 ? cellNum(r[col('transport %')]) : 0, group: col('group') >= 0 ? r[col('group')] : '', note: r[col('note')], sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
           if (m) out.materials.push(m);
         }
       }
@@ -658,6 +661,32 @@
       if (he >= 0) for (var b = he + 1; b < rows.length; b++) {
         var rb = rows[b] || []; if (!String(rb[0] || '').trim()) break;
         var eq = sanitizeEqp({ name: rb[0], rental: cellNum(rb[1]), note: /placeholder/i.test(String(rb[2] || '')) ? String(rb[3] || 'Placeholder: replace with your rental rate') : '' }); if (eq) out.equipment.push(eq);
+      }
+      /* the Finance Store price sheets: "Material Cost" (supply price + loading and transport) and "Labor rate" (daily wages and equipment rent) */
+      var hf = findHead(rows, function (r) { return r.some(function (c) { return /^material cost at supply/.test(c); }) && r.indexOf('material') >= 0; });
+      if (hf >= 0) {
+        var hh = rows[hf].map(lcase), cS = hh.indexOf('material'), cU = hh.indexOf('unit') >= 0 ? hh.indexOf('unit') : hh.indexOf('unit '),
+          cP = -1, cT = -1, cG = -1, cN = hh.indexOf('it no');
+        hh.forEach(function (c, k) { if (/^material cost at supply/.test(c)) cP = k; else if (/^loading/.test(c)) cT = k; else if (/^total cost/.test(c)) cG = k; });
+        for (var q = hf + 1; q < rows.length; q++) {
+          var rq = rows[q] || [], nm = String(rq[cS] == null ? '' : rq[cS]).replace(/\s+/g, ' ').trim();
+          if (!nm) continue;
+          var sup = cellNum(rq[cP]), ld = cT >= 0 ? cellNum(rq[cT]) : null, tot = cG >= 0 ? cellNum(rq[cG]) : null, tr = 0;
+          if (!(sup > 0) && tot > 0) sup = tot;
+          else if (sup > 0 && ld > 0) tr = ld / sup * 100;
+          var mm = sanitizeMat({ code: cN >= 0 ? rq[cN] : '', desc: nm, pUnit: rq[cU], price: sup, transport: tr, aUnit: '', conv: 1 }); if (mm) out.materials.push(mm);
+        }
+      }
+      var hw = findHead(rows, function (r) { return r.some(function (c) { return /^jobs? title/.test(c); }); });
+      if (hw >= 0) {
+        var hw0 = rows[hw].map(lcase), cJ = hw0.findIndex(function (c) { return /^jobs? title/.test(c); }), cW = hw0.findIndex(function (c) { return /^salary/.test(c); });
+        if (cW < 0) cW = cJ + 1;
+        for (var w = hw + 1; w < rows.length; w++) {
+          var rw = rows[w] || [], tt = String(rw[cJ] == null ? '' : rw[cJ]).replace(/\s+/g, ' ').trim(), wg = cellNum(rw[cW]);
+          if (!tt || !(wg > 0)) continue;
+          if (/rent\s*$/i.test(tt)) { var en = sanitizeEqp({ name: tt.replace(/[.\u2026\u2024\s]*rent\s*$/i, '').replace(/[.\u2026\s]+$/, ''), rental: wg }); if (en) out.equipment.push(en); }
+          else { var lw = sanitizeLab({ trade: tt, wage: wg }); if (lw) out.labour.push(lw); }
+        }
       }
       rows.forEach(function (r) {
         if (out.profit == null && /profit/i.test(String(r[0] || ''))) {
@@ -716,7 +745,7 @@
     if (!x || typeof x !== 'object' || !str(x.name, 300)) return null;
     function lines(list, fn) { return (Array.isArray(list) ? list : []).slice(0, 60).map(fn).filter(Boolean); }
     return {
-      id: validId(x.id) ? x.id : newId(), name: str(x.name, 300), unit: str(x.unit, 12), output: nonNeg(x.output), note: str(x.note, 300),
+      id: validId(x.id) ? x.id : newId(), name: str(x.name, 300), unit: str(x.unit, 12), output: nonNeg(x.output), note: str(x.note, 300), profit: x.profit == null || x.profit === '' ? null : Math.min(nonNeg(x.profit), 1),
       mats: lines(x.mats, function (m) { return m && typeof m === 'object' && str(m.desc, 120) ? { desc: str(m.desc, 120), unit: str(m.unit, 12), qty: nonNeg(m.qty), price: nonNeg(m.price), note: str(m.note, 120) } : null; }),
       labs: lines(x.labs, function (m) { return m && typeof m === 'object' && str(m.trade, 60) ? { trade: str(m.trade, 60), no: nonNeg(m.no), uf: nonNeg(m.uf), wage: nonNeg(m.wage) } : null; }),
       eqps: lines(x.eqps, function (m) { return m && typeof m === 'object' && str(m.name, 80) ? { name: str(m.name, 80), no: nonNeg(m.no), uf: nonNeg(m.uf), rental: nonNeg(m.rental) } : null; })
@@ -729,10 +758,11 @@
       eqps: an.eqps.map(function (m) { return { name: m.name, no: m.no, uf: m.uf, rental: m.rental }; }) });
   }
   function libFind(list, key, name) {
-    var n = String(name || '').toLowerCase().trim(), best = null, bs = 0;
+    function nk(s) { return String(s || '').toLowerCase().replace(/labou?rer/g, 'labour').replace(/\blabor\b/g, 'labour').replace(/forman/g, 'foreman').replace(/\bass\.?(?=\s|$)/g, 'assistant').trim(); }
+    var n = nk(name), best = null, bs = 0;
     if (!n) return null;
     list.forEach(function (x) {
-      var k = String(x[key]).toLowerCase().trim(), s = k === n ? 2 : descSimilarity(k, n);
+      var k = nk(x[key]), s = k === n ? 2 : descSimilarity(k, n);
       if (s > bs) { bs = s; best = x; }
     });
     return bs >= 0.8 ? best : null;
@@ -741,19 +771,19 @@
   function analysisFromTemplate(tpl, itemId, lib) {
     lib = lib || { materials: [], labour: [], equipment: [], profit: 0.2 };
     return sanitizeAnalysis({
-      itemId: itemId, output: tpl.output, profit: lib.profit, note: tpl.note,
+      itemId: itemId, output: tpl.output, profit: tpl.profit != null ? tpl.profit : lib.profit, note: tpl.note,
       mats: tpl.mats.map(function (m) { var l = libFind(lib.materials, 'desc', m.desc); return { desc: m.desc, unit: m.unit, qty: m.qty, price: l ? matUnitPrice(l) : m.price, ref: l ? l.id : 0, note: m.note }; }),
       labs: tpl.labs.map(function (m) { var l = libFind(lib.labour, 'trade', m.trade); return { trade: m.trade, no: m.no, uf: m.uf, wage: l ? l.wage : m.wage, ref: l ? l.id : 0 }; }),
       eqps: tpl.eqps.map(function (m) { var l = libFind(lib.equipment, 'name', m.name); return { name: m.name, no: m.no, uf: m.uf, rental: l ? l.rental : m.rental, ref: l ? l.id : 0 }; })
     });
   }
   /* for BoQ items with no analysis: the best template for each. confident = same unit and similar wording */
-  function matchTemplates(items, tpls, doneIds) {
-    var out = [];
+  function matchTemplates(items, tpls, doneIds, boq) {
+    var out = [], par = boq ? boqParents(boq) : {};
     items.forEach(function (it) {
       if (doneIds && doneIds[it.id]) return;
       var best = null, bs = 0;
-      tpls.forEach(function (t) { var s = descSimilarity(it.desc, t.name); if (s > bs) { bs = s; best = t; } });
+      tpls.forEach(function (t) { var s = Math.max(descSimilarity(it.desc, t.name), par[it.id] ? descSimilarity(par[it.id] + ' ' + it.desc, t.name) : 0); if (s > bs) { bs = s; best = t; } });
       if (!best || bs < 0.5) return;
       var sameUnit = !best.unit || !it.unit || normUnit(best.unit) === normUnit(it.unit);
       out.push({ item: it, tpl: best, score: bs, confident: bs >= 0.8 && sameUnit });
@@ -809,7 +839,11 @@
       function txt(r, c) { return String((rows[r] || [])[c] == null ? '' : (rows[r] || [])[c]).trim(); }
       for (var r = 0; r < rows.length; r++) {
         var head = /^Work item-\d+\s*\(\s*BOQ item\s+([^,)]+)/i.exec(txt(r, 0));
-        if (!head) continue;
+        if (!head) {
+          var fb = readStoreBlock(sh, r, val, txt);
+          if (fb) { blocks.push(fb.block); r = fb.end; }
+          continue;
+        }
         var b = { sheet: sh.name, no: head[1].trim(), desc: txt(r + 1, 0), unit: '', output: 0, mats: [], labs: [], eqps: [], note: '' }, i;
         for (i = r + 1; i < r + 6 && i < rows.length; i++) {
           if (/^unit of measure/i.test(txt(i, 0))) {
@@ -833,18 +867,93 @@
         blocks.push(b);
       }
     });
+    linkBlocksToBoq(blocks, sheets);
     blocks.unread = unread;
     return blocks;
   }
+  /* the layout used in the Finance Store workbook: "Work item-01 :" with the description beside it, a "Type of Material" header row,
+     prices and wages already worked out by links to the price sheets, and the daily output in the cell after "out put" */
+  function readStoreBlock(sh, r, val, txt) {
+    var rows = sh.rows || [], hd = /^work\s*item\s*[-\u2013]?\s*([\d.]+[a-z]?)\s*:?\s*(.*)$/i.exec(txt(r, 0));
+    if (!hd) return null;
+    var h = -1, i, c;
+    for (i = r; i < r + 9 && i < rows.length; i++) if (/^type of material/i.test(txt(i, 0))) { h = i; break; }
+    if (h < 0) return null;
+    var b = { sheet: sh.name, no: '', desc: txt(r, 1) || hd[2].trim(), unit: '', output: 0, mats: [], labs: [], eqps: [], note: '', profit: null, total: null, ref: null, layout: 'store' };
+    for (i = r; i < h; i++) {
+      var q = /total quantity of work item\s*(.*)$/i.exec(txt(i, 0));
+      if (q) { b.unit = q[1].replace(/^1\s*/, '').trim(); if (!b.unit || /^\d*$/.test(b.unit)) { for (c = 1; c < 6; c++) { var uc = txt(i, c); if (uc && !/^[\d.]+$/.test(uc) && uc.length <= 8 && !/out\s*put/i.test(uc)) { b.unit = uc; break; } } } }
+      for (c = 1; c < 20; c++) if (/out\s*put/i.test(txt(i, c))) { for (var d = c + 1; d < c + 6; d++) { var o = val(i, d); if (o != null && o > 0) { b.output = o; b.ounit = txt(i, d + 1); break; } } }
+    }
+    for (i = h + 1; i < rows.length && !/^sub\s*total\s*\(a\)/i.test(txt(i, 0)) && !/^work\s*item/i.test(txt(i, 0)); i++) {
+      if (txt(i, 0)) b.mats.push({ desc: txt(i, 0), unit: txt(i, 1), qty: val(i, 2) || 0, price: val(i, 3) || 0 });
+      if (txt(i, 5)) b.labs.push({ trade: txt(i, 5), no: val(i, 6) || 0, uf: val(i, 7) == null ? 1 : val(i, 7), wage: val(i, 8) || 0 });
+      if (txt(i, 10)) b.eqps.push({ name: txt(i, 10), no: val(i, 11) || 0, uf: val(i, 12) == null ? 1 : val(i, 12), rental: val(i, 13) || 0 });
+    }
+    for (var e = i; e < i + 8 && e < rows.length && !/^work\s*item/i.test(txt(e, 0)); e++) {
+      for (c = 0; c < 20; c++) {
+        var pm = /profit[^()]*\(\s*(\d+(?:\.\d+)?)\s*%/i.exec(txt(e, c)); if (pm) b.profit = parseFloat(pm[1]) / 100;
+        if (/total unit cost/i.test(txt(e, c))) for (var k = c + 1; k < 20; k++) { var tv = val(e, k); if (tv != null && tv > 0) { b.total = tv; b.ref = { r: e, c: k }; break; } }
+      }
+      if (b.ref) break;
+    }
+    if (!b.mats.length && !b.labs.length && !b.eqps.length) return null;
+    if (!b.unit && b.ounit) b.unit = b.ounit.split('/')[0];
+    return { block: b, end: i };
+  }
+  /* a BoQ rate that is a link to a block's total tells exactly which BoQ item the block prices; blocks no BoQ row points to and that repeat a linked block are dropped */
+  function linkBlocksToBoq(blocks, sheets) {
+    var by = {};
+    blocks.forEach(function (b) { if (b.ref) by[b.sheet + '!' + b.ref.r + ':' + b.ref.c] = b; });
+    if (!Object.keys(by).length) return;
+    sheets.forEach(function (sh) {
+      var fm = sh.formulas || {}, rows = sh.rows || [];
+      Object.keys(fm).forEach(function (rk) {
+        var row = fm[rk] || {};
+        Object.keys(row).forEach(function (ck) {
+          var m = /^=?\s*'?([^'!]+?)'?!\$?([A-Z]{1,3})\$?(\d+)\s*$/.exec(String(row[ck] || '')); if (!m) return;
+          var cc = 0; m[2].split('').forEach(function (ch) { cc = cc * 26 + ch.charCodeAt(0) - 64; });
+          var b = by[m[1] + '!' + (parseInt(m[3], 10) - 1) + ':' + (cc - 1)]; if (!b) return;
+          var rr = parseInt(rk, 10), R = rows[rr] || [], t = function (x, y) { return String((rows[x] || [])[y] == null ? '' : (rows[x] || [])[y]).replace(/\s+/g, ' ').trim(); };
+          var lk = { boqDesc: t(rr, 1), no: t(rr, 0), parent: '' };
+          for (var p = rr - 1; p >= 0 && p > rr - 12; p--) if (t(p, 1) && !t(p, 2) && !/^total/i.test(t(p, 1))) { lk.parent = t(p, 1); break; }
+          (b.links = b.links || []).push(lk);
+          if (b.boqDesc === undefined) { b.boqDesc = lk.boqDesc; b.no = lk.no; b.parent = lk.parent; }
+        });
+      });
+    });
+    for (var i = blocks.length - 1; i >= 0; i--) {
+      var b = blocks[i]; if (b.boqDesc !== undefined || b.layout !== 'store') continue;
+      var dup = blocks.some(function (o) { return o !== b && o.boqDesc !== undefined && b.total != null && o.total != null && Math.abs(o.total - b.total) < 0.01 && descSimilarity(o.desc, b.desc) >= 0.5; })
+        || blocks.some(function (o, k) { return k < i && o.layout === 'store' && o.boqDesc === undefined && o.total != null && b.total != null && Math.abs(o.total - b.total) < 0.01 && descSimilarity(o.desc, b.desc) >= 0.9; });
+      if (dup) blocks.splice(i, 1);
+    }
+  }
+  /* the nearest heading above each BoQ item (a row with no unit, quantity or rate): what "a. under footing" belongs to */
+  function boqParents(boq) {
+    var out = {}, cur = '';
+    (boq || []).forEach(function (i) {
+      if (isSumRow(i)) { cur = ''; return; }
+      if (isGroupRow(i) || isLineRow(i)) { cur = ''; return; }
+      if (!(i.unit || i.qty > 0 || i.rate > 0)) { cur = String(i.desc || ''); return; }
+      out[i.id] = cur;
+    });
+    return out;
+  }
   /* which BoQ item each block belongs to: by item number, else by wording */
   function matchBlocks(blocks, boq) {
-    var items = boq.filter(function (i) { return !isGroupRow(i) && !isLineRow(i) && !isSumRow(i) && (i.unit || i.qty > 0 || i.rate > 0); });
-    return blocks.map(function (b) {
-      var byNo = items.filter(function (i) { return String(i.no).trim() === b.no; });
+    var items = boq.filter(function (i) { return !isGroupRow(i) && !isLineRow(i) && !isSumRow(i) && (i.unit || i.qty > 0 || i.rate > 0); }), par = boqParents(boq);
+    var expanded = [];
+    blocks.forEach(function (b0) { if (b0.links && b0.links.length > 1) b0.links.forEach(function (k) { expanded.push(Object.assign({}, b0, k, { src: b0 })); }); else expanded.push(b0); });
+    return expanded.map(function (b) {
+      var byNo = b.layout === 'store' ? [] : items.filter(function (i) { return String(i.no).trim() === b.no; });
       var item = byNo.length === 1 ? byNo[0] : null, how = item ? 'no' : '';
       if (!item) {
-        var best = null, bs = 0;
-        items.forEach(function (i) { var s = descSimilarity(i.desc, b.desc); if (s > bs) { bs = s; best = i; } });
+        var best = null, bs = 0, bw = (b.parent ? b.parent + ' ' : '') + (b.boqDesc || b.desc);
+        items.forEach(function (i) {
+          var s = Math.max(descSimilarity(i.desc, b.boqDesc || b.desc), descSimilarity((par[i.id] ? par[i.id] + ' ' : '') + i.desc, bw));
+          if (s > bs) { bs = s; best = i; }
+        });
         if (best && bs >= 0.8) { item = best; how = 'desc'; }
       }
       return { block: b, item: item, how: how };
@@ -2418,7 +2527,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, normUnit: normUnit, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, normUnit: normUnit, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });

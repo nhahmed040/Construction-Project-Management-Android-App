@@ -87,16 +87,17 @@ console.log('design ok');
   p.design.boq = L.sanitizeDesign({ boq: [
     { id: 1, no: 'A', desc: 'Excavation', unit: '', qty: 0, rate: 0, kind: 'group' },
     { id: 2, no: '1.1', desc: 'Site clearing', unit: 'm2', qty: 100, rate: 94.2 }] }).boq;
-  var lib = L.sanitizeState({ settings: { priceLib: { materials: [{ id: 11, code: 'PEG', desc: 'Pegs', pUnit: 'pc', price: 10, aUnit: 'pc', conv: 1 }, { id: 12, code: 'TAPE', desc: 'Tape', pUnit: 'pc', price: 0, aUnit: 'pc', conv: 1 }],
+  var lib = L.sanitizeState({ settings: { priceLib: { materials: [{ id: 11, code: 'PEG', desc: 'Pegs', pUnit: 'pc', price: 10, transport: 8, aUnit: 'pc', conv: 1 }, { id: 12, code: 'TAPE', desc: 'Tape', pUnit: 'pc', price: 0, aUnit: 'pc', conv: 1 }],
     labour: [{ id: 21, trade: 'Daily labour', wage: 200 }], equipment: [{ id: 31, name: 'Tools', rental: 10 }], profit: 0.2 } } }).settings.priceLib;
   var mid = lib.materials[0].id, tid = lib.materials[1].id, lid = lib.labour[0].id, eid = lib.equipment[0].id;
   var iid = p.design.boq[1].id;
   p.design.analyses = [L.sanitizeAnalysis({ itemId: iid, output: 20, profit: 0.2, applied: 94.2,
-    mats: [{ desc: 'Pegs', unit: 'pc', qty: 0.5, price: 10, ref: mid }, { desc: 'Tape', unit: 'pc', qty: 1, price: 0, ref: tid }],
+    mats: [{ desc: 'Pegs', unit: 'pc', qty: 0.5, price: 10.8, ref: mid }, { desc: 'Tape', unit: 'pc', qty: 1, price: 0, ref: tid }],
     labs: [{ trade: 'Daily labour', no: 8, uf: 1, wage: 200, ref: lid }], eqps: [{ name: 'Tools', no: 1, uf: 1, rental: 10, ref: eid }] })];
   var wb = E.designWorkbook(p, lib), names = wb.sheets.map(function (s) { return s.name; });
   ['Cover', 'Summary', 'BOQ', 'Excavation', 'Materials', 'Rates', 'Missing Prices'].forEach(function (n) { assert.ok(names.indexOf(n) >= 0, 'sheet ' + n + ' in ' + names); });
-assert.ok(names.indexOf('Mixes') < 0, 'no Mixes sheet');
+  assert.ok(names.indexOf('Mixes') < 0, 'no Mixes sheet');
+  assert.ok(JSON.stringify(wb.sheets.filter(function (s) { return s.name === 'Materials'; })[0]).indexOf('N(J5)') > 0, 'transport in the material formula');
   var txt = JSON.stringify(wb.sheets);
   assert.ok(txt.indexOf('Materials!$G$5') > 0 && txt.indexOf('Rates!$B$7') > 0 && txt.indexOf('Rates!$C$3') > 0, 'links into library sheets');
   assert.ok(txt.indexOf("ROUND('Excavation'!J") > 0, 'BOQ rate links to the block');
@@ -128,3 +129,41 @@ assert.ok(names.indexOf('Mixes') < 0, 'no Mixes sheet');
   var st = L.sanitizeState({ settings: { analysisLib: [tpl, { bad: 1 }] } }); assert.strictEqual(st.settings.analysisLib.length, 1);
   console.log('templates ok');
 })();
+
+/* v2.48.0: transport %, Finance Store layout */
+{
+  var m1 = L.sanitizeMat({ desc: 'Cement', pUnit: 'qtl', price: 2300, transport: 8 });
+  assert.strictEqual(m1.transport, 8); assert.ok(Math.abs(L.matUnitPrice(m1) - 2484) < 1e-9);
+  assert.strictEqual(L.sanitizeMat({ desc: 'Sand', price: 100, transport: -5 }).transport, 0);
+  assert.strictEqual(L.sanitizeMat({ desc: 'Sand', price: 100, transport: 500 }).transport, 100);
+  var plS = L.priceLibFromSheets([
+    { name: 'Labor rate', rows: [['5. Labor'], ['', 'Jobs Title', 'Salary ( Birr )'], ['It no', '', 'Per day'], [1, 'Daily Laborer', 800], [2, 'Mason', 1500], [3, 'Tools…… rent', 10]] },
+    { name: 'Material Cost', rows: [['4. Material Cost'], ['It no', 'Material', 'Unit', 'Purchase Place', 'km', 'Loading & un loading + Transportation', 'Total cost', 'Material cost at supply with out VAT', 'ETB/Unit'],
+      [4, 'Cement ppc', 'qtl', '', '', 184, 2484, 2300], [1, 'Sand', 'm3', '', '', '', 3928.6, 3928.6]] }]);
+  assert.strictEqual(plS.labour.length, 2); assert.strictEqual(plS.equipment.length, 1); assert.strictEqual(plS.equipment[0].name, 'Tools');
+  assert.strictEqual(plS.materials.length, 2); assert.strictEqual(plS.materials[0].transport, 8); assert.strictEqual(plS.materials[1].transport, 0);
+  /* a block in the Finance Store layout, linked from a BoQ rate */
+  var sh = { name: 'Concrete Works', rows: [], formulas: {} };
+  sh.rows[1] = ['WORK ITEM-10:', 'C-5 lean concrete (1:2:4)']; sh.rows[2] = ['TOTAL QUANTITY OF WORK ITEM  1m²', '', '', '', '', '', '', '', '', '', 'Equp & labour out put', '', '', 20, 'm²/day'];
+  sh.rows[4] = ['Type of Material', 'Unit', 'Qty', 'U.Price*', 'T.Cost', 'Trade', 'No', 'UF', 'Wage', 'Daily Cost', 'Type of Equt', 'No', 'UF', 'Rental', 'Daily Cost'];
+  sh.rows[5] = ['Cement', 'qts', 0.09, 2484, 223.56, 'Mason', 1, 1, 1500, 1500, 'Tools', 4, 1, 10, 40];
+  sh.rows[6] = ['Sand', 'm3', 0.0295, 3928.6, 115.9, 'Daily Labor', 6, 1, 800, 4800];
+  sh.rows[9] = ['Sub Total (a)', '', '', '', 339.5, 'Sub Total (b)', '', '', '', 6300, 'Sub Total (c)', '', '', '', 40];
+  sh.rows[11] = ['', '', '', '', '', '', '', 'Profit & Over Head (20%) =', '', '', '', '', '', 100];
+  sh.rows[12] = ['', '', '', '', '', '', '', '', 'Total unit cost =', '', '', '', '', 1163.35, 'ETB/m2'];
+  var bq = { name: 'BOQ', rows: [], formulas: {} };
+  bq.rows[0] = ['2.1', 'Lean concrete', 'M2', 10, 1163.35]; bq.formulas[0] = { 4: "='Concrete Works'!N13" };
+  var bl = L.analysisBlocks([sh, bq]);
+  assert.strictEqual(bl.length, 1, 'one block'); assert.strictEqual(bl[0].output, 20); assert.strictEqual(bl[0].unit, 'm²');
+  assert.strictEqual(bl[0].mats.length, 2); assert.strictEqual(bl[0].labs.length, 2); assert.strictEqual(bl[0].eqps.length, 1);
+  assert.strictEqual(bl[0].profit, 0.2); assert.strictEqual(bl[0].boqDesc, 'Lean concrete'); assert.strictEqual(bl[0].no, '2.1');
+  /* a parent heading helps sub-items match: "under masonry" belongs under the lean concrete heading */
+  var boq2 = [{ id: 1, no: '2.1', desc: 'Lean concrete in C-5', unit: '', qty: 0, rate: 0 }, { id: 2, no: 'a', desc: 'under footing', unit: 'M2', qty: 5, rate: 0 }];
+  assert.strictEqual(L.boqParents(boq2)[2], 'Lean concrete in C-5');
+  var tp = L.sanitizeTemplate({ name: 'Lean concrete in C-5 - under footing', unit: 'M2', output: 20, profit: 0.1, mats: [], labs: [{ trade: 'Mason', no: 1, uf: 1, wage: 100 }], eqps: [] });
+  assert.ok(L.matchTemplates([boq2[1]], [tp], {}, boq2)[0].confident, 'confident with parent');
+  assert.strictEqual(L.analysisFromTemplate(tp, 2, { materials: [], labour: [], equipment: [], profit: 0.2 }).profit, 0.1);
+  var lb = L.analysisFromTemplate(L.sanitizeTemplate({ name: 'x', unit: 'm3', output: 5, mats: [], labs: [{ trade: 'Daily Labor', no: 1, uf: 1, wage: 1 }], eqps: [] }), 2, { materials: [], labour: [{ id: 77, trade: 'Daily Laborer', wage: 800 }], equipment: [], profit: 0.2 });
+  assert.strictEqual(lb.labs[0].wage, 800, 'labour spelling');
+}
+console.log('v2.48 ok');
