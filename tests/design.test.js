@@ -167,3 +167,22 @@ console.log('design ok');
   assert.strictEqual(lb.labs[0].wage, 800, 'labour spelling');
 }
 console.log('v2.48 ok');
+
+/* v2.49.0: all rates at once, missing prices */
+{
+  var boq = [{ id: 1, no: '1.1', desc: 'Clearing', unit: 'm2', qty: 10, rate: 50 }, { id: 2, no: '1.2', desc: 'Excavation', unit: 'm3', qty: 5, rate: 100 }, { id: 3, no: '1.3', desc: 'Fill', unit: 'm3', qty: 2, rate: 0 }];
+  var lib = { materials: [{ id: 5, desc: 'Cement', pUnit: 'qtl', price: 2000, transport: 10, conv: 1 }, { id: 6, desc: 'Sand', pUnit: 'm3', price: 0, conv: 1 }], labour: [{ id: 7, trade: 'Mason', wage: 1000 }], equipment: [], profit: 0.2 };
+  var an1 = L.sanitizeAnalysis({ itemId: 1, output: 10, profit: 0.2, mats: [{ desc: 'Cement', unit: 'qtl', qty: 1, price: 0, ref: 0 }], labs: [{ trade: 'Mason', no: 1, uf: 1, wage: 0, ref: 0 }], eqps: [] });
+  var an2 = L.sanitizeAnalysis({ itemId: 2, output: 10, profit: 0, mats: [{ desc: 'Sand', unit: 'm3', qty: 1, price: 0, ref: 6 }], labs: [], eqps: [] });
+  var ov0 = L.ratesOverview(boq, [an1, an2]);
+  assert.strictEqual(ov0.items, 3); assert.strictEqual(ov0.withAn, 2); assert.strictEqual(ov0.complete, 0); assert.strictEqual(ov0.incomplete, 2);
+  var mp = L.missingPrices(boq, [an1, an2], lib);
+  assert.deepStrictEqual(mp.map(function (m) { return m.kind + ':' + m.name; }), ['materials:Sand']);
+  assert.strictEqual(L.refreshAnalyses([an1, an2], lib), 2, 'cement and mason refreshed');
+  assert.strictEqual(an1.mats[0].price, 2200); assert.strictEqual(an1.mats[0].ref, 5); assert.strictEqual(an1.labs[0].wage, 1000);
+  var ov = L.ratesOverview(boq, [an1, an2]);
+  assert.strictEqual(ov.complete, 1); assert.strictEqual(ov.incomplete, 1);
+  assert.strictEqual(ov.rows[0].newRate, Math.round((2200 + 1000 / 10) * 1.2 * 100) / 100);
+  assert.strictEqual(ov.before, 10 * 50 + 5 * 100); assert.ok(Math.abs(ov.after - (10 * ov.rows[0].newRate + 5 * 100)) < 1e-9);
+}
+console.log('v2.49 ok');

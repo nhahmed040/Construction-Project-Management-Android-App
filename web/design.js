@@ -201,6 +201,8 @@
     });
     body.appendChild(tabs);
     if (v.tab === 'lib') return libPage(body, p, A);
+    if (v.tab === 'all') return allRatesPage(body, p, A, v);
+    if (v.tab === 'miss') return missingPage(body, p, A, v);
     if (v.tab === 'tpl') return tplPage(body, p, A);
     var d = p.design, items = d.boq.filter(L.isItemRow);
     var pn = A.panel(t('dz_an_tab'));
@@ -212,6 +214,11 @@
       br.appendChild(A.btn('📥 ' + t('dz_import_an'), '', function () { importAnalyses(p, A); }));
       pn.appendChild(br);
     }
+    var nm = L.missingPrices(d.boq, d.analyses, A.lib()).length, br2 = A.el('div', 'btnrow');
+    br2.appendChild(A.btn('💰 ' + t('dz_all_title'), '', function () { v.tab = 'all'; A.renderAll(); window.scrollTo(0, 0); }));
+    if (nm) br2.appendChild(A.btn('⚠ ' + t('dz_miss_title', { n: nm }), '', function () { v.tab = 'miss'; A.renderAll(); window.scrollTo(0, 0); }));
+    br2.firstChild.setAttribute('data-ro', '1'); if (br2.children[1]) br2.children[1].setAttribute('data-ro', '1');
+    pn.appendChild(br2);
     body.appendChild(pn);
     if (!d.boq.length) { body.appendChild(A.el('p', 'empty', t('dz_need_boq'))); return; }
     var list = A.panel(null);
@@ -233,6 +240,73 @@
         });
       } else r.classList.add('boqhead');
       list.appendChild(r);
+    });
+    body.appendChild(list);
+  }
+  /* every BoQ item beside its analysed rate: check them all, then use them all as the BoQ rates */
+  function allRatesPage(body, p, A, v) {
+    var t = A.t, d = p.design, edit = A.canEdit(p), locked = L.designLocked(p, 'boq'), o = L.ratesOverview(d.boq, d.analyses);
+    var bk = A.btn('← ' + t('dz_an_tab'), 'backlink', function () { v.tab = 'an'; A.renderAll(); }); bk.setAttribute('data-ro', '1'); body.appendChild(bk);
+    var pn = A.panel(t('dz_all_title'));
+    pn.appendChild(A.el('p', 'muted small', t('dz_all_note')));
+    pn.appendChild(A.kv(t('dz_an_done'), o.withAn + ' / ' + o.items));
+    pn.appendChild(A.kv(t('dz_all_complete'), String(o.complete)));
+    if (o.incomplete) pn.appendChild(A.el('div', 'warn', t('dz_all_incomplete', { n: o.incomplete })));
+    pn.appendChild(A.kv(t('dz_all_before'), A.money(o.before)));
+    pn.appendChild(A.kv(t('dz_all_after'), A.money(o.after), 'pos', true));
+    var ch = o.rows.filter(function (r) { return r.ok && r.changed; });
+    if (locked) pn.appendChild(A.el('div', 'warn', t('dz_locked')));
+    if (edit) {
+      var br = A.el('div', 'btnrow');
+      br.appendChild(A.btn(t('dz_all_refresh'), '', function () {
+        var n = L.refreshAnalyses(d.analyses, A.lib()); A.save(); A.renderAll(); A.toast(t('dz_an_refreshed', { n: n }));
+      }));
+      if (!locked && ch.length) br.appendChild(A.btn(t('dz_all_use', { n: ch.length }), 'primary', function () {
+        if (!window.confirm(t('dz_all_confirm', { n: ch.length, a: A.money(o.before), b: A.money(o.after) }))) return;
+        ch.forEach(function (r) { r.item.rate = r.newRate; r.an.applied = r.newRate; });
+        A.save(); A.renderAll(); A.toast(t('dz_all_done', { n: ch.length }));
+      }));
+      pn.appendChild(br);
+    }
+    body.appendChild(pn);
+    var list = A.panel(null);
+    if (!o.rows.length) list.appendChild(A.el('p', 'empty', t('dz_an_none')));
+    o.rows.forEach(function (r) {
+      var row = A.el('div', 'boqrow');
+      row.appendChild(A.el('div', 'title', (r.item.no ? r.item.no + '  ' : '') + r.item.desc));
+      var pc = r.oldRate > 0 ? ' (' + (r.newRate >= r.oldRate ? '+' : '') + (Math.round((r.newRate / r.oldRate - 1) * 1000) / 10) + '%)' : '';
+      row.appendChild(A.el('div', 'detail', (r.oldRate ? A.money(r.oldRate) : '–') + '  →  ' + A.money(r.newRate) + ' / ' + r.item.unit + (r.changed && r.oldRate ? pc : '') + (r.ok ? '' : '  ⚠ ' + t('dz_an_incomplete'))));
+      row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('data-ro', '1');
+      row.addEventListener('click', function () { v.item = r.item.id; v.tab = 'an'; A.renderAll(); window.scrollTo(0, 0); });
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+  }
+  /* the prices still empty in the analyses, biggest gaps first; tap one to enter the price */
+  function missingPage(body, p, A, v) {
+    var t = A.t, d = p.design, lib = A.lib(), edit = A.canEdit(p), ms = L.missingPrices(d.boq, d.analyses, lib);
+    var bk = A.btn('← ' + t('dz_an_tab'), 'backlink', function () { v.tab = 'an'; A.renderAll(); }); bk.setAttribute('data-ro', '1'); body.appendChild(bk);
+    var pn = A.panel(t('dz_miss_title', { n: ms.length }));
+    pn.appendChild(A.el('p', 'muted small', t('dz_miss_note')));
+    body.appendChild(pn);
+    var list = A.panel(null);
+    if (!ms.length) list.appendChild(A.el('p', 'empty', t('dz_miss_none')));
+    ms.forEach(function (m) {
+      var row = A.el('div', 'boqrow');
+      row.appendChild(A.el('div', 'title', '⚠ ' + m.name));
+      row.appendChild(A.el('div', 'detail', t('dz_lib_' + m.kind) + ' · ' + t('dz_miss_used', { n: m.count }) + (m.entry ? '' : ' · ' + t('dz_miss_notlib'))));
+      if (edit) {
+        row.tabIndex = 0; row.setAttribute('role', 'button');
+        row.addEventListener('click', function () {
+          var e = m.entry;
+          if (!e) {
+            e = m.kind === 'materials' ? L.sanitizeMat({ desc: m.name }) : m.kind === 'labour' ? L.sanitizeLab({ trade: m.name }) : L.sanitizeEqp({ name: m.name });
+            if (!e) return; lib[m.kind].push(e);
+          }
+          editLib(A, m.kind, e);
+        });
+      }
+      list.appendChild(row);
     });
     body.appendChild(list);
   }
