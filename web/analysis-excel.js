@@ -1,5 +1,5 @@
 /* Rate analysis in Excel: one sheet per BoQ section holding the "DETAILS OF UNIT RATE BREAK DOWN AND ANALYSIS" block of every
-   item, plus Materials, Rates, Mixes and Missing Prices sheets. Prices are live formulas into those sheets, so a price typed
+   item, plus Materials, Rates and Missing Prices sheets. Prices are live formulas into those sheets, so a price typed
    on Materials (column D) or Rates recalculates every unit cost. Pure functions: no DOM access. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'));
@@ -17,7 +17,7 @@
 
   /* the sheet name of a BoQ section: its number and title, at most 31 characters, never twice */
   function sheetNames(groups) {
-    var used = { 'BOQ': 1, 'Summary': 1, 'Cover': 1, 'Materials': 1, 'Rates': 1, 'Mixes': 1, 'Missing Prices': 1 }, out = [];
+    var used = { 'BOQ': 1, 'Summary': 1, 'Cover': 1, 'Materials': 1, 'Rates': 1, 'Missing Prices': 1 }, out = [];
     groups.forEach(function (g, i) {
       var base = safeName((g.no ? g.no + ' ' : '') + (g.desc || '')).slice(0, 31).trim() || 'Analysis ' + (i + 1), nm = base, k = 2;
       while (used[nm.toLowerCase()]) { var suf = ' ' + k++; nm = base.slice(0, 31 - suf.length) + suf; }
@@ -29,7 +29,7 @@
   /* project: has design { boq, analyses }; lib: the price library. Returns { sheets, rates: { itemId: formula text }, count } */
   function build(project, lib) {
     var d = project.design, boq = d.boq, ans = (d.analyses || []).filter(function (a) { return boq.some(function (i) { return i.id === a.itemId; }); });
-    lib = lib || { materials: [], labour: [], equipment: [], mixes: [], profit: 0.2 };
+    lib = lib || { materials: [], labour: [], equipment: [], profit: 0.2 };
     if (!ans.length) return { sheets: [], rates: {}, count: 0 };
     var byItem = {}; ans.forEach(function (a) { byItem[a.itemId] = a; });
 
@@ -161,12 +161,6 @@
     lib.equipment.forEach(function (m) { rr.push([{ v: m.name, s: box }, { v: m.rental > 0 ? m.rental : null, s: inpMoney }, { v: m.rental > 0 ? (/placeholder/i.test(m.note || '') ? 'PLACEHOLDER' : 'LIST') : 'MISSING', s: box }, { v: m.note, s: boxW }]); });
     sheets.push({ name: 'Rates', cols: [46, 14, 16, 70], rows: rr });
 
-    /* ---- Mixes ---- */
-    var xr = [[{ v: 'MIXES - material per m3 of mix', s: st({ b: true, sz: 13 }, base) }],
-      [{ v: 'Blue = input. Quantities per m3 of finished concrete or mortar, including normal wastage.', s: base }], [],
-      ['Mix', 'Cement (kg)', 'Sand (m3)', 'Aggregate (m3)', 'Water (m3)', 'Source / note'].map(function (h) { return { v: h, s: head }; })];
-    lib.mixes.forEach(function (m) { xr.push([{ v: m.name, s: box }, { v: m.cement, s: inpQty }, { v: m.sand, s: inpQty }, { v: m.agg, s: inpQty }, { v: m.water, s: inpQty }, { v: m.note, s: boxW }]); });
-    sheets.push({ name: 'Mixes', cols: [44, 12, 11, 14, 11, 80], rows: xr });
 
     /* ---- Missing Prices ---- */
     var mp = [[{ v: 'MISSING AND SUBSTITUTED PRICES - enter prices on Materials (column D)', s: st({ b: true, sz: 13 }, base) }], [],

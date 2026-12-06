@@ -156,7 +156,7 @@
     }
     body.appendChild(pn);
     var tabs = A.el('div', 'seg subseg');
-    [['materials', 'dz_lib_materials'], ['labour', 'dz_lib_labour'], ['equipment', 'dz_lib_equipment'], ['mixes', 'dz_lib_mixes']].forEach(function (x) {
+    [['materials', 'dz_lib_materials'], ['labour', 'dz_lib_labour'], ['equipment', 'dz_lib_equipment']].forEach(function (x) {
       var b = A.btn(t(x[1]) + ' (' + lib[x[0]].length + ')', libTab === x[0] ? 'active' : '', function () { libTab = x[0]; A.renderAll(); });
       b.setAttribute('data-ro', '1'); tabs.appendChild(b);
     });
@@ -172,7 +172,6 @@
         if (it.sub) detail += '  · ' + t('dz_substitute');
       } else if (libTab === 'labour') { title = it.trade; detail = it.wage ? fnum(it.wage) + ' ' + t('dz_per_day') : '⚠ ' + t('dz_price_missing'); }
       else if (libTab === 'equipment') { title = it.name; detail = it.rental ? fnum(it.rental) + ' ' + t('dz_per_day') : '⚠ ' + t('dz_price_missing'); if (it.note) detail += ' · ' + it.note; }
-      else { title = it.name; detail = t('dz_mix_line', { c: fnum(it.cement), s: fnum(it.sand), a: fnum(it.agg), w: fnum(it.water) }); }
       r.appendChild(A.el('div', 'title', title)); r.appendChild(A.el('div', 'detail', detail));
       if (edit) { r.tabIndex = 0; r.setAttribute('role', 'button'); r.addEventListener('click', function () { editLib(A, libTab, it); }); }
       list.appendChild(r);
@@ -355,8 +354,6 @@
     inp.click();
   }
 
-  var MIXC = [['CEM', /cement/i, 'cement'], ['SAND', /sand/i, 'sand'], ['AGG', /aggregate|crushed/i, 'agg'], ['WATER', /^water/i, 'water']];
-  function matByCode(lib, code, re) { return lib.materials.filter(function (m) { return String(m.code).toUpperCase() === code; })[0] || lib.materials.filter(function (m) { return re.test(m.desc); })[0] || null; }
 
   function analysisPage(body, p, A, v) {
     var t = A.t, d = p.design, it = d.boq.filter(function (i) { return i.id === v.item; })[0], an = anOf(p, it.id), lib = A.lib();
@@ -391,7 +388,7 @@
       if (edit) { var row = A.el('div', 'btnrow'); add.forEach(function (a) { row.appendChild(A.btn(a[0], '', a[1])); }); pn.appendChild(row); }
       body.appendChild(pn);
     }
-    section('a) ' + t('dz_lib_materials') + ' — ' + A.money(c.a), 'mats', an.mats, [['＋ ' + t('dz_add_mat'), function () { addMat(p, A, an); }], ['＋ ' + t('dz_add_mix'), function () { addMix(p, A, an); }]]);
+    section('a) ' + t('dz_lib_materials') + ' — ' + A.money(c.a), 'mats', an.mats, [['＋ ' + t('dz_add_mat'), function () { addMat(p, A, an); }]]);
     section('b) ' + t('dz_lib_labour') + ' — ' + A.money(c.b), 'labs', an.labs, [['＋ ' + t('dz_add_lab'), function () { addLab(p, A, an); }]]);
     section('c) ' + t('dz_lib_equipment') + ' — ' + A.money(c.c), 'eqps', an.eqps, [['＋ ' + t('dz_add_eqp'), function () { addEqp(p, A, an); }]]);
     var tp = A.panel(t('dz_an_total_title'));
@@ -435,22 +432,6 @@
         var m = byId(lib.materials, v.pick), ln = m ? { desc: m.desc, unit: m.aUnit || m.pUnit, price: L.matUnitPrice(m), ref: m.id } : { desc: v.desc, unit: v.unit, price: v.price, ref: 0 };
         if (!ln.desc) return t('required');
         ln.qty = v.qty; ln.id = L.newId(); an.mats.push(L.sanitizeAnalysis({ itemId: an.itemId, mats: [ln] }).mats[0]); A.save(); A.renderAll(); return null;
-      } });
-  }
-  function addMix(p, A, an) {
-    var t = A.t, lib = A.lib();
-    if (!lib.mixes.length) { A.toast(t('dz_no_mixes')); return; }
-    A.openForm({ title: t('dz_add_mix'), fields: [
-      { key: 'mix', label: t('dz_f_mix'), type: 'select', value: String(lib.mixes[0].id), options: pickOpts(t, lib.mixes, 'name').slice(1) },
-      { key: 'vol', label: t('dz_mix_vol'), type: 'number', min: 0, value: '' }],
-      onSubmit: function (v) {
-        var mx = byId(lib.mixes, v.mix); if (!mx || !(v.vol > 0)) return t('required');
-        MIXC.forEach(function (cc) {
-          var per = mx[cc[2]]; if (!(per > 0)) return;
-          var m = matByCode(lib, cc[0], cc[1]);
-          an.mats.push(L.sanitizeAnalysis({ itemId: an.itemId, mats: [{ desc: m ? m.desc : cc[2], unit: m ? (m.aUnit || m.pUnit) : (cc[2] === 'cement' ? 'kg' : 'm3'), qty: Math.round(v.vol * per * 1e6) / 1e6, price: m ? L.matUnitPrice(m) : 0, ref: m ? m.id : 0, note: v.vol + ' m³ × ' + mx.name.slice(0, 40) }] }).mats[0]);
-        });
-        A.save(); A.renderAll(); return null;
       } });
   }
   function addLab(p, A, an) {
@@ -511,16 +492,9 @@
     equipment: function (t, x) { return [
       { key: 'name', label: t('dz_f_equipment'), type: 'text', value: x.name, max: 80, required: true },
       { key: 'rental', label: t('dz_f_rental'), type: 'number', min: 0, value: x.rental || '' },
-      { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 200 }]; },
-    mixes: function (t, x) { return [
-      { key: 'name', label: t('dz_f_mix'), type: 'text', value: x.name, max: 100, required: true },
-      { key: 'cement', label: t('dz_f_cement'), type: 'number', min: 0, value: x.cement || '' },
-      { key: 'sand', label: t('dz_f_sand'), type: 'number', min: 0, value: x.sand || '' },
-      { key: 'agg', label: t('dz_f_agg'), type: 'number', min: 0, value: x.agg || '' },
-      { key: 'water', label: t('dz_f_water'), type: 'number', min: 0, value: x.water || '' },
-      { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 300 }]; }
+      { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 200 }]; }
   };
-  var LIB_SAN = { materials: 'sanitizeMat', labour: 'sanitizeLab', equipment: 'sanitizeEqp', mixes: 'sanitizeMix' };
+  var LIB_SAN = { materials: 'sanitizeMat', labour: 'sanitizeLab', equipment: 'sanitizeEqp' };
   function editLib(A, kind, it) {
     var t = A.t, lib = A.lib();
     A.openForm({
@@ -547,7 +521,7 @@
       rd.onerror = function () { A.toast(t('restore_fail')); };
       rd.onload = function () {
         window.CBXlsxRead.read(rd.result).then(function (all) {
-          var got = L.priceLibFromSheets(all), n = got.materials.length + got.labour.length + got.equipment.length + got.mixes.length;
+          var got = L.priceLibFromSheets(all), n = got.materials.length + got.labour.length + got.equipment.length;
           if (!n) { A.toast(t('dz_lib_none')); return; }
           var lib = A.lib();
           function merge(key, kind) {
@@ -557,12 +531,12 @@
             });
           }
           function apply(replace) {
-            if (replace) { lib.materials = []; lib.labour = []; lib.equipment = []; lib.mixes = []; }
-            merge('desc', 'materials'); merge('trade', 'labour'); merge('name', 'equipment'); merge('name', 'mixes');
+            if (replace) { lib.materials = []; lib.labour = []; lib.equipment = []; }
+            merge('desc', 'materials'); merge('trade', 'labour'); merge('name', 'equipment');
             if (got.profit != null) lib.profit = got.profit;
             A.save(); A.renderAll(); A.toast(t('dz_lib_imported', { n: n }));
           }
-          if (!lib.materials.length && !lib.labour.length && !lib.equipment.length && !lib.mixes.length) { apply(true); return; }
+          if (!lib.materials.length && !lib.labour.length && !lib.equipment.length) { apply(true); return; }
           A.actionSheet(t('dz_lib_import'), [
             { label: t('dz_lib_update'), run: function () { apply(false); } },
             { label: t('dz_lib_replace'), run: function () { if (window.confirm(t('dz_lib_replace_ask'))) apply(true); } }

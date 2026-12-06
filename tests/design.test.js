@@ -41,7 +41,7 @@ var pl = L.priceLibFromSheets([
     ['CEM', 'Cement', 'qtl', 2300, 'kg', 100, '', 'LIST', ''], ['SAND', 'Sand', '15 m3', 45000, 'm3', 15, '', 'LIST', ''], ['ADH', 'Tile adhesive', 'bag', '', 'kg', 1, '', 'MISSING', '']] },
   { name: 'Rates', rows: [['RATES'], [], ['Profit and overhead (% of direct cost)', '', 0.2], [], ['LABOUR'], ['Trade', 'Daily cost'], ['Carpenter', 1500], ['Mud worker', ''], [], ['EQUIPMENT'], ['Equipment', 'Daily rental', 'Status', 'Note'], ['Tools', 10, 'FROM', 'x']] },
   { name: 'Mixes', rows: [['MIXES'], [], ['Mix', 'Cement (kg)', 'Sand (m3)', 'Aggregate (m3)', 'Water (m3)', 'Source'], ['C-25', 360, 0.42, 0.84, 0.18, 'n']] }]);
-assert.strictEqual(pl.materials.length, 3); assert.strictEqual(pl.labour.length, 2); assert.strictEqual(pl.equipment.length, 1); assert.strictEqual(pl.mixes.length, 1); assert.strictEqual(pl.profit, 0.2);
+assert.strictEqual(pl.materials.length, 3); assert.strictEqual(pl.labour.length, 2); assert.strictEqual(pl.equipment.length, 1); assert.strictEqual(pl.mixes, undefined); assert.strictEqual(pl.profit, 0.2);
 assert.strictEqual(L.matUnitPrice(pl.materials[0]), 23); assert.strictEqual(L.matUnitPrice(pl.materials[1]), 3000);
 assert.strictEqual(pl.materials[2].price, null, 'a missing price stays missing'); assert.strictEqual(L.matUnitPrice(pl.materials[2]), 0); assert.strictEqual(pl.labour[1].wage, null);
 var lib2 = L.sanitizePriceLib(JSON.parse(JSON.stringify(pl))); assert.strictEqual(lib2.materials.length, 3); assert.strictEqual(L.sanitizePriceLib(null).profit, 0.2); assert.strictEqual(L.sanitizePriceLib({ profit: 5 }).profit, 0.2);
@@ -88,14 +88,15 @@ console.log('design ok');
     { id: 1, no: 'A', desc: 'Excavation', unit: '', qty: 0, rate: 0, kind: 'group' },
     { id: 2, no: '1.1', desc: 'Site clearing', unit: 'm2', qty: 100, rate: 94.2 }] }).boq;
   var lib = L.sanitizeState({ settings: { priceLib: { materials: [{ id: 11, code: 'PEG', desc: 'Pegs', pUnit: 'pc', price: 10, aUnit: 'pc', conv: 1 }, { id: 12, code: 'TAPE', desc: 'Tape', pUnit: 'pc', price: 0, aUnit: 'pc', conv: 1 }],
-    labour: [{ id: 21, trade: 'Daily labour', wage: 200 }], equipment: [{ id: 31, name: 'Tools', rental: 10 }], mixes: [], profit: 0.2 } } }).settings.priceLib;
+    labour: [{ id: 21, trade: 'Daily labour', wage: 200 }], equipment: [{ id: 31, name: 'Tools', rental: 10 }], profit: 0.2 } } }).settings.priceLib;
   var mid = lib.materials[0].id, tid = lib.materials[1].id, lid = lib.labour[0].id, eid = lib.equipment[0].id;
   var iid = p.design.boq[1].id;
   p.design.analyses = [L.sanitizeAnalysis({ itemId: iid, output: 20, profit: 0.2, applied: 94.2,
     mats: [{ desc: 'Pegs', unit: 'pc', qty: 0.5, price: 10, ref: mid }, { desc: 'Tape', unit: 'pc', qty: 1, price: 0, ref: tid }],
     labs: [{ trade: 'Daily labour', no: 8, uf: 1, wage: 200, ref: lid }], eqps: [{ name: 'Tools', no: 1, uf: 1, rental: 10, ref: eid }] })];
   var wb = E.designWorkbook(p, lib), names = wb.sheets.map(function (s) { return s.name; });
-  ['Cover', 'Summary', 'BOQ', 'Excavation', 'Materials', 'Rates', 'Mixes', 'Missing Prices'].forEach(function (n) { assert.ok(names.indexOf(n) >= 0, 'sheet ' + n + ' in ' + names); });
+  ['Cover', 'Summary', 'BOQ', 'Excavation', 'Materials', 'Rates', 'Missing Prices'].forEach(function (n) { assert.ok(names.indexOf(n) >= 0, 'sheet ' + n + ' in ' + names); });
+assert.ok(names.indexOf('Mixes') < 0, 'no Mixes sheet');
   var txt = JSON.stringify(wb.sheets);
   assert.ok(txt.indexOf('Materials!$G$5') > 0 && txt.indexOf('Rates!$B$7') > 0 && txt.indexOf('Rates!$C$3') > 0, 'links into library sheets');
   assert.ok(txt.indexOf("ROUND('Excavation'!J") > 0, 'BOQ rate links to the block');

@@ -602,7 +602,7 @@
   }
 
 
-  /* ---------- price library: material, labour and equipment prices and concrete / mortar mixes, kept once for every project ---------- */
+  /* ---------- price library: material, labour and equipment prices, kept once for every project ---------- */
   function priceOrNull(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.min(v, 1e12) : null; }
   function sanitizeMat(x) {
     if (!x || typeof x !== 'object' || !str(x.desc, 120)) return null;
@@ -619,26 +619,22 @@
     return { id: validId(x.id) ? x.id : newId(), name: str(x.name, 80), rental: priceOrNull(x.rental), note: str(x.note, 200) };
   }
   function nonNeg(v) { v = Number(v); return isFinite(v) && v >= 0 ? Math.min(v, 1e9) : 0; }
-  function sanitizeMix(x) {
-    if (!x || typeof x !== 'object' || !str(x.name, 100)) return null;
-    return { id: validId(x.id) ? x.id : newId(), name: str(x.name, 100), cement: nonNeg(x.cement), sand: nonNeg(x.sand), agg: nonNeg(x.agg), water: nonNeg(x.water), note: str(x.note, 300) };
-  }
   function sanitizePriceLib(x) {
     x = x && typeof x === 'object' ? x : {};
     var pr = Number(x.profit);
     return {
       profit: isFinite(pr) && pr >= 0 && pr <= 1 ? pr : 0.2,
       materials: mapList(x.materials, sanitizeMat, 2000), labour: mapList(x.labour, sanitizeLab, 300),
-      equipment: mapList(x.equipment, sanitizeEqp, 300), mixes: mapList(x.mixes, sanitizeMix, 100)
+      equipment: mapList(x.equipment, sanitizeEqp, 300)
     };
   }
   /* unit price of a material in the analysis unit (list price / conversion); 0 when the price is missing */
   function matUnitPrice(m) { return m && m.price ? m.price / (m.conv || 1) : 0; }
   function cellNum(v) { if (typeof v === 'number') return v; var n = Number(String(v == null ? '' : v).replace(/,/g, '')); return String(v).trim() === '' || !isFinite(n) ? null : n; }
   function lcase(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
-  /* read a price library from workbook sheets laid out like the Materials, Rates and Mixes sheets of the rate-analysis workbook */
+  /* read a price library from workbook sheets laid out like the Materials and Rates sheets of the rate-analysis workbook */
   function priceLibFromSheets(sheets) {
-    var out = { materials: [], labour: [], equipment: [], mixes: [], profit: null };
+    var out = { materials: [], labour: [], equipment: [], profit: null };
     function findHead(rows, test) { for (var i = 0; i < rows.length; i++) { var r = (rows[i] || []).map(lcase); if (test(r)) return i; } return -1; }
     sheets.forEach(function (sh) {
       var rows = sh.rows || [];
@@ -668,11 +664,6 @@
           for (var c = 1; c < r.length; c++) { var n = cellNum(r[c]); if (n != null) { out.profit = n > 1 ? n / 100 : n; break; } }
         }
       });
-      var hx = findHead(rows, function (r) { return r[0] === 'mix' && /cement/.test(r[1] || ''); });
-      if (hx >= 0) for (var k = hx + 1; k < rows.length; k++) {
-        var rk = rows[k] || []; if (!String(rk[0] || '').trim()) break;
-        var mx = sanitizeMix({ name: rk[0], cement: cellNum(rk[1]), sand: cellNum(rk[2]), agg: cellNum(rk[3]), water: cellNum(rk[4]), note: rk[5] }); if (mx) out.mixes.push(mx);
-      }
     });
     return out;
   }
@@ -2427,7 +2418,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, normUnit: normUnit, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, sanitizeMix: sanitizeMix, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, normUnit: normUnit, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });
