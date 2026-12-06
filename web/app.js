@@ -932,7 +932,7 @@
     h.classList.toggle('pick', !!p);
   }
   function updateTabs() {
-    var cur = ui.view === 'settings' || ui.view === 'space' ? '' : ui.projectId && !listMode() ? groupOf(ui.section).id : (ui.tab || 'overview');
+    var cur = ui.view === 'settings' ? '' : ui.view === 'space' ? (ui.spacePage === 'docs' ? 'docs' : '') : ui.projectId && !listMode() ? groupOf(ui.section).id : (ui.tab || 'overview');
     var dp = ui.projectId && currentProject();
     var docOnly = ui.view !== 'settings' && isDocOnly(dp) && !(ui.listOpen === ui.projectId);
     Array.prototype.forEach.call(document.querySelectorAll('.tabs:not(.dznav) button[data-tab]'), function (b) {
@@ -1010,7 +1010,7 @@
       var open = function () {
         ui.projectId = p.id; ui.listOpen = '';
         ui.lastSec = ui.lastSec || {};
-        ui.section = (isDocOnly(p) || ui.space === 'design') ? 'design' : ui.tab === 'admin' ? (ui.lastSec.admin || 'boq') : ui.tab === 'pm' ? (ui.lastSec.pm || 'schedule') : 'overview';
+        ui.section = (isDocOnly(p) || ui.space === 'design') ? 'design' : ui.lastSec[ui.tab] || (GROUPS.filter(function (g) { return g.id === ui.tab; })[0] || GROUPS[0]).secs[0];
         renderProjects(); window.scrollTo(0, 0);
       };
       card.addEventListener('click', open);
