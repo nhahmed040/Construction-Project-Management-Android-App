@@ -932,7 +932,7 @@
     h.classList.toggle('pick', !!p);
   }
   function updateTabs() {
-    var cur = ui.view === 'settings' || ui.view === 'space' ? '' : ui.projectId && !listMode() ? groupOf(ui.section).id : (ui.tab || 'overview');
+    var cur = ui.view === 'settings' ? '' : ui.view === 'space' ? (ui.spacePage === 'docs' ? 'docs' : '') : ui.projectId && !listMode() ? groupOf(ui.section).id : (ui.tab || 'overview');
     var dp = ui.projectId && currentProject();
     var docOnly = ui.view !== 'settings' && isDocOnly(dp) && !(ui.listOpen === ui.projectId);
     Array.prototype.forEach.call(document.querySelectorAll('.tabs:not(.dznav) button[data-tab]'), function (b) {
@@ -942,12 +942,13 @@
     });
   }
   function selectTab(tab) {
+    if (tab === 'docs') { ui.projectId = ''; ui.listOpen = ''; ui.space = 'design'; showSpacePage('docs'); return; }
     if (isDocOnly(currentProject())) tab = 'overview';
     ui.tab = tab;
     ui.lastSec = ui.lastSec || {};
     if (ui.projectId && currentProject()) {
       if (tab === 'overview') { ui.listOpen = (ui.view === 'projects' && groupOf(ui.section).id === 'overview' && ui.listOpen !== ui.projectId) ? ui.projectId : ''; ui.section = 'overview'; }
-      else { ui.listOpen = ''; ui.section = ui.lastSec[tab] || groupOf(tab === 'admin' ? 'boq' : 'schedule').secs[0]; }
+      else { var target = GROUPS.filter(function (g) { return g.id === tab; })[0]; ui.listOpen = ''; ui.section = ui.lastSec[tab] || (target ? target.secs[0] : 'overview'); }
     }
     showView('projects'); renderProjects(); window.scrollTo(0, 0);
   }
@@ -1009,7 +1010,7 @@
       var open = function () {
         ui.projectId = p.id; ui.listOpen = '';
         ui.lastSec = ui.lastSec || {};
-        ui.section = (isDocOnly(p) || ui.space === 'design') ? 'design' : ui.tab === 'admin' ? (ui.lastSec.admin || 'boq') : ui.tab === 'pm' ? (ui.lastSec.pm || 'schedule') : 'overview';
+        ui.section = (isDocOnly(p) || ui.space === 'design') ? 'design' : ui.lastSec[ui.tab] || (GROUPS.filter(function (g) { return g.id === ui.tab; })[0] || GROUPS[0]).secs[0];
         renderProjects(); window.scrollTo(0, 0);
       };
       card.addEventListener('click', open);
@@ -1439,9 +1440,11 @@
   }
 
   var GROUPS = [
-    { id: 'overview', icon: '📊', secs: ['overview', 'design'] },
-    { id: 'admin', icon: '🗂️', secs: ['boq', 'client', 'budget', 'bills', 'labour', 'diary'] },
-    { id: 'pm', icon: '🗓️', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }
+    { id: 'overview', icon: '📁', secs: ['overview', 'design'] },
+    { id: 'prep', icon: '📋', secs: ['boq', 'client'] },
+    { id: 'admin', icon: '📑', secs: ['budget', 'bills'] },
+    { id: 'pm', icon: '🗓️', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] },
+    { id: 'site', icon: '🏗️', secs: ['labour', 'diary'] }
   ];
   function groupOf(sec) {
     for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].secs.indexOf(sec) >= 0) return GROUPS[i];
