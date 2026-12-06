@@ -2608,11 +2608,14 @@
     body.appendChild(info);
     body.appendChild(btn(t('edit_project'), 'block', function () { editProject(p); }));
 
+    var cardOf = {};
+    if (p.certs.length && window.matchMedia && window.matchMedia('(min-width: 900px)').matches) certRegister(body, p, cardOf);
     completionCard(body, p);
     if (!p.certs.length) body.appendChild(el('p', 'empty', t('no_certs')));
     L.certsNewestFirst(p).forEach(function (cert) {
       var c = L.certCalc(p, cert);
       var card = panel(null);
+      cardOf[cert.id] = card;
       card.appendChild(el('h3', null, (L.certLabel(cert) || t('client'))));
       card.appendChild(el('div', 'muted small', fmtDate(cert.date)));
       var stKey = L.certStatus(cert, c);
@@ -2670,6 +2673,35 @@
       body.appendChild(card);
     });
     if (p.advance > 0) advanceCard(body, p);       // the advance is the first payment, so it closes the list
+  }
+
+  /* computer screens: all certificates in one table (newest first); a row jumps to its card below */
+  function certRegister(body, p, cardOf) {
+    var pn = panel(t('cert_register') + '  (' + (p.currency || 'ETB') + ')'), wrap = el('div', 'tblwrap'), tb = document.createElement('table');
+    tb.className = 'grid certgrid';
+    var cols = [['cert_col_no', 0], ['date', 0], ['cert_col_status', 0], ['cr_gross', 1], ['cr_vat', 1], ['cr_ret', 1], ['cr_adv', 1], ['cr_net', 1], ['cr_cash', 1], ['cr_recv', 1], ['cr_bal', 1]];
+    function nf(v) { return (Math.round(v * 100) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    var th = document.createElement('thead'), hr = document.createElement('tr');
+    cols.forEach(function (c) { var h = document.createElement('th'); h.textContent = t(c[0]); if (c[1]) h.className = 'num'; hr.appendChild(h); });
+    th.appendChild(hr); tb.appendChild(th);
+    var tbody = document.createElement('tbody'), T = [0, 0, 0, 0, 0, 0, 0, 0];
+    L.certsNewestFirst(p).forEach(function (cert) {
+      var c = L.certCalc(p, cert), tr = document.createElement('tr'), stKey = L.certStatus(cert, c);
+      var vals = [L.certLabel(cert) || t('client'), fmtDate(cert.date), t('cs_' + stKey), c.gross, c.vat, c.retention, c.advanceRecovery, c.payable, c.cashDue, c.received, c.balance];
+      vals.forEach(function (v, i) {
+        var td = document.createElement('td');
+        if (cols[i][1]) { td.className = 'num' + (i === 10 && v > 0 ? ' pos' : ''); td.textContent = nf(v); } else td.textContent = v;
+        tr.appendChild(td);
+      });
+      [3, 4, 5, 6, 7, 8, 9, 10].forEach(function (i) { if (i >= 3) T[i - 3] += vals[i]; });
+      tr.addEventListener('click', function () { var cd = cardOf[cert.id]; if (cd && cd.scrollIntoView) cd.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+      tbody.appendChild(tr);
+    });
+    var tr2 = document.createElement('tr'); tr2.className = 's';
+    var tt = document.createElement('td'); tt.colSpan = 3; tt.textContent = t('total_label'); tr2.appendChild(tt);
+    [0, 1, 2, 3, 4, 5, 6, 7].forEach(function (i) { var td = document.createElement('td'); td.className = 'num'; td.textContent = nf(T[i]); tr2.appendChild(td); });
+    tbody.appendChild(tr2);
+    tb.appendChild(tbody); wrap.appendChild(tb); pn.appendChild(wrap); body.appendChild(pn);
   }
 
   /* --- completion and retention release --- */
@@ -4058,7 +4090,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.43.0', APP_BUILD = 73;
+  var APP_VERSION = '2.44.0', APP_BUILD = 74;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

@@ -1040,3 +1040,8 @@ body.space-home #fab, body.space-design #fab { display: none; }
   .kfs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .homecard { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; }
+/* certificate register (computer screens) */
+table.certgrid { min-width: 0; }
+table.certgrid td:nth-child(2), table.certgrid td:nth-child(1), table.certgrid td:nth-child(3) { min-width: 0; white-space: nowrap; }
+table.certgrid th { white-space: nowrap; }
+table.certgrid td.num.pos { color: var(--in); font-weight: 600; }

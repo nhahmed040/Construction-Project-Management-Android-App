@@ -230,6 +230,12 @@
   Object.assign(en, {"na_title": "Needs attention", "na_clear": "Nothing needs attention now.", "na_overdue": "{n} overdue", "na_soon": "{n} due soon", "na_late": "{n} late task(s)"});
   Object.assign(om, {"na_title": "Of-eeggannoo barbaachisu", "na_clear": "Amma wanti of-eeggannoo barbaachisu hin jiru.", "na_overdue": "{n} yeroon darbeera", "na_soon": "{n} dhiyeenyatti", "na_late": "hojiin {n} oleera"});
   Object.assign(am, {"na_title": "ትኩረት የሚፈልግ", "na_clear": "አሁን ትኩረት የሚፈልግ ነገር የለም።", "na_overdue": "{n} ጊዜው አልፏል", "na_soon": "{n} በቅርቡ የሚደርስ", "na_late": "{n} የዘገየ ሥራ"});
+  Object.assign(en, {"cert_register": "All certificates", "cert_col_no": "Certificate", "cert_col_status": "Status", "total_label": "Total"});
+  Object.assign(om, {"cert_register": "Waraqaa raggaasisaa hundi", "cert_col_no": "Waraqaa raggaasisaa", "cert_col_status": "Haala", "total_label": "Waliigala"});
+  Object.assign(am, {"cert_register": "ሁሉም የክፍያ ማረጋገጫዎች", "cert_col_no": "ማረጋገጫ", "cert_col_status": "ሁኔታ", "total_label": "ድምር"});
+  Object.assign(en, {"cr_gross": "Gross", "cr_vat": "VAT", "cr_ret": "Retention", "cr_adv": "Advance recov.", "cr_net": "Net payable", "cr_cash": "Cash due", "cr_recv": "Received", "cr_bal": "Balance"});
+  Object.assign(om, {"cr_gross": "Waliigala", "cr_vat": "VAT", "cr_ret": "Qabamee", "cr_adv": "Deebii dhiyeessii", "cr_net": "Kaffaltii qulqulluu", "cr_cash": "Maallaqa kaffalamu", "cr_recv": "Argame", "cr_bal": "Hafe"});
+  Object.assign(am, {"cr_gross": "ጠቅላላ", "cr_vat": "ቫት", "cr_ret": "ማቆያ", "cr_adv": "የቅድሚያ ተመላሽ", "cr_net": "የተጣራ ክፍያ", "cr_cash": "የሚከፈል ገንዘብ", "cr_recv": "የተቀበለ", "cr_bal": "ቀሪ"});
   var d = window.CB_I18N || (window.CB_I18N = {});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
