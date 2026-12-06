@@ -626,7 +626,7 @@
     x = x && typeof x === 'object' ? x : {};
     var pr = Number(x.profit);
     return {
-      profit: isFinite(pr) && pr >= 0 && pr <= 1 ? pr : 0.2, zone: str(x.zone, 60),
+      profit: isFinite(pr) && pr >= 0 && pr <= 1 ? pr : 0.2, zone: str(x.zone, 60), staleMonths: x.staleMonths == null ? 6 : Math.min(Math.max(Math.round(Number(x.staleMonths)) || 0, 0), 60),
       materials: mapList(x.materials, sanitizeMat, 2000), labour: mapList(x.labour, sanitizeLab, 300),
       equipment: mapList(x.equipment, sanitizeEqp, 300)
     };
@@ -720,6 +720,58 @@
     return { a: a, b: b, c: c, labDaily: ld, eqpDaily: ed, direct: direct, ov: ov, total: direct + ov, missing: miss, ok: an.output > 0 && miss === 0 && direct > 0 };
   }
 
+  /* whole months from a date to today (a date in the future counts as 0) */
+  function monthsSince(date, today) {
+    if (!isDate(date) || !isDate(today)) return null;
+    var a = date.split('-'), b = today.split('-'), m = (b[0] - a[0]) * 12 + (b[1] - a[1]) - (+b[2] < +a[2] ? 1 : 0);
+    return Math.max(m, 0);
+  }
+  function priceDated(kind, x) { return kind === 'materials' ? x.price > 0 : kind === 'labour' ? x.wage > 0 : x.rental > 0; }
+  /* prices with a date older than the limit, and prices that have no date at all (months 0 = the check is off) */
+  function stalePrices(lib, today) {
+    var out = { stale: [], undated: 0, priced: 0 }, lim = lib.staleMonths;
+    ['materials', 'labour', 'equipment'].forEach(function (k) {
+      lib[k].forEach(function (x) {
+        if (!priceDated(k, x)) return;
+        out.priced++;
+        if (!x.date) { out.undated++; return; }
+        var m = monthsSince(x.date, today);
+        if (lim > 0 && m != null && m >= lim) out.stale.push({ kind: k, entry: x, months: m });
+      });
+    });
+    return out;
+  }
+  /* analysis lines tied to a library price that is older than the limit: how many lines and in how many BoQ items */
+  function staleInAnalyses(analyses, lib, today) {
+    var lim = lib.staleMonths, lines = 0, items = {};
+    if (!(lim > 0)) return { lines: 0, items: 0 };
+    function old(x) { var m = x && x.date ? monthsSince(x.date, today) : null; return m != null && m >= lim; }
+    (analyses || []).forEach(function (an) {
+      function chk(list, ref) { var x = list.filter(function (y) { return y.id === ref; })[0]; if (ref && old(x)) { lines++; items[an.itemId] = 1; } }
+      an.mats.forEach(function (m) { chk(lib.materials, m.ref); }); an.labs.forEach(function (m) { chk(lib.labour, m.ref); }); an.eqps.forEach(function (m) { chk(lib.equipment, m.ref); });
+    });
+    return { lines: lines, items: Object.keys(items).length };
+  }
+  /* who may change prices: owner, editor and engineer. On a device with no project of its own, only those roles in any shared project */
+  var PRICE_ROLES = ['owner', 'edit', 'engineer'];
+  function canEditPrices(thisRole, allRoles) {
+    if (thisRole) return PRICE_ROLES.indexOf(thisRole) >= 0;
+    if (!allRoles || !allRoles.length) return true;
+    return allRoles.some(function (r) { return PRICE_ROLES.indexOf(r) >= 0; });
+  }
+  /* a price in the library changed: bring the lines tied to it (by id) in these analyses up to date. Returns { lines, items } changed */
+  function propagatePrice(analyses, kind, entry) {
+    var lines = 0, items = {};
+    (analyses || []).forEach(function (an) {
+      var hit = false;
+      if (kind === 'materials') an.mats.forEach(function (m) { if (m.ref === entry.id && matUnitPrice(entry) > 0 && m.price !== matUnitPrice(entry)) { m.price = matUnitPrice(entry); lines++; hit = true; } });
+      if (kind === 'labour') an.labs.forEach(function (m) { if (m.ref === entry.id && entry.wage > 0 && m.wage !== entry.wage) { m.wage = entry.wage; lines++; hit = true; } });
+      if (kind === 'equipment') an.eqps.forEach(function (m) { if (m.ref === entry.id && entry.rental > 0 && m.rental !== entry.rental) { m.rental = entry.rental; lines++; hit = true; } });
+      if (hit) items[an.itemId] = 1;
+    });
+    return { lines: lines, items: Object.keys(items).length };
+  }
+
   /* every BoQ item with its analysed rate beside the rate now in the BoQ; only complete analyses are used */
   function ratesOverview(boq, analyses) {
     var rows = [], o = { rows: rows, items: 0, withAn: 0, complete: 0, incomplete: 0, before: 0, after: 0 };
@@ -793,9 +845,9 @@
     function lines(list, fn) { return (Array.isArray(list) ? list : []).slice(0, 60).map(fn).filter(Boolean); }
     return {
       id: validId(x.id) ? x.id : newId(), name: str(x.name, 300), unit: str(x.unit, 12), output: nonNeg(x.output), note: str(x.note, 300), profit: x.profit == null || x.profit === '' ? null : Math.min(nonNeg(x.profit), 1),
-      mats: lines(x.mats, function (m) { return m && typeof m === 'object' && str(m.desc, 120) ? { desc: str(m.desc, 120), unit: str(m.unit, 12), qty: nonNeg(m.qty), price: nonNeg(m.price), note: str(m.note, 120) } : null; }),
-      labs: lines(x.labs, function (m) { return m && typeof m === 'object' && str(m.trade, 60) ? { trade: str(m.trade, 60), no: nonNeg(m.no), uf: nonNeg(m.uf), wage: nonNeg(m.wage) } : null; }),
-      eqps: lines(x.eqps, function (m) { return m && typeof m === 'object' && str(m.name, 80) ? { name: str(m.name, 80), no: nonNeg(m.no), uf: nonNeg(m.uf), rental: nonNeg(m.rental) } : null; })
+      mats: lines(x.mats, function (m) { return m && typeof m === 'object' && str(m.desc, 120) ? { desc: str(m.desc, 120), unit: str(m.unit, 12), qty: nonNeg(m.qty), price: nonNeg(m.price), lib: str(m.lib, 120), note: str(m.note, 120) } : null; }),
+      labs: lines(x.labs, function (m) { return m && typeof m === 'object' && str(m.trade, 60) ? { trade: str(m.trade, 60), no: nonNeg(m.no), uf: nonNeg(m.uf), wage: nonNeg(m.wage), lib: str(m.lib, 120) } : null; }),
+      eqps: lines(x.eqps, function (m) { return m && typeof m === 'object' && str(m.name, 80) ? { name: str(m.name, 80), no: nonNeg(m.no), uf: nonNeg(m.uf), rental: nonNeg(m.rental), lib: str(m.lib, 120) } : null; })
     };
   }
   function templateFromAnalysis(an, item) {
@@ -819,9 +871,9 @@
     lib = lib || { materials: [], labour: [], equipment: [], profit: 0.2 };
     return sanitizeAnalysis({
       itemId: itemId, output: tpl.output, profit: tpl.profit != null ? tpl.profit : lib.profit, note: tpl.note,
-      mats: tpl.mats.map(function (m) { var l = libFind(lib.materials, 'desc', m.desc); return { desc: m.desc, unit: m.unit, qty: m.qty, price: l ? matUnitPrice(l) : m.price, ref: l ? l.id : 0, note: m.note }; }),
-      labs: tpl.labs.map(function (m) { var l = libFind(lib.labour, 'trade', m.trade); return { trade: m.trade, no: m.no, uf: m.uf, wage: l ? l.wage : m.wage, ref: l ? l.id : 0 }; }),
-      eqps: tpl.eqps.map(function (m) { var l = libFind(lib.equipment, 'name', m.name); return { name: m.name, no: m.no, uf: m.uf, rental: l ? l.rental : m.rental, ref: l ? l.id : 0 }; })
+      mats: tpl.mats.map(function (m) { var l = libFind(lib.materials, 'desc', m.lib || m.desc) || (m.lib ? libFind(lib.materials, 'desc', m.desc) : null); return { desc: m.desc, unit: m.unit, qty: m.qty, price: l ? matUnitPrice(l) : m.price, ref: l ? l.id : 0, note: m.note }; }),
+      labs: tpl.labs.map(function (m) { var l = libFind(lib.labour, 'trade', m.lib || m.trade) || (m.lib ? libFind(lib.labour, 'trade', m.trade) : null); return { trade: m.trade, no: m.no, uf: m.uf, wage: l ? l.wage : m.wage, ref: l ? l.id : 0 }; }),
+      eqps: tpl.eqps.map(function (m) { var l = libFind(lib.equipment, 'name', m.lib || m.name) || (m.lib ? libFind(lib.equipment, 'name', m.name) : null); return { name: m.name, no: m.no, uf: m.uf, rental: l ? l.rental : m.rental, ref: l ? l.id : 0 }; })
     });
   }
   /* for BoQ items with no analysis: the best template for each. confident = same unit and similar wording */
@@ -887,7 +939,7 @@
       for (var r = 0; r < rows.length; r++) {
         var head = /^Work item-\d+\s*\(\s*BOQ item\s+([^,)]+)/i.exec(txt(r, 0));
         if (!head) {
-          var fb = readStoreBlock(sh, r, val, txt);
+          var fb = readStoreBlock(sh, r, val, txt, sheets);
           if (fb) { blocks.push(fb.block); r = fb.end; }
           continue;
         }
@@ -920,12 +972,19 @@
   }
   /* the layout used in the Finance Store workbook: "Work item-01 :" with the description beside it, a "Type of Material" header row,
      prices and wages already worked out by links to the price sheets, and the daily output in the cell after "out put" */
-  function readStoreBlock(sh, r, val, txt) {
+  function readStoreBlock(sh, r, val, txt, sheets) {
     var rows = sh.rows || [], hd = /^work\s*item\s*[-\u2013]?\s*([\d.]+[a-z]?)\s*:?\s*(.*)$/i.exec(txt(r, 0));
     if (!hd) return null;
     var h = -1, i, c;
     for (i = r; i < r + 9 && i < rows.length; i++) if (/^type of material/i.test(txt(i, 0))) { h = i; break; }
     if (h < 0) return null;
+    /* the name in the price sheet that a price, wage or rental cell links to ("='Material Cost '!$G$7" -> "Cement ppc") */
+    function linkName(row, col) {
+      var f = sh.formulas && sh.formulas[row] && sh.formulas[row][col], m = f && /^=?\s*'?([^'!]+?)'?!\$?[A-Z]{1,3}\$?(\d+)\s*$/.exec(String(f));
+      if (!m) return '';
+      var tg = sheets.filter(function (s) { return s.name === m[1]; })[0], v = tg && (tg.rows[parseInt(m[2], 10) - 1] || [])[1];
+      return v == null ? '' : String(v).replace(/\s+/g, ' ').trim();
+    }
     var b = { sheet: sh.name, no: '', desc: txt(r, 1) || hd[2].trim(), unit: '', output: 0, mats: [], labs: [], eqps: [], note: '', profit: null, total: null, ref: null, layout: 'store' };
     for (i = r; i < h; i++) {
       var q = /total quantity of work item\s*(.*)$/i.exec(txt(i, 0));
@@ -933,9 +992,9 @@
       for (c = 1; c < 20; c++) if (/out\s*put/i.test(txt(i, c))) { for (var d = c + 1; d < c + 6; d++) { var o = val(i, d); if (o != null && o > 0) { b.output = o; b.ounit = txt(i, d + 1); break; } } }
     }
     for (i = h + 1; i < rows.length && !/^sub\s*total\s*\(a\)/i.test(txt(i, 0)) && !/^work\s*item/i.test(txt(i, 0)); i++) {
-      if (txt(i, 0)) b.mats.push({ desc: txt(i, 0), unit: txt(i, 1), qty: val(i, 2) || 0, price: val(i, 3) || 0 });
-      if (txt(i, 5)) b.labs.push({ trade: txt(i, 5), no: val(i, 6) || 0, uf: val(i, 7) == null ? 1 : val(i, 7), wage: val(i, 8) || 0 });
-      if (txt(i, 10)) b.eqps.push({ name: txt(i, 10), no: val(i, 11) || 0, uf: val(i, 12) == null ? 1 : val(i, 12), rental: val(i, 13) || 0 });
+      if (txt(i, 0)) b.mats.push({ desc: txt(i, 0), unit: txt(i, 1), qty: val(i, 2) || 0, price: val(i, 3) || 0, lib: linkName(i, 3) });
+      if (txt(i, 5)) b.labs.push({ trade: txt(i, 5), no: val(i, 6) || 0, uf: val(i, 7) == null ? 1 : val(i, 7), wage: val(i, 8) || 0, lib: linkName(i, 8) });
+      if (txt(i, 10)) b.eqps.push({ name: txt(i, 10), no: val(i, 11) || 0, uf: val(i, 12) == null ? 1 : val(i, 12), rental: val(i, 13) || 0, lib: linkName(i, 13) });
     }
     for (var e = i; e < i + 8 && e < rows.length && !/^work\s*item/i.test(txt(e, 0)); e++) {
       for (c = 0; c < 20; c++) {
@@ -2574,7 +2633,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, normUnit: normUnit, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, missingPrices: missingPrices, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, normUnit: normUnit, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });

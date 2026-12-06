@@ -2369,6 +2369,8 @@
     return {
       t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
       actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign,
+      canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
+      projects: function () { return state.projects; },
       /* the takeoff and bar editors work on anything shaped like a project: this stand-in hands them the design data */
       view: designView,
       printDesign: function (p) {
@@ -4091,7 +4093,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.49.0', APP_BUILD = 79;
+  var APP_VERSION = '2.50.0', APP_BUILD = 80;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

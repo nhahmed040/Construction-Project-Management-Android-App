@@ -186,3 +186,37 @@ console.log('v2.48 ok');
   assert.strictEqual(ov.before, 10 * 50 + 5 * 100); assert.ok(Math.abs(ov.after - (10 * ov.rows[0].newRate + 5 * 100)) < 1e-9);
 }
 console.log('v2.49 ok');
+
+/* v2.50.0: old prices, who may change prices, one change updates the analyses */
+{
+  assert.strictEqual(L.monthsSince('2026-06-10', '2026-12-07'), 5); assert.strictEqual(L.monthsSince('2026-06-07', '2026-12-07'), 6); assert.strictEqual(L.monthsSince('2027-01-01', '2026-12-07'), 0);
+  var lb = L.sanitizePriceLib({ staleMonths: 3, materials: [{ id: 1, desc: 'Cement', price: 100, date: '2026-01-01' }, { id: 2, desc: 'Sand', price: 50, date: '2026-12-01' }, { id: 3, desc: 'Gravel', price: 70 }, { id: 4, desc: 'Nails' }], labour: [{ id: 5, trade: 'Mason', wage: 900, date: '2026-02-01' }] });
+  var sp = L.stalePrices(lb, '2026-12-07');
+  assert.strictEqual(sp.stale.length, 2); assert.strictEqual(sp.undated, 1); assert.strictEqual(sp.priced, 4);
+  assert.strictEqual(L.stalePrices(L.sanitizePriceLib({ staleMonths: 0, materials: [{ id: 1, desc: 'Cement', price: 100, date: '2020-01-01' }] }), '2026-12-07').stale.length, 0);
+  var an = L.sanitizeAnalysis({ itemId: 9, output: 1, mats: [{ desc: 'Cement', unit: 'kg', qty: 1, price: 100, ref: 1 }, { desc: 'Sand', unit: 'm3', qty: 1, price: 50, ref: 2 }], labs: [{ trade: 'Mason', no: 1, uf: 1, wage: 900, ref: 5 }], eqps: [] });
+  var si = L.staleInAnalyses([an], lb, '2026-12-07'); assert.strictEqual(si.lines, 2); assert.strictEqual(si.items, 1);
+  lb.materials[0].price = 120; var pr = L.propagatePrice([an], 'materials', lb.materials[0]);
+  assert.strictEqual(pr.lines, 1); assert.strictEqual(an.mats[0].price, 120); assert.strictEqual(an.mats[1].price, 50);
+  assert.strictEqual(L.propagatePrice([an], 'materials', lb.materials[0]).lines, 0, 'nothing more to change');
+  assert.ok(L.canEditPrices('owner', ['site'])); assert.ok(L.canEditPrices('engineer', [])); assert.ok(!L.canEditPrices('site', ['owner']));
+  assert.ok(!L.canEditPrices('', ['site', 'view'])); assert.ok(L.canEditPrices('', ['site', 'owner'])); assert.ok(L.canEditPrices('', []));
+  assert.ok(!L.canEditPrices('supervisor', []) && !L.canEditPrices('accountant', []));
+}
+console.log('v2.50 ok');
+
+/* v2.50.0: a block price that links to a price-sheet row keeps the name of that row, so it ties to the library entry */
+{
+  var mc = { name: 'Material Cost ', rows: [['4. Material Cost'], [], ['It no', 'Material'], [4, 'Cement ppc']] };
+  var cw = { name: 'Concrete Works', rows: [], formulas: {} };
+  cw.rows[1] = ['WORK ITEM-10:', 'Lean concrete']; cw.rows[2] = ['TOTAL QUANTITY OF WORK ITEM  1m\u00b2', '', '', '', '', '', '', '', '', '', 'Equp & labour out put', '', '', 20, 'm\u00b2/day'];
+  cw.rows[4] = ['Type of Material', 'Unit', 'Qty', 'U.Price*', 'T.Cost', 'Trade'];
+  cw.rows[5] = ['Cement', 'qts', 0.09, 2484, 223.56]; cw.formulas[5] = { 3: "='Material Cost '!$G$4" };
+  cw.rows[9] = ['Sub Total (a)']; cw.rows[12] = ['', '', '', '', '', '', '', '', 'Total unit cost =', '', '', '', '', 1163.35];
+  var bk2 = L.analysisBlocks([mc, cw]);
+  assert.strictEqual(bk2.length, 1); assert.strictEqual(bk2[0].mats[0].lib, 'Cement ppc');
+  var tp2 = L.sanitizeTemplate({ name: 'Lean concrete', unit: 'm2', output: 20, mats: bk2[0].mats, labs: [], eqps: [] });
+  var an2 = L.analysisFromTemplate(tp2, 5, { materials: [{ id: 41, desc: 'Cement ppc', pUnit: 'qtl', price: 2300, transport: 8, conv: 1 }], labour: [], equipment: [], profit: 0.2 });
+  assert.strictEqual(an2.mats[0].ref, 41); assert.ok(Math.abs(an2.mats[0].price - 2484) < 1e-9);
+}
+console.log('v2.50 link ok');
