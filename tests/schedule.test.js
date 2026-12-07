@@ -622,6 +622,11 @@ ok('earthwork: depth, soil class and machine or manual', function () {
   assert.deepStrictEqual(ids(mk('auto')), ['et004', 'et132', 'et005', 'et005', 'et131', 'et011', 'et009']);
   assert.deepStrictEqual(ids(mk('manual')), ['et003', 'et132', 'et005', 'et005', 'et131', 'et010', 'et009']);
   assert.deepStrictEqual(ids(mk('mech')), ['et004', 'et134', 'et006', 'et006', 'et133', 'et011', 'et009']);
+  var area = L.sanitizeProject({ name: 'Hardcore area', boqLines: 2, boq: [{ id: 1, desc: 'Stone hardcore, well compacted', unit: 'M²', qty: 100, rate: 10 }] }, 1);
+  var areaPlan = S.planOf(area, area.boq[0], S.headsOf(area));
+  assert.strictEqual(areaPlan.base.id, 'et009', '25 cm hardcore area uses ET-009');
+  assert.strictEqual(areaPlan.qty, 25, '100 m² at 25 cm converts to 25 m³');
+  assert.strictEqual(areaPlan.unitWarn, false, 'converted hardcore area has no unit warning');
   assert.strictEqual(L.sanitizeProd({ earth: 'x', mechMin: -5 }).earth, 'auto'); assert.strictEqual(L.sanitizeProd({ earth: 'mech', mechMin: 30 }).mechMin, 30);
   var q = mk('auto'); S.generate(q, {});
   var t = q.sched.tasks['1']; assert.strictEqual(t.tpl, 'et004');
