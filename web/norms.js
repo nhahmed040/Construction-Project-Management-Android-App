@@ -12,7 +12,7 @@
     ["et006", "ET-006", "Earthworks", "Pit / trench excavation (machine)", "M³", 84, 120, 156, "C", {"Excavator Operator": [1, 1, 1], "Banksman / Spotter": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {"Excavator": 1}],
     ["et007", "ET-007", "Earthworks", "Backfilling (manual)", "M³", 8.05, 11.5, 14.95, "C", {"Daily Labour": [4, 5, 7]}, {}],
     ["et008", "ET-008", "Earthworks", "Backfilling (machine)", "M³", 9.8, 14, 18.2, "C", {"Compactor Operator": [1, 1, 1], "Daily Labour": [4, 6, 8]}, {"Plate Compactor": 1}],
-    ["et009", "ET-009", "Earthworks", "Hardcore, hand laid, rolled and blinded", "M³", 14, 20, 26, "C", {"Mason": [1, 1, 1], "Daily Labour": [4, 6, 8]}, {}],
+    ["et009", "ET-009", "Earthworks", "Hardcore, hand laid, rolled and blinded (25 cm thick)", "M²", 14, 20, 26, "C", {"Mason": [1, 1, 1], "Daily Labour": [4, 6, 8]}, {}],
     ["et010", "ET-010", "Earthworks", "Load and cart away excavated material (manual loading)", "M³", 8.4, 12, 15.6, "C", {"Truck Driver": [1, 1, 1], "Daily Labour": [4, 5, 7]}, {"Dump Truck": 1}],
     ["et011", "ET-011", "Earthworks", "Load and cart away excavated material (machine loading)", "M³", 224, 320, 416, "C", {"Loader Operator": [1, 1, 1], "Truck Driver": [2, 3, 4], "Daily Labour": [3, 4, 5]}, {"Loader": 1, "Dump Truck": 3}],
     ["et012", "ET-012", "Concrete", "Lean concrete (manual)", "M²", 14, 20, 26, "C", {"Mason": [1, 1, 1], "Daily Labour": [4, 6, 8]}, {}],

@@ -651,7 +651,7 @@
   var NORM_BY_ID = {}, NORM_TEMPLATES = [], TRADE_OF_NORM = {};
   /* norms that no rule returns by themselves (the machine versions and the split earthwork steps) belong to a type of work too */
   var EXTRA_TRADE = { et001: 'clear', et004: 'excav', et006: 'excav', et008: 'backfill', et011: 'cart', et013: 'lean', et015: 'concrete', et017: 'concrete', et019: 'concrete', et020: 'concrete', et021: 'concrete',
-    et052: 'tile', et056: 'roof', et116: 'kerb', et128: 'fence', et003: 'excav', et005: 'excav', et069: 'plumb', et131: 'excav', et132: 'excav', et133: 'excav', et134: 'excav' };
+    et052: 'tile', et136: 'concrete', et056: 'roof', et116: 'kerb', et128: 'fence', et003: 'excav', et005: 'excav', et069: 'plumb', et131: 'excav', et132: 'excav', et133: 'excav', et134: 'excav' };
   var PRESET_OF = {};
   ['et002', 'et003', 'et005', 'et007', 'et009', 'et010', 'et131', 'et132'].forEach(function (k) { PRESET_OF[k] = 'earth_lab'; });
   ['et001', 'et004', 'et006', 'et008', 'et011', 'et133', 'et134'].forEach(function (k) { PRESET_OF[k] = 'earth_mach'; });
@@ -687,6 +687,7 @@
   /* a norm in another unit can still be used when the line gives what is needed to convert it: a thickness (m² to m³) or a size (a count to m²) */
   function convertible(np, it, head) {
     if (np.unit === 'M³' && it.unit === 'M²' && BY_VOLUME[np.trade]) return (thickness(it) || thickness({ desc: head || '' })) > 0;
+    if (np.unit === 'M²' && np.trade === 'hardcore' && it.unit === 'M³') return true;   // hardcore is rated per m² at the standard 25 cm: a line in m³ divides by its stated thickness, or by 25 cm
     if (np.unit === 'M²' && (np.trade === 'lean' || np.id === 'et018' || np.id === 'et019') && it.unit === 'M³') return (thickness(it) || thickness({ desc: head || '' })) > 0;
     if (np.unit === 'M²' && canon(it.unit) === 'Nº') return (sizeArea(it) || sizeArea({ desc: head || '' })) > 0;
     return false;
@@ -1286,6 +1287,7 @@
     var eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd }) || (tpl.trade === 'hardcore' ? 0.25 : 0)) : 0;
     if (th) { unit = 'M³'; qty = it.qty * th; }
     else if (tpl.norm && tpl.unit === 'M²' && (tpl.trade === 'lean' || tpl.id === 'et018' || tpl.id === 'et019') && it.unit === 'M³' && (thickness(it) || thickness({ desc: hd }))) { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd })); }
+    else if (tpl.norm && tpl.unit === 'M²' && tpl.trade === 'hardcore' && it.unit === 'M³') { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd }) || 0.25); }
     else if (tpl.norm && tpl.unit === 'M²' && canon(it.unit) === 'Nº') { var ar = sizeArea(it) || sizeArea({ desc: hd }); if (ar) { unit = 'M²'; qty = it.qty * ar; } }
     return { it: it, tpl: eff, base: tpl, per: outputOf(eff, unit) * speedOf(p), qty: qty, matched: !!base, unitWarn: !!(base && tpl.norm && tpl.unit && unit && tpl.unit !== canon(unit)), normUnit: tpl.unit || '' };
   }
