@@ -909,6 +909,7 @@
   }
 
   function renderSettings() {
+    lastScreenKey = screenKey();
     $('langSel').value = state.settings.lang;
     $('themeSel').value = state.settings.theme;
     $('calSel').value = state.settings.calendar;
@@ -963,6 +964,7 @@
   }
 
   function renderProjects() {
+    lastScreenKey = screenKey();
     var list = $('projList'), detail = $('projDetail');
     if (ui.projectId && !currentProject()) ui.projectId = '';
     syncSpace();
@@ -3383,6 +3385,7 @@
     showView('projects'); renderProjects(); window.scrollTo(0, 0);
   }
   function renderSpace() {
+    lastScreenKey = screenKey();
     if (ui.view !== 'space') return;
     var box = $('view-space'); box.textContent = '';
     if (ui.spacePage === 'docs') {
@@ -3439,7 +3442,20 @@
   }
 
   /* ---------- render all / views ---------- */
+  /* a redraw keeps the page where it was while the screen stays the same (editing a BoQ item, ticking, deleting...);
+     changing view, space, tab, section or project still starts at the top */
+  var lastScreenKey = '';
+  function screenKey() { return [ui.view, ui.space, ui.spacePage, ui.dzTab, ui.projectId, ui.tab, ui.section, ui.listOpen].join('|'); }
   function renderAll() {
+    var keepY = window.pageYOffset, key0 = screenKey(), same = key0 === lastScreenKey;
+    renderAllNow();
+    lastScreenKey = screenKey();
+    if (same && keepY > 0 && lastScreenKey === key0 && window.pageYOffset < keepY) {
+      window.scrollTo(0, keepY);
+      requestAnimationFrame(function () { if (screenKey() === key0 && window.pageYOffset < keepY) window.scrollTo(0, keepY); });
+    }
+  }
+  function renderAllNow() {
     applyTheme();
     applyStaticText();
     enhanceStaticDates();
@@ -4187,7 +4203,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.54.0', APP_BUILD = 84;
+  var APP_VERSION = '2.54.1', APP_BUILD = 85;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
