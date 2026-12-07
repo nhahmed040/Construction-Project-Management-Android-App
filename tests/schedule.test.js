@@ -817,9 +817,9 @@ ok('match: rendering, price-includes words, ditto lines, window and door codes',
   assert.deepStrictEqual(ids.filter(Boolean), ['et045', 'et038', 'et061', 'et063', 'et057', 'et057', 'et059']);
 });
 
-ok('norms library: the user workbook (135 works) and schedules saved with the first library', function () {
+ok('norms library: the user workbook (136 works) and schedules saved with the first library', function () {
   var N = require('../web/norms.js'), S2 = require('../web/schedule.js');
-  assert.strictEqual(N.NORMS.length, 135); assert.strictEqual(S2.NORM_TEMPLATES.filter(function (t) { return t.norm; }).length, 135);
+  assert.strictEqual(N.NORMS.length, 136); assert.strictEqual(S2.NORM_TEMPLATES.filter(function (t) { return t.norm; }).length, 136);
   var by = {}; N.NORMS.forEach(function (n) { by[n.id] = n; });
   assert.deepStrictEqual([by.et002.name, by.et002.out, by.et002.unit], ['Site clearing (manual)', 100, 'M²']);
   assert.deepStrictEqual([by.et037.name, by.et037.out], ['Fascia / barge board', 30]);
