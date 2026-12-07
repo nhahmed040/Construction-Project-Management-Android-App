@@ -1283,7 +1283,7 @@
     /* a norm in a count unit for a line in metres or the other way round is a wrong trade, not a unit to convert: general work */
     if (base && !typeId && base.norm && it.unit && base.unit !== canon(it.unit) && !convertible(base, it, heads[String(it.id)]) && !sameFamily(base.unit, canon(it.unit))) base = null;
     tpl = base || DEFAULT_TPL;
-    var eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd })) : 0;
+    var eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd }) || (tpl.trade === 'hardcore' ? 0.25 : 0)) : 0;
     if (th) { unit = 'M³'; qty = it.qty * th; }
     else if (tpl.norm && tpl.unit === 'M²' && (tpl.trade === 'lean' || tpl.id === 'et018' || tpl.id === 'et019') && it.unit === 'M³' && (thickness(it) || thickness({ desc: hd }))) { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd })); }
     else if (tpl.norm && tpl.unit === 'M²' && canon(it.unit) === 'Nº') { var ar = sizeArea(it) || sizeArea({ desc: hd }); if (ar) { unit = 'M²'; qty = it.qty * ar; } }
