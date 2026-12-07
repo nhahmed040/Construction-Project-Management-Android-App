@@ -220,3 +220,25 @@ console.log('v2.50 ok');
   assert.strictEqual(an2.mats[0].ref, 41); assert.ok(Math.abs(an2.mats[0].price - 2484) < 1e-9);
 }
 console.log('v2.50 link ok');
+
+/* v2.51.0: the standard Building BoQ template */
+{
+  var TB = require('../web/template-building.js').building;
+  var allS = {}; TB.sections.forEach(function (x) { allS[x[0]] = true; });
+  var rowsA = L.boqFromTemplate(TB, { sec: allS, extra: { ff: true, fa: true, gen: true, lift: true } });
+  assert.strictEqual(rowsA.filter(function (i) { return i.unit; }).length, 414, 'every item with all sections and extras');
+  assert.ok(rowsA.every(function (i) { return i.qty === 0 && i.rate === 0; }), 'quantities and rates start empty');
+  assert.ok(rowsA.filter(function (i) { return i.unit; }).every(function (i) { return i.ref > 0; }), 'a reference rate on every item');
+  var noX = L.boqFromTemplate(TB, { sec: allS, extra: {} });
+  assert.strictEqual(noX.filter(function (i) { return i.unit; }).length, 414 - 28 - 9 - 3 - 1, 'extras left out');
+  var only = L.boqFromTemplate(TB, { sec: { fin: true, pnt: true }, extra: {} });
+  assert.strictEqual(only[0].desc, 'B. SUPER STRUCTURE', 'chapter title stays when finishes stay');
+  assert.ok(!only.some(function (i) { return /SUBSTRUCTURE/.test(i.desc); }), 'no substructure title');
+  var subs = only.filter(function (i) { return i.kind === 'sum'; }).length; assert.strictEqual(subs, 2, 'a sub-total for each kept chapter');
+  var fill = L.boqFromTemplate(TB, { sec: { pnt: true }, extra: {} });
+  var nf = L.fillReferenceRates(fill); assert.strictEqual(nf, 8); assert.ok(fill.filter(function (i) { return i.unit; }).every(function (i) { return i.rate === i.ref; }));
+  assert.strictEqual(L.fillReferenceRates(fill), 0, 'nothing more to fill');
+  var kept = L.sanitizeBoqItem({ desc: 'x', unit: 'm2', ref: 12.5 }); assert.strictEqual(kept.ref, 12.5);
+  assert.strictEqual(L.sanitizeBoqItem({ desc: 'x', kind: 'line', ref: 5 }).ref, undefined);
+}
+console.log('v2.51 ok');

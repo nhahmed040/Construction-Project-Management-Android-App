@@ -1785,6 +1785,11 @@
         if (!window.confirm(t('make_lines_ask'))) return;
         p.boq = L.migrateBoq(p.boq); save(); renderAll();
       } });
+      var nref = p.boq.filter(function (i) { return i.ref > 0 && !(i.rate > 0) && !i.kind; }).length;
+      if (nref) acts.push({ label: t('tp_fill_ref', { n: nref }), run: function () {
+        if (!window.confirm(t('tp_fill_ref_ask', { n: nref }))) return;
+        L.fillReferenceRates(p.boq); save(); renderAll();
+      } });
       if (differs) acts.push({ label: t('set_contract_from_boq'), run: function () { p.contractSum = s.total; save(); renderAll(); } });
       actionSheet(t('more_btn'), acts);
     }));
@@ -2016,6 +2021,7 @@
         { key: 'unit', label: t('unit'), type: 'text', value: x.unit, max: 12, showFor: SHOW_ITEM },
         { key: 'qty', label: t('qty'), type: 'number', min: 0, value: x.qty || '', showFor: SHOW_ITEM },
         { key: 'rate', label: t('rate'), type: 'number', min: 0, value: x.rate || '', showFor: SHOW_ITEM },
+        { type: 'note', text: x.ref > 0 ? t('tp_ref_note', { r: money(x.ref) }) : '', showFor: x.ref > 0 ? SHOW_ITEM : { key: 'kind', values: ['-'] } },
         { type: 'note', text: t('rt_item_note'), showFor: SHOW_ITEM },
         { type: 'note', text: t('rt_note_note'), showFor: { key: 'kind', values: ['note'] } },
         { type: 'note', text: t('rt_line_note'), showFor: { key: 'kind', values: ['line'] } },
@@ -2140,7 +2146,7 @@
     var lib = window.CBSched.presetLibrary(state.settings.presets, state.settings.hiddenPresets);
     var opts = [{ value: 'b_building', label: t('type_building') }, { value: 'b_road', label: t('type_road') }, { value: '', label: t('type_blank') }];
     lib.forEach(function (x) { if (x.id !== 'b_building' && x.id !== 'b_road') opts.push({ value: x.id, label: '📦 ' + x.name }); });
-    var cur = state.settings.newType;
+    var cur = state.settings.newType === '-' ? '' : (state.settings.newType || 'b_building');   // '-' = blank was chosen last time; nothing chosen yet = Building
     if (!opts.some(function (o) { return o.value === cur; })) cur = 'b_building';
     openForm({
       title: t('type_title'), submitLabel: t('type_next'),
@@ -2346,16 +2352,63 @@
     // VAT 15%, retention 5%, withholding 3% and advance 20% are starting values only: set them to what your contract says.
     var p = L.sanitizeProject({ name: '', vat: 15, wht: 3, retention: 5, advancePct: 20, recoveryPct: 20, vatWhtPct: 50, sched: { prod: state.settings.prodDefault || undefined } }, state.projects.length + 1);
     p.name = '';
-    chooseType(function (pre) { window.setTimeout(function () { newProjectForm(p, pre); }, 30); });
+    chooseType(function (pre) {
+      window.setTimeout(function () {
+        if (pre && pre.id === 'b_building' && window.CBTemplates) chooseTemplate(p, pre); else newProjectForm(p, pre);
+      }, 30);
+    });
   }
-  function newProjectForm(p, pre) {
+  /* step 1 of the template route: the standard Building BoQ or an empty project; step 2: the sections and extras the job needs */
+  function chooseTemplate(p, pre) {
+    var T = window.CBTemplates.building;
+    openForm({
+      title: t('tp_title'), submitLabel: t('type_next'),
+      fields: [
+        { key: 'start', label: t('tp_start'), type: 'select', value: state.settings.newStart === 'empty' ? 'empty' : 'standard',
+          options: [{ value: 'standard', label: t('tp_standard', { n: T.rows.filter(function (r) { return r[0] === 'i'; }).length }) }, { value: 'empty', label: t('tp_empty') }] },
+        { type: 'note', text: t('tp_standard_note', { src: T.source }), showFor: { key: 'start', values: ['standard'] } },
+        { type: 'note', text: t('tp_empty_note'), showFor: { key: 'start', values: ['empty'] } }
+      ],
+      onSubmit: function (v) {
+        state.settings.newStart = v.start; save();
+        if (v.start === 'empty') { window.setTimeout(function () { newProjectForm(p, pre); }, 30); return null; }
+        window.setTimeout(function () { chooseSections(p, pre, T); }, 30);
+        return null;
+      }
+    });
+  }
+  function chooseSections(p, pre, T) {
+    var yn = [{ value: '1', label: t('tp_in') }, { value: '0', label: t('tp_out') }], fields = [{ type: 'note', text: t('tp_sections_note') }];
+    var last = state.settings.newSections || {};
+    T.sections.forEach(function (s) {
+      var on = last[s[0]] != null ? last[s[0]] : (T.off.indexOf(s[0]) < 0);
+      fields.push({ key: 's_' + s[0], label: s[1] + ' - ' + s[2], type: 'select', value: on ? '1' : '0', options: yn });
+    });
+    fields.push({ type: 'note', text: t('tp_extras_note') });
+    T.extras.forEach(function (x) { fields.push({ key: 'x_' + x[0], label: x[1], type: 'select', value: last['x_' + x[0]] ? '1' : '0', options: yn }); });
+    openForm({
+      title: t('tp_sections'), submitLabel: t('type_next'), fields: fields,
+      onSubmit: function (v) {
+        var pick = { sec: {}, extra: {} }, mem = {};
+        T.sections.forEach(function (s) { pick.sec[s[0]] = v['s_' + s[0]] === '1'; mem[s[0]] = pick.sec[s[0]]; });
+        T.extras.forEach(function (x) { pick.extra[x[0]] = v['x_' + x[0]] === '1'; mem['x_' + x[0]] = pick.extra[x[0]]; });
+        var rows = L.boqFromTemplate(T, pick), n = rows.filter(function (i) { return i.unit; }).length;
+        if (!n) return t('tp_none');
+        state.settings.newSections = mem; save();
+        window.setTimeout(function () { newProjectForm(p, pre, rows); }, 30);
+        return null;
+      }
+    });
+  }
+  function newProjectForm(p, pre, rows) {
     openForm({
       title: t('new_project'),
-      fields: projectFields(p),
+      fields: (rows ? [{ type: 'note', text: t('tp_review', { n: rows.filter(function (i) { return i.unit; }).length }) }] : []).concat(projectFields(p)),
       onSubmit: function (v) {
         applyProjectValues(p, v); startFrom(p, pre);
+        if (rows) p.boq = rows;
         state.projects.push(p);
-        ui.projectId = p.id; ui.section = 'overview';
+        ui.projectId = p.id; ui.section = rows ? 'boq' : 'overview';
         save(); renderAll();
         return null;
       }
@@ -4093,7 +4146,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.50.0', APP_BUILD = 80;
+  var APP_VERSION = '2.51.0', APP_BUILD = 81;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
