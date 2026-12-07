@@ -687,7 +687,6 @@
   /* a norm in another unit can still be used when the line gives what is needed to convert it: a thickness (m² to m³) or a size (a count to m²) */
   function convertible(np, it, head) {
     if (np.unit === 'M³' && it.unit === 'M²' && BY_VOLUME[np.trade]) return (thickness(it) || thickness({ desc: head || '' })) > 0;
-    if (np.unit === 'M²' && np.trade === 'hardcore' && it.unit === 'M³') return true;   // hardcore is rated per m² at the standard 25 cm: a line in m³ divides by its stated thickness, or by 25 cm
     if (np.unit === 'M²' && (np.trade === 'lean' || np.id === 'et018' || np.id === 'et019') && it.unit === 'M³') return (thickness(it) || thickness({ desc: head || '' })) > 0;
     if (np.unit === 'M²' && canon(it.unit) === 'Nº') return (sizeArea(it) || sizeArea({ desc: head || '' })) > 0;
     return false;
@@ -1284,10 +1283,9 @@
     /* a norm in a count unit for a line in metres or the other way round is a wrong trade, not a unit to convert: general work */
     if (base && !typeId && base.norm && it.unit && base.unit !== canon(it.unit) && !convertible(base, it, heads[String(it.id)]) && !sameFamily(base.unit, canon(it.unit))) base = null;
     tpl = base || DEFAULT_TPL;
-    var eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd }) || (tpl.trade === 'hardcore' ? 0.25 : 0)) : 0;
+    var eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd })) : 0;
     if (th) { unit = 'M³'; qty = it.qty * th; }
     else if (tpl.norm && tpl.unit === 'M²' && (tpl.trade === 'lean' || tpl.id === 'et018' || tpl.id === 'et019') && it.unit === 'M³' && (thickness(it) || thickness({ desc: hd }))) { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd })); }
-    else if (tpl.norm && tpl.unit === 'M²' && tpl.trade === 'hardcore' && it.unit === 'M³') { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd }) || 0.25); }
     else if (tpl.norm && tpl.unit === 'M²' && canon(it.unit) === 'Nº') { var ar = sizeArea(it) || sizeArea({ desc: hd }); if (ar) { unit = 'M²'; qty = it.qty * ar; } }
     return { it: it, tpl: eff, base: tpl, per: outputOf(eff, unit) * speedOf(p), qty: qty, matched: !!base, unitWarn: !!(base && tpl.norm && tpl.unit && unit && tpl.unit !== canon(unit)), normUnit: tpl.unit || '' };
   }

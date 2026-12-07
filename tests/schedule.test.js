@@ -612,7 +612,7 @@ ok('earthwork: depth, soil class and machine or manual', function () {
   var rows = [['Bulk excavation in ordinary soil to up to a depth of 1500 mm from reduced level', 'M³', 300], ['a) Ditto, but in hardrock', 'M³', 10],
     ['Pit excavation in ordinary soil over 1500mm but not exceeding 3000mm.', 'M³', 40], ['Trench excavation for masonry foundation wall to an average depth of 1000mm', 'M³', 50],
     ['Ditto, but in soft rock', 'M³', 20], ['Load and cart away excavated material as per engineers direction.', 'M³', 175],
-    ['25cm thick basaltic or equivalent stone hardcore, well rolled, consolidated and blinded with crushed stone.', 'M³', 138]];
+    ['25cm thick basaltic or equivalent stone hardcore, well rolled, consolidated and blinded with crushed stone.', 'M²', 138]];
   function mk(mode, min) {
     var q = L.sanitizeProject({ name: 'E', startDate: '2026-12-01', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 10 }; }) }, 1);
     q.sched.prod = L.sanitizeProd({ earth: mode, mechMin: min });
@@ -625,11 +625,8 @@ ok('earthwork: depth, soil class and machine or manual', function () {
   var area = L.sanitizeProject({ name: 'Hardcore area', boqLines: 2, boq: [{ id: 1, desc: 'Stone hardcore, well rolled and consolidated', unit: 'M²', qty: 100, rate: 10 }] }, 1);
   var areaPlan = S.planOf(area, area.boq[0], S.headsOf(area));
   assert.strictEqual(areaPlan.base.id, 'et009', '25 cm hardcore area uses ET-009');
-  assert.strictEqual(areaPlan.qty, 100, 'hardcore is rated per m² at 25 cm: the area is taken as it is');
+  assert.strictEqual(areaPlan.qty, 100, 'hardcore is measured in m²: the area is taken as it is');
   assert.strictEqual(areaPlan.base.unit, 'M²');
-  var cubic = L.sanitizeProject({ name: 'Hardcore volume', boqLines: 2, boq: [{ id: 1, desc: 'Stone hardcore, well rolled and consolidated', unit: 'M³', qty: 50, rate: 10 }] }, 1);
-  var cubicPlan = S.planOf(cubic, cubic.boq[0], S.headsOf(cubic));
-  assert.strictEqual(cubicPlan.base.id, 'et009'); assert.strictEqual(cubicPlan.qty, 200, '50 m³ at the standard 25 cm is 200 m²'); assert.strictEqual(cubicPlan.unitWarn, false);
   assert.strictEqual(areaPlan.unitWarn, false, 'hardcore area has no unit warning');
   assert.strictEqual(L.sanitizeProd({ earth: 'x', mechMin: -5 }).earth, 'auto'); assert.strictEqual(L.sanitizeProd({ earth: 'mech', mechMin: 30 }).mechMin, 30);
   var q = mk('auto'); S.generate(q, {});
