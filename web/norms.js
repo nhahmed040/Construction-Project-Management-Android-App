@@ -25,6 +25,7 @@
     ["et019", "ET-019", "Concrete", "Concrete Slab (machine mixing)", "M²", 77, 110, 143, "C", {"Mason": [2, 2, 3], "Daily Labour": [9, 12, 15], "Mixer Operator": [1, 1, 1], "Vibrator Operator": [1, 1, 1]}, {"Concrete Mixer": 1, "Vibrator": 1}],
     ["et020", "ET-020", "Concrete", "Concrete pavement and walkway (formwork and concrete)", "M", 7, 10, 13, "C", {"Mason": [1, 1, 1], "Daily Labour": [3, 4, 5]}, {}],
     ["et021", "ET-021", "Concrete", "Concrete gutter, kerb or open channel (formwork and concrete)", "M", 10.5, 15, 19.5, "C", {"Mason": [1, 1, 1], "Daily Labour": [3, 4, 5]}, {}],
+    ["et136", "ET-136", "Concrete", "10 × 2 cm chipwood expansion joint between grade beam and slab, painted with two coats of asphalt", "M", 70, 100, 130, "C", {"Carpenter": [1, 1, 1], "Assistant Carpenter": [1, 1, 1], "Daily Labour": [1, 1, 1]}, {}],
     ["et022", "ET-022", "Formwork", "Formwork footing,and grade beam", "M²", 8.75, 12.5, 16.25, "C", {"Carpenter": [1, 1, 1], "Assistant Carpenter": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {}],
     ["et023", "ET-023", "Formwork", "Formwork column, stair, top tile beam and lintel", "M²", 7, 10, 13, "C", {"Carpenter": [1, 1, 1], "Assistant Carpenter": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {}],
     ["et024", "ET-024", "Reinforcement", "Fixing reinforcement bar", "KG", 87.5, 125, 162.5, "C", {"Bar Bender": [2, 2, 3], "Daily Labour": [2, 2, 3]}, {}],
