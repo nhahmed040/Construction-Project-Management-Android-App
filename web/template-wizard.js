@@ -1,0 +1,168 @@
+/* New project from a template: a full-screen wizard in three steps (template, sections and items, review) and a closing "ready" screen.
+   Sections fold open into groups and single items that can be ticked or cleared. Used by app.js. */
+(function () {
+  'use strict';
+  var L = window.CBLogic, ov = null;
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function txt(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+  /* the groups of one section: a group starts at each numbered line, and an extra (fire fighting, lift...) is a group of its own */
+  function groupsOf(T, secId, extraName) {
+    var groups = [], cur = null;
+    T.rows.forEach(function (r, n) {
+      if (r[5] !== secId) return;
+      var ex = r[6] || '';
+      if (!cur || r[0] === 'l' && !ex && cur.ex === '' && cur.items.length || ex !== cur.ex) { cur = { title: '', ex: ex, items: [] }; groups.push(cur); }
+      if (r[0] === 'l' && !cur.title) cur.title = r[2].replace(/^\d+\.\s*/, '');
+      if (r[0] === 'i') cur.items.push(n);
+    });
+    return groups.filter(function (g) { return g.items.length; }).map(function (g) {
+      if (g.ex) g.title = extraName(g.ex);
+      else if (!g.title) g.title = '';
+      return g;
+    });
+  }
+
+  function open(o) {
+    var t = o.t, T = o.template, ST = { step: 1, start: 'standard', name: '', zone: o.zone || '', picks: null, openSec: {}, openGrp: {} };
+    var secs = T.sections.map(function (s) { return { id: s[0], name: s[1], hint: s[2], groups: null }; });
+    function extraName(id) { var x = T.extras.filter(function (e) { return e[0] === id; })[0]; return x ? x[1] + ' (' + t('tp_extra') + ')' : id; }
+    secs.forEach(function (s) { s.groups = groupsOf(T, s.id, extraName); s.idx = []; s.groups.forEach(function (g) { s.idx = s.idx.concat(g.items); }); });
+    // by default: every section but the ones marked off, and none of the extras
+    ST.picks = T.rows.map(function (r) { return r[0] === 'i' && T.off.indexOf(r[5]) < 0 && !r[6]; });
+
+    function count(list) { var n = 0; list.forEach(function (i) { if (ST.picks[i]) n++; }); return n; }
+    function state(list) { var n = count(list); return n === 0 ? 'none' : n === list.length ? 'all' : 'some'; }
+    function setAll(list, on) { list.forEach(function (i) { ST.picks[i] = on; }); }
+    function total() { return count(secs.reduce(function (a, s) { return a.concat(s.idx); }, [])); }
+
+    ov = el('div', 'tpw'); ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    var head = el('div', 'tpw-head'), back = el('button', 'tpw-iconbtn', '‹'), ttl = el('div', 'tpw-ttl'), h1 = el('div', 'tpw-h1', t('tp_new')), h2 = el('div', 'tpw-h2');
+    back.type = 'button'; back.setAttribute('aria-label', t('tp_back'));
+    ttl.appendChild(h1); ttl.appendChild(h2); head.appendChild(back); head.appendChild(ttl);
+    var body = el('div', 'tpw-body'), foot = el('div', 'tpw-foot'), bBack = el('button', 'tpw-btn', t('tp_back')), bNext = el('button', 'tpw-btn primary');
+    bBack.type = 'button'; bNext.type = 'button'; foot.appendChild(bBack); foot.appendChild(bNext);
+    ov.appendChild(head); ov.appendChild(body); ov.appendChild(foot);
+    document.body.appendChild(ov);
+
+    function close() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); ov = null; document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape' && ST.step < 4) go(ST.step - 1); }
+    document.addEventListener('keydown', onKey);
+
+    function box(st) { var b = el('span', 'tpw-box ' + st); b.setAttribute('aria-hidden', 'true'); b.textContent = st === 'all' ? '✓' : st === 'some' ? '–' : ''; return b; }
+    function card(selected, kids) { var c = el('div', 'tpw-card' + (selected ? ' on' : '')); kids.forEach(function (k) { c.appendChild(k); }); return c; }
+    function two(title, sub) { var d = el('div', 'tpw-two'); d.appendChild(el('div', 'tpw-t', title)); if (sub) d.appendChild(el('div', 'tpw-s', sub)); return d; }
+    function field(label, value, onInput, ph) {
+      var w = el('label', 'tpw-field'), i = el('input'); w.appendChild(el('span', null, label)); i.type = 'text'; i.value = value; i.maxLength = 80; if (ph) i.placeholder = ph;
+      i.addEventListener('input', function () { onInput(i.value); }); w.appendChild(i); return w;
+    }
+
+    function step1() {
+      body.appendChild(el('div', 'tpw-lab', t('tp_start')));
+      var b1 = el('button', 'tpw-card tpw-pick' + (ST.start === 'standard' ? ' on' : '')), b2 = el('button', 'tpw-card tpw-pick' + (ST.start === 'empty' ? ' on' : ''));
+      b1.type = 'button'; b2.type = 'button'; b1.setAttribute('aria-pressed', ST.start === 'standard'); b2.setAttribute('aria-pressed', ST.start === 'empty');
+      b1.appendChild(two(T.name, t('tp_building_sub', { n: T.rows.filter(function (r) { return r[0] === 'i'; }).length })));
+      b2.appendChild(two(t('tp_empty'), t('tp_empty_sub')));
+      b1.addEventListener('click', function () { ST.start = 'standard'; draw(); }); b2.addEventListener('click', function () { ST.start = 'empty'; draw(); });
+      body.appendChild(b1); body.appendChild(b2);
+      var d = el('div', 'tpw-card dashed'); d.appendChild(two(t('tp_save_tpl'), t('tp_save_tpl_sub'))); body.appendChild(d);
+      body.appendChild(field(t('tp_name'), ST.name, function (v) { ST.name = v; }));
+      body.appendChild(field(t('tp_zone'), ST.zone, function (v) { ST.zone = v; }));
+      body.appendChild(el('p', 'tpw-note', t('tp_zone_note')));
+    }
+
+    function itemRow(i) {
+      var r = T.rows[i], row = el('label', 'tpw-item'), cb = el('input'), main = el('span', 'tpw-itxt');
+      cb.type = 'checkbox'; cb.checked = !!ST.picks[i];
+      cb.addEventListener('change', function () { ST.picks[i] = cb.checked; draw(true); });
+      main.appendChild(el('span', 'tpw-ino', r[1] || '')); main.appendChild(el('span', 'tpw-idesc', r[2])); main.appendChild(el('span', 'tpw-iunit', r[3]));
+      row.appendChild(cb); row.appendChild(main); return row;
+    }
+    function step2() {
+      body.appendChild(el('p', 'tpw-lab', t('tp_choose')));
+      secs.forEach(function (s) {
+        var st = state(s.idx), c = el('div', 'tpw-card sec' + (st !== 'none' ? ' on' : '')), top = el('div', 'tpw-sectop');
+        var tick = el('button', 'tpw-tick'); tick.type = 'button'; tick.setAttribute('aria-label', s.name); tick.setAttribute('aria-pressed', st === 'all' ? 'true' : st === 'some' ? 'mixed' : 'false');
+        tick.appendChild(box(st)); tick.addEventListener('click', function () { setAll(s.idx, st !== 'all'); draw(true); });
+        var nm = el('button', 'tpw-secname'); nm.type = 'button'; nm.setAttribute('aria-expanded', !!ST.openSec[s.id]);
+        nm.appendChild(two(s.name, s.hint));
+        var n = el('span', 'tpw-count', count(s.idx) + ' / ' + s.idx.length), chev = el('span', 'tpw-chev', ST.openSec[s.id] ? '▴' : '▾');
+        nm.appendChild(n); nm.appendChild(chev);
+        nm.addEventListener('click', function () { ST.openSec[s.id] = !ST.openSec[s.id]; draw(true); });
+        top.appendChild(tick); top.appendChild(nm); c.appendChild(top);
+        if (ST.openSec[s.id]) {
+          var lst = el('div', 'tpw-groups');
+          s.groups.forEach(function (g, gi) {
+            var key = s.id + ':' + gi, gs = state(g.items), gh = el('div', 'tpw-grp'), gt = el('button', 'tpw-tick small'), gn = el('button', 'tpw-grpname');
+            gt.type = 'button'; gt.setAttribute('aria-label', g.title || s.name); gt.setAttribute('aria-pressed', gs === 'all' ? 'true' : gs === 'some' ? 'mixed' : 'false');
+            gt.appendChild(box(gs)); gt.addEventListener('click', function () { setAll(g.items, gs !== 'all'); draw(true); });
+            gn.type = 'button'; gn.setAttribute('aria-expanded', !!ST.openGrp[key]);
+            gn.appendChild(el('span', 'tpw-gtitle', g.title || s.name)); gn.appendChild(el('span', 'tpw-count', count(g.items) + ' / ' + g.items.length)); gn.appendChild(el('span', 'tpw-chev', ST.openGrp[key] ? '▴' : '▾'));
+            gn.addEventListener('click', function () { ST.openGrp[key] = !ST.openGrp[key]; draw(true); });
+            gh.appendChild(gt); gh.appendChild(gn); lst.appendChild(gh);
+            if (ST.openGrp[key]) { var items = el('div', 'tpw-items'); g.items.forEach(function (i) { items.appendChild(itemRow(i)); }); lst.appendChild(items); }
+          });
+          c.appendChild(lst);
+        }
+        body.appendChild(c);
+      });
+    }
+
+    function step3() {
+      var nsec = secs.filter(function (s) { return count(s.idx) > 0; }).length, n = ST.start === 'standard' ? total() : 0;
+      var c = el('div', 'tpw-card sum');
+      c.appendChild(el('div', 'tpw-t big', ST.name.trim()));
+      [[t('tp_tpl'), ST.start === 'standard' ? T.name : t('tp_empty')], [t('tp_zone'), ST.zone.trim() || '–']]
+        .concat(ST.start === 'standard' ? [[t('tp_sections_n'), nsec + ' / ' + secs.length], [t('tp_items_n'), String(n)]] : [])
+        .forEach(function (kv) { var r = el('div', 'tpw-kv'); r.appendChild(el('span', null, kv[0])); r.appendChild(el('b', null, kv[1])); c.appendChild(r); });
+      body.appendChild(c);
+      var nx = el('div', 'tpw-card next'); nx.appendChild(el('div', 'tpw-t', t('tp_next_title')));
+      (ST.start === 'standard' ? ['tp_n1', 'tp_n2', 'tp_n3'] : ['tp_n0']).forEach(function (k) { nx.appendChild(el('div', 'tpw-s dark', t(k))); });
+      body.appendChild(nx);
+      body.appendChild(el('p', 'tpw-note', t('tp_n_note')));
+    }
+    function step4() {
+      var c = el('div', 'tpw-card sum'); c.appendChild(el('div', 'tpw-t big', t('tp_ready', { name: ST.name.trim() })));
+      c.appendChild(el('div', 'tpw-s dark', ST.start === 'standard' ? t('tp_ready_note', { n: ST.made }) : t('tp_ready_empty')));
+      body.appendChild(c);
+    }
+
+    function validate() {
+      if (ST.step === 1 && !ST.name.trim()) { toast(t('tp_name_req')); return false; }
+      if (ST.step === 2 && ST.start === 'standard' && !total()) { toast(t('tp_none')); return false; }
+      return true;
+    }
+    function toast(m) { if (o.toast) o.toast(m); }
+    function go(n) {
+      if (n < 1) { close(); return; }
+      if (n === 2 && ST.start === 'empty') n = ST.step === 3 ? 1 : 3;   // an empty project has no sections to choose
+      ST.step = n; draw();
+    }
+    function draw(keep) {
+      var y = keep ? body.scrollTop : 0;
+      body.textContent = '';
+      var names = ['', t('tp_s1'), t('tp_s2'), t('tp_s3'), ''];
+      h2.textContent = ST.step < 4 ? t('tp_step', { n: ST.step, what: names[ST.step] }) : t('tp_done');
+      back.hidden = ST.step === 4; bBack.hidden = ST.step < 2 || ST.step === 4;
+      bNext.textContent = ST.step === 3 ? t('tp_create') : ST.step === 4 ? t('tp_open') : t('tp_next');
+      [null, step1, step2, step3, step4][ST.step]();
+      body.scrollTop = y;
+    }
+    back.addEventListener('click', function () { go(ST.step - 1); });
+    bBack.addEventListener('click', function () { go(ST.step - 1); });
+    bNext.addEventListener('click', function () {
+      if (ST.step === 4) { close(); if (o.onOpen) o.onOpen(); return; }
+      if (!validate()) return;
+      if (ST.step === 1) { go(ST.start === 'empty' ? 3 : 2); return; }
+      if (ST.step === 2) { go(3); return; }
+      var rows = ST.start === 'standard' ? L.boqFromTemplate(T, { items: ST.picks }) : null;
+      ST.made = rows ? rows.filter(function (i) { return i.unit; }).length : 0;
+      o.onCreate({ name: ST.name.trim(), zone: ST.zone.trim(), rows: rows });
+      ST.step = 4; draw();
+    });
+    draw();
+    var first = body.querySelector('input'); if (first) window.setTimeout(function () { first.focus(); }, 50);
+  }
+  window.CBTemplateWizard = { open: open, groupsOf: groupsOf };
+})();

@@ -2354,8 +2354,25 @@
     p.name = '';
     chooseType(function (pre) {
       window.setTimeout(function () {
-        if (pre && pre.id === 'b_building' && window.CBTemplates) chooseTemplate(p, pre); else newProjectForm(p, pre);
+        if (pre && pre.id === 'b_building' && window.CBTemplates && window.CBTemplateWizard) templateWizard(p, pre);
+        else if (pre && pre.id === 'b_building' && window.CBTemplates) chooseTemplate(p, pre); else newProjectForm(p, pre);
       }, 30);
+    });
+  }
+  /* full-screen wizard: template, sections with foldable item lists, review, ready */
+  function templateWizard(p, pre) {
+    var made = null;
+    window.CBTemplateWizard.open({
+      t: t, template: window.CBTemplates.building, toast: toast,
+      zone: (state.settings.priceLib && state.settings.priceLib.zone) || '',
+      onCreate: function (r) {
+        p.name = r.name; startFrom(p, pre);
+        if (r.rows) p.boq = r.rows;
+        if (r.zone) { if (!state.settings.priceLib) state.settings.priceLib = L.sanitizePriceLib(null); state.settings.priceLib.zone = r.zone; }
+        state.projects.push(p); made = r;
+        save();
+      },
+      onOpen: function () { ui.projectId = p.id; ui.section = made && made.rows ? 'boq' : 'overview'; save(); renderAll(); }
     });
   }
   /* step 1 of the template route: the standard Building BoQ or an empty project; step 2: the sections and extras the job needs */
@@ -4146,7 +4163,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.51.0', APP_BUILD = 81;
+  var APP_VERSION = '2.52.0', APP_BUILD = 82;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

@@ -384,22 +384,30 @@
     if (i.kind === 'sum' || i.kind === 'group' || i.kind === 'line') { out.kind = i.kind; out.no = ''; out.unit = ''; out.qty = 0; out.rate = 0; out.done = 0; delete out.hist; delete out.ref; }
     return out;
   }
-  /* the rows of a template BoQ for the sections and extras the user ticked (pick = { sec: {id: true}, extra: {id: true} }).
-     Group titles and sub-total rows stay only where something under them stays. */
+  /* which template items are ticked: from a list of ticks per row, or from the sections and extras chosen (pick = { sec: {id: true}, extra: {id: true} }) */
+  function templatePicks(tpl, pick) {
+    if (pick.items) return pick.items.map(function (x, n) { return !!x && tpl.rows[n][0] === 'i'; });
+    var sec = pick.sec || {}, ex = pick.extra || {};
+    return tpl.rows.map(function (r) { return r[0] === 'i' && !!sec[r[5]] && (!r[6] || !!ex[r[6]]); });
+  }
+  /* the rows of a template BoQ for the items ticked. A title, note or sub-total stays only where a ticked item sits under it:
+     chapter titles (A., B.) up to the next chapter, numbered chapters (7. FINISHING) and sub-totals up to the next sub-total, other lines and notes up to the next line. */
   function boqFromTemplate(tpl, pick) {
-    var rows = tpl.rows, sec = pick.sec || {}, ex = pick.extra || {}, keep = rows.map(function (r) { return !!sec[r[5]] && (!r[6] || !!ex[r[6]]); });
-    var top = rows.map(function (r) { return r[0] === 'g' && /^[AB]\.\s+[A-Z ]+$/.test(r[2]); });
-    var any = false, i;
-    for (i = rows.length - 1; i >= 0; i--) {   // a chapter title (A. / B.) stays when anything after it stays, up to the next chapter
-      if (top[i]) { keep[i] = any; any = false; } else if (keep[i] && rows[i][0] !== 's') any = true;
-    }
-    var seen = false;   // a sub-total stays when an item stayed since the previous sub-total
-    for (i = 0; i < rows.length; i++) {
-      if (rows[i][0] === 's') { keep[i] = seen; seen = false; } else if (keep[i] && rows[i][0] === 'i') seen = true;
+    var rows = tpl.rows, on = templatePicks(tpl, pick), keep = on.slice(), n = rows.length, i, j;
+    function top(r) { return r[0] === 'g' && /^[AB]\.\s+[A-Z ]+$/.test(r[2]); }
+    function chapter(r) { return r[0] === 'l' && /^\d+\.\s*[A-Z][A-Z &,\/-]*$/.test(r[2]); }
+    for (i = 0; i < n; i++) {
+      var r = rows[i];
+      if (r[0] === 'i') continue;
+      var stop = top(r) ? function (x) { return top(x); }
+        : (r[0] === 's' || chapter(r)) ? function (x) { return x[0] === 's' || top(x); }
+        : function (x) { return x[0] === 's' || x[0] === 'l' || top(x); };
+      if (r[0] === 's') { for (j = i - 1; j >= 0 && rows[j][0] !== 's'; j--) if (on[j]) { keep[i] = true; break; } continue; }
+      for (j = i + 1; j < n && !stop(rows[j]); j++) if (on[j]) { keep[i] = true; break; }
     }
     var out = [];
-    rows.forEach(function (r, n) {
-      if (!keep[n]) return;
+    rows.forEach(function (r, k) {
+      if (!keep[k]) return;
       var o = { id: newId(), no: r[1], desc: r[2], unit: r[3], qty: 0, rate: 0, done: 0, ref: r[4] };
       if (r[0] === 'g') o.kind = 'group'; else if (r[0] === 'l') o.kind = 'line'; else if (r[0] === 's') o.kind = 'sum';
       var s = sanitizeBoqItem(o); if (s) out.push(s);
@@ -2663,7 +2671,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, normUnit: normUnit, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, normUnit: normUnit, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });

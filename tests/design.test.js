@@ -242,3 +242,15 @@ console.log('v2.50 link ok');
   assert.strictEqual(L.sanitizeBoqItem({ desc: 'x', kind: 'line', ref: 5 }).ref, undefined);
 }
 console.log('v2.51 ok');
+
+/* v2.52.0: item-level choices in the new-project wizard */
+{
+  var TB2 = require('../web/template-building.js').building;
+  var picks = TB2.rows.map(function () { return false; });
+  var firstItems = []; TB2.rows.forEach(function (r, n) { if (r[0] === 'i' && firstItems.length < 3) { firstItems.push(n); picks[n] = true; } });
+  var few = L.boqFromTemplate(TB2, { items: picks });
+  assert.strictEqual(few.filter(function (i) { return i.unit; }).length, 3, 'only the ticked items');
+  assert.strictEqual(L.boqFromTemplate(TB2, { items: TB2.rows.map(function () { return false; }) }).filter(function (i) { return i.unit; }).length, 0, 'nothing ticked');
+  var lp = L.templatePicks(TB2, { items: picks }); assert.strictEqual(lp.filter(Boolean).length, 3);
+}
+console.log('v2.52 ok');
