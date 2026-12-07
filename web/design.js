@@ -110,6 +110,11 @@
       row.appendChild(A.btn('＋ ' + t('add_row'), 'primary', function () { editRow(p, A, null, null); }));
       row.appendChild(A.btn('📥 ' + t('import_boq'), '', function () { importInto(p, A); }));
       if (p.boq.length) row.appendChild(A.btn(t('dz_copy_boq'), '', function () { copyFromBoq(p, A); }));
+      var nref = d.boq.filter(function (i) { return i.ref > 0 && !(i.rate > 0) && !i.kind; }).length;
+      if (nref) row.appendChild(A.btn(t('tp_fill_ref', { n: nref }), '', function () {
+        if (!window.confirm(t('tp_fill_ref_ask', { n: nref }))) return;
+        L.fillReferenceRates(d.boq); A.save(); A.renderAll();
+      }));
       body.appendChild(row);
     }
     if (!d.boq.length) { body.appendChild(A.el('p', 'empty', t('no_items'))); return; }
@@ -119,7 +124,7 @@
       if (L.isItemRow(it)) {
         r.appendChild(A.el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));
         var ok = it.rate > 0 && it.qty > 0;
-        r.appendChild(A.el('div', 'detail', it.unit + ' · ' + it.qty + ' × ' + L.rateStr(it.rate) + ' = ' + A.money(L.itemAmount(it)) + (ok ? '' : '  ⚠ ' + t('dz_rate_needed'))));
+        r.appendChild(A.el('div', 'detail', it.unit + ' · ' + it.qty + ' × ' + L.rateStr(it.rate) + ' = ' + A.money(L.itemAmount(it)) + (ok ? '' : '  ⚠ ' + t('dz_rate_needed')) + (it.ref > 0 && !(it.rate > 0) ? ' · ' + t('tp_ref_short', { r: L.rateStr(it.ref) }) : '')));
       } else {
         r.classList.add('boqhead');
         r.appendChild(A.el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));

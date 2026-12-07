@@ -118,13 +118,13 @@
         .forEach(function (kv) { var r = el('div', 'tpw-kv'); r.appendChild(el('span', null, kv[0])); r.appendChild(el('b', null, kv[1])); c.appendChild(r); });
       body.appendChild(c);
       var nx = el('div', 'tpw-card next'); nx.appendChild(el('div', 'tpw-t', t('tp_next_title')));
-      (ST.start === 'standard' ? ['tp_n1', 'tp_n2', 'tp_n3'] : ['tp_n0']).forEach(function (k) { nx.appendChild(el('div', 'tpw-s dark', t(k))); });
+      (ST.start === 'standard' ? (o.docs ? ['tp_nd1', 'tp_nd2', 'tp_nd3'] : ['tp_n1', 'tp_n2', 'tp_n3']) : [o.docs ? 'tp_nd0' : 'tp_n0']).forEach(function (k) { nx.appendChild(el('div', 'tpw-s dark', t(k))); });
       body.appendChild(nx);
       body.appendChild(el('p', 'tpw-note', t('tp_n_note')));
     }
     function step4() {
       var c = el('div', 'tpw-card sum'); c.appendChild(el('div', 'tpw-t big', t('tp_ready', { name: ST.name.trim() })));
-      c.appendChild(el('div', 'tpw-s dark', ST.start === 'standard' ? t('tp_ready_note', { n: ST.made }) : t('tp_ready_empty')));
+      c.appendChild(el('div', 'tpw-s dark', ST.start === 'standard' ? t(o.docs ? 'tp_ready_note_d' : 'tp_ready_note', { n: ST.made }) : t(o.docs ? 'tp_ready_empty_d' : 'tp_ready_empty')));
       body.appendChild(c);
     }
 
