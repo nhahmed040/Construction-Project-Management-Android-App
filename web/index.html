@@ -23,8 +23,12 @@
   </div>
 
   <header class="top">
-    <h1 id="topTitle">Construction PM</h1>
+    <div class="toptitle">
+      <h1 id="topTitle">Construction PM</h1>
+      <small id="topSub" class="topsub" hidden></small>
+    </div>
     <div class="topbtns">
+      <button type="button" id="topBell" class="icon bellbtn" aria-label="Reminders" title="Reminders">🔔<span class="badge" hidden></span></button>
       <button type="button" id="topHome" class="icon" aria-label="Home" title="Home" hidden>🏠</button>
       <button type="button" id="topSettings" class="icon" aria-label="Settings" title="Settings">⚙️</button>
       <button type="button" id="topAbout" class="icon" aria-label="About" title="About">ℹ️</button>
@@ -324,6 +328,7 @@
           <li data-i18n="about_new_d7">Old-price warning, prices changed by owner and engineers only, and one price change updates every analysis</li>
           <li data-i18n="about_new_d8">New project from the standard Building BoQ: choose sections, reference rates beside empty rates</li>
           <li data-i18n="about_new_d9">New project wizard: open each section and tick or clear single BoQ items</li>
+          <li data-i18n="about_new_d10">Calmer main screens: bell with badge for reminders, sync line under the project name, pinned section tabs with + beside them, one schedule toolbar, profit shown once costs exist, next-step card</li>
           <li data-i18n="about_new_d5">Project dashboard with key figures and a “Needs attention” list</li>
           <li data-i18n="about_new_c1">Schedule generated from the BoQ: durations, crews and equipment for every item</li>
           <li data-i18n="about_new_c2">Gantt chart with planned and actual progress and late tasks</li>

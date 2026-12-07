@@ -254,3 +254,8 @@ console.log('v2.51 ok');
   var lp = L.templatePicks(TB2, { items: picks }); assert.strictEqual(lp.filter(Boolean).length, 3);
 }
 console.log('v2.52 ok');
+
+/* v2.53.0: a row with a unit is an item waiting for its quantity, not a plain note */
+assert.strictEqual(L.isHeading({ desc: 'x', unit: 'M3', qty: 0, rate: 0 }), false, 'template item with a unit is not a heading');
+assert.strictEqual(L.isHeading({ desc: 'Note', unit: '', qty: 0, rate: 0 }), true, 'no unit, no figures: a note');
+console.log('v2.53 ok');

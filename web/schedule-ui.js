@@ -281,30 +281,15 @@
     pn.appendChild(c.kv(t('sch_rest'), off));
     var row = c.el('div', 'btnrow');
     if (p.boq.length) row.appendChild(c.btn(t('sch_generate'), 'primary wide', function () { openGenerate(c); }));
-    row.appendChild(c.btn(t('sch_menu_setup') + ' ▾', '', function () {
-      menuSheet(c, t('sch_menu_setup'), [
-        ['⚙️ ' + t('sch_settings'), function () { editSettings(c); }],
-        ['📈 ' + t('sch_prod'), function () { openProductivity(c); }],
-        ['📦 ' + t('sch_presets'), function () { openPresets(c); }],
-        ['📅 ' + t('sch_hol') + (p.sched.hol.length ? ' (' + p.sched.hol.length + ')' : ''), function () { openHolidays(c); }],
-        ['👷 ' + t('sch_roles'), function () { goTypes(c, 'mp', 'manpower'); }],
-        ['🚜 ' + t('sch_machines'), function () { goTypes(c, 'eq', 'equipment'); }]
-      ]);
-    }));
-    row.appendChild(c.btn(t('sch_menu_io') + ' ▾', '', function () {
-      var items = [['⬆️ ' + t('sch_import'), function () { pickImport(c, false); }]];
-      if (p.boq.length) { items.push(['📗 ' + t('sch_export'), function () { exportExcel(c); }]); items.push(['📄 ' + t('sch_export_pdf'), function () { exportPdf(c); }]); }
-      menuSheet(c, t('sch_menu_io'), items);
-    }));
     body.appendChild(pn);
-    body.appendChild(row);
+    if (row.children.length) body.appendChild(row);
+    foldBar(c, body);
     if (noteIfEmpty(c, body)) return;
     var g = S.progress(p, sc, asOfDate());
     if (sc.count) weekPanel(c, body);
     if (sc.count) progressPanel(c, body, g);
     if (sc.count) criticalPanel(c, body, g);
 
-    foldBar(c, body);
     var list = c.panel(null);
     list.classList.add('schedlist');
     var hid = hiddenRows(sc.rows), pr0 = projectRow(c);
@@ -1197,10 +1182,28 @@
     return b;
   }
   function foldAll(c, on) { c.sc.rows.forEach(function (r) { if (isContainer(r)) hfold[String(r.id)] = on; }); c.A.rerender(); }
+  /* one toolbar row: expand, collapse, and (for people who may change the plan) a three-dots menu holding setup, import and export */
   function foldBar(c, body) {
-    var row = c.el('div', 'btnrow foldrow');
+    var p = c.p, row = c.el('div', 'btnrow foldrow');
     row.appendChild(c.btn('▾ ' + c.t('sch_expand_all'), '', function () { foldAll(c, false); }));
     row.appendChild(c.btn('▸ ' + c.t('sch_collapse_all'), '', function () { foldAll(c, true); }));
+    if (!c.A.noCost(p)) {
+      var more = c.btn('⋮', 'iconbtn', function () {
+        var items = [
+          ['⚙️ ' + c.t('sch_settings'), function () { editSettings(c); }],
+          ['📈 ' + c.t('sch_prod'), function () { openProductivity(c); }],
+          ['📦 ' + c.t('sch_presets'), function () { openPresets(c); }],
+          ['📅 ' + c.t('sch_hol') + (p.sched.hol.length ? ' (' + p.sched.hol.length + ')' : ''), function () { openHolidays(c); }],
+          ['👷 ' + c.t('sch_roles'), function () { goTypes(c, 'mp', 'manpower'); }],
+          ['🚜 ' + c.t('sch_machines'), function () { goTypes(c, 'eq', 'equipment'); }],
+          ['⬆️ ' + c.t('sch_import'), function () { pickImport(c, false); }]
+        ];
+        if (p.boq.length) { items.push(['📗 ' + c.t('sch_export'), function () { exportExcel(c); }]); items.push(['📄 ' + c.t('sch_export_pdf'), function () { exportPdf(c); }]); }
+        menuSheet(c, c.t('sch_menu_setup') + ' / ' + c.t('sch_menu_io'), items);
+      });
+      more.setAttribute('aria-label', c.t('sch_menu_setup') + ' / ' + c.t('sch_menu_io'));
+      row.appendChild(more);
+    }
     body.appendChild(row);
   }
   function shortDate(c, iso) { if (!iso) return ''; var q = c.A.cal().parts(iso); return (q.d < 10 ? '0' : '') + q.d + '/' + (q.m < 10 ? '0' : '') + q.m + '/' + String(q.y).slice(-2); }

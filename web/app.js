@@ -930,6 +930,16 @@
     var h = $('topTitle'), p = ui.view === 'projects' && ui.projectId && currentProject();
     h.textContent = p ? p.name + ' ▾' : ui.space === 'design' && ui.view !== 'settings' ? t('sp_design') : 'Construction PM';
     h.classList.toggle('pick', !!p);
+    var sub = $('topSub');
+    if (sub) {
+      sub.textContent = '';
+      sub.hidden = !p;
+      if (p) {
+        var synced = !!(p.sync && p.sync.last);
+        sub.appendChild(el('i', 'sdot' + (synced ? ' ok' : '')));
+        sub.appendChild(document.createTextNode(synced ? t('last_sync', { t: new Date(p.sync.last).toLocaleString() }) : t('sync_local')));
+      }
+    }
   }
   function updateTabs() {
     var cur = ui.view === 'settings' || ui.view === 'space' ? '' : ui.projectId && !listMode() ? groupOf(ui.section).id : (ui.tab || 'overview');
@@ -1004,7 +1014,22 @@
         card.appendChild(kv(t('actual_cost'), money(s.costTotal)));
       }
       if (s.owed > 0) card.appendChild(kv(t('owed'), money(s.owed), 'neg'));
-      if (s.certified > 0 || s.costTotal > 0) { var pfc = L.profitOutlook(state, p.id); card.appendChild(kv(t('pf_profit_now'), money(pfc.profitNow), pfc.profitNow < 0 ? 'neg' : 'pos')); }
+      if (s.costTotal > 0) { var pfc = L.profitOutlook(state, p.id); card.appendChild(kv(t('pf_profit_now'), money(pfc.profitNow), pfc.profitNow < 0 ? 'neg' : 'pos')); }
+      else card.appendChild(kv(t('pf_profit_now'), t('pf_add_costs'), 'muted'));
+      }
+      /* next step: work is recorded but there is no plan yet */
+      if (!isDocOnly(p) && seesCosts(p) && canWrite(p, 'info') && window.CBSched) {
+        var bsn = L.boqSummary(p), planned = 0;
+        try { planned = window.CBSched.compute(p).count; } catch (e) { planned = 1; }
+        if (bsn.pct > 0 && !planned) {
+          var ns = el('div', 'nextstep');
+          ns.appendChild(el('span', null, t('ns_text', { pct: pct(bsn.pct) })));
+          var nb = btn(t('ns_btn'), '', function (ev) {
+            ev.stopPropagation(); ui.projectId = p.id; ui.listOpen = ''; ui.tab = 'pm'; ui.section = 'schedule'; ui.space = 'contract';
+            showView('projects'); renderProjects(); window.scrollTo(0, 0);
+          });
+          ns.appendChild(nb); card.appendChild(ns);
+        }
       }
       var open = function () {
         ui.projectId = p.id; ui.listOpen = '';
@@ -1489,7 +1514,15 @@
         var label = SCHED_SECTIONS.indexOf(sec) >= 0 ? t('sec_' + sec) : t(sec);
         seg.appendChild(btn(label, ui.section === sec ? 'active' : '', function () { ui.section = sec; renderProjects(); }));
       });
-      root.appendChild(seg);
+      var bar = el('div', 'subbar'), wrapS = el('div', 'subwrap'), fade = el('span', 'subfade'), addFn = addAction(p);
+      fade.setAttribute('aria-hidden', 'true');
+      wrapS.appendChild(seg); wrapS.appendChild(fade); bar.appendChild(wrapS);
+      if (addFn && ui.section !== 'overview' && sectionWritable(p, ui.section)) {
+        var plus = el('button', 'subplus', '+'); plus.type = 'button'; plus.setAttribute('aria-label', t('add_entry'));
+        plus.addEventListener('click', function () { buzz(); addFn(); });
+        bar.appendChild(plus);
+      }
+      root.appendChild(bar);
       var act = seg.querySelector('.active'); if (act && act.scrollIntoView) { try { seg.scrollLeft = act.offsetLeft - 14; } catch (e) {} }
     }
     swipeSecs = gsecs;
@@ -1646,10 +1679,10 @@
     k.appendChild(el('p', 'note', t('cost_note')));
     body.appendChild(k);
 
-    var pf = L.profitOutlook(state, p.id), pp = panel(t('profit_title'), { key: 'ov_profit', sum: money(pf.profitNow) });
+    var pf = L.profitOutlook(state, p.id), pp = panel(t('profit_title'), { key: 'ov_profit', sum: pf.cost > 0 ? money(pf.profitNow) : t('pf_add_costs') });
     pp.appendChild(kv(t('pf_certified'), money(pf.certified)));
     pp.appendChild(kv(t('pf_cost'), money(pf.cost)));
-    pp.appendChild(kv(t('pf_profit_now'), money(pf.profitNow) + (pf.certified > 0 ? ' (' + pf.marginNow + '%)' : ''), pf.profitNow < 0 ? 'neg' : 'pos'));
+    pp.appendChild(kv(t('pf_profit_now'), pf.cost > 0 ? money(pf.profitNow) + (pf.certified > 0 ? ' (' + pf.marginNow + '%)' : '') : t('pf_add_costs'), pf.cost > 0 ? (pf.profitNow < 0 ? 'neg' : 'pos') : 'muted'));
     pp.appendChild(kv(t('pf_progress'), pf.physicalPct + '% ' + t('pf_work') + ' · ' + pf.spentPct + '% ' + t('pf_spent')));
     if (pf.forecastProfit !== null) {
       pp.appendChild(kv(t('pf_forecast_cost'), money(pf.forecastCost)));
@@ -2003,7 +2036,8 @@
     if (L.isGroupRow(it)) return 'group';
     if (L.isLineRow(it)) return 'line';
     if (L.isSumRow(it)) return 'sum';
-    return L.isHeading(it) ? 'note' : 'item';
+    /* a row with a unit is an item still waiting for its quantity (template items start that way), not a plain note */
+    return L.isHeading(it) && !String(it.unit || '').trim() ? 'note' : 'item';
   }
   function editRow(p, it, pos, kind0) {
     var isNew = !it;
@@ -2372,7 +2406,7 @@
         state.projects.push(p); made = r;
         save();
       },
-      onOpen: function () { ui.projectId = p.id; ui.section = made && made.rows ? 'boq' : 'overview'; save(); renderAll(); }
+      onOpen: function () { ui.projectId = p.id; ui.listOpen = ''; ui.space = 'contract'; ui.tab = made && made.rows ? 'admin' : 'overview'; ui.section = made && made.rows ? 'boq' : 'overview'; showView('projects'); save(); renderAll(); window.scrollTo(0, 0); }
     });
   }
   /* step 1 of the template route: the standard Building BoQ or an empty project; step 2: the sections and extras the job needs */
@@ -3575,13 +3609,17 @@
   }
 
   $('fab').addEventListener('click', buzz);
+  /* the add action of the section on screen (the + button of the section tab bar) */
+  function addAction(p) {
+    return ({ overview: function () { editProject(p); }, boq: function () { editRow(p, null, null, 'item'); }, budget: function () { editBudget(p); }, bills: function () { editBill(p, null); },
+         client: function () { editCert(p, null); }, labour: function () { editWorker(p, null); }, books: function () { linkBookForm(p); },
+         schedule: function () { editRow(p, null, null, 'item'); }, gantt: function () { editRow(p, null, null, 'item'); }, manpower: function () { editRow(p, null, null, 'item'); }, equipment: function () { editRow(p, null, null, 'item'); }, cashflow: function () { editRow(p, null, null, 'item'); } })[ui.section] || null;
+  }
   $('fab').addEventListener('click', function () {
     if (ui.view === 'projects') {
       var p = currentProject();
       if (!p || listMode()) { newProject(); return; }
-      ({ overview: function () { editProject(p); }, boq: function () { editRow(p, null, null, 'item'); }, budget: function () { editBudget(p); }, bills: function () { editBill(p, null); },
-         client: function () { editCert(p, null); }, labour: function () { editWorker(p, null); }, books: function () { linkBookForm(p); },
-         schedule: function () { editRow(p, null, null, 'item'); }, gantt: function () { editRow(p, null, null, 'item'); }, manpower: function () { editRow(p, null, null, 'item'); }, equipment: function () { editRow(p, null, null, 'item'); }, cashflow: function () { editRow(p, null, null, 'item'); } })[ui.section]();
+      var act = addAction(p); if (act) act();
       return;
     }
     openEntry(null);
@@ -3946,24 +3984,8 @@
     $('remReset').addEventListener('click', function () { remSave({}); toast(t('rem_restored')); });
   }
 
-  function renderReminders() {
-    var rmap = remMap(), today0 = L.todayStr();
-    var list = L.reminders(state, today0, 7).filter(function (r) { return !L.reminderHidden(rmap, L.reminderKey(r), today0); });
-    syncNotifications();
-    var urgent = list.filter(function (r) { return r.level === 'overdue' || r.level === 'soon'; });
-    var ban = $('remindBanner');
-    ban.hidden = !urgent.length;
-    var miniKey = 'cbs.remind.mini', mini = false;
-    try { mini = sessionStorage.getItem(miniKey) === '1'; } catch (e) {}
-    ban.textContent = urgent.length ? (mini ? '🔔 ' + urgent.length : t('bills_due_banner', { n: urgent.length })) : '';
-    ban.classList.toggle('mini', mini);
-    ban.onclick = function () { try { sessionStorage.setItem(miniKey, mini ? '0' : '1'); } catch (e) {} renderReminders(); };
-    var box = $('remindBox');
-    box.textContent = '';
-    if (ui.projectId || !list.length) return;
-    var nOver = list.filter(function (r) { return r.level === 'overdue'; }).length;
-    var pn = panel(t('reminders'), { key: 'reminders', open: nOver > 0, sum: t('rem_sum', { n: list.length, d: nOver }) });
-    list.slice(0, 8).forEach(function (r) {
+  function reminderRows(list, onPick) {
+    return list.map(function (r) {
       var row = el('button', 'remrow ' + r.level);
       row.type = 'button';
       var tx = el('span', 'stext');
@@ -3972,11 +3994,42 @@
       tx.appendChild(el('small', 'muted', [r.project, r.desc, cnote, r.due ? t('due_label') + ' ' + fmtDate(r.due) : ''].filter(Boolean).join(' · ')));
       row.appendChild(tx);
       row.appendChild(el('span', 'amt ' + (r.level === 'overdue' ? 'out' : ''), money(r.amount)));
-      row.addEventListener('click', function () { reminderActions(r); });
-      pn.appendChild(row);
+      row.addEventListener('click', function () { if (onPick) onPick(); reminderActions(r); });
+      return row;
     });
-    box.appendChild(pn);
   }
+  function currentReminders() {
+    var rmap = remMap(), today0 = L.todayStr();
+    return L.reminders(state, today0, 7).filter(function (r) { return !L.reminderHidden(rmap, L.reminderKey(r), today0); });
+  }
+  /* the bell: every unpaid bill and certificate, on every screen */
+  function openReminders() {
+    var list = currentReminders(), ov = el('div', 'overlay open sheetov'), m = el('div', 'modal remmodal');
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    m.appendChild(el('h2', null, t('reminders')));
+    if (!list.length) m.appendChild(el('p', 'muted', t('rem_none')));
+    reminderRows(list.slice(0, 30), close).forEach(function (r) { m.appendChild(r); });
+    var cl = btn(t('close'), '', close); m.appendChild(cl);
+    ov.appendChild(m); ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+    document.body.appendChild(ov);
+  }
+  function renderReminders() {
+    var list = currentReminders();
+    syncNotifications();
+    var urgent = list.filter(function (r) { return r.level === 'overdue' || r.level === 'soon'; });
+    var over = list.filter(function (r) { return r.level === 'overdue'; }).length;
+    var ban = $('remindBanner'); ban.hidden = true;
+    var bell = $('topBell');
+    if (bell) {
+      var bd = bell.querySelector('.badge');
+      bd.textContent = urgent.length > 99 ? '99+' : String(urgent.length);
+      bd.hidden = !urgent.length;
+      bell.setAttribute('aria-label', t('rem_bell', { n: urgent.length, d: over }));
+      bell.setAttribute('title', t('reminders'));
+    }
+    $('remindBox').textContent = '';
+  }
+  if ($('topBell')) $('topBell').addEventListener('click', function () { buzz(); openReminders(); });
   $('remindBanner').addEventListener('click', function () { showView('projects'); renderProjects(); renderReminders(); });
   initNotifPanel();
 
@@ -4163,7 +4216,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.52.0', APP_BUILD = 82;
+  var APP_VERSION = '2.53.0', APP_BUILD = 83;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

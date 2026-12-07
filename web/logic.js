@@ -2017,7 +2017,8 @@
   function isGroupRow(i) { return i.kind === 'group'; }
   function isLineRow(i) { return i.kind === 'line'; }
   function isItemRow(i) { return !isHeading(i) && !isSumRow(i) && !isGroupRow(i) && !isLineRow(i); }
-  function isHeading(i) { return i.kind !== 'sum' && !(i.qty > 0) && !(i.rate > 0); }
+  /* a row with a unit is an item still waiting for its quantity and rate (template items start that way); only rows without a unit are plain notes */
+  function isHeading(i) { return i.kind !== 'sum' && !(i.qty > 0) && !(i.rate > 0) && !String(i.unit || '').trim(); }
   /* Summary rows add up the items above them back to the previous summary row (or the top of the list).
      Returns { id: { amt, earned } }. Summary rows are never part of the grand total. */
   function boqSubtotals(project) {

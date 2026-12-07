@@ -1086,3 +1086,28 @@ table.certgrid td.num.pos { color: var(--in); font-weight: 600; }
 .tpw-idesc { flex: 1 1 100%; order: 3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tpw-kv { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--border); font-size: 14px; }
 .tpw-kv span { color: var(--muted); }
+
+/* --- v2.53 mockup layout: bell with badge, sync line, pinned section tabs with edge fade, + in the toolbar, next-step card --- */
+.toptitle { flex: 1; min-width: 0; padding-right: 172px; display: flex; flex-direction: column; gap: 1px; }
+.top .toptitle h1 { padding-right: 0; }
+.topsub { display: flex; align-items: center; gap: 5px; font-size: .75rem; color: var(--muted); padding-left: 38px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topsub[hidden] { display: none; }
+.sdot { width: 7px; height: 7px; border-radius: 4px; background: var(--muted); flex: none; display: inline-block; }
+.sdot.ok { background: #2e9e5b; }
+.bellbtn { position: relative; }
+.bellbtn .badge { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #c62828; color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; line-height: 1; }
+.bellbtn .badge[hidden] { display: none; }
+.remmodal { max-height: 80vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.subbar { position: sticky; top: var(--topH, 58px); z-index: 4; background: var(--bg); display: flex; align-items: center; gap: 8px; padding: 8px 0; margin-top: -8px; margin-bottom: 6px; }
+.subwrap { position: relative; flex: 1; min-width: 0; }
+.subbar .subseg { position: static; margin: 0; padding: 0; background: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.subbar .subseg::-webkit-scrollbar { display: none; }
+.subbar .subseg button { flex: none; min-height: 44px; }
+.subfade { position: absolute; top: 0; right: 0; bottom: 0; width: 28px; pointer-events: none; background: linear-gradient(to left, var(--bg), transparent); }
+.subplus { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); font-size: 1.7rem; line-height: 1; padding: 0; }
+body.view-projects .fab { display: none; }
+.foldrow .iconbtn { flex: none; width: 44px; min-height: 44px; padding: 0; font-size: 1.3rem; }
+.foldrow button { min-height: 44px; }
+.nextstep { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: .95rem; margin-top: 4px; }
+.nextstep button { min-height: 44px; border-radius: 10px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-weight: 600; }
+body.space-home .toptitle { padding-right: 132px; }
