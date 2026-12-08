@@ -390,7 +390,7 @@
     var sec = pick.sec || {}, ex = pick.extra || {};
     return tpl.rows.map(function (r) { return r[0] === 'i' && !!sec[r[5]] && (!r[6] || !!ex[r[6]]); });
   }
-  /* the rows of a template BoQ for the items ticked. A title, note or sub-total stays only where a ticked item sits under it:
+  /* the rows of a template BoQ for the items ticked (pick.qty[row] = optional starting quantity of a ticked item). A title, note or sub-total stays only where a ticked item sits under it:
      chapter titles (A., B.) up to the next chapter, numbered chapters (7. FINISHING) and sub-totals up to the next sub-total, other lines and notes up to the next line. */
   function boqFromTemplate(tpl, pick) {
     var rows = tpl.rows, on = templatePicks(tpl, pick), keep = on.slice(), n = rows.length, i, j;
@@ -408,7 +408,8 @@
     var out = [];
     rows.forEach(function (r, k) {
       if (!keep[k]) return;
-      var o = { id: newId(), no: r[1], desc: r[2], unit: r[3], qty: 0, rate: 0, done: 0, ref: r[4] };
+      var q = pick.qty && on[k] ? Number(pick.qty[k]) : 0;
+      var o = { id: newId(), no: r[1], desc: r[2], unit: r[3], qty: q > 0 && isFinite(q) ? q : 0, rate: 0, done: 0, ref: r[4] };
       if (r[0] === 'g') o.kind = 'group'; else if (r[0] === 'l') o.kind = 'line'; else if (r[0] === 's') o.kind = 'sum';
       var s = sanitizeBoqItem(o); if (s) out.push(s);
     });
