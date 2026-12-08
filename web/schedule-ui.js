@@ -419,6 +419,52 @@
   }
 
   /* the plan before it is applied: nothing is saved until Apply */
+  /* national norms: search the national table, see the suggestion for the line's own norm, pick one for this task */
+  function pickNational(c, o) {
+    var t = c.t, p = c.p, region = (S.prodOf(p).region == null ? '' : S.prodOf(p).region);
+    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal prevmodal');
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    m.appendChild(c.el('h2', null, t('nn_title')));
+    m.appendChild(c.el('p', 'muted small', t('nn_note', { r: region === '' ? t('nn_region_nat') : S.NAT_REGIONS[region] })));
+    var q = c.el('input'); q.type = 'search'; q.placeholder = t('nn_search'); q.value = o.query || '';
+    m.appendChild(q);
+    var box = c.el('div', 'panel pickbox');
+    m.appendChild(box);
+    function row(tp, tag) {
+      var it = c.el('div', 'improw weekrow'), tx = c.el('span', 'stext');
+      tx.appendChild(c.el('b', null, tp.label));
+      var crew = Object.keys(tp.crew).filter(function (k) { return k !== 'Foreman'; }).map(function (k) { return tp.crew[k] + ' ' + k; }).concat(Object.keys(tp.eq || {}).map(function (k) { return tp.eq[k] + ' ' + k; })).join(', ');
+      tx.appendChild(c.el('small', 'muted', (tag ? tag + ' · ' : '') + tp.cat + ' · ' + S.fmtNum(S.natOutput(tp, region)) + ' ' + tp.unit + ' ' + t('sch_per_day') + (tp.id === o.cur ? ' · ✓' : '') + (crew ? ' · ' + crew : '')));
+      if (o.unit && S.canonUnit(o.unit) !== tp.unit) tx.appendChild(c.el('small', 'warn', t('sch_unit_row', { a: tp.unit, b: o.unit })));
+      it.appendChild(tx);
+      it.addEventListener('click', function () { close(); o.onPick(tp.id); });
+      return it;
+    }
+    function words(x) { return String(x).toLowerCase().split(/[^a-z0-9²³º.]+/).filter(function (w) { return w.length > 1; }); }
+    function draw() {
+      box.textContent = '';
+      var sug = o.own ? S.natPair(o.own) : [], ws = words(q.value), shown = 0;
+      if (sug.length && !ws.length) {
+        box.appendChild(c.el('div', 'muted small', t('nn_suggest')));
+        sug.forEach(function (tp) { box.appendChild(row(tp, '★')); });
+        box.appendChild(c.el('div', 'muted small', t('nn_all')));
+      }
+      var all = S.NAT_LIST.filter(function (tp) { var h = (tp.cat + ' ' + tp.label + ' ' + tp.unit).toLowerCase(); return ws.every(function (w) { return h.indexOf(w) >= 0; }); });
+      if (o.unit) all.sort(function (a, b) { return (S.canonUnit(o.unit) === b.unit ? 1 : 0) - (S.canonUnit(o.unit) === a.unit ? 1 : 0); });
+      all.slice(0, 40).forEach(function (tp) { box.appendChild(row(tp)); shown++; });
+      if (!all.length) box.appendChild(c.el('p', 'muted', t('nn_none')));
+      else if (all.length > shown) box.appendChild(c.el('p', 'muted small', t('nn_more', { n: all.length - shown })));
+    }
+    q.addEventListener('input', draw);
+    var br = c.el('div', 'btnrow');
+    br.appendChild(c.btn(t('cancel'), '', close));
+    m.appendChild(br);
+    ov.appendChild(m);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    document.body.appendChild(ov);
+    draw();
+  }
+
   function openPreview(c, base) {
     var p = c.p, t = c.t, A = c.A, sel = {}, types = {};
     var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal prevmodal');
@@ -472,9 +518,13 @@
           function opt(parent, tp) { var o = c.el('option', null, (tp.code ? tp.code + ' ' : '') + tp.label); o.value = tp.id; if (tp.id === curType) o.selected = true; parent.appendChild(o); }
           opt(sl, { id: 'general', label: t('sch_gen_general_type') });
           S.NORM_CATS.concat(['My norms']).forEach(function (cat) { var lst = S.NORM_TEMPLATES.filter(function (tp) { return tp.cat === cat; }); if (!lst.length) return; var g = c.el('optgroup'); g.label = cat; lst.forEach(function (tp) { opt(g, tp); }); sl.appendChild(g); });
+          if (curType && S.templateById(curType) && S.templateById(curType).nat) { var nt = S.templateById(curType); opt(sl, nt); }
           var go = c.el('optgroup'); go.label = t('sch_cat_other'); S.OTHER_TEMPLATES.forEach(function (tp) { opt(go, tp); }); sl.appendChild(go);
           sl.addEventListener('change', function () { types[key] = sl.value; draw(); });
           tx.appendChild(sl);
+          tx.appendChild(c.btn('🇪🇹 ' + t('nn_pick'), 'small', function () {
+            pickNational(c, { unit: r.unit, own: S.templateById(curType) && !S.templateById(curType).nat ? curType : '', cur: curType, query: '', onPick: function (id) { types[key] = id; draw(); } });
+          }));
         }
         row.appendChild(tx);
         list.appendChild(row);
@@ -814,6 +864,11 @@
       ew.appendChild(inputs.earth); g.appendChild(ew);
       inputs.mechMin = field(t('sch_prod_mechmin'), pr.mechMin == null ? 100 : pr.mechMin); g.appendChild(inputs.mechMin.wrap);
       g.appendChild(c.el('p', 'muted small', t('sch_prod_earth_note')));
+      var rw = c.el('label', 'pfield'); rw.appendChild(c.el('span', 'muted small', t('nn_region')));
+      inputs.region = c.el('select');
+      [['', t('nn_region_nat')]].concat(S.NAT_REGIONS.map(function (r, i) { return [String(i), r]; })).forEach(function (o) { var op = c.el('option', null, o[1]); op.value = o[0]; if (String(pr.region == null ? '' : pr.region) === o[0]) op.selected = true; inputs.region.appendChild(op); });
+      rw.appendChild(inputs.region); g.appendChild(rw);
+      g.appendChild(c.el('p', 'muted small', t('nn_region_note')));
       var pw = c.el('label', 'colopt'), pcb = c.el('input'); pcb.type = 'checkbox'; pcb.checked = !!pr.parallel; inputs.parallel = pcb; pw.appendChild(pcb); pw.appendChild(c.el('span', null, t('sch_prod_parallel'))); g.appendChild(pw);
       g.appendChild(c.el('p', 'muted small', t('sch_prod_parallel_note')));
       inputs.maxPeople = field(t('sch_prod_maxpeople'), pr.maxPeople || 0); g.appendChild(inputs.maxPeople.wrap);
@@ -960,7 +1015,7 @@
       if (!inputs.hours) return;
       pr.hours = num(inputs.hours.input.value, 8); pr.factor = num(inputs.factor.input.value, 1);
       var md = parseFloat(inputs.maxDays.input.value); pr.maxDays = isFinite(md) && md >= 0 ? md : 20;
-      pr.earth = inputs.earth ? inputs.earth.value : 'auto'; pr.parallel = !!(inputs.parallel && inputs.parallel.checked); var mpx = inputs.maxPeople ? parseInt(inputs.maxPeople.input.value, 10) : 0; pr.maxPeople = isFinite(mpx) && mpx > 0 ? mpx : 0; var cu = inputs.cure ? parseFloat(inputs.cure.input.value) : 7; pr.cure = isFinite(cu) && cu >= 0 ? Math.min(60, cu) : 7; var mm = inputs.mechMin ? parseFloat(inputs.mechMin.input.value) : 100; pr.mechMin = isFinite(mm) && mm >= 0 ? mm : 100;
+      pr.earth = inputs.earth ? inputs.earth.value : 'auto'; if (inputs.region) { if (inputs.region.value === '') delete pr.region; else pr.region = +inputs.region.value; } pr.parallel = !!(inputs.parallel && inputs.parallel.checked); var mpx = inputs.maxPeople ? parseInt(inputs.maxPeople.input.value, 10) : 0; pr.maxPeople = isFinite(mpx) && mpx > 0 ? mpx : 0; var cu = inputs.cure ? parseFloat(inputs.cure.input.value) : 7; pr.cure = isFinite(cu) && cu >= 0 ? Math.min(60, cu) : 7; var mm = inputs.mechMin ? parseFloat(inputs.mechMin.input.value) : 100; pr.mechMin = isFinite(mm) && mm >= 0 ? mm : 100;
       Object.keys(inputs.types).forEach(function (id) {
         var ctl = inputs.types[id], tp = ctl.tp, e = {}, per = {};
         Object.keys(ctl.per).forEach(function (k) { var v = num(ctl.per[k].value, tp.per[k]); if (Math.abs(v - tp.per[k]) > 1e-9) per[k] = v; });

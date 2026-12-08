@@ -834,3 +834,32 @@ ok('norms library: the user workbook (136 works) and schedules saved with the fi
   var fresh = L.sanitizeProject({ name: 'N', boqLines: 2, boq: [], sched: { nv: 2, tasks: { 1: { tpl: 'et012', dur: 1 } } } }, 1);
   assert.strictEqual(fresh.sched.tasks['1'].tpl, 'et012', 'new ids are left alone');
 });
+
+/* v2.56: national norms (second library, region setting, suggestions) */
+(function () {
+  var S = require('../web/schedule.js'), L = require('../web/logic.js'), NN = require('../web/norms-national.js');
+  var ok = function (c, m) { if (!c) throw new Error('national norms: ' + m); };
+  ok(NN.regions.length === 6 && NN.items.length > 600, 'dataset size');
+  ok(S.NAT_LIST.length === NN.items.length, 'every item is a template');
+  ok(S.NAT_LIST.every(function (t) { return t.trade !== 'misc' && t.per[t.unit] > 0 && Object.keys(t.crew).length; }), 'trade, output and crew present');
+  var ids = {}; S.NAT_LIST.forEach(function (t) { ok(!ids[t.id], 'unique id'); ids[t.id] = 1; ok(!S.NORM_TEMPLATES.some(function (x) { return x.id === t.id; }), 'not in the built-in list'); });
+  /* every suggestion exists and has the unit of the own norm */
+  S.NORM_TEMPLATES.forEach(function (n) { S.natPair(n.id).forEach(function (t) { ok(t.unit.toUpperCase() === n.unit.toUpperCase(), 'unit of pair ' + n.id + ' ' + t.id); }); });
+  ok(S.natPair('et003').length === 1 && S.natPair('et003')[0].label.indexOf('Bulk Excavation') === 0, 'excavation suggestion');
+  /* region changes the output of a national norm, the default is the national median */
+  var t = S.templateById(S.natPair('et003')[0].id);
+  var p = { sched: { prod: L.sanitizeProd({}) }, boq: [] };
+  ok(S.effTpl(p, t).per[t.unit] === t.per[t.unit], 'default = national');
+  ok(L.sanitizeProd({ region: 2 }).region === 2 && L.sanitizeProd({ region: 9 }).region === undefined && L.sanitizeProd({ region: '' }).region === undefined, 'region sanitised');
+  var ri = t.reg.findIndex(function (v, i) { return v > 0 && v !== t.per[t.unit]; });
+  if (ri >= 0) { p.sched.prod = L.sanitizeProd({ region: ri }); ok(S.effTpl(p, t).per[t.unit] === t.reg[ri], 'regional figure used'); }
+  /* a region without a figure falls back to the national one */
+  var z = S.NAT_LIST.filter(function (x) { return x.reg.some(function (v) { return !(v > 0); }); })[0], zi = z.reg.findIndex(function (v) { return !(v > 0); });
+  p.sched.prod = L.sanitizeProd({ region: zi }); ok(S.effTpl(p, z).per[z.unit] === z.per[z.unit], 'fallback to national');
+  /* a national norm picked for a task plans the task from its crew and output */
+  var it = { id: 'x1', desc: 'Plaster wall', unit: 'M²', qty: 200, rate: 1 }, pn = L.sanitizeProject ? null : null;
+  var pj = { boq: [it], sched: { prod: L.sanitizeProd({}), tasks: {}, roles: [], equip: [] } };
+  var x = S.planOf(pj, it, {}, 'n478');
+  ok(x.tpl.nat && Math.abs(x.per - S.templateById('n478').per['M²']) < 1e-9 && !x.unitWarn, 'planOf uses the national norm');
+  console.log('national norms ok');
+})();

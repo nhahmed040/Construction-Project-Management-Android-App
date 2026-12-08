@@ -4,9 +4,9 @@
 
    Tasks are the project's BoQ rows. Per task the project keeps p.sched.tasks[id] = { dur, start, par, mp, eq, split }. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'), require('./norms.js'));
-  else root.CBSched = factory(root.CBLogic, root.CBNorms);
-})(this, function (L, NORMS) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'), require('./norms.js'), require('./norms-national.js'));
+  else root.CBSched = factory(root.CBLogic, root.CBNorms, root.CBNationalNorms);
+})(this, function (L, NORMS, NAT) {
   'use strict';
 
   var DAY = 86400000;
@@ -670,6 +670,29 @@
     var t = { id: n.id, trade: tr || 'misc', cat: n.cat, code: n.code, label: n.name, unit: n.unit, per: per, crew: crew, eq: n.eq ? n.eq : (lg ? lg.eq : {}), preset: PRESET_OF[n.id] || (lg && lg.preset), lo: n.lo, hi: n.hi, grade: n.grade, minCrew: minc, maxCrew: maxc, norm: true };
     NORM_TEMPLATES.push(t); NORM_BY_ID[n.id] = t;
   });
+  /* National norms (second library, picked per task): found by id, never listed with the built-in norms.
+     The region of the project (p.sched.prod.region, '' = national median) picks the output in effTpl. */
+  var NAT_REGIONS = NAT ? NAT.regions : [], NAT_LIST = [];
+  (NAT ? NAT.items : []).forEach(function (n) {
+    var per = {}; per[n[3]] = n[5]; per.def = n[5];
+    var crew = {}, maxc = 0;
+    Object.keys(n[7]).forEach(function (r) { crew[r] = n[7][r]; maxc += n[7][r]; });
+    var t = { id: n[0], trade: n[4], cat: n[1], code: '', label: n[2], unit: n[3], per: per, crew: crew, eq: n[8], preset: '', lo: n[5], hi: n[5], grade: '', minCrew: 0, maxCrew: maxc, norm: true, nat: true, reg: n[6] };
+    NAT_LIST.push(t); NORM_BY_ID[n[0]] = t;
+  });
+  /* suggested national norm(s) for the common works of the built-in library: own norm id -> national ids, best first (the user approves by picking one) */
+  var NAT_PAIR = { et003: ['n004'], et004: ['n005'], et005: ['n010', 'n016'], et006: ['n011'], et131: ['n022'], et133: ['n023'], et132: ['n045'], et009: ['n088'], et013: ['n090'],
+    et014: ['n091'], et015: ['n091', 'n101'], et022: ['n158', 'n174'], et129: ['n211', 'n202'],
+    et025: ['n230'], et026: ['n229'], et027: ['n228'], et028: ['n256'], et036: ['n353', 'n350'], et037: ['n371', 'n369', 'n370'], et039: ['n360', 'n359'], et046: ['n546', 'n547'],
+    et053: ['n264', 'n265', 'n266'], et056: ['n272', 'n273', 'n298'], et060: ['n601', 'n590'], et061: ['n601', 'n590'], et062: ['n592'], et063: ['n595'],
+    et043: ['n478', 'n473'], et044: ['n478', 'n473'], et045: ['n504', 'n506'], et047: ['n543', 'n544'], et048: ['n532'], et050: ['n526', 'n527'], et051: ['n525', 'n530'],
+    et033: ['n385', 'n390'], et057: ['n451'] };
+  function natPair(ownId) { return (NAT_PAIR[ownId] || []).map(function (id) { return NORM_BY_ID[id]; }).filter(Boolean); }
+  /* output per crew-day of a national norm in a region (index 0-5 or '' / null for the national median) */
+  function natOutput(t, region) {
+    var i = region === '' || region == null ? -1 : +region, v = i >= 0 && t.reg ? t.reg[i] : 0;
+    return v > 0 ? v : t.per[t.unit];
+  }
   /* excavation: the soil class, the depth and the shape (pit / trench or bulk) of the BoQ line pick the manual norm */
   function excavPick(own, both) {
     var rock = /hard\s?-?rock|\bhardrock/.test(own) ? 'et132' : /soft\s?-?rock|\brock\b|boulder/.test(own) ? 'et131' : /hard\s?-?rock|\bhardrock/.test(both) ? 'et132' : /soft\s?-?rock|\brock\b|boulder/.test(both) ? 'et131' : '';
@@ -965,7 +988,12 @@
     return pr;
   }
   function effTpl(p, tpl) {
-    var o = prodOf(p).types[tpl.id];
+    var pr0 = prodOf(p), o = pr0.types[tpl.id];
+    if (tpl.nat && pr0.region !== '' && pr0.region != null && natOutput(tpl, pr0.region) !== tpl.per[tpl.unit]) {
+      var rg = {}; Object.keys(tpl).forEach(function (k) { rg[k] = tpl[k]; });
+      rg.per = {}; rg.per[tpl.unit] = natOutput(tpl, pr0.region); rg.per.def = rg.per[tpl.unit];
+      tpl = rg;
+    }
     if (!o) return tpl;
     var e = {};
     Object.keys(tpl).forEach(function (k) { e[k] = tpl[k]; });
@@ -1699,6 +1727,7 @@
   return {
     toDays: toDays, fromDays: fromDays, dow: dow, isOff: isOff, holidaysEthiopia: holidaysEthiopia, nextWork: nextWork, finishOf: finishOf, workList: workList, workCount: workCount, offMap: offMap,
     normOf: function (item, head) { var t = templateOf(item, head) || DEFAULT_TPL; return { id: t.id, label: t.label, unit: t.unit || item.unit, out: (t.per && (t.per[item.unit] || t.per.def)) || 0, crew: t.crew || {}, eq: t.eq || {} }; },
+    NAT_LIST: NAT_LIST, natPair: natPair, canonUnit: canon, NAT_REGIONS: NAT_REGIONS, natOutput: natOutput,
     compute: compute, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, actualOutput: actualOutput, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
     PRESETS: PRESETS, presetList: presetList, presetSplit: presetSplit, fitSplit: fitSplit, poolOf: poolOf, splitOf: splitOf, indirectPct: indirectPct, cashflow: cashflow, earnedBy: earnedBy, payments: payments, monthlyValue: monthlyValue,
     parseWorkbook: parseWorkbook, applyImport: applyImport, parseDate: parseDate, parseDur: parseDur, fmtNum: fmtNum
