@@ -379,9 +379,11 @@
     };
     var rf = num6(i.ref, 0);
     if (rf > 0 && out.unit) out.ref = rf;   // a reference rate from a template: shown beside an empty rate, never used by itself
+    var nm = typeof i.norm === 'string' ? i.norm.trim() : '';
+    if (/^et\d{3}$/.test(nm) && out.unit) out.norm = nm;   // the work norm a template linked to this item (used when the schedule is generated)
     var hh = cleanHist(i.hist);
     if (hh) out.hist = hh;
-    if (i.kind === 'sum' || i.kind === 'group' || i.kind === 'line') { out.kind = i.kind; out.no = ''; out.unit = ''; out.qty = 0; out.rate = 0; out.done = 0; delete out.hist; delete out.ref; }
+    if (i.kind === 'sum' || i.kind === 'group' || i.kind === 'line') { out.kind = i.kind; out.no = ''; out.unit = ''; out.qty = 0; out.rate = 0; out.done = 0; delete out.hist; delete out.ref; delete out.norm; }
     return out;
   }
   /* which template items are ticked: from a list of ticks per row, or from the sections and extras chosen (pick = { sec: {id: true}, extra: {id: true} }) */
@@ -409,7 +411,7 @@
     rows.forEach(function (r, k) {
       if (!keep[k]) return;
       var q = pick.qty && on[k] ? Number(pick.qty[k]) : 0;
-      var o = { id: newId(), no: r[1], desc: r[2], unit: r[3], qty: q > 0 && isFinite(q) ? q : 0, rate: 0, done: 0, ref: r[4] };
+      var o = { id: newId(), no: r[1], desc: r[2], unit: r[3], qty: q > 0 && isFinite(q) ? q : 0, rate: 0, done: 0, ref: r[4], norm: r[7] || '' };
       if (r[0] === 'g') o.kind = 'group'; else if (r[0] === 'l') o.kind = 'line'; else if (r[0] === 's') o.kind = 'sum';
       var s = sanitizeBoqItem(o); if (s) out.push(s);
     });
