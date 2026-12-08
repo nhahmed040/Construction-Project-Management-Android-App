@@ -326,7 +326,8 @@
   /* Delays: tasks that should have finished (or started) by `asOf` but have not are pushed on: a started task gets the
      time it still needs from that day, a task that has not started cannot start before that day. Every task linked after
      them moves by itself; tasks with a manually fixed date are left where they are and reported. */
-  function reschedule(p, asOfIso, apply) {
+  function reschedule(p, asOfIso, apply, opts) {
+    var moveFixed = !!(opts && opts.moveFixed);
     var asOf = toDays(asOfIso), res = { extended: [], delayed: [], preserved: [] };
     if (asOf == null) return res;
     var sc = compute(p), off = sc.off;
@@ -335,13 +336,14 @@
       var t = r.task, startedPct = r.pct > 0;
       var late = r.fd < asOf || (!startedPct && r.sd < asOf);
       if (!late) return;
-      if (r.manual) { res.preserved.push(r.id); return; }
+      if (r.manual && !moveFixed) { res.preserved.push(r.id); return; }
       if (startedPct) {
         var elapsed = workCount(r.sd, prevWork(asOf - 1, off), off);
         var nd = Math.round((elapsed + Math.max(0.25, r.dur * (1 - r.pct / 100))) * 4) / 4;
         if (nd > r.dur) { res.extended.push({ id: r.id, from: r.dur, to: nd }); if (apply) t.dur = nd; }
       } else {
         var sn = fromDays(nextWork(asOf, off));
+        if (r.manual) { res.delayed.push({ id: r.id, from: r.start, to: sn, fixed: true }); if (apply) t.start = sn; return; }
         if (t.snet !== sn) { res.delayed.push({ id: r.id, from: r.start, to: sn }); if (apply) t.snet = sn; }
       }
     });

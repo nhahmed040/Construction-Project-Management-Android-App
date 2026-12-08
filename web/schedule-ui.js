@@ -1388,6 +1388,11 @@
         c.A.save(); c.A.rerender();
         A.toast(t('sch_rescheduled', { n: res.extended.length + res.delayed.length }));
       }));
+      if (plan.preserved.length) pn.appendChild(c.btn(n ? 'Also move fixed-date tasks' : 'Reschedule (incl. fixed-date tasks)', n ? '' : 'primary', function () {
+        var res = S.reschedule(c.p, g.asOf, true, { moveFixed: true });
+        c.A.save(); c.A.rerender();
+        A.toast(t('sch_rescheduled', { n: res.extended.length + res.delayed.length }));
+      }));
     }
     body.appendChild(pn);
   }
