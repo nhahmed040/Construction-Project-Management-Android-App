@@ -426,7 +426,9 @@
     var rows = x.rows.slice(0, 6000).map(function (r) {
       if (!Array.isArray(r) || UT_KINDS.indexOf(r[0]) < 0 || !secIds[String(r[5])]) return null;
       var ref = Number(r[4]);
-      return [r[0], str(r[1], 20), str(r[2], 300), str(r[3], 20), isFinite(ref) && ref > 0 ? Math.min(ref, 1e12) : 0, String(r[5]), ''];
+      var nm = r[0] === 'i' && typeof r[7] === 'string' && /^et\d{3}$/.test(r[7].trim()) ? r[7].trim() : '';
+      return nm ? [r[0], str(r[1], 20), str(r[2], 300), str(r[3], 20), isFinite(ref) && ref > 0 ? Math.min(ref, 1e12) : 0, String(r[5]), '', nm]
+        : [r[0], str(r[1], 20), str(r[2], 300), str(r[3], 20), isFinite(ref) && ref > 0 ? Math.min(ref, 1e12) : 0, String(r[5]), ''];
     }).filter(Boolean);
     if (!rows.some(function (r) { return r[0] === 'i'; })) return null;
     return { id: validId(x.id) ? x.id : newId(), name: str(x.name, 80), source: str(x.source, 120), created: isDate(x.created) ? x.created : '', user: true, sections: sections, extras: [], off: [], rows: rows };
@@ -440,7 +442,7 @@
       else if (!cur) open(general);
       var k = i.kind === 'group' ? 'g' : i.kind === 'line' ? 'l' : i.kind === 'sum' ? 'n' : i.unit ? 'i' : 'n';
       if (i.kind === 'sum') k = 's';
-      rows.push([k, i.no || '', i.desc || '', k === 'i' ? i.unit || '' : '', k === 'i' ? (i.rate > 0 ? i.rate : i.ref > 0 ? i.ref : 0) : 0, cur, '']);
+      rows.push([k, i.no || '', i.desc || '', k === 'i' ? i.unit || '' : '', k === 'i' ? (i.rate > 0 ? i.rate : i.ref > 0 ? i.ref : 0) : 0, cur, '', k === 'i' ? i.norm || '' : '']);
     });
     return sanitizeUserTemplate({ name: name, source: source || '', created: todayStr(), sections: sections, rows: rows });
   }

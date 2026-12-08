@@ -17,3 +17,10 @@ S.generate(p, { only: 'all', strategy: 'boq' });
 assert.strictEqual(p.sched.tasks[String(lean.id)].tpl, 'et012', 'schedule uses the linked norm');
 assert.strictEqual(L.sanitizeBoqItem({ id: 1, desc: 'x', unit: 'M2', qty: 1, norm: 'bad' }).norm, undefined, 'a wrong id is dropped');
 console.log('ok   template norm links');
+/* a project saved as your own template keeps the norm links */
+var mine = L.userTemplateFromBoq(rows, 'My house', 'Items', 'House 1');
+assert.strictEqual(mine.rows.filter(function (r) { return r[7]; }).length, 75, 'saved template keeps the 75 norm links');
+var again = L.boqFromTemplate(mine, { items: mine.rows.map(function (r) { return r[0] === 'i'; }) });
+assert.strictEqual(again.filter(function (i) { return i.norm; }).length, 75, 'a project made from it has them');
+assert.strictEqual(L.sanitizeUserTemplate({ name: 'x', sections: [['s1', 'S', '']], rows: [['i', '1', 'a', 'M', 0, 's1', '', 'zzz'], ['n', '', 'n', '', 0, 's1', '', 'et001']] }).rows.filter(function (r) { return r[7]; }).length, 0, 'bad ids and non-items are dropped');
+console.log('ok   user template keeps norm links');
