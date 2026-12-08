@@ -379,9 +379,11 @@
     };
     var rf = num6(i.ref, 0);
     if (rf > 0 && out.unit) out.ref = rf;   // a reference rate from a template: shown beside an empty rate, never used by itself
+    var nm = typeof i.norm === 'string' ? i.norm.trim() : '';
+    if (/^et\d{3}$/.test(nm) && out.unit) out.norm = nm;   // the work norm a template linked to this item (used when the schedule is generated)
     var hh = cleanHist(i.hist);
     if (hh) out.hist = hh;
-    if (i.kind === 'sum' || i.kind === 'group' || i.kind === 'line') { out.kind = i.kind; out.no = ''; out.unit = ''; out.qty = 0; out.rate = 0; out.done = 0; delete out.hist; delete out.ref; }
+    if (i.kind === 'sum' || i.kind === 'group' || i.kind === 'line') { out.kind = i.kind; out.no = ''; out.unit = ''; out.qty = 0; out.rate = 0; out.done = 0; delete out.hist; delete out.ref; delete out.norm; }
     return out;
   }
   /* which template items are ticked: from a list of ticks per row, or from the sections and extras chosen (pick = { sec: {id: true}, extra: {id: true} }) */
@@ -409,7 +411,7 @@
     rows.forEach(function (r, k) {
       if (!keep[k]) return;
       var q = pick.qty && on[k] ? Number(pick.qty[k]) : 0;
-      var o = { id: newId(), no: r[1], desc: r[2], unit: r[3], qty: q > 0 && isFinite(q) ? q : 0, rate: 0, done: 0, ref: r[4] };
+      var o = { id: newId(), no: r[1], desc: r[2], unit: r[3], qty: q > 0 && isFinite(q) ? q : 0, rate: 0, done: 0, ref: r[4], norm: r[7] || '' };
       if (r[0] === 'g') o.kind = 'group'; else if (r[0] === 'l') o.kind = 'line'; else if (r[0] === 's') o.kind = 'sum';
       var s = sanitizeBoqItem(o); if (s) out.push(s);
     });
@@ -424,7 +426,9 @@
     var rows = x.rows.slice(0, 6000).map(function (r) {
       if (!Array.isArray(r) || UT_KINDS.indexOf(r[0]) < 0 || !secIds[String(r[5])]) return null;
       var ref = Number(r[4]);
-      return [r[0], str(r[1], 20), str(r[2], 300), str(r[3], 20), isFinite(ref) && ref > 0 ? Math.min(ref, 1e12) : 0, String(r[5]), ''];
+      var nm = r[0] === 'i' && typeof r[7] === 'string' && /^et\d{3}$/.test(r[7].trim()) ? r[7].trim() : '';
+      return nm ? [r[0], str(r[1], 20), str(r[2], 300), str(r[3], 20), isFinite(ref) && ref > 0 ? Math.min(ref, 1e12) : 0, String(r[5]), '', nm]
+        : [r[0], str(r[1], 20), str(r[2], 300), str(r[3], 20), isFinite(ref) && ref > 0 ? Math.min(ref, 1e12) : 0, String(r[5]), ''];
     }).filter(Boolean);
     if (!rows.some(function (r) { return r[0] === 'i'; })) return null;
     return { id: validId(x.id) ? x.id : newId(), name: str(x.name, 80), source: str(x.source, 120), created: isDate(x.created) ? x.created : '', user: true, sections: sections, extras: [], off: [], rows: rows };
@@ -438,7 +442,7 @@
       else if (!cur) open(general);
       var k = i.kind === 'group' ? 'g' : i.kind === 'line' ? 'l' : i.kind === 'sum' ? 'n' : i.unit ? 'i' : 'n';
       if (i.kind === 'sum') k = 's';
-      rows.push([k, i.no || '', i.desc || '', k === 'i' ? i.unit || '' : '', k === 'i' ? (i.rate > 0 ? i.rate : i.ref > 0 ? i.ref : 0) : 0, cur, '']);
+      rows.push([k, i.no || '', i.desc || '', k === 'i' ? i.unit || '' : '', k === 'i' ? (i.rate > 0 ? i.rate : i.ref > 0 ? i.ref : 0) : 0, cur, '', k === 'i' ? i.norm || '' : '']);
     });
     return sanitizeUserTemplate({ name: name, source: source || '', created: todayStr(), sections: sections, rows: rows });
   }

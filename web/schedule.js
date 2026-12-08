@@ -1450,7 +1450,7 @@
       var forced = opts.force && opts.force[key];
       if (cur && cur.dur > 0 && cur.start && !forced) { kept.push({ id: it.id, why: 'manual' }); return; }   // a manual date is not overwritten
       if (only === 'empty' && cur && cur.dur > 0 && !forced) { kept.push({ id: it.id, why: 'has' }); return; }
-      var x0 = planOf(p, it, heads, types[key]), tpl = x0.base;
+      var x0 = planOf(p, it, heads, types[key] || (it.norm && templateById(it.norm) ? it.norm : undefined)), tpl = x0.base;
       if (!x0.matched) { general += 1; if (general_names.length < 5) general_names.push((it.no ? it.no + ' ' : '') + it.desc.slice(0, 40)); } else matched += 1;
       plan.push(x0);
     });
