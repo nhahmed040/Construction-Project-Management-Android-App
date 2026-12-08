@@ -25,7 +25,7 @@
   }
 
   function open(o) {
-    var t = o.t, T = o.template, ST = { step: 1, start: 'standard', name: '', zone: o.zone || '', picks: null, openSec: {}, openGrp: {} };
+    var t = o.t, T = o.template, ST = { step: 1, start: 'standard', name: '', zone: o.zone || '', picks: null, openSec: {}, openGrp: {}, qty: {}, openQ: {} };
     var secs = T.sections.map(function (s) { return { id: s[0], name: s[1], hint: s[2], groups: null }; });
     function extraName(id) { var x = T.extras.filter(function (e) { return e[0] === id; })[0]; return x ? x[1] + ' (' + t('tp_extra') + ')' : id; }
     secs.forEach(function (s) { s.groups = groupsOf(T, s.id, extraName); s.idx = []; s.groups.forEach(function (g) { s.idx = s.idx.concat(g.items); }); });
@@ -47,7 +47,7 @@
     document.body.appendChild(ov);
 
     function close() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); ov = null; document.removeEventListener('keydown', onKey); }
-    function onKey(e) { if (e.key === 'Escape' && ST.step < 4) go(ST.step - 1); }
+    function onKey(e) { if (e.key === 'Escape' && ST.step < 5) go(ST.step - 1); }
     document.addEventListener('keydown', onKey);
 
     function box(st) { var b = el('span', 'tpw-box ' + st); b.setAttribute('aria-hidden', 'true'); b.textContent = st === 'all' ? '✓' : st === 'some' ? '–' : ''; return b; }
@@ -109,7 +109,34 @@
       });
     }
 
+    /* quantities (optional): the ticked items by section; a blank box means 0 and the quantity is entered later in the BoQ */
     function step3() {
+      body.appendChild(el('p', 'tpw-lab', t('tp_qty_note')));
+      secs.forEach(function (s) {
+        var list = s.idx.filter(function (i) { return ST.picks[i]; });
+        if (!list.length) return;
+        var filled = list.filter(function (i) { return Number(ST.qty[i]) > 0; }).length;
+        var c = el('div', 'tpw-card sec on'), nm = el('button', 'tpw-secname');
+        nm.type = 'button'; nm.setAttribute('aria-expanded', !!ST.openQ[s.id]);
+        nm.appendChild(two(s.name, s.hint)); nm.appendChild(el('span', 'tpw-count', filled + ' / ' + list.length)); nm.appendChild(el('span', 'tpw-chev', ST.openQ[s.id] ? '▴' : '▾'));
+        nm.addEventListener('click', function () { ST.openQ[s.id] = !ST.openQ[s.id]; draw(true); });
+        c.appendChild(nm);
+        if (ST.openQ[s.id]) {
+          var lst = el('div', 'tpw-items');
+          list.forEach(function (i) {
+            var r = T.rows[i], row = el('label', 'tpw-item'), inp = el('input'), main = el('span', 'tpw-itxt');
+            inp.type = 'text'; inp.inputMode = 'decimal'; inp.className = 'tpw-qty'; inp.value = ST.qty[i] != null ? ST.qty[i] : ''; inp.setAttribute('aria-label', (r[1] || '') + ' ' + r[2]);
+            inp.addEventListener('input', function () { ST.qty[i] = inp.value.replace(',', '.'); });
+            main.appendChild(el('span', 'tpw-ino', r[1] || '')); main.appendChild(el('span', 'tpw-idesc', r[2])); main.appendChild(el('span', 'tpw-iunit', r[3]));
+            row.appendChild(main); row.appendChild(inp); lst.appendChild(row);
+          });
+          c.appendChild(lst);
+        }
+        body.appendChild(c);
+      });
+    }
+
+    function step4() {
       var nsec = secs.filter(function (s) { return count(s.idx) > 0; }).length, n = ST.start === 'standard' ? total() : 0;
       var c = el('div', 'tpw-card sum');
       c.appendChild(el('div', 'tpw-t big', ST.name.trim()));
@@ -122,7 +149,7 @@
       body.appendChild(nx);
       body.appendChild(el('p', 'tpw-note', t('tp_n_note')));
     }
-    function step4() {
+    function step5() {
       var c = el('div', 'tpw-card sum'); c.appendChild(el('div', 'tpw-t big', t('tp_ready', { name: ST.name.trim() })));
       c.appendChild(el('div', 'tpw-s dark', ST.start === 'standard' ? t(o.docs ? 'tp_ready_note_d' : 'tp_ready_note', { n: ST.made }) : t(o.docs ? 'tp_ready_empty_d' : 'tp_ready_empty')));
       body.appendChild(c);
@@ -136,30 +163,30 @@
     function toast(m) { if (o.toast) o.toast(m); }
     function go(n) {
       if (n < 1) { close(); return; }
-      if (n === 2 && ST.start === 'empty') n = ST.step === 3 ? 1 : 3;   // an empty project has no sections to choose
+      if ((n === 2 || n === 3) && ST.start === 'empty') n = ST.step === 4 ? 1 : 4;   // an empty project has no sections or quantities to choose
       ST.step = n; draw();
     }
     function draw(keep) {
       var y = keep ? body.scrollTop : 0;
       body.textContent = '';
-      var names = ['', t('tp_s1'), t('tp_s2'), t('tp_s3'), ''];
-      h2.textContent = ST.step < 4 ? t('tp_step', { n: ST.step, what: names[ST.step] }) : t('tp_done');
-      back.hidden = ST.step === 4; bBack.hidden = ST.step < 2 || ST.step === 4;
-      bNext.textContent = ST.step === 3 ? t('tp_create') : ST.step === 4 ? t('tp_open') : t('tp_next');
-      [null, step1, step2, step3, step4][ST.step]();
+      var names = ['', t('tp_s1'), t('tp_s2'), t('tp_sq'), t('tp_s3'), ''];
+      h2.textContent = ST.step < 5 ? t('tp_step', { n: ST.step, what: names[ST.step] }) : t('tp_done');
+      back.hidden = ST.step === 5; bBack.hidden = ST.step < 2 || ST.step === 5;
+      bNext.textContent = ST.step === 4 ? t('tp_create') : ST.step === 5 ? t('tp_open') : t('tp_next');
+      [null, step1, step2, step3, step4, step5][ST.step]();
       body.scrollTop = y;
     }
     back.addEventListener('click', function () { go(ST.step - 1); });
     bBack.addEventListener('click', function () { go(ST.step - 1); });
     bNext.addEventListener('click', function () {
-      if (ST.step === 4) { close(); if (o.onOpen) o.onOpen(); return; }
+      if (ST.step === 5) { close(); if (o.onOpen) o.onOpen(); return; }
       if (!validate()) return;
-      if (ST.step === 1) { go(ST.start === 'empty' ? 3 : 2); return; }
-      if (ST.step === 2) { go(3); return; }
-      var rows = ST.start === 'standard' ? L.boqFromTemplate(T, { items: ST.picks }) : null;
+      if (ST.step === 1) { go(ST.start === 'empty' ? 4 : 2); return; }
+      if (ST.step < 4) { go(ST.step + 1); return; }
+      var rows = ST.start === 'standard' ? L.boqFromTemplate(T, { items: ST.picks, qty: ST.qty }) : null;
       ST.made = rows ? rows.filter(function (i) { return i.unit; }).length : 0;
       o.onCreate({ name: ST.name.trim(), zone: ST.zone.trim(), rows: rows });
-      ST.step = 4; draw();
+      ST.step = 5; draw();
     });
     draw();
     var first = body.querySelector('input'); if (first) window.setTimeout(function () { first.focus(); }, 50);
