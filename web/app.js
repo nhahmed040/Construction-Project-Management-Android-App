@@ -1046,6 +1046,7 @@
           var dk = L.DOC_KEYS, ap = dk.filter(function (k) { return p.design.docs[k].status === 'approved'; }).length;
           actionSheet(p.name, [
             { label: t('edit_project'), run: function () { editProject(p); } },
+            { label: t('tpl_save'), run: function () { saveAsTemplate(p); } },
             { label: t('delete'), danger: true, run: function () { deleteProject(p, t('dz_del_ask', { n: ap, m: dk.length })); } }
           ]);
         });
@@ -2404,12 +2405,32 @@
       }, 30);
     });
   }
+  /* keep the structure of a Documents project's BoQ as your own template for new Documents projects */
+  function saveAsTemplate(p) {
+    var items = p.design && p.design.boq ? p.design.boq.filter(function (i) { return i.unit; }).length : 0;
+    if (!items) { toast(t('tpl_save_empty')); return; }
+    openForm({
+      title: t('tpl_save'),
+      fields: [{ type: 'note', text: t('tpl_save_note', { n: items }) }, { key: 'name', label: t('tp_name'), type: 'text', value: p.name, max: 80, required: true }],
+      onSubmit: function (v) {
+        var tpl = L.userTemplateFromBoq(p.design.boq, v.name.trim(), t('tpl_general'), p.name);
+        if (!tpl) return t('tpl_save_empty');
+        var list = state.settings.userTemplates || (state.settings.userTemplates = []);
+        var same = list.filter(function (x) { return x.name.toLowerCase() === tpl.name.toLowerCase(); })[0];
+        if (same) list.splice(list.indexOf(same), 1);
+        if (list.length >= 20) return t('tpl_save_full');
+        list.push(tpl); save(); toast(t('tpl_saved', { name: tpl.name }));
+        return null;
+      }
+    });
+  }
   /* New project with documents: the Building template (or an empty project) fills the project's own design BoQ */
   function docsWizard() {
     var p = L.sanitizeProject({ name: '', vat: 15, wht: 3, retention: 5, advancePct: 20, recoveryPct: 20, vatWhtPct: 50, sched: { prod: state.settings.prodDefault || undefined } }, state.projects.length + 1), made = null;
     p.name = '';
     window.CBTemplateWizard.open({
-      t: t, template: window.CBTemplates.building, toast: toast, docs: true,
+      t: t, template: window.CBTemplates.building, templates: [window.CBTemplates.building].concat(state.settings.userTemplates || []), toast: toast, docs: true,
+      onDeleteTemplate: function (id) { state.settings.userTemplates = (state.settings.userTemplates || []).filter(function (x) { return x.id !== id; }); save(); },
       zone: (state.settings.priceLib && state.settings.priceLib.zone) || '',
       onCreate: function (r) {
         p.name = r.name; p.design = L.newDesign(r.rows || []); p.docOnly = true;
@@ -4203,7 +4224,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.58.0', APP_BUILD = 91;
+  var APP_VERSION = '2.59.0', APP_BUILD = 92;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

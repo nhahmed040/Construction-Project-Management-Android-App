@@ -25,12 +25,17 @@
   }
 
   function open(o) {
-    var t = o.t, T = o.template, ST = { step: 1, start: 'standard', name: '', zone: o.zone || '', picks: null, openSec: {}, openGrp: {}, qty: {}, openQ: {} };
-    var secs = T.sections.map(function (s) { return { id: s[0], name: s[1], hint: s[2], groups: null }; });
+    var t = o.t, TL = (o.templates || [o.template]).slice(), T = TL[0], ST = { step: 1, start: 'standard', name: '', zone: o.zone || '', picks: null, openSec: {}, openGrp: {}, qty: {}, openQ: {} };
+    var secs = [];
     function extraName(id) { var x = T.extras.filter(function (e) { return e[0] === id; })[0]; return x ? x[1] + ' (' + t('tp_extra') + ')' : id; }
-    secs.forEach(function (s) { s.groups = groupsOf(T, s.id, extraName); s.idx = []; s.groups.forEach(function (g) { s.idx = s.idx.concat(g.items); }); });
-    // by default: every section but the ones marked off, and none of the extras
-    ST.picks = T.rows.map(function (r) { return r[0] === 'i' && T.off.indexOf(r[5]) < 0 && !r[6]; });
+    /* choose the template: its sections, groups and the default ticks (every section but the ones marked off, and none of the extras) */
+    function use(tpl) {
+      T = tpl; ST.openSec = {}; ST.openGrp = {}; ST.qty = {}; ST.openQ = {};
+      secs = T.sections.map(function (s) { return { id: s[0], name: s[1], hint: s[2], groups: null }; });
+      secs.forEach(function (s) { s.groups = groupsOf(T, s.id, extraName); s.idx = []; s.groups.forEach(function (g) { s.idx = s.idx.concat(g.items); }); });
+      ST.picks = T.rows.map(function (r) { return r[0] === 'i' && T.off.indexOf(r[5]) < 0 && !r[6]; });
+    }
+    use(T);
 
     function count(list) { var n = 0; list.forEach(function (i) { if (ST.picks[i]) n++; }); return n; }
     function state(list) { var n = count(list); return n === 0 ? 'none' : n === list.length ? 'all' : 'some'; }
@@ -60,13 +65,28 @@
 
     function step1() {
       body.appendChild(el('div', 'tpw-lab', t('tp_start')));
-      var b1 = el('button', 'tpw-card tpw-pick' + (ST.start === 'standard' ? ' on' : '')), b2 = el('button', 'tpw-card tpw-pick' + (ST.start === 'empty' ? ' on' : ''));
-      b1.type = 'button'; b2.type = 'button'; b1.setAttribute('aria-pressed', ST.start === 'standard'); b2.setAttribute('aria-pressed', ST.start === 'empty');
-      b1.appendChild(two(T.name, t('tp_building_sub', { n: T.rows.filter(function (r) { return r[0] === 'i'; }).length })));
+      TL.forEach(function (tp) {
+        var on = ST.start === 'standard' && T === tp, b = el('button', 'tpw-card tpw-pick' + (on ? ' on' : '')), n = tp.rows.filter(function (r) { return r[0] === 'i'; }).length;
+        b.type = 'button'; b.setAttribute('aria-pressed', on);
+        b.appendChild(two(tp.name, tp.user ? t('tp_user_sub', { n: n, d: tp.created || '' }) : t('tp_building_sub', { n: n })));
+        b.addEventListener('click', function () { ST.start = 'standard'; if (T !== tp) use(tp); draw(); });
+        body.appendChild(b);
+        if (tp.user && o.onDeleteTemplate) {
+          var del = el('button', 'tpw-btn small', t('tp_tpl_del')); del.type = 'button'; del.style.cssText = 'flex:none;width:auto;min-height:36px;margin:-4px 0 10px auto;padding:0 14px;display:block';
+          del.addEventListener('click', function () {
+            if (!window.confirm(t('tp_tpl_del_ask', { name: tp.name }))) return;
+            o.onDeleteTemplate(tp.id); TL.splice(TL.indexOf(tp), 1);
+            if (T === tp) use(TL[0]);
+            draw();
+          });
+          body.appendChild(del);
+        }
+      });
+      var b2 = el('button', 'tpw-card tpw-pick' + (ST.start === 'empty' ? ' on' : '')); b2.type = 'button'; b2.setAttribute('aria-pressed', ST.start === 'empty');
       b2.appendChild(two(t('tp_empty'), t('tp_empty_sub')));
-      b1.addEventListener('click', function () { ST.start = 'standard'; draw(); }); b2.addEventListener('click', function () { ST.start = 'empty'; draw(); });
-      body.appendChild(b1); body.appendChild(b2);
-      var d = el('div', 'tpw-card dashed'); d.appendChild(two(t('tp_save_tpl'), t('tp_save_tpl_sub'))); body.appendChild(d);
+      b2.addEventListener('click', function () { ST.start = 'empty'; draw(); });
+      body.appendChild(b2);
+      body.appendChild(el('p', 'tpw-note', t('tp_save_hint')));
       body.appendChild(field(t('tp_name'), ST.name, function (v) { ST.name = v; }));
       body.appendChild(field(t('tp_zone'), ST.zone, function (v) { ST.zone = v; }));
       body.appendChild(el('p', 'tpw-note', t('tp_zone_note')));

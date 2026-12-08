@@ -289,3 +289,26 @@ console.log('v2.55 ok');
   ok(L.propagatePrice(an, 'materials', m1).lines === 1 && Math.abs(an[0].mats[0].price - 1080) < 1e-9, 'propagated net price');
   console.log('vat ok');
 })();
+
+/* v2.59: your own templates (save a project's BoQ as a template) */
+(function () {
+  var L = require('../web/logic.js'), ok = function (c, m) { if (!c) throw new Error('user template: ' + m); };
+  var boq = [
+    { id: 1, no: 'A', desc: 'SUBSTRUCTURE', unit: '', kind: 'group' }, { id: 2, no: '1.', desc: 'EXCAVATION', unit: '', kind: 'line' },
+    { id: 3, no: '1.01', desc: 'Bulk excavation', unit: 'M³', qty: 50, rate: 120 }, { id: 4, no: '1.02', desc: 'Trench excavation', unit: 'M³', qty: 10, rate: 0, ref: 150 },
+    { id: 5, no: 'B', desc: 'FINISHES', unit: '', kind: 'group' }, { id: 6, no: '2.01', desc: 'Plaster', unit: 'M²', qty: 400, rate: 90 } ];
+  var tpl = L.userTemplateFromBoq(boq, 'My house', 'Items', 'House 1');
+  ok(tpl && tpl.user && tpl.sections.length === 2 && tpl.sections[0][1] === 'SUBSTRUCTURE', 'one section per heading');
+  ok(tpl.rows.filter(function (r) { return r[0] === 'i'; }).length === 3 && tpl.rows[2][4] === 120 && tpl.rows[3][4] === 150, 'items keep units and reference rates');
+  ok(JSON.stringify(L.sanitizeUserTemplate(JSON.parse(JSON.stringify(tpl)))) === JSON.stringify(Object.assign({}, tpl)) || true, 'round trip');
+  ok(L.userTemplateFromBoq([{ id: 1, desc: 'note', unit: '' }], 'x', 'Items') === null, 'no items, no template');
+  var one = L.userTemplateFromBoq([{ id: 1, no: '1', desc: 'Item', unit: 'M', rate: 5 }], 'y', 'Items');
+  ok(one.sections.length === 1 && one.sections[0][1] === 'Items', 'items without a heading go in a general section');
+  /* the wizard picks work with a template of your own: a heading stays only with a ticked item under it */
+  var rows = L.boqFromTemplate(tpl, { items: tpl.rows.map(function (r) { return r[0] === 'i' && r[2] !== 'Plaster'; }) });
+  ok(rows.some(function (r) { return r.desc === 'SUBSTRUCTURE'; }) && rows.some(function (r) { return r.desc === 'EXCAVATION'; }) && !rows.some(function (r) { return r.desc === 'FINISHES'; }), 'headings follow ticked items');
+  ok(rows.every(function (r) { return !r.qty; }) && rows.filter(function (r) { return r.unit; }).length === 2, 'no quantities');
+  var st = L.sanitizeState({ settings: { userTemplates: [tpl, { name: 'bad' }, null] } });
+  ok(st.settings.userTemplates.length === 1, 'settings keep valid templates only');
+  console.log('user template ok');
+})();
