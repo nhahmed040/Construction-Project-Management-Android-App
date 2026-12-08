@@ -889,3 +889,51 @@ ok('norms library: the user workbook (136 works) and schedules saved with the fi
   ok(wb.sheets.length === 2 && wb.sheets[0].rows.length > 8, 'excel sheets');
   console.log('resource budget ok');
 })();
+
+/* v2.60: the rate analysis (and national norms) as the source of norms */
+(function () {
+  var S = require('../web/schedule.js'), L = require('../web/logic.js');
+  var ok = function (c, m) { if (!c) throw new Error('norm source: ' + m); };
+  function mk() {
+    var p = L.sanitizeProject({ name: 'R', boq: [
+      { id: 'g1', no: 'A', desc: 'Finishes', unit: '', qty: 0, rate: 0, kind: 'group' },
+      { id: 'i1', no: '1', desc: 'Plastering on walls', unit: 'M²', qty: 400, rate: 1 },
+      { id: 'i2', no: '2', desc: 'Bulk excavation in ordinary soil', unit: 'M³', qty: 300, rate: 1 } ] });
+    var it = p.boq.filter(function (i) { return i.no === '1'; })[0];
+    p.analyses = [{ id: 'a1', itemId: it.id, output: 20, overhead: 0.1, profit: 0.1, mats: [], eqps: [{ id: 'e1', name: 'Mixer', no: 1, uf: 1, rental: 1 }],
+      labs: [{ id: 'l1', trade: 'Plasterer', no: 2, uf: 1, wage: 1 }, { id: 'l2', trade: 'Labourer', no: 3, uf: 1, wage: 1 }, { id: 'l3', trade: 'Tile Fixer', no: 1, uf: 1, wage: 1 }] }];
+    return { p: p, it: it };
+  }
+  var m = mk(), p = m.p, it = m.it, names = function (q, tk) { return Object.keys(tk.mp).map(function (k) { return q.sched.roles.filter(function (r) { return String(r.id) === k; })[0].name + ' ' + tk.mp[k]; }).sort(); };
+  /* default source: the usual norm, nothing changes */
+  S.generate(p, { only: 'all', strategy: 'trade' });
+  var t0 = p.sched.tasks[String(it.id)]; ok(t0.tpl !== 'ra', 'default keeps the usual norm');
+  /* explicit choice for one task */
+  var p1 = mk().p, it1 = p1.boq.filter(function (i) { return i.no === '1'; })[0];
+  S.generate(p1, { only: 'all', strategy: 'trade', types: (function () { var o = {}; o[String(it1.id)] = 'ra'; return o; })() });
+  var t1 = p1.sched.tasks[String(it1.id)];
+  ok(t1.tpl === 'ra', 'task takes the analysis');
+  ok(Math.abs(t1.dur - 400 / 20) < 1.01 || t1.dur === 20, 'duration = quantity / output (got ' + t1.dur + ')');
+  ok(names(p1, t1).join() === 'Daily Labour 3,Plasterer 2,Tile Fixer 1', 'crew from the analysis lines, labourer -> Daily Labour (' + names(p1, t1) + ')');
+  ok(Object.keys(t1.eq).length === 1, 'equipment from the analysis');
+  ok(S.raUnmatched(mk().p).join() === 'Tile Fixer', 'trade without a role is listed before the schedule exists');
+  /* the other item has no analysis: usual norm even when asked */
+  var it2 = p1.boq.filter(function (i) { return i.no === '2'; })[0], t2 = p1.sched.tasks[String(it2.id)]; ok(t2.tpl !== 'ra', 'no analysis, usual norm');
+  /* a saved choice maps the trade */
+  var pm = mk().p; pm.sched.prod = L.sanitizeProd({ roleMap: { 'tile fixer': 'Tiler' } });
+  ok(S.raUnmatched(pm).length === 0 && S.roleFor(pm, 'Tile Fixer').name === 'Tiler', 'role map remembered');
+  ok(L.sanitizeProd({ source: 'x' }).source === undefined && L.sanitizeProd({ source: 'ra' }).source === 'ra', 'source sanitised');
+  /* the switch: rate analysis where it exists, usual norm elsewhere */
+  var p2 = mk().p; p2.sched.prod = L.sanitizeProd({ source: 'ra' });
+  var i1 = p2.boq.filter(function (i) { return i.no === '1'; })[0], i2 = p2.boq.filter(function (i) { return i.no === '2'; })[0];
+  S.generate(p2, { only: 'all', strategy: 'trade' });
+  ok(p2.sched.tasks[String(i1.id)].tpl === 'ra' && p2.sched.tasks[String(i2.id)].tpl !== 'ra', 'switch: analysis where it exists');
+  /* replanning a task keeps the analysis norm */
+  ok(S.setGangs(p2, i1.id, 2) && p2.sched.tasks[String(i1.id)].dur < t1.dur, 'more gangs shorten an analysis task');
+  /* the switch: national norms where there is a suggestion */
+  var p3 = mk().p; p3.sched.prod = L.sanitizeProd({ source: 'nat' });
+  S.generate(p3, { only: 'all', strategy: 'trade' });
+  var i23 = p3.boq.filter(function (i) { return i.no === '2'; })[0];
+  ok(/^n\d+$/.test(p3.sched.tasks[String(i23.id)].tpl), 'national norm for excavation (' + p3.sched.tasks[String(i23.id)].tpl + ')');
+  console.log('norm source ok');
+})();

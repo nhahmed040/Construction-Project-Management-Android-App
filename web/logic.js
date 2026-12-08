@@ -546,6 +546,10 @@
     pr = pr && typeof pr === 'object' ? pr : {};
     var out = { hours: num(pr.hours == null ? 8 : pr.hours, 1, 16), factor: num(pr.factor == null ? 1 : pr.factor, 0.2, 3), maxDays: num(pr.maxDays == null ? 20 : pr.maxDays, 0, 365), earth: /^(auto|manual|mech)$/.test(pr.earth) ? pr.earth : 'auto', parallel: !!pr.parallel, maxPeople: num(pr.maxPeople == null ? 0 : pr.maxPeople, 0, 2000), cure: num(pr.cure == null ? 7 : pr.cure, 0, 60), mechMin: num(pr.mechMin == null ? 100 : pr.mechMin, 0, 100000), types: {} };
     if (pr.region !== '' && pr.region != null && /^[0-5]$/.test(String(pr.region))) out.region = +pr.region;   // national norms: index of the region, none = national median
+    if (pr.source === 'nat' || pr.source === 'ra') out.source = pr.source;   // where norms come from: own norms (default), national norms, or the item's rate analysis
+    if (pr.roleMap && typeof pr.roleMap === 'object') {   // trade of a rate analysis -> role of the schedule ('' = keep as its own role)
+      out.roleMap = {}; Object.keys(pr.roleMap).slice(0, 120).forEach(function (k) { var v = pr.roleMap[k]; if (typeof v === 'string' && k.length < 61 && v.length < 61) out.roleMap[k.toLowerCase().trim()] = v.trim(); });
+    }
     function nmap(m) {
       var r = {};
       if (m && typeof m === 'object') Object.keys(m).slice(0, 12).forEach(function (k) {

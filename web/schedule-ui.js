@@ -447,6 +447,26 @@
     document.body.appendChild(ov);
   }
 
+  /* trades of the rate analyses that match no role of the schedule: choose the role of each once, it is remembered */
+  function matchTrades(c, after) {
+    var p = c.p, t = c.t, list = S.raUnmatched(p), pr = S.prodOf(p);
+    if (!list.length) { c.A.toast(t('ra_match_none')); if (after) after(); return; }
+    var roles = S.roleNames(p);
+    c.A.openForm({
+      title: t('ra_match_title'),
+      fields: [{ type: 'note', text: t('ra_match_note') }].concat(list.slice(0, 30).map(function (n, i) {
+        return { key: 'r' + i, label: n, type: 'select', value: '', options: [{ value: '', label: t('ra_keep') }].concat(roles.map(function (r) { return { value: r, label: r }; })) };
+      })),
+      onSubmit: function (v) {
+        if (!p.sched.prod) p.sched.prod = pr;
+        pr.roleMap = pr.roleMap || {};
+        list.slice(0, 30).forEach(function (n, i) { pr.roleMap[n.toLowerCase().trim()] = v['r' + i] || ''; });
+        c.A.save(); if (after) after(); return null;
+      }
+    });
+    [].slice.call(document.querySelectorAll('.overlay.open')).forEach(function (o) { if (!o.classList.contains('sheetov')) document.body.appendChild(o); });   // above the preview it was opened from
+  }
+
   /* national norms: search the national table, see the suggestion for the line's own norm, pick one for this task */
   function pickNational(c, o) {
     var t = c.t, p = c.p, region = (S.prodOf(p).region == null ? '' : S.prodOf(p).region);
@@ -525,6 +545,8 @@
       if (over) pn.appendChild(c.el('div', 'warn wide', t('sch_peak_warn', { n: pv.peak, m: lim })));
       var uw = pv.rows.filter(function (r) { return r.planned && r.unitWarn; }).length;
       if (uw) pn.appendChild(c.el('div', 'warn wide', t('sch_unit_check', { n: uw })));
+      var raUsed = pv.rows.some(function (r) { return r.planned && r.type === 'ra'; }), um = raUsed ? S.raUnmatched(p) : [];
+      if (um.length) { var nb = c.el('div', 'warn wide', t('ra_unmatched', { n: um.length })); nb.appendChild(c.btn(t('ra_match_btn'), 'small', function () { matchTrades(c, function () { draw(true); }); })); pn.appendChild(nb); }
       m.appendChild(pn);
       var list = c.el('div', 'panel');
       pv.rows.forEach(function (r) {
@@ -545,6 +567,8 @@
           var curType = r.matched ? r.type : 'general';
           function opt(parent, tp) { var o = c.el('option', null, (tp.code ? tp.code + ' ' : '') + tp.label); o.value = tp.id; if (tp.id === curType) o.selected = true; parent.appendChild(o); }
           opt(sl, { id: 'general', label: t('sch_gen_general_type') });
+          var itm = p.boq.filter(function (z) { return String(z.id) === String(r.id); })[0];
+          if (curType === 'ra' || (itm && S.raUsable(S.analysisFor(p, itm)))) opt(sl, { id: 'ra', label: '📊 ' + t('ra_opt') });
           S.NORM_CATS.concat(['My norms']).forEach(function (cat) { var lst = S.NORM_TEMPLATES.filter(function (tp) { return tp.cat === cat; }); if (!lst.length) return; var g = c.el('optgroup'); g.label = cat; lst.forEach(function (tp) { opt(g, tp); }); sl.appendChild(g); });
           if (curType && S.templateById(curType) && S.templateById(curType).nat) { var nt = S.templateById(curType); opt(sl, nt); }
           var go = c.el('optgroup'); go.label = t('sch_cat_other'); S.OTHER_TEMPLATES.forEach(function (tp) { opt(go, tp); }); sl.appendChild(go);
@@ -897,6 +921,12 @@
       [['', t('nn_region_nat')]].concat(S.NAT_REGIONS.map(function (r, i) { return [String(i), r]; })).forEach(function (o) { var op = c.el('option', null, o[1]); op.value = o[0]; if (String(pr.region == null ? '' : pr.region) === o[0]) op.selected = true; inputs.region.appendChild(op); });
       rw.appendChild(inputs.region); g.appendChild(rw);
       g.appendChild(c.el('p', 'muted small', t('nn_region_note')));
+      var sw = c.el('label', 'pfield'); sw.appendChild(c.el('span', 'muted small', t('ra_src')));
+      inputs.source = c.el('select');
+      [['', t('ra_src_own')], ['nat', t('ra_src_nat')], ['ra', t('ra_src_ra')]].forEach(function (o) { var op = c.el('option', null, o[1]); op.value = o[0]; if ((pr.source || '') === o[0]) op.selected = true; inputs.source.appendChild(op); });
+      sw.appendChild(inputs.source); g.appendChild(sw);
+      g.appendChild(c.el('p', 'muted small', t('ra_src_note')));
+      g.appendChild(c.btn(t('ra_match_btn'), 'small', function () { matchTrades(c); }));
       var pw = c.el('label', 'colopt'), pcb = c.el('input'); pcb.type = 'checkbox'; pcb.checked = !!pr.parallel; inputs.parallel = pcb; pw.appendChild(pcb); pw.appendChild(c.el('span', null, t('sch_prod_parallel'))); g.appendChild(pw);
       g.appendChild(c.el('p', 'muted small', t('sch_prod_parallel_note')));
       inputs.maxPeople = field(t('sch_prod_maxpeople'), pr.maxPeople || 0); g.appendChild(inputs.maxPeople.wrap);
@@ -1043,7 +1073,7 @@
       if (!inputs.hours) return;
       pr.hours = num(inputs.hours.input.value, 8); pr.factor = num(inputs.factor.input.value, 1);
       var md = parseFloat(inputs.maxDays.input.value); pr.maxDays = isFinite(md) && md >= 0 ? md : 20;
-      pr.earth = inputs.earth ? inputs.earth.value : 'auto'; if (inputs.region) { if (inputs.region.value === '') delete pr.region; else pr.region = +inputs.region.value; } pr.parallel = !!(inputs.parallel && inputs.parallel.checked); var mpx = inputs.maxPeople ? parseInt(inputs.maxPeople.input.value, 10) : 0; pr.maxPeople = isFinite(mpx) && mpx > 0 ? mpx : 0; var cu = inputs.cure ? parseFloat(inputs.cure.input.value) : 7; pr.cure = isFinite(cu) && cu >= 0 ? Math.min(60, cu) : 7; var mm = inputs.mechMin ? parseFloat(inputs.mechMin.input.value) : 100; pr.mechMin = isFinite(mm) && mm >= 0 ? mm : 100;
+      pr.earth = inputs.earth ? inputs.earth.value : 'auto'; if (inputs.region) { if (inputs.region.value === '') delete pr.region; else pr.region = +inputs.region.value; } if (inputs.source) { if (inputs.source.value) pr.source = inputs.source.value; else delete pr.source; } pr.parallel = !!(inputs.parallel && inputs.parallel.checked); var mpx = inputs.maxPeople ? parseInt(inputs.maxPeople.input.value, 10) : 0; pr.maxPeople = isFinite(mpx) && mpx > 0 ? mpx : 0; var cu = inputs.cure ? parseFloat(inputs.cure.input.value) : 7; pr.cure = isFinite(cu) && cu >= 0 ? Math.min(60, cu) : 7; var mm = inputs.mechMin ? parseFloat(inputs.mechMin.input.value) : 100; pr.mechMin = isFinite(mm) && mm >= 0 ? mm : 100;
       Object.keys(inputs.types).forEach(function (id) {
         var ctl = inputs.types[id], tp = ctl.tp, e = {}, per = {};
         Object.keys(ctl.per).forEach(function (k) { var v = num(ctl.per[k].value, tp.per[k]); if (Math.abs(v - tp.per[k]) > 1e-9) per[k] = v; });
@@ -1143,6 +1173,7 @@
 
   function basisText(c, r, task) {
     S.prodOf(c.p);
+    if (task && task.tpl === 'ra') return ' · ' + c.t('sch_basis') + ': ' + c.t('ra_opt');
     var tpl = task && task.tpl ? S.templateById(task.tpl) : null;
     if (!tpl) return '';
     var per = S.outputOf(tpl, r.unit);

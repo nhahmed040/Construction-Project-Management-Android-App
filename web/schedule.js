@@ -1308,12 +1308,20 @@
   }
   /* the plan data of one BoQ item (type, output, quantity), as generate uses it */
   function planOf(p, it, heads, typeId) {
-    var base = typeId ? templateById(typeId) : refine(templateOf(it, heads[String(it.id)]), it, heads[String(it.id)]), tpl;
-    if (base && !typeId) base = earthMethod(p, base, it);
-    /* a norm in a count unit for a line in metres or the other way round is a wrong trade, not a unit to convert: general work */
-    if (base && !typeId && base.norm && it.unit && base.unit !== canon(it.unit) && !convertible(base, it, heads[String(it.id)]) && !sameFamily(base.unit, canon(it.unit))) base = null;
+    var pr = prodOf(p), ra = typeId === 'ra' || (!typeId && pr.source === 'ra') ? raTemplate(p, it, heads) : null, base;
+    if (typeId === 'ra') typeId = '';   // asked for the analysis but the item has none (any more): the usual norm
+    if (ra) base = ra;
+    else {
+      base = typeId ? templateById(typeId) : refine(templateOf(it, heads[String(it.id)]), it, heads[String(it.id)]);
+      if (base && !typeId) base = earthMethod(p, base, it);
+      /* a norm in a count unit for a line in metres or the other way round is a wrong trade, not a unit to convert: general work */
+      if (base && !typeId && base.norm && it.unit && base.unit !== canon(it.unit) && !convertible(base, it, heads[String(it.id)]) && !sameFamily(base.unit, canon(it.unit))) base = null;
+      /* source = national norms: the suggested national norm of the usual norm, when there is one in the unit of the line */
+      if (base && !typeId && pr.source === 'nat' && !base.nat) { var np = natPair(base.id).filter(function (q) { return q.unit === canon(it.unit); })[0]; if (np) base = np; }
+    }
+    var tpl;
     tpl = base || DEFAULT_TPL;
-    var eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd })) : 0;
+    var eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = !tpl.ra && volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd })) : 0;
     if (th) { unit = 'M³'; qty = it.qty * th; }
     else if (tpl.norm && tpl.unit === 'M²' && (tpl.trade === 'lean' || tpl.id === 'et018' || tpl.id === 'et019') && it.unit === 'M³' && (thickness(it) || thickness({ desc: hd }))) { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd })); }
     else if (tpl.norm && tpl.unit === 'M²' && canon(it.unit) === 'Nº') { var ar = sizeArea(it) || sizeArea({ desc: hd }); if (ar) { unit = 'M²'; qty = it.qty * ar; } }
@@ -1340,24 +1348,66 @@
     Object.keys(t.mp || {}).forEach(function (k) { var r = s.roles.filter(function (z) { return String(z.id) === k; })[0]; if (r && t.mp[k] > 0 && !isPermanentRole(r.name)) have[r.name] = t.mp[k]; });
     return JSON.stringify(Object.keys(have).sort().map(function (k) { return [k, have[k]]; })) === JSON.stringify(Object.keys(cp.crew).sort().map(function (k) { return [k, cp.crew[k]]; }));
   }
+  /* ---------- the rate analysis as a source of norms ----------
+     The analysis of a BoQ item gives the output per day and the crew (labour and equipment lines). A contract started from design documents keeps
+     the design analyses: they are matched to the contract items by item number and wording. */
+  function analysisFor(p, it) {
+    var design = p.design && Array.isArray(p.design.analyses) ? p.design : null, i;
+    function norm(x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+    for (i = 0; i < (p.analyses || []).length; i++) if (p.analyses[i].itemId === it.id) return p.analyses[i];
+    if (!design) return null;
+    for (i = 0; i < design.analyses.length; i++) if (design.analyses[i].itemId === it.id) return design.analyses[i];
+    var di = norm(it.no) ? (design.boq || []).filter(function (z) { return norm(z.no) === norm(it.no) && norm(z.desc) === norm(it.desc); })[0] : null;
+    if (!di) return null;
+    for (i = 0; i < design.analyses.length; i++) if (design.analyses[i].itemId === di.id) return design.analyses[i];
+    return null;
+  }
+  function raUsable(a) { return !!(a && a.output > 0 && (a.labs || []).some(function (l) { return l.no > 0; })); }
+  var RA_SYN = /^(labou?rers?|daily labou?r(er)?s?|helpers?|unskilled( labou?r(er)?s?)?|labou?r)$/i;
+  function roleNames(p) {
+    var seen = {}, out = [];
+    STD_ROLES.map(function (r) { return r[0]; }).concat(((p.sched && p.sched.roles) || []).map(function (r) { return r.name; })).forEach(function (n) { if (n && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = 1; out.push(n); } });
+    return out;
+  }
+  /* the schedule role of a trade written in an analysis: your saved choice, the same name, or Daily Labour for the plain labourer; else it stays its own role (ok = false) */
+  function roleFor(p, trade) {
+    var key = String(trade || '').toLowerCase().trim(), map = prodOf(p).roleMap || {};
+    if (map[key] != null) return { name: map[key] || String(trade).trim(), ok: true };
+    var hit = roleNames(p).filter(function (n) { return n.toLowerCase() === key; })[0];
+    if (hit) return { name: hit, ok: true };
+    if (RA_SYN.test(key)) return { name: 'Daily Labour', ok: true };
+    return { name: String(trade).trim(), ok: false };
+  }
+  /* trades of the analyses (of items with a quantity) that match no role of the schedule yet */
+  function raUnmatched(p) {
+    var seen = {}, out = [];
+    (p.boq || []).forEach(function (it) {
+      if (!L.isItemRow(it) || L.isHeading(it)) return;
+      var a = analysisFor(p, it); if (!raUsable(a)) return;
+      a.labs.forEach(function (l) { if (l.no > 0 && !roleFor(p, l.trade).ok && !seen[l.trade.toLowerCase()]) { seen[l.trade.toLowerCase()] = 1; out.push(l.trade); } });
+    });
+    return out;
+  }
+  /* the norm an analysis makes for its item: the trade and links of the usual norm of the item, the output and crew of the analysis */
+  function raTemplate(p, it, heads) {
+    var a = analysisFor(p, it); if (!raUsable(a)) return null;
+    var hd = heads[String(it.id)], u = refine(templateOf(it, hd), it, hd) || DEFAULT_TPL;
+    u = earthMethod(p, u, it) || u;
+    var t = {}, unit = canon(it.unit || u.unit || ''), crew = {}, eq = {}, n = 0;
+    Object.keys(u).forEach(function (k) { t[k] = u[k]; });
+    a.labs.forEach(function (l) { if (!(l.no > 0)) return; var r = roleFor(p, l.trade).name; crew[r] = (crew[r] || 0) + l.no; n += l.no; });
+    a.eqps.forEach(function (e) { if (e.no > 0) eq[e.name] = (eq[e.name] || 0) + e.no; });
+    t.id = 'ra'; t.cat = 'Rate analysis'; t.code = ''; t.label = 'Rate analysis'; t.unit = unit; t.per = {}; t.per[unit] = a.output; t.per.def = a.output;
+    t.crew = crew; t.eq = eq; t.norm = true; t.ra = true; t.nat = false; t.custom = false; t.grade = ''; t.lo = a.output; t.hi = a.output; t.minCrew = 0; t.maxCrew = n; delete t.gangs;
+    return t;
+  }
   /* resource budget: labour-days per role, equipment-days per machine and material quantities, per BoQ item and in total.
      Labour and equipment come from each task's crew x duration (the norm that planned it); materials from the rate analysis of the item
      (quantity per BoQ unit x the item's quantity). A contract started from design documents keeps the design analyses: they are matched by item number and wording. */
   function budget(p) {
-    var sc = compute(p), roles = {}, eqs = {}, an = [], design = p.design && Array.isArray(p.design.analyses) ? p.design : null;
+    var sc = compute(p), roles = {}, eqs = {};
     (p.sched.roles || []).forEach(function (r) { roles[r.id] = r; });
     (p.sched.equip || []).forEach(function (r) { eqs[r.id] = r; });
-    function norm(x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
-    function analysisOf(row) {
-      var i, a;
-      for (i = 0; i < (p.analyses || []).length; i++) if (p.analyses[i].itemId === row.id) return p.analyses[i];
-      if (!design) return null;
-      for (i = 0; i < design.analyses.length; i++) if (design.analyses[i].itemId === row.id) return design.analyses[i];
-      var di = (design.boq || []).filter(function (z) { return norm(z.no) === norm(row.no) && norm(z.desc) === norm(row.desc); })[0];
-      if (!di) return null;
-      for (i = 0; i < design.analyses.length; i++) if (design.analyses[i].itemId === di.id) return design.analyses[i];
-      return null;
-    }
     var out = { items: [], labour: {}, equip: {}, mats: {}, withMats: 0, tasks: 0 };
     function add(map, key, unit, v, extra) { var o = map[key] || (map[key] = { name: key, unit: unit || '', days: 0, qty: 0, type: extra || '' }); o.days += v; o.qty += v; }
     sc.rows.forEach(function (row) {
@@ -1371,7 +1421,7 @@
         var r = eqs[k], n = row.task.eq[k]; if (!r || !(n > 0)) return;
         var d = n * row.dur; it.equip[r.name] = (it.equip[r.name] || 0) + d; it.eqDays += d; add(out.equip, r.name, '', d);
       });
-      var a = analysisOf(row);
+      var a = analysisFor(p, row);
       if (a && row.qty > 0) {
         a.mats.forEach(function (m) {
           if (!(m.qty > 0)) return;
@@ -1773,7 +1823,7 @@
   return {
     toDays: toDays, fromDays: fromDays, dow: dow, isOff: isOff, holidaysEthiopia: holidaysEthiopia, nextWork: nextWork, finishOf: finishOf, workList: workList, workCount: workCount, offMap: offMap,
     normOf: function (item, head) { var t = templateOf(item, head) || DEFAULT_TPL; return { id: t.id, label: t.label, unit: t.unit || item.unit, out: (t.per && (t.per[item.unit] || t.per.def)) || 0, crew: t.crew || {}, eq: t.eq || {} }; },
-    budget: budget, NAT_LIST: NAT_LIST, natPair: natPair, canonUnit: canon, NAT_REGIONS: NAT_REGIONS, natOutput: natOutput,
+    budget: budget, analysisFor: analysisFor, raUsable: raUsable, raUnmatched: raUnmatched, roleNames: roleNames, roleFor: roleFor, NAT_LIST: NAT_LIST, natPair: natPair, canonUnit: canon, NAT_REGIONS: NAT_REGIONS, natOutput: natOutput,
     compute: compute, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, actualOutput: actualOutput, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
     PRESETS: PRESETS, presetList: presetList, presetSplit: presetSplit, fitSplit: fitSplit, poolOf: poolOf, splitOf: splitOf, indirectPct: indirectPct, cashflow: cashflow, earnedBy: earnedBy, payments: payments, monthlyValue: monthlyValue,
     parseWorkbook: parseWorkbook, applyImport: applyImport, parseDate: parseDate, parseDur: parseDur, fmtNum: fmtNum
