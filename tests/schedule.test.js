@@ -863,3 +863,29 @@ ok('norms library: the user workbook (136 works) and schedules saved with the fi
   ok(x.tpl.nat && Math.abs(x.per - S.templateById('n478').per['M²']) < 1e-9 && !x.unitWarn, 'planOf uses the national norm');
   console.log('national norms ok');
 })();
+
+/* v2.57: resource budget */
+(function () {
+  var S = require('../web/schedule.js'), L = require('../web/logic.js');
+  var ok = function (c, m) { if (!c) throw new Error('resource budget: ' + m); };
+  var p = L.sanitizeProject({ name: 'B', boq: [
+    { id: 'g1', no: 'A', desc: 'Substructure', unit: '', qty: 0, rate: 0 },
+    { id: 'i1', no: '1.1', desc: 'Concrete in footing', unit: 'M³', qty: 20, rate: 100 },
+    { id: 'i2', no: '1.2', desc: 'Hollow concrete block wall 20 cm', unit: 'M²', qty: 200, rate: 100 } ] });
+  S.generate(p, { only: 'all', strategy: 'trade' });
+  var B = S.budget(p);
+  ok(B.tasks === 2 && B.items.length === 2, 'two tasks');
+  var sum = 0; B.items.forEach(function (i) { sum += i.days; }); ok(Math.abs(sum - B.totalDays) < 1e-6 && B.totalDays > 0, 'item man-days add up to the total');
+  var byRole = 0; Object.keys(B.labour).forEach(function (k) { byRole += B.labour[k].days; }); ok(Math.abs(byRole - B.totalDays) < 1e-6, 'roles add up');
+  var i1 = p.boq.filter(function (i) { return i.no === '1.1'; })[0], tk = p.sched.tasks[String(i1.id)], calc = 0; Object.keys(tk.mp).forEach(function (k) { calc += tk.mp[k] * tk.dur; });
+  ok(Math.abs(B.items[0].days - calc) < 1e-6, 'man-days = crew x duration');
+  ok(Object.keys(B.mats).length === 0 && B.withMats === 0, 'no analysis, no materials');
+  /* materials from an analysis, matched by item number and wording after a contract started from the design */
+  p.design = { boq: [{ id: 'd1', no: '1.1', desc: 'Concrete in footing' }], analyses: [{ id: 'a1', itemId: 'd1', mats: [{ desc: 'Cement', unit: 'qtl', qty: 3.5, price: 1 }, { desc: 'Sand', unit: 'm3', qty: 0.5, price: 1 }], labs: [], eqps: [] }] };
+  var B2 = S.budget(p);
+  ok(B2.withMats === 1 && Math.abs(B2.mats['Cement|qtl'].qty - 70) < 1e-9 && Math.abs(B2.mats['Sand|m3'].qty - 10) < 1e-9, 'materials = quantity per unit x item quantity');
+  ok(Math.abs(B2.items[0].mats[0].qty - 70) < 1e-9 && B2.items[1].mats.length === 0, 'materials sit on their own item');
+  var wb = require('../web/schedule-excel.js').budgetWorkbook(p, B2);
+  ok(wb.sheets.length === 2 && wb.sheets[0].rows.length > 8, 'excel sheets');
+  console.log('resource budget ok');
+})();

@@ -1340,6 +1340,52 @@
     Object.keys(t.mp || {}).forEach(function (k) { var r = s.roles.filter(function (z) { return String(z.id) === k; })[0]; if (r && t.mp[k] > 0 && !isPermanentRole(r.name)) have[r.name] = t.mp[k]; });
     return JSON.stringify(Object.keys(have).sort().map(function (k) { return [k, have[k]]; })) === JSON.stringify(Object.keys(cp.crew).sort().map(function (k) { return [k, cp.crew[k]]; }));
   }
+  /* resource budget: labour-days per role, equipment-days per machine and material quantities, per BoQ item and in total.
+     Labour and equipment come from each task's crew x duration (the norm that planned it); materials from the rate analysis of the item
+     (quantity per BoQ unit x the item's quantity). A contract started from design documents keeps the design analyses: they are matched by item number and wording. */
+  function budget(p) {
+    var sc = compute(p), roles = {}, eqs = {}, an = [], design = p.design && Array.isArray(p.design.analyses) ? p.design : null;
+    (p.sched.roles || []).forEach(function (r) { roles[r.id] = r; });
+    (p.sched.equip || []).forEach(function (r) { eqs[r.id] = r; });
+    function norm(x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+    function analysisOf(row) {
+      var i, a;
+      for (i = 0; i < (p.analyses || []).length; i++) if (p.analyses[i].itemId === row.id) return p.analyses[i];
+      if (!design) return null;
+      for (i = 0; i < design.analyses.length; i++) if (design.analyses[i].itemId === row.id) return design.analyses[i];
+      var di = (design.boq || []).filter(function (z) { return norm(z.no) === norm(row.no) && norm(z.desc) === norm(row.desc); })[0];
+      if (!di) return null;
+      for (i = 0; i < design.analyses.length; i++) if (design.analyses[i].itemId === di.id) return design.analyses[i];
+      return null;
+    }
+    var out = { items: [], labour: {}, equip: {}, mats: {}, withMats: 0, tasks: 0 };
+    function add(map, key, unit, v, extra) { var o = map[key] || (map[key] = { name: key, unit: unit || '', days: 0, qty: 0, type: extra || '' }); o.days += v; o.qty += v; }
+    sc.rows.forEach(function (row) {
+      if (row.level !== 2 || !row.task || !(row.dur > 0) || row.kind === 'plain') return;
+      var it = { id: row.id, no: row.no, desc: row.desc, unit: row.unit, qty: row.qty, dur: row.dur, labour: {}, equip: {}, mats: [], days: 0, eqDays: 0 };
+      Object.keys(row.task.mp || {}).forEach(function (k) {
+        var r = roles[k], n = row.task.mp[k]; if (!r || !(n > 0)) return;
+        var d = n * row.dur; it.labour[r.name] = (it.labour[r.name] || 0) + d; it.days += d; add(out.labour, r.name, '', d, r.type);
+      });
+      Object.keys(row.task.eq || {}).forEach(function (k) {
+        var r = eqs[k], n = row.task.eq[k]; if (!r || !(n > 0)) return;
+        var d = n * row.dur; it.equip[r.name] = (it.equip[r.name] || 0) + d; it.eqDays += d; add(out.equip, r.name, '', d);
+      });
+      var a = analysisOf(row);
+      if (a && row.qty > 0) {
+        a.mats.forEach(function (m) {
+          if (!(m.qty > 0)) return;
+          var q = m.qty * row.qty; it.mats.push({ desc: m.desc, unit: m.unit, qty: q });
+          var key = m.desc + '|' + m.unit, o = out.mats[key] || (out.mats[key] = { name: m.desc, unit: m.unit, qty: 0 }); o.qty += q;
+        });
+        if (it.mats.length) out.withMats++;
+      }
+      out.tasks++; out.items.push(it);
+    });
+    out.totalDays = Object.keys(out.labour).reduce(function (t, k) { return t + out.labour[k].days; }, 0);
+    out.totalEqDays = Object.keys(out.equip).reduce(function (t, k) { return t + out.equip[k].days; }, 0);
+    return out;
+  }
   function generate(p, opts) {
     opts = opts || {};
     var s = p.sched, only = opts.only === 'empty' ? 'empty' : 'all', off = offMap(s);
@@ -1727,7 +1773,7 @@
   return {
     toDays: toDays, fromDays: fromDays, dow: dow, isOff: isOff, holidaysEthiopia: holidaysEthiopia, nextWork: nextWork, finishOf: finishOf, workList: workList, workCount: workCount, offMap: offMap,
     normOf: function (item, head) { var t = templateOf(item, head) || DEFAULT_TPL; return { id: t.id, label: t.label, unit: t.unit || item.unit, out: (t.per && (t.per[item.unit] || t.per.def)) || 0, crew: t.crew || {}, eq: t.eq || {} }; },
-    NAT_LIST: NAT_LIST, natPair: natPair, canonUnit: canon, NAT_REGIONS: NAT_REGIONS, natOutput: natOutput,
+    budget: budget, NAT_LIST: NAT_LIST, natPair: natPair, canonUnit: canon, NAT_REGIONS: NAT_REGIONS, natOutput: natOutput,
     compute: compute, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, actualOutput: actualOutput, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
     PRESETS: PRESETS, presetList: presetList, presetSplit: presetSplit, fitSplit: fitSplit, poolOf: poolOf, splitOf: splitOf, indirectPct: indirectPct, cashflow: cashflow, earnedBy: earnedBy, payments: payments, monthlyValue: monthlyValue,
     parseWorkbook: parseWorkbook, applyImport: applyImport, parseDate: parseDate, parseDur: parseDur, fmtNum: fmtNum

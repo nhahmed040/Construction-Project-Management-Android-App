@@ -277,6 +277,33 @@
     });
   }
 
+  /* resource budget: one sheet with totals (labour-days, equipment-days, materials) and one with the same per BoQ item */
+  function budgetWorkbook(p, B) {
+    var wb = { sheets: [] }, sh = sheet('Resource Budget', wb, [34, 12, 16, 14]), r = titleBlock(sh, p, 'Resource Budget');
+    function block(title, head, rows, fmtLast) {
+      sh.put(r, 0, { v: title, s: GROUP }); for (var c = 1; c < 4; c++) sh.put(r, c, { v: '', s: GROUP });
+      r += 1; head.forEach(function (h, i) { sh.put(r, i, { v: h, s: HEAD }); });
+      rows.forEach(function (x) { r += 1; x.forEach(function (v, i) { sh.put(r, i, typeof v === 'number' ? { v: Math.round(v * 100) / 100, s: QT } : { v: v, s: i === 0 ? TXT : CEN }); }); });
+      r += 2;
+    }
+    var L1 = Object.keys(B.labour).map(function (k) { return B.labour[k]; }).sort(function (a, b) { return b.days - a.days; });
+    block('Labour (man-days)', ['Role', 'Type', 'Man-days', ''], L1.map(function (x) { return [x.name, x.type, x.days, '']; }).concat([['Total', '', B.totalDays, '']]));
+    var E1 = Object.keys(B.equip).map(function (k) { return B.equip[k]; }).sort(function (a, b) { return b.days - a.days; });
+    block('Equipment (machine-days)', ['Equipment', '', 'Machine-days', ''], E1.map(function (x) { return [x.name, '', x.days, '']; }).concat([['Total', '', B.totalEqDays, '']]));
+    var M1 = Object.keys(B.mats).map(function (k) { return B.mats[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    block('Materials (from the rate analyses)', ['Material', 'Unit', 'Quantity', ''], M1.map(function (x) { return [x.name, x.unit, x.qty, '']; }));
+    var s2 = sheet('Per BoQ Item', wb, [8, 52, 8, 11, 10, 12, 12, 40, 40]);
+    var q = titleBlock(s2, p, 'Resource Budget per BoQ Item');
+    ['No', 'Description', 'Unit', 'QTY', 'Days', 'Man-days', 'Machine-days', 'Labour', 'Materials'].forEach(function (h, i) { s2.put(q, i, { v: h, s: HEAD }); });
+    B.items.forEach(function (x) {
+      q += 1;
+      var lab = Object.keys(x.labour).map(function (k) { return k + ' ' + Math.round(x.labour[k] * 100) / 100; }).join(', '), eq = Object.keys(x.equip).map(function (k) { return k + ' ' + Math.round(x.equip[k] * 100) / 100; }).join(', ');
+      var mt = x.mats.map(function (m) { return m.desc + ' ' + Math.round(m.qty * 100) / 100 + ' ' + m.unit; }).join('; ');
+      [[x.no, CEN], [x.desc, TXT], [x.unit, CEN], [x.qty, QT], [x.dur, QT], [x.days, QT], [x.eqDays, QT], [lab + (eq ? ' | ' + eq : ''), TXT], [mt, TXT]].forEach(function (z, i) { s2.put(q, i, { v: z[0], s: z[1] }); });
+    });
+    return wb;
+  }
+
   function workbook(p, opts) {
     opts = opts || {};
     var keyFn = opts.keyFn, label = opts.monthLabel || function (k) { return k; };
@@ -295,5 +322,5 @@
     return wb;
   }
 
-  return { workbook: workbook };
+  return { workbook: workbook, budgetWorkbook: budgetWorkbook };
 });

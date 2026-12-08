@@ -419,6 +419,34 @@
   }
 
   /* the plan before it is applied: nothing is saved until Apply */
+  /* resource budget: labour-days, equipment-days and material quantities of the whole job and of each BoQ item */
+  function openBudget(c) {
+    var p = c.p, t = c.t, B = S.budget(p), ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal prevmodal');
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    m.appendChild(c.el('h2', null, t('rb_title')));
+    if (!B.tasks) { m.appendChild(c.el('p', 'muted', t('rb_none'))); m.appendChild(c.btn(t('close'), 'block', close)); ov.appendChild(m); document.body.appendChild(ov); return; }
+    var kp = c.el('div', 'prevsum');
+    [[t('rb_mandays'), S.fmtNum(B.totalDays)], [t('rb_machdays'), S.fmtNum(B.totalEqDays)], [t('rb_tasks'), String(B.tasks)]].forEach(function (k) { var ch = c.el('span', 'chip'); ch.appendChild(c.el('small', null, k[0])); ch.appendChild(c.el('b', null, k[1])); kp.appendChild(ch); });
+    m.appendChild(kp);
+    function table(title, rows, cols) {
+      var pn = c.el('div', 'panel'); pn.appendChild(c.el('b', null, title));
+      if (!rows.length) pn.appendChild(c.el('p', 'muted small', t('rb_empty')));
+      rows.forEach(function (r) { var d = c.el('div', 'kv'); d.style.cssText = 'display:flex;justify-content:space-between;gap:12px;padding:3px 0'; d.appendChild(c.el('span', null, r[0])); d.appendChild(c.el('b', null, r[1])); pn.appendChild(d); });
+      m.appendChild(pn);
+    }
+    table(t('rb_labour'), Object.keys(B.labour).map(function (k) { return B.labour[k]; }).sort(function (a, b) { return b.days - a.days; }).map(function (x) { return [x.name, S.fmtNum(x.days)]; }));
+    table(t('rb_equip'), Object.keys(B.equip).map(function (k) { return B.equip[k]; }).sort(function (a, b) { return b.days - a.days; }).map(function (x) { return [x.name, S.fmtNum(x.days)]; }));
+    table(t('rb_mats'), Object.keys(B.mats).map(function (k) { return B.mats[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; }).map(function (x) { return [x.name, S.fmtNum(x.qty) + ' ' + x.unit]; }));
+    if (!B.withMats) m.appendChild(c.el('p', 'muted small', t('rb_mat_note')));
+    m.appendChild(c.el('p', 'muted small', t('rb_note', { n: B.withMats })));
+    var br = c.el('div', 'btnrow stickybar');
+    br.appendChild(c.btn('📗 ' + t('rb_excel'), 'primary', function () { c.A.saveWorkbook('Resource-Budget-' + c.A.safeName(p.name), window.CBSchedExcel.budgetWorkbook(p, B)); }));
+    br.appendChild(c.btn(t('close'), '', close));
+    m.appendChild(br); ov.appendChild(m);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    document.body.appendChild(ov);
+  }
+
   /* national norms: search the national table, see the suggestion for the line's own norm, pick one for this task */
   function pickNational(c, o) {
     var t = c.t, p = c.p, region = (S.prodOf(p).region == null ? '' : S.prodOf(p).region);
@@ -1253,6 +1281,7 @@
           ['🚜 ' + c.t('sch_machines'), function () { goTypes(c, 'eq', 'equipment'); }],
           ['⬆️ ' + c.t('sch_import'), function () { pickImport(c, false); }]
         ];
+        if (p.boq.length && !NOCOST) items.push(['📊 ' + c.t('rb_title'), function () { openBudget(c); }]);
         if (p.boq.length) { items.push(['📗 ' + c.t('sch_export'), function () { exportExcel(c); }]); items.push(['📄 ' + c.t('sch_export_pdf'), function () { exportPdf(c); }]); }
         menuSheet(c, c.t('sch_menu_setup') + ' / ' + c.t('sch_menu_io'), items);
       });
