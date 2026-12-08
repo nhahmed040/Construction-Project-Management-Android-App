@@ -29,7 +29,7 @@
   /* project: has design { boq, analyses }; lib: the price library. Returns { sheets, rates: { itemId: formula text }, count } */
   function build(project, lib) {
     var d = project.design, boq = d.boq, ans = (d.analyses || []).filter(function (a) { return boq.some(function (i) { return i.id === a.itemId; }); });
-    lib = lib || { materials: [], labour: [], equipment: [], profit: 0.2 };
+    lib = lib || { materials: [], labour: [], equipment: [], overhead: 0.1, profit: 0.1 };
     if (!ans.length) return { sheets: [], rates: {}, count: 0 };
     var byItem = {}; ans.forEach(function (a) { byItem[a.itemId] = a; });
 
@@ -123,9 +123,9 @@
         put(pc + 1, 5, { v: 'Labour cost per unit (b) = daily cost / output', s: box }); put(pc + 1, 9, { f: 'IF(' + o + '>0,J' + t + '/' + o + ',0)', v: r6(c.b), s: num });
         put(pc + 2, 5, { v: 'Equipment cost per unit (c) = daily cost / output', s: box }); put(pc + 2, 9, { f: 'IF(' + o + '>0,O' + t + '/' + o + ',0)', v: r6(c.c), s: num });
         put(pc + 3, 5, { v: 'Direct cost per unit (a+b+c)', s: bold }); put(pc + 3, 9, { f: 'SUM(J' + pc + ':J' + (pc + 2) + ')', v: r6(c.direct), s: st({ b: true }, num) });
-        var useLib = Math.abs(an.profit - lib.profit) < 1e-9;
-        put(pc + 4, 5, { v: 'Profit and overhead', s: box });
-        put(pc + 4, 8, useLib ? { f: 'Rates!$C$3', v: an.profit, s: st({ fmt: '0.0%', h: 'right' }, box) } : { v: an.profit, s: st({ fmt: '0.0%', color: BLUE, h: 'right' }, box) });
+        var anMk = (an.overhead || 0) + (an.profit || 0), libMk = (lib.overhead || 0) + (lib.profit || 0), useLib = Math.abs(anMk - libMk) < 1e-9;
+        put(pc + 4, 5, { v: 'Overhead ' + Math.round((an.overhead || 0) * 10000) / 100 + '% + profit ' + Math.round((an.profit || 0) * 10000) / 100 + '%', s: box });
+        put(pc + 4, 8, useLib ? { f: 'Rates!$C$3', v: anMk, s: st({ fmt: '0.0%', h: 'right' }, box) } : { v: anMk, s: st({ fmt: '0.0%', color: BLUE, h: 'right' }, box) });
         put(pc + 4, 9, { f: 'I' + (pc + 4) + '*J' + (pc + 3), v: r6(c.ov), s: num });
         put(pc + 5, 5, { v: 'TOTAL UNIT COST (ETB per ' + it.unit + ')', s: secFill });
         for (var z4 = 6; z4 <= 8; z4++) put(pc + 5, z4, { s: secFill });
@@ -154,7 +154,7 @@
 
     /* ---- Rates ---- */
     var rr = [[{ v: 'RATES - labour (from your price list) and equipment', s: st({ b: true, sz: 13 }, base) }], [],
-      [{ v: 'Profit and overhead (% of direct cost)', s: bold }, { s: base }, { v: lib.profit, s: st({ fmt: '0.0%', color: BLUE, h: 'right' }, box) }], [],
+      [{ v: 'Overhead + profit (% of direct cost): overhead ' + Math.round((lib.overhead || 0) * 10000) / 100 + '% + profit ' + Math.round((lib.profit || 0) * 10000) / 100 + '%', s: bold }, { s: base }, { v: (lib.overhead || 0) + (lib.profit || 0), s: st({ fmt: '0.0%', color: BLUE, h: 'right' }, box) }], [],
       [{ v: 'LABOUR - daily cost (ETB/day)', s: bold }], [{ v: 'Trade', s: head }, { v: 'Daily cost', s: head }]];
     lib.labour.forEach(function (m) { rr.push([{ v: m.trade, s: box }, { v: m.wage > 0 ? m.wage : null, s: inpMoney }]); });
     rr.push([], [{ v: 'EQUIPMENT - daily rental (ETB/day, excluding operator)', s: bold }]);

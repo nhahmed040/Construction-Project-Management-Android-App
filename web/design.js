@@ -147,6 +147,7 @@
     var t = A.t, lib = A.lib(), edit = (p ? A.canEdit(p) : true) && A.canPrice(p);
     var pn = A.panel(t('dz_lib_title'));
     pn.appendChild(A.el('p', 'muted small', t('dz_lib_note')));
+    pn.appendChild(A.kv(t('dz_lib_overhead'), (Math.round(lib.overhead * 10000) / 100) + ' %'));
     pn.appendChild(A.kv(t('dz_lib_profit'), (Math.round(lib.profit * 10000) / 100) + ' %'));
     pn.appendChild(A.kv(t('dz_lib_zone'), lib.zone || '–'));
     var miss = lib.materials.filter(function (m) { return !m.price; }).length + lib.labour.filter(function (m) { return !m.wage; }).length + lib.equipment.filter(function (m) { return !m.rental; }).length;
@@ -160,8 +161,10 @@
       var row = A.el('div', 'btnrow');
       row.appendChild(A.btn('📥 ' + t('dz_lib_import'), 'primary', function () { importLib(A); }));
       row.appendChild(A.btn(t('dz_lib_profit_edit'), '', function () {
-        A.openForm({ title: t('dz_lib_profit'), fields: [{ key: 'pct', label: t('dz_lib_profit') + ' (%)', type: 'number', min: 0, max: 100, value: Math.round(lib.profit * 10000) / 100 }],
-          onSubmit: function (v) { lib.profit = Math.min(1, Math.max(0, v.pct / 100)); A.save(); A.renderAll(); return null; } });
+        A.openForm({ title: t('dz_lib_profit_edit'), fields: [
+          { key: 'oh', label: t('dz_lib_overhead') + ' (%)', type: 'number', min: 0, max: 100, value: Math.round(lib.overhead * 10000) / 100 },
+          { key: 'pct', label: t('dz_lib_profit') + ' (%)', type: 'number', min: 0, max: 100, value: Math.round(lib.profit * 10000) / 100 }],
+          onSubmit: function (v) { lib.overhead = Math.min(1, Math.max(0, v.oh / 100)); lib.profit = Math.min(1, Math.max(0, v.pct / 100)); A.save(); A.renderAll(); return null; } });
       }));
       row.appendChild(A.btn(t('dz_lib_zone_edit'), '', function () {
         A.openForm({ title: t('dz_lib_zone'), fields: [{ key: 'zone', label: t('dz_lib_zone'), type: 'text', value: lib.zone || '', max: 60 }],
@@ -340,7 +343,7 @@
   function newAnalysis(p, A, it) {
     var lib = A.lib(), norm = null;
     try { norm = window.CBSched.normOf(it, ''); } catch (e) { norm = null; }
-    var an = { id: L.newId(), itemId: it.id, output: norm && norm.out ? norm.out : 0, profit: lib.profit, mats: [], labs: [], eqps: [], note: norm && norm.label ? 'Norm: ' + norm.label : '', applied: null };
+    var an = { id: L.newId(), itemId: it.id, output: norm && norm.out ? norm.out : 0, overhead: lib.overhead, profit: lib.profit, mats: [], labs: [], eqps: [], note: norm && norm.label ? 'Norm: ' + norm.label : '', applied: null };
     if (norm) {
       Object.keys(norm.crew).forEach(function (k) { var m = libMatch(lib.labour, 'trade', k); an.labs.push({ id: L.newId(), trade: k, no: norm.crew[k], uf: 1, wage: m && m.wage ? m.wage : 0, ref: m ? m.id : 0 }); });
       Object.keys(norm.eq).forEach(function (k) { var m = libMatch(lib.equipment, 'name', k); an.eqps.push({ id: L.newId(), name: k, no: norm.eq[k], uf: 1, rental: m && m.rental ? m.rental : 0, ref: m ? m.id : 0 }); });
@@ -471,8 +474,9 @@
       var r0 = A.el('div', 'btnrow');
       r0.appendChild(A.btn(t('edit'), '', function () {
         A.openForm({ title: t('dz_an_output'), fields: [{ key: 'output', label: t('dz_an_output') + ' (' + it.unit + ' / ' + t('dz_an_day') + ')', type: 'number', min: 0, value: an.output || '' },
+          { key: 'overhead', label: t('dz_lib_overhead') + ' (%)', type: 'number', min: 0, max: 100, value: Math.round(an.overhead * 10000) / 100 },
           { key: 'profit', label: t('dz_lib_profit') + ' (%)', type: 'number', min: 0, max: 100, value: Math.round(an.profit * 10000) / 100 }, { key: 'note', label: t('dz_remarks'), type: 'text', value: an.note, max: 300 }],
-          onSubmit: function (x) { an.output = x.output; an.profit = Math.min(1, Math.max(0, x.profit / 100)); an.note = x.note; A.save(); A.renderAll(); return null; } });
+          onSubmit: function (x) { an.output = x.output; an.overhead = Math.min(1, Math.max(0, x.overhead / 100)); an.profit = Math.min(1, Math.max(0, x.profit / 100)); an.note = x.note; A.save(); A.renderAll(); return null; } });
       }));
       hd.appendChild(r0);
     }
@@ -497,7 +501,8 @@
     section('c) ' + t('dz_lib_equipment') + ' — ' + A.money(c.c), 'eqps', an.eqps, [['＋ ' + t('dz_add_eqp'), function () { addEqp(p, A, an); }]]);
     var tp = A.panel(t('dz_an_total_title'));
     tp.appendChild(A.kv(t('dz_an_direct'), A.money(c.direct)));
-    tp.appendChild(A.kv(t('dz_lib_profit') + ' (' + Math.round(an.profit * 10000) / 100 + '%)', A.money(c.ov)));
+    tp.appendChild(A.kv(t('dz_lib_overhead') + ' (' + Math.round(an.overhead * 10000) / 100 + '%)', A.money(c.oh)));
+    tp.appendChild(A.kv(t('dz_lib_profit') + ' (' + Math.round(an.profit * 10000) / 100 + '%)', A.money(c.pf)));
     tp.appendChild(A.kv(t('dz_an_unit_cost') + ' (' + it.unit + ')', A.money(c.total), 'pos', true));
     tp.appendChild(A.el('div', c.ok ? 'muted small' : 'warn', c.ok ? t('dz_an_ok') : t('dz_an_check', { n: c.missing })));
     if (edit) {
@@ -659,7 +664,7 @@
           function apply(replace) {
             if (replace) { lib.materials = []; lib.labour = []; lib.equipment = []; }
             merge('desc', 'materials'); merge('trade', 'labour'); merge('name', 'equipment');
-            if (got.profit != null) lib.profit = got.profit;
+            if (got.markup) { lib.overhead = got.markup.overhead; lib.profit = got.markup.profit; }
             A.save(); A.renderAll(); A.toast(t('dz_lib_imported', { n: n }));
           }
           if (!lib.materials.length && !lib.labour.length && !lib.equipment.length) { apply(true); return; }

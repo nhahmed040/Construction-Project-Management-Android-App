@@ -660,11 +660,22 @@
     return { id: validId(x.id) ? x.id : newId(), name: str(x.name, 80), rental: priceOrNull(x.rental), date: isDate(x.date) ? x.date : '', note: str(x.note, 200) };
   }
   function nonNeg(v) { v = Number(v); return isFinite(v) && v >= 0 ? Math.min(v, 1e9) : 0; }
+  /* overhead and profit are two separate percentages of the direct cost (default 10% + 10%). Older data held one combined figure in `profit`:
+     it is split in half so the total stays the same. A fraction between 0 and 1, or null when nothing is stated. */
+  function frac(v) { if (v == null || v === '') return null; v = Number(v); return isFinite(v) && v >= 0 && v <= 1 ? v : null; }
+  function markupOf(x, dflt) {
+    var oh = frac(x && x.overhead), pf = frac(x && x.profit);
+    if (oh == null && pf != null) { oh = Math.round(pf / 2 * 1e6) / 1e6; pf = Math.round((pf - oh) * 1e6) / 1e6; }   // an old combined figure
+    else if (oh == null) { oh = dflt == null ? null : dflt[0]; pf = dflt == null ? null : dflt[1]; }
+    else if (pf == null) pf = dflt == null ? 0 : dflt[1];
+    return { overhead: oh, profit: pf };
+  }
+  function splitMarkup(total) { total = Number(total) || 0; var oh = Math.round(total / 2 * 1e6) / 1e6; return { overhead: oh, profit: Math.round((total - oh) * 1e6) / 1e6 }; }
   function sanitizePriceLib(x) {
     x = x && typeof x === 'object' ? x : {};
-    var pr = Number(x.profit);
+    var mk = markupOf(x, [0.1, 0.1]);
     return {
-      profit: isFinite(pr) && pr >= 0 && pr <= 1 ? pr : 0.2, zone: str(x.zone, 60), staleMonths: x.staleMonths == null ? 6 : Math.min(Math.max(Math.round(Number(x.staleMonths)) || 0, 0), 60),
+      overhead: mk.overhead, profit: mk.profit, zone: str(x.zone, 60), staleMonths: x.staleMonths == null ? 6 : Math.min(Math.max(Math.round(Number(x.staleMonths)) || 0, 0), 60),
       materials: mapList(x.materials, sanitizeMat, 2000), labour: mapList(x.labour, sanitizeLab, 300),
       equipment: mapList(x.equipment, sanitizeEqp, 300)
     };
@@ -675,7 +686,7 @@
   function lcase(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
   /* read a price library from workbook sheets laid out like the Materials and Rates sheets of the rate-analysis workbook */
   function priceLibFromSheets(sheets) {
-    var out = { materials: [], labour: [], equipment: [], profit: null };
+    var out = { materials: [], labour: [], equipment: [], profit: null, markup: null };
     function findHead(rows, test) { for (var i = 0; i < rows.length; i++) { var r = (rows[i] || []).map(lcase); if (test(r)) return i; } return -1; }
     sheets.forEach(function (sh) {
       var rows = sh.rows || [];
@@ -728,7 +739,7 @@
       }
       rows.forEach(function (r) {
         if (out.profit == null && /profit/i.test(String(r[0] || ''))) {
-          for (var c = 1; c < r.length; c++) { var n = cellNum(r[c]); if (n != null) { out.profit = n > 1 ? n / 100 : n; break; } }
+          for (var c = 1; c < r.length; c++) { var n = cellNum(r[c]); if (n != null) { out.profit = n > 1 ? n / 100 : n; out.markup = splitMarkup(out.profit); break; } }
         }
       });
     });
@@ -739,9 +750,9 @@
   function sanitizeAnalysis(x) {
     if (!x || typeof x !== 'object' || !validId(x.itemId)) return null;
     function lines(list, fn) { return (Array.isArray(list) ? list : []).slice(0, 60).map(fn).filter(Boolean); }
-    var pr = Number(x.profit), ap = Number(x.applied);
+    var ap = Number(x.applied), mk = markupOf(x, [0.1, 0.1]);
     return {
-      id: validId(x.id) ? x.id : newId(), itemId: x.itemId, output: nonNeg(x.output), profit: isFinite(pr) && pr >= 0 && pr <= 1 ? pr : 0.2,
+      id: validId(x.id) ? x.id : newId(), itemId: x.itemId, output: nonNeg(x.output), overhead: mk.overhead, profit: mk.profit,
       mats: lines(x.mats, function (m) { return m && typeof m === 'object' && str(m.desc, 120) ? { id: validId(m.id) ? m.id : newId(), desc: str(m.desc, 120), unit: str(m.unit, 12), qty: nonNeg(m.qty), price: nonNeg(m.price), ref: validId(m.ref) ? m.ref : 0, note: str(m.note, 120) } : null; }),
       labs: lines(x.labs, function (m) { return m && typeof m === 'object' && str(m.trade, 60) ? { id: validId(m.id) ? m.id : newId(), trade: str(m.trade, 60), no: nonNeg(m.no), uf: nonNeg(m.uf), wage: nonNeg(m.wage), ref: validId(m.ref) ? m.ref : 0 } : null; }),
       eqps: lines(x.eqps, function (m) { return m && typeof m === 'object' && str(m.name, 80) ? { id: validId(m.id) ? m.id : newId(), name: str(m.name, 80), no: nonNeg(m.no), uf: nonNeg(m.uf), rental: nonNeg(m.rental), ref: validId(m.ref) ? m.ref : 0 } : null; }),
@@ -754,8 +765,8 @@
     an.mats.forEach(function (m) { a += m.qty * m.price; if (m.qty > 0 && !(m.price > 0)) miss++; });
     an.labs.forEach(function (m) { ld += m.no * m.uf * m.wage; if (m.no > 0 && !(m.wage > 0)) miss++; });
     an.eqps.forEach(function (m) { ed += m.no * m.uf * m.rental; if (m.no > 0 && !(m.rental > 0)) miss++; });
-    var b = an.output > 0 ? ld / an.output : 0, c = an.output > 0 ? ed / an.output : 0, direct = a + b + c, ov = direct * an.profit;
-    return { a: a, b: b, c: c, labDaily: ld, eqpDaily: ed, direct: direct, ov: ov, total: direct + ov, missing: miss, ok: an.output > 0 && miss === 0 && direct > 0 };
+    var b = an.output > 0 ? ld / an.output : 0, c = an.output > 0 ? ed / an.output : 0, direct = a + b + c, oh = direct * (an.overhead || 0), pf = direct * (an.profit || 0), ov = oh + pf;
+    return { a: a, b: b, c: c, labDaily: ld, eqpDaily: ed, direct: direct, oh: oh, pf: pf, ov: ov, total: direct + ov, missing: miss, ok: an.output > 0 && miss === 0 && direct > 0 };
   }
 
   /* whole months from a date to today (a date in the future counts as 0) */
@@ -882,7 +893,7 @@
     if (!x || typeof x !== 'object' || !str(x.name, 300)) return null;
     function lines(list, fn) { return (Array.isArray(list) ? list : []).slice(0, 60).map(fn).filter(Boolean); }
     return {
-      id: validId(x.id) ? x.id : newId(), name: str(x.name, 300), unit: str(x.unit, 12), output: nonNeg(x.output), note: str(x.note, 300), profit: x.profit == null || x.profit === '' ? null : Math.min(nonNeg(x.profit), 1),
+      id: validId(x.id) ? x.id : newId(), name: str(x.name, 300), unit: str(x.unit, 12), output: nonNeg(x.output), note: str(x.note, 300), overhead: markupOf(x, null).overhead, profit: markupOf(x, null).profit,
       mats: lines(x.mats, function (m) { return m && typeof m === 'object' && str(m.desc, 120) ? { desc: str(m.desc, 120), unit: str(m.unit, 12), qty: nonNeg(m.qty), price: nonNeg(m.price), lib: str(m.lib, 120), note: str(m.note, 120) } : null; }),
       labs: lines(x.labs, function (m) { return m && typeof m === 'object' && str(m.trade, 60) ? { trade: str(m.trade, 60), no: nonNeg(m.no), uf: nonNeg(m.uf), wage: nonNeg(m.wage), lib: str(m.lib, 120) } : null; }),
       eqps: lines(x.eqps, function (m) { return m && typeof m === 'object' && str(m.name, 80) ? { name: str(m.name, 80), no: nonNeg(m.no), uf: nonNeg(m.uf), rental: nonNeg(m.rental), lib: str(m.lib, 120) } : null; })
@@ -906,9 +917,9 @@
   }
   /* an analysis for a BoQ item from a template; prices come from the price library by name, else the template's own price */
   function analysisFromTemplate(tpl, itemId, lib) {
-    lib = lib || { materials: [], labour: [], equipment: [], profit: 0.2 };
+    lib = lib || { materials: [], labour: [], equipment: [], overhead: 0.1, profit: 0.1 };
     return sanitizeAnalysis({
-      itemId: itemId, output: tpl.output, profit: tpl.profit != null ? tpl.profit : lib.profit, note: tpl.note,
+      itemId: itemId, output: tpl.output, overhead: tpl.overhead != null ? tpl.overhead : lib.overhead, profit: tpl.profit != null ? tpl.profit : lib.profit, note: tpl.note,
       mats: tpl.mats.map(function (m) { var l = libFind(lib.materials, 'desc', m.lib || m.desc) || (m.lib ? libFind(lib.materials, 'desc', m.desc) : null); return { desc: m.desc, unit: m.unit, qty: m.qty, price: l ? matUnitPrice(l) : m.price, ref: l ? l.id : 0, note: m.note }; }),
       labs: tpl.labs.map(function (m) { var l = libFind(lib.labour, 'trade', m.lib || m.trade) || (m.lib ? libFind(lib.labour, 'trade', m.trade) : null); return { trade: m.trade, no: m.no, uf: m.uf, wage: l ? l.wage : m.wage, ref: l ? l.id : 0 }; }),
       eqps: tpl.eqps.map(function (m) { var l = libFind(lib.equipment, 'name', m.lib || m.name) || (m.lib ? libFind(lib.equipment, 'name', m.name) : null); return { name: m.name, no: m.no, uf: m.uf, rental: l ? l.rental : m.rental, ref: l ? l.id : 0 }; })
@@ -2650,7 +2661,7 @@
 
   return {
     addDaysStr: addDaysStr, addMonthsStr: addMonthsStr, reminderKey: reminderKey, reminderHidden: reminderHidden, notifyPlan: notifyPlan, costSections: costSections, costBySection: costBySection, rowsToCsv: rowsToCsv, supplierStatement: supplierStatement, supplierNames: supplierNames, workerStatement: workerStatement, diaryRange: diaryRange, searchAll: searchAll, sanitizeDiary: sanitizeDiary, sanitizeTake: sanitizeTake, sanitizeBar: sanitizeBar, WEATHER: WEATHER,
-    cashForecast: cashForecast, profitOutlook: profitOutlook,
+    cashForecast: cashForecast, profitOutlook: profitOutlook, splitMarkup: splitMarkup, markupOf: markupOf,
     calcEval: calcEval,
     MODES: MODES, KINDS: KINDS, STAFF_ROLES: STAFF_ROLES,
     sanitizeContact: sanitizeContact, sanitizeBusiness: sanitizeBusiness, contactBalances: contactBalances,

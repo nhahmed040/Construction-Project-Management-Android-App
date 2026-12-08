@@ -44,7 +44,7 @@ var pl = L.priceLibFromSheets([
 assert.strictEqual(pl.materials.length, 3); assert.strictEqual(pl.labour.length, 2); assert.strictEqual(pl.equipment.length, 1); assert.strictEqual(pl.mixes, undefined); assert.strictEqual(pl.profit, 0.2);
 assert.strictEqual(L.matUnitPrice(pl.materials[0]), 23); assert.strictEqual(L.matUnitPrice(pl.materials[1]), 3000);
 assert.strictEqual(pl.materials[2].price, null, 'a missing price stays missing'); assert.strictEqual(L.matUnitPrice(pl.materials[2]), 0); assert.strictEqual(pl.labour[1].wage, null);
-var lib2 = L.sanitizePriceLib(JSON.parse(JSON.stringify(pl))); assert.strictEqual(lib2.materials.length, 3); assert.strictEqual(L.sanitizePriceLib(null).profit, 0.2); assert.strictEqual(L.sanitizePriceLib({ profit: 5 }).profit, 0.2);
+var lib2 = L.sanitizePriceLib(JSON.parse(JSON.stringify(pl))); assert.strictEqual(lib2.materials.length, 3); var d0 = L.sanitizePriceLib(null); assert.strictEqual(d0.overhead, 0.1); assert.strictEqual(d0.profit, 0.1); var d5 = L.sanitizePriceLib({ profit: 5 }); assert.strictEqual(d5.overhead + d5.profit, 0.2);
 assert.ok(L.sanitizeState ? true : true);
 console.log('design ok');
 // Excel export of the design documents: cover sheet first, then the usual sheets built from the design data only
@@ -162,7 +162,7 @@ console.log('design ok');
   assert.strictEqual(L.boqParents(boq2)[2], 'Lean concrete in C-5');
   var tp = L.sanitizeTemplate({ name: 'Lean concrete in C-5 - under footing', unit: 'M2', output: 20, profit: 0.1, mats: [], labs: [{ trade: 'Mason', no: 1, uf: 1, wage: 100 }], eqps: [] });
   assert.ok(L.matchTemplates([boq2[1]], [tp], {}, boq2)[0].confident, 'confident with parent');
-  assert.strictEqual(L.analysisFromTemplate(tp, 2, { materials: [], labour: [], equipment: [], profit: 0.2 }).profit, 0.1);
+  var af = L.analysisFromTemplate(tp, 2, { materials: [], labour: [], equipment: [], overhead: 0.1, profit: 0.1 }); assert.ok(Math.abs(af.overhead + af.profit - 0.1) < 1e-9, 'an old combined 10% keeps its total');
   var lb = L.analysisFromTemplate(L.sanitizeTemplate({ name: 'x', unit: 'm3', output: 5, mats: [], labs: [{ trade: 'Daily Labor', no: 1, uf: 1, wage: 1 }], eqps: [] }), 2, { materials: [], labour: [{ id: 77, trade: 'Daily Laborer', wage: 800 }], equipment: [], profit: 0.2 });
   assert.strictEqual(lb.labs[0].wage, 800, 'labour spelling');
 }
@@ -259,3 +259,18 @@ console.log('v2.52 ok');
 assert.strictEqual(L.isHeading({ desc: 'x', unit: 'M3', qty: 0, rate: 0 }), false, 'template item with a unit is not a heading');
 assert.strictEqual(L.isHeading({ desc: 'Note', unit: '', qty: 0, rate: 0 }), true, 'no unit, no figures: a note');
 console.log('v2.53 ok');
+
+/* v2.55.0: overhead and profit are two separate percentages */
+{
+  var m1 = L.markupOf({ profit: 0.2 }, [0.1, 0.1]); assert.strictEqual(m1.overhead, 0.1); assert.strictEqual(m1.profit, 0.1, 'old combined 20% splits in half');
+  var m2 = L.markupOf({ overhead: 0.2, profit: 0.05 }, [0.1, 0.1]); assert.strictEqual(m2.overhead, 0.2); assert.strictEqual(m2.profit, 0.05);
+  var m3 = L.markupOf({ overhead: 0, profit: 0 }, [0.1, 0.1]); assert.strictEqual(m3.overhead + m3.profit, 0, 'zero stays zero');
+  var m4 = L.markupOf({}, [0.1, 0.1]); assert.strictEqual(m4.overhead, 0.1); assert.strictEqual(m4.profit, 0.1, 'new data starts at 10% + 10%');
+  var an1 = L.sanitizeAnalysis({ itemId: 1, output: 2, profit: 0.2, mats: [{ desc: 'x', unit: 'kg', qty: 1, price: 100 }], labs: [], eqps: [] });
+  var c1 = L.analysisCalc(an1); assert.strictEqual(c1.direct, 100); assert.strictEqual(c1.ov, 20); assert.strictEqual(c1.total, 120, 'same total as the old combined 20%');
+  var an2 = L.sanitizeAnalysis({ itemId: 1, output: 2, overhead: 0.2, profit: 0.05, mats: [{ desc: 'x', unit: 'kg', qty: 1, price: 100 }], labs: [], eqps: [] });
+  var c2 = L.analysisCalc(an2); assert.strictEqual(c2.oh, 20); assert.strictEqual(c2.pf, 5); assert.strictEqual(c2.total, 125);
+  var again = L.sanitizeAnalysis(JSON.parse(JSON.stringify(an2))); assert.strictEqual(again.overhead, 0.2); assert.strictEqual(again.profit, 0.05, 'survives a second pass');
+  var sp = L.splitMarkup(0.15); assert.ok(Math.abs(sp.overhead + sp.profit - 0.15) < 1e-9);
+}
+console.log('v2.55 ok');

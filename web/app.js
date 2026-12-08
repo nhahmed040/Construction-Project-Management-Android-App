@@ -4203,7 +4203,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.54.3', APP_BUILD = 87;
+  var APP_VERSION = '2.55.0', APP_BUILD = 88;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
