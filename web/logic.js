@@ -649,7 +649,7 @@
     if (!x || typeof x !== 'object' || !str(x.desc, 120)) return null;
     var conv = Number(x.conv);
     return { id: validId(x.id) ? x.id : newId(), code: str(x.code, 20), desc: str(x.desc, 120), pUnit: str(x.pUnit, 20), price: priceOrNull(x.price),
-      aUnit: str(x.aUnit, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, transport: pct(x.transport), group: str(x.group, 30), date: isDate(x.date) ? x.date : '',
+      aUnit: str(x.aUnit, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, transport: pct(x.transport), vat: pct(x.vat), group: str(x.group, 30), date: isDate(x.date) ? x.date : '',
       note: str(x.note, 200), sub: x.sub === true };
   }
   function sanitizeLab(x) {
@@ -676,13 +676,14 @@
     x = x && typeof x === 'object' ? x : {};
     var mk = markupOf(x, [0.1, 0.1]);
     return {
-      overhead: mk.overhead, profit: mk.profit, zone: str(x.zone, 60), staleMonths: x.staleMonths == null ? 6 : Math.min(Math.max(Math.round(Number(x.staleMonths)) || 0, 0), 60),
+      overhead: mk.overhead, profit: mk.profit, vatRate: x.vatRate == null || x.vatRate === '' ? 15 : pct(x.vatRate), zone: str(x.zone, 60), staleMonths: x.staleMonths == null ? 6 : Math.min(Math.max(Math.round(Number(x.staleMonths)) || 0, 0), 60),
       materials: mapList(x.materials, sanitizeMat, 2000), labour: mapList(x.labour, sanitizeLab, 300),
       equipment: mapList(x.equipment, sanitizeEqp, 300)
     };
   }
   /* unit price of a material in the analysis unit (list price / conversion); 0 when the price is missing */
-  function matUnitPrice(m) { return m && m.price ? m.price * (1 + (m.transport || 0) / 100) / (m.conv || 1) : 0; }
+  /* the analysis uses the price WITHOUT VAT: when the list price includes VAT (m.vat = the VAT % inside it) the VAT is taken out first; loading and transport come on top of the net price */
+  function matUnitPrice(m) { return m && m.price ? m.price / (1 + (m.vat || 0) / 100) * (1 + (m.transport || 0) / 100) / (m.conv || 1) : 0; }
   function cellNum(v) { if (typeof v === 'number') return v; var n = Number(String(v == null ? '' : v).replace(/,/g, '')); return String(v).trim() === '' || !isFinite(n) ? null : n; }
   function lcase(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
   /* read a price library from workbook sheets laid out like the Materials and Rates sheets of the rate-analysis workbook */
@@ -698,7 +699,7 @@
           var r = rows[i] || [], d = String(r[col('description')] || '').trim();
           if (!d) { if (i > hm + 1 && !r.some(function (c) { return String(c).trim(); })) break; continue; }
           var m = sanitizeMat({ code: r[col('code')], desc: d, pUnit: r[col('price unit')], price: cellNum(r[col('list price')]), aUnit: r[col('analysis unit')],
-            conv: cellNum(r[col('conversion')]) || 1, transport: col('transport %') >= 0 ? cellNum(r[col('transport %')]) : 0, group: col('group') >= 0 ? r[col('group')] : '', note: r[col('note')], sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
+            conv: cellNum(r[col('conversion')]) || 1, transport: col('transport %') >= 0 ? cellNum(r[col('transport %')]) : 0, vat: col('vat incl. %') >= 0 ? cellNum(r[col('vat incl. %')]) : 0, group: col('group') >= 0 ? r[col('group')] : '', note: r[col('note')], sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
           if (m) out.materials.push(m);
         }
       }

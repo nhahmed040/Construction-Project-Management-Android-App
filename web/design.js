@@ -149,6 +149,7 @@
     pn.appendChild(A.el('p', 'muted small', t('dz_lib_note')));
     pn.appendChild(A.kv(t('dz_lib_overhead'), (Math.round(lib.overhead * 10000) / 100) + ' %'));
     pn.appendChild(A.kv(t('dz_lib_profit'), (Math.round(lib.profit * 10000) / 100) + ' %'));
+    pn.appendChild(A.kv(t('dz_lib_vat'), lib.vatRate + ' %' + ' · ' + t('dz_vat_count', { n: lib.materials.filter(function (m) { return m.vat > 0; }).length, m: lib.materials.length })));
     pn.appendChild(A.kv(t('dz_lib_zone'), lib.zone || '–'));
     var miss = lib.materials.filter(function (m) { return !m.price; }).length + lib.labour.filter(function (m) { return !m.wage; }).length + lib.equipment.filter(function (m) { return !m.rental; }).length;
     if (miss) pn.appendChild(A.el('div', 'warn', t('dz_lib_missing', { n: miss })));
@@ -165,6 +166,23 @@
           { key: 'oh', label: t('dz_lib_overhead') + ' (%)', type: 'number', min: 0, max: 100, value: Math.round(lib.overhead * 10000) / 100 },
           { key: 'pct', label: t('dz_lib_profit') + ' (%)', type: 'number', min: 0, max: 100, value: Math.round(lib.profit * 10000) / 100 }],
           onSubmit: function (v) { lib.overhead = Math.min(1, Math.max(0, v.oh / 100)); lib.profit = Math.min(1, Math.max(0, v.pct / 100)); A.save(); A.renderAll(); return null; } });
+      }));
+      row.appendChild(A.btn(t('dz_vat_edit'), '', function () {
+        A.openForm({ title: t('dz_vat_edit'), fields: [
+          { key: 'rate', label: t('dz_lib_vat') + ' (%)', type: 'number', min: 0, max: 100, value: lib.vatRate },
+          { key: 'all', label: t('dz_vat_all'), type: 'select', value: 'keep', options: [{ value: 'keep', label: t('dz_vat_keep') }, { value: 'yes', label: t('dz_vat_all_yes') }, { value: 'no', label: t('dz_vat_all_no') }] }],
+          onSubmit: function (v) {
+            lib.vatRate = Math.min(100, Math.max(0, Math.round((Number(v.rate) || 0) * 100) / 100));
+            var up = { lines: 0, items: 0 };
+            lib.materials.forEach(function (m) {
+              var was = L.matUnitPrice(m);
+              if (v.all === 'yes') m.vat = lib.vatRate; else if (v.all === 'no') m.vat = 0; else if (m.vat > 0) m.vat = lib.vatRate;
+              if (L.matUnitPrice(m) !== was) A.projects().forEach(function (q) { if (q.design && !L.designLocked(q, 'boq')) { var r = L.propagatePrice(q.design.analyses, 'materials', m); up.lines += r.lines; up.items += r.items; } });
+            });
+            A.save(); A.renderAll();
+            if (up.lines) A.toast(t('dz_price_pushed', { n: up.lines, m: up.items }));
+            return null;
+          } });
       }));
       row.appendChild(A.btn(t('dz_lib_zone_edit'), '', function () {
         A.openForm({ title: t('dz_lib_zone'), fields: [{ key: 'zone', label: t('dz_lib_zone'), type: 'text', value: lib.zone || '', max: 60 }],
@@ -197,6 +215,7 @@
       if (libTab === 'materials') {
         title = (it.code ? it.code + '  ' : '') + it.desc;
         detail = it.price ? fnum(it.price) + ' / ' + (it.pUnit || '–') + '  →  ' + fnum(L.matUnitPrice(it)) + ' / ' + (it.aUnit || it.pUnit || '–') : '⚠ ' + t('dz_price_missing');
+        if (it.vat > 0) detail += '  · ' + t('dz_vat_incl', { v: fnum(it.vat) });
         if (it.transport) detail += '  · +' + fnum(it.transport) + '% ' + t('dz_transport_short');
         if (it.sub) detail += '  · ' + t('dz_substitute');
       } else if (libTab === 'labour') { title = it.trade; detail = it.wage ? fnum(it.wage) + ' ' + t('dz_per_day') : '⚠ ' + t('dz_price_missing'); }
@@ -594,6 +613,7 @@
       { key: 'price', label: t('dz_f_list_price'), type: 'number', min: 0, value: x.price || '' },
       { key: 'aUnit', label: t('dz_f_analysis_unit'), type: 'text', value: x.aUnit, max: 12 },
       { key: 'conv', label: t('dz_f_conversion'), type: 'number', min: 0, value: x.conv || 1 },
+      { key: 'vatIn', label: t('dz_f_vat'), type: 'select', value: x.vat > 0 ? 'yes' : 'no', options: [{ value: 'no', label: t('dz_vat_no') }, { value: 'yes', label: t('dz_vat_yes') }] },
       { key: 'transport', label: t('dz_f_transport'), type: 'number', min: 0, max: 100, value: x.transport || '' },
       { key: 'group', label: t('dz_f_group'), type: 'text', value: x.group, max: 30 },
       { key: 'date', label: t('dz_f_date'), type: 'date', value: x.date || '' },
@@ -615,6 +635,7 @@
       title: t('dz_lib_' + kind),
       fields: LIB_FIELDS[kind](t, it || {}),
       onSubmit: function (v) {
+        if (kind === 'materials') v = Object.assign({}, v, { vat: v.vatIn === 'yes' ? lib.vatRate : 0 });
         var ni = L[LIB_SAN[kind]](Object.assign({}, it || {}, v, { id: it ? it.id : 0 }));
         if (!ni) return t('required');
         if (it) lib[kind][lib[kind].indexOf(it)] = ni; else lib[kind].push(ni);

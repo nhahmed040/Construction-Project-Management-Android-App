@@ -274,3 +274,18 @@ console.log('v2.53 ok');
   var sp = L.splitMarkup(0.15); assert.ok(Math.abs(sp.overhead + sp.profit - 0.15) < 1e-9);
 }
 console.log('v2.55 ok');
+
+/* v2.58: price with or without VAT */
+(function () {
+  var L = require('../web/logic.js'), ok = function (c, m) { if (!c) throw new Error('vat: ' + m); };
+  var m0 = L.sanitizeMat({ desc: 'Cement', pUnit: 'qtl', price: 1150, transport: 8, conv: 1 });
+  ok(m0.vat === 0 && Math.abs(L.matUnitPrice(m0) - 1150 * 1.08) < 1e-9, 'no VAT flag: as before');
+  var m1 = L.sanitizeMat({ desc: 'Cement', pUnit: 'qtl', price: 1150, transport: 8, conv: 1, vat: 15 });
+  ok(Math.abs(L.matUnitPrice(m1) - 1000 * 1.08) < 1e-9, 'VAT taken out first, transport on the net price');
+  ok(L.sanitizeMat({ desc: 'x', price: 10, vat: 'abc' }).vat === 0 && L.sanitizeMat({ desc: 'x', price: 10, vat: 500 }).vat === 100, 'vat sanitised');
+  ok(L.sanitizePriceLib(null).vatRate === 15 && L.sanitizePriceLib({ vatRate: 0 }).vatRate === 0 && L.sanitizePriceLib({ vatRate: 10 }).vatRate === 10, 'library VAT rate');
+  /* a price change of a VAT-flagged material reaches the analyses */
+  var an = [{ itemId: 1, mats: [{ ref: m1.id, price: 1, qty: 1 }], labs: [], eqps: [] }];
+  ok(L.propagatePrice(an, 'materials', m1).lines === 1 && Math.abs(an[0].mats[0].price - 1080) < 1e-9, 'propagated net price');
+  console.log('vat ok');
+})();
