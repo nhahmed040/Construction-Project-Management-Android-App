@@ -384,6 +384,8 @@
     if (/^et\d{3}$/.test(nm) && out.unit) out.norm = nm;   // the work norm a template linked to this item (used when the schedule is generated)
     var hh = cleanHist(i.hist);
     if (hh) out.hist = hh;
+    var bk = typeof i.blk === 'string' ? i.blk.trim().slice(0, 12) : '';
+    if (bk) out.blk = bk;   // the block (sub-project) this row belongs to: an id from project.blocks
     if (i.kind === 'sum' || i.kind === 'group' || i.kind === 'line') { out.kind = i.kind; out.no = ''; out.unit = ''; out.qty = 0; out.rate = 0; out.done = 0; delete out.hist; delete out.ref; delete out.norm; }
     return out;
   }
@@ -1245,6 +1247,33 @@
     };
   }
 
+  /* A block is a sub-project inside one project (OPD, MCH, Kitchen ...): its BoQ rows carry its id in `blk`; it has its own dates. */
+  function sanitizeBlock(b) {
+    if (!b || typeof b !== 'object' || !validId(b.id) && !(typeof b.id === 'string' && /^[A-Za-z0-9_-]{1,12}$/.test(b.id))) return null;
+    var nm = str(b.name, 60); if (!nm) return null;
+    return { id: String(b.id).slice(0, 12), name: nm, start: isDate(b.start) ? b.start : '', end: isDate(b.end) ? b.end : '' };
+  }
+  function newBlockId() { return 'b' + newId().toString(36).slice(-6); }
+  /* the blocks with their rows, totals and progress, in the order they appear in the BoQ; rows with no block are left out */
+  function boqBlocks(project) {
+    var list = (project.blocks || []).map(function (b) { return { id: b.id, name: b.name, start: b.start, end: b.end, rows: 0, items: 0, done: 0, total: 0, earned: 0, pct: 0, pctItems: 0 }; }), by = {};
+    list.forEach(function (b) { by[b.id] = b; });
+    project.boq.forEach(function (i) {
+      var b = by[i.blk]; if (!b) return;
+      b.rows++;
+      if (isItemRow(i)) {
+        b.items++; b.total += i.qty * i.rate; b.earned += i.done * i.rate;
+        b.done += i.qty > 0 ? Math.min(1, i.done / i.qty) : 0;
+      }
+    });
+    list.forEach(function (b) {
+      b.total = round2(b.total); b.earned = round2(b.earned);
+      b.pct = b.total > 0 ? round2(b.earned / b.total * 100) : 0;
+      b.pctItems = b.items > 0 ? round2(b.done / b.items * 100) : 0;   // share of items done: for a block with no prices yet
+      b.progress = b.total > 0 ? b.pct : b.pctItems;
+    });
+    return list;
+  }
   function sanitizeProject(p, n) {
     p = p && typeof p === 'object' ? p : {};
     var budgets = {};
@@ -1301,6 +1330,7 @@
       attendance: Object.keys(attMap).map(function (k) { return attMap[k]; }),
       boq: p.boqLines >= 2 ? mapList(p.boq, sanitizeBoqItem, 3000) : migrateBoq(mapList(p.boq, sanitizeBoqItem, 3000), p.boqLines ? 1 : 0),
       boqLines: 2,
+      blocks: mapList(p.blocks, sanitizeBlock, 60),
       photos: photoIds(p.photos),
       sched: sanitizeSched(p.sched),
       pend: sanitizePend(p.pend),
@@ -2743,7 +2773,7 @@
     billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
     projectBooks: projectBooks, projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
-    sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals,
+    sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
