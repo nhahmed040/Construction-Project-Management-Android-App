@@ -1112,3 +1112,5 @@ body.view-projects .fab { display: none; }
 .nextstep button { min-height: 44px; border-radius: 10px; border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-weight: 600; }
 body.space-home .toptitle { padding-right: 132px; }
 .tpw-item input.tpw-qty { width: 96px; height: auto; flex: none; min-height: 40px; padding: 6px 8px; text-align: right; font: inherit; border: 1px solid var(--border); border-radius: 8px; background: var(--card, transparent); color: inherit; }
+
+.tpw-div { margin-top: 14px; font-size: 1rem; font-weight: 700; }

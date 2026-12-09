@@ -27,11 +27,17 @@
   function open(o) {
     var t = o.t, TL = (o.templates || [o.template]).slice(), T = TL[0], ST = { step: 1, start: 'standard', name: '', zone: o.zone || '', picks: null, openSec: {}, openGrp: {}, qty: {}, openQ: {} };
     var secs = [];
+    /* a heading above the first section of each division (A. Substructure, B. Superstructure), when the template has divisions */
+    function divHead(s, i) {
+      if (!s.div || (i > 0 && secs[i - 1].div === s.div)) return null;
+      var d = (T.divisions || []).filter(function (x) { return x[0] === s.div; })[0];
+      return el('div', 'tpw-lab tpw-div', s.div + '. ' + (d ? d[1] : ''));
+    }
     function extraName(id) { var x = T.extras.filter(function (e) { return e[0] === id; })[0]; return x ? x[1] + ' (' + t('tp_extra') + ')' : id; }
     /* choose the template: its sections, groups and the default ticks (every section but the ones marked off, and none of the extras) */
     function use(tpl) {
       T = tpl; ST.openSec = {}; ST.openGrp = {}; ST.qty = {}; ST.openQ = {};
-      secs = T.sections.map(function (s) { return { id: s[0], name: s[1], hint: s[2], groups: null }; });
+      secs = T.sections.map(function (s) { return { id: s[0], name: s[1], hint: s[2], div: s[3] || '', groups: null }; });
       secs.forEach(function (s) { s.groups = groupsOf(T, s.id, extraName); s.idx = []; s.groups.forEach(function (g) { s.idx = s.idx.concat(g.items); }); });
       ST.picks = T.rows.map(function (r) { return r[0] === 'i' && T.off.indexOf(r[5]) < 0 && !r[6]; });
     }
@@ -101,7 +107,8 @@
     }
     function step2() {
       body.appendChild(el('p', 'tpw-lab', t('tp_choose')));
-      secs.forEach(function (s) {
+      secs.forEach(function (s, si) {
+        var dh = divHead(s, si); if (dh) body.appendChild(dh);
         var st = state(s.idx), c = el('div', 'tpw-card sec' + (st !== 'none' ? ' on' : '')), top = el('div', 'tpw-sectop');
         var tick = el('button', 'tpw-tick'); tick.type = 'button'; tick.setAttribute('aria-label', s.name); tick.setAttribute('aria-pressed', st === 'all' ? 'true' : st === 'some' ? 'mixed' : 'false');
         tick.appendChild(box(st)); tick.addEventListener('click', function () { setAll(s.idx, st !== 'all'); draw(true); });
@@ -132,9 +139,10 @@
     /* quantities (optional): the ticked items by section; a blank box means 0 and the quantity is entered later in the BoQ */
     function step3() {
       body.appendChild(el('p', 'tpw-lab', t('tp_qty_note')));
-      secs.forEach(function (s) {
+      secs.forEach(function (s, si) {
         var list = s.idx.filter(function (i) { return ST.picks[i]; });
         if (!list.length) return;
+        var dh = divHead(s, si); if (dh) body.appendChild(dh);
         var filled = list.filter(function (i) { return Number(ST.qty[i]) > 0; }).length;
         var c = el('div', 'tpw-card sec on'), nm = el('button', 'tpw-secname');
         nm.type = 'button'; nm.setAttribute('aria-expanded', !!ST.openQ[s.id]);
