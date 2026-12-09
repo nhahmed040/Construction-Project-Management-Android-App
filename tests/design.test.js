@@ -359,3 +359,20 @@ console.log('v2.55 ok');
   ex.rows.forEach(function (r) { (r || []).forEach(function (c) { if (c && typeof c.v === 'string' && /^Work item-/.test(c.v)) txt.push(c.v); }); });
   assert.ok(txt.length >= 5, 'several excavation items on one sheet: ' + txt.length);
 })();
+(function () {
+  /* Electrical and Mechanical are one sheet each, Glazing has its own */
+  var TBd = require('../web/template-building.js').building, AE = require('../web/analysis-excel.js');
+  var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), d = L.newDesign(boq), pr = L.boqParents(d.boq);
+  function pick(re) { return d.boq.filter(function (i) { return L.isItemRow(i) && re.test(i.desc); })[0]; }
+  var picks = [pick(/^Site clearing/), pick(/clear sheet glass/), pick(/^Flush mounted light points/), pick(/^Single switch/), pick(/^Flush mounting socket outlet of 16A\/1P,$/), pick(/Fire alarm sounder/), pick(/^Provide a 50mm water meter/), pick(/RHS purlin|^e\)60 x 60|Additional refrigerant/), pick(/Early Streamer/)].filter(Boolean);
+  var mech = d.boq.filter(function (i) { return L.isItemRow(i) && /VRF-1|FCU-1|Additional refrigerant|Fan Capacity/.test(i.desc); })[0];
+  if (mech) picks.push(mech);
+  picks.forEach(function (it) { d.analyses.push(L.sanitizeAnalysis({ itemId: it.id, output: 10, mats: [{ desc: 'x', unit: 'no', qty: 1 }], labs: [{ trade: 'Mason', no: 1, uf: 1 }], eqps: [] })); });
+  var res = AE.build({ design: d }, L.sanitizePriceLib({})), names = res.sheets.map(function (s) { return s.name; });
+  assert.ok(names.indexOf('Electrical') >= 0 && names.filter(function (n) { return /^(I|J|K)\d/.test(n) || /Light|Switch|Socket|Lightning|Fire/i.test(n); }).length === 0, 'all electrical on one sheet: ' + names);
+  assert.ok(names.indexOf('Mechanical') >= 0 || !mech, 'mechanical on one sheet: ' + names);
+  assert.ok(names.some(function (n) { return /Glazing/.test(n); }), 'glazing has its own sheet: ' + names);
+  var el = res.sheets[names.indexOf('Electrical')], heads = [];
+  el.rows.forEach(function (r) { (r || []).forEach(function (c) { if (c && typeof c.v === 'string' && /^\d+\. /.test(c.v) && c.v.indexOf('DETAILS') < 0) heads.push(c.v); }); });
+  assert.ok(heads.length >= 3, 'chapter headings inside the electrical sheet: ' + heads.length);
+})();

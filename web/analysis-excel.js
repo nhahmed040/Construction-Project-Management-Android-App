@@ -45,22 +45,32 @@
     /* ---- sections: one sheet per work category. A numbered chapter ("1. EXCAVATION & EARTH WORK") under a group ("A. SUBSTRUCTURE")
        is one sheet, named like the MCH workbook ("A1 Excavation & Earth Work"), so site clearing, bulk, pit and trench excavation
        sit together. A BoQ without chapters gets one sheet per group; items before the first group go to "Analysis" ---- */
-    var secs = [], cur = null, grp = null;
+    var secs = [], cur = null, grp = null, fam = null, famSec = {}, pend = '';
     function titleCase(t) { return t.toLowerCase().replace(/(^|[\s(\/&-])([a-z]+)/g, function (m, a, w) { return a + (a && /^(and|of|for|to|in|on|with)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)); }); }
+    /* Electrical and Mechanical are each one sheet: every chapter after their heading belongs to them, shown with its own heading line */
+    function family(desc) { var m = /^\s*\d+\s*[.\/)-]?\s*(electrical|mechanical)\b/i.exec(desc); return m ? titleCase(m[1]) : ''; }
+    function famSection(name) { if (!famSec[name]) { famSec[name] = { g: { no: '', desc: name }, items: [] }; secs.push(famSec[name]); } return famSec[name]; }
     boq.forEach(function (it, idx) {
+      var ds = String(it.desc || '');
       if (L.isGroupRow(it)) {
+        if (fam && /^\s*[A-Z]\.\s+[A-Z][A-Z &,\/-]*$/.test(ds)) fam = null;
+        if (fam) { pend = ds; cur = famSection(fam); return; }
+        if (cur && !/^\s*[A-Z]\.\s+[A-Z][A-Z &,\/-]*$/.test(ds)) { pend = ds; return; }
         grp = it; cur = { g: it, items: [] }; secs.push(cur); return;
       }
       if (L.isLineRow(it)) {
-        var lm = /^\s*(\d+)\s*[.\/)-]?\s*(.*)$/.exec(String(it.desc || '')), gl = grp && /^\s*([A-Za-z])\b/.exec(String(grp.no || grp.desc || ''));
+        var f = family(ds);
+        if (f) { fam = f; pend = ''; cur = famSection(f); return; }
+        if (fam) { pend = ds; cur = famSection(fam); return; }
+        var lm = /^\s*(\d+)\s*[.\/)-]?\s*(.*)$/.exec(ds), gl = grp && /^\s*([A-Za-z])\b/.exec(String(grp.no || grp.desc || ''));
         var label = (gl ? gl[1].toUpperCase() : '') + (lm ? lm[1] : (it.no || ''));
-        var title = (lm ? lm[2] : String(it.desc || '')).trim();
+        var title = (lm ? lm[2] : ds).trim();
         if (title && title === title.toUpperCase()) title = titleCase(title);
-        cur = { g: { no: label, desc: title || String(it.desc || '') }, items: [] }; secs.push(cur); return;
+        cur = { g: { no: label, desc: title || ds }, items: [] }; secs.push(cur); return;
       }
       if (!L.isItemRow(it) || !byItem[it.id]) return;
       if (!cur) { cur = { g: { no: '', desc: 'Analysis' }, items: [] }; secs.push(cur); }
-      cur.items.push({ it: it, row: 9 + idx });
+      cur.items.push({ it: it, row: 9 + idx, head: pend }); pend = '';
     });
     secs = secs.filter(function (s) { return s.items.length; });
     var names = sheetNames(secs.map(function (s) { return s.g; }));
@@ -81,6 +91,7 @@
       put(2, 0, { f: 'HYPERLINK("#\'BOQ\'!A1","<< Back to BOQ")', v: '<< Back to BOQ', s: st({ color: '0563C1' }, base) });
       var b = 4;
       sec.items.forEach(function (x) {
+        if (x.head) { put(b, 0, { v: x.head, s: secFill }); for (var hc = 1; hc <= 14; hc++) put(b, hc, { s: secFill }); b += 2; }
         var it = x.it, an = byItem[it.id], c = L.analysisCalc(an), n = Math.max(6, an.mats.length, an.labs.length, an.eqps.length);
         seq += 1;
         var no = ('00' + seq).slice(-3);
