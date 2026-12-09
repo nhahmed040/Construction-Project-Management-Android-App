@@ -322,7 +322,7 @@ console.log('v2.55 ok');
   /* every entry points at a real template item with the same wording and unit */
   var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), par = L.boqParents(boq);
   var byName = {};
-  boq.forEach(function (i) { if (!L.isItemRow(i)) return; byName[((i.no ? '' : par[i.id] ? par[i.id] + ' ' : '') + i.desc).slice(0, 300)] = i; });
+  boq.forEach(function (i) { if (!L.isItemRow(i)) return; byName[((i.no ? '' : par[i.id] ? par[i.id] + ' ' : '') + i.desc).slice(0, 300).trim()] = i; });
   bi.forEach(function (t) { t.name = t.name; var it = byName[t.name]; assert.ok(it, 'item exists: ' + t.name.slice(0, 50)); assert.strictEqual(L.normUnit(it.unit), L.normUnit(t.unit), 'unit ' + t.name.slice(0, 50)); });
   /* template items are matched, "check" ones go to the review list, my own wins */
   var d = L.newDesign(boq), items = d.boq.filter(L.isItemRow);
@@ -346,4 +346,33 @@ console.log('v2.55 ok');
   var res = AE.build({ design: d }, L.sanitizePriceLib({})), rows = res.sheets[0].rows, txt = [];
   rows.forEach(function (r) { (r || []).forEach(function (c) { if (c && typeof c.v === 'string') txt.push(c.v); }); });
   assert.ok(txt.some(function (x) { return /^Review flags: /.test(x); }), 'Excel shows a Review flags line like the MCH workbook');
+})();
+(function () {
+  /* one sheet per work category: all excavation analyses sit together, named like the MCH workbook */
+  var LB = require('../web/analysis-library.js'), TBd = require('../web/template-building.js').building, AE = require('../web/analysis-excel.js');
+  var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), d = L.newDesign(boq), bi = L.builtinTemplates(LB);
+  L.matchTemplates(d.boq.filter(L.isItemRow), [], {}, d.boq, bi).forEach(function (m) { d.analyses.push(L.analysisFromTemplate(m.tpl, m.item.id, L.sanitizePriceLib({}))); });
+  var names = AE.build({ design: d }, L.sanitizePriceLib({})).sheets.map(function (s) { return s.name; });
+  assert.ok(names.indexOf('A1 Excavation & Earth Work') === 0, 'excavation sheet: ' + names.slice(0, 3));
+  assert.ok(names.some(function (n) { return /^B\d+ Concrete Work/.test(n); }) && names.length > 8 && names.length < 45, 'categories, not one sheet per item: ' + names.length);
+  var ex = AE.build({ design: d }, L.sanitizePriceLib({})).sheets[0], txt = [];
+  ex.rows.forEach(function (r) { (r || []).forEach(function (c) { if (c && typeof c.v === 'string' && /^Work item-/.test(c.v)) txt.push(c.v); }); });
+  assert.ok(txt.length >= 5, 'several excavation items on one sheet: ' + txt.length);
+})();
+(function () {
+  /* Electrical and Mechanical are one sheet each, Glazing has its own */
+  var TBd = require('../web/template-building.js').building, AE = require('../web/analysis-excel.js');
+  var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), d = L.newDesign(boq), pr = L.boqParents(d.boq);
+  function pick(re) { return d.boq.filter(function (i) { return L.isItemRow(i) && re.test(i.desc); })[0]; }
+  var picks = [pick(/^Site clearing/), pick(/clear sheet glass/), pick(/^Flush mounted light points/), pick(/^Single switch/), pick(/^Flush mounting socket outlet of 16A\/1P,$/), pick(/Fire alarm sounder/), pick(/^Provide a 50mm water meter/), pick(/RHS purlin|^e\)60 x 60|Additional refrigerant/), pick(/Early Streamer/)].filter(Boolean);
+  var mech = d.boq.filter(function (i) { return L.isItemRow(i) && /VRF-1|FCU-1|Additional refrigerant|Fan Capacity/.test(i.desc); })[0];
+  if (mech) picks.push(mech);
+  picks.forEach(function (it) { d.analyses.push(L.sanitizeAnalysis({ itemId: it.id, output: 10, mats: [{ desc: 'x', unit: 'no', qty: 1 }], labs: [{ trade: 'Mason', no: 1, uf: 1 }], eqps: [] })); });
+  var res = AE.build({ design: d }, L.sanitizePriceLib({})), names = res.sheets.map(function (s) { return s.name; });
+  assert.ok(names.indexOf('Electrical') >= 0 && names.filter(function (n) { return /^(I|J|K)\d/.test(n) || /Light|Switch|Socket|Lightning|Fire/i.test(n); }).length === 0, 'all electrical on one sheet: ' + names);
+  assert.ok(names.indexOf('Mechanical') >= 0 || !mech, 'mechanical on one sheet: ' + names);
+  assert.ok(names.some(function (n) { return /Glazing/.test(n); }), 'glazing has its own sheet: ' + names);
+  var el = res.sheets[names.indexOf('Electrical')], heads = [];
+  el.rows.forEach(function (r) { (r || []).forEach(function (c) { if (c && typeof c.v === 'string' && /^\d+\. /.test(c.v) && c.v.indexOf('DETAILS') < 0) heads.push(c.v); }); });
+  assert.ok(heads.length >= 3, 'chapter headings inside the electrical sheet: ' + heads.length);
 })();
