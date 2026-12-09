@@ -25,7 +25,9 @@ jobs:
           node-version: '20'
 
       - name: Run the tests
-        run: node tests/schedule.test.js
+        run: |
+          node tests/schedule.test.js
+          node tests/wht-advance.test.js
 
       - name: Install the packager
         working-directory: electron
