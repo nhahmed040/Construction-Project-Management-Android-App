@@ -110,6 +110,7 @@
     sch_gen_general: '{n} used the general rate, check their durations.', sch_gen_crews: 'Crews were multiplied by {n} to meet the finish date.',
     sch_gen_nofit: 'It still finishes after your date.', sch_target: 'Finish by', sch_over_target: 'The plan finishes {n} days after your finish date.',
     sch_basis: 'Based on', sch_per_day: 'per crew-day',
+    sch_blocks: 'Blocks', sch_block_late: 'Late by {n} days against its end date',
     sch_summary: 'Project schedule', sch_period: 'Period', sch_workdays: 'Working days', sch_caldays: 'Calendar days', sch_tasks: 'Tasks', sch_value: 'Value of tasks',
     sch_not_planned: 'No task has a duration yet. Tap Generate schedule to create it from your BoQ.',
     sch_from_boq_hint: 'Add your BoQ items first (BoQ tab → Import BoQ).',
