@@ -376,3 +376,19 @@ console.log('v2.55 ok');
   el.rows.forEach(function (r) { (r || []).forEach(function (c) { if (c && typeof c.v === 'string' && /^\d+\. /.test(c.v) && c.v.indexOf('DETAILS') < 0) heads.push(c.v); }); });
   assert.ok(heads.length >= 3, 'chapter headings inside the electrical sheet: ' + heads.length);
 })();
+(function () {
+  /* a BoQ with its own wording (other units, typos, long headings) still matches the built-in library */
+  var LB = require('../web/analysis-library.js'), bi = L.builtinTemplates(LB);
+  assert.strictEqual(L.unitKey('PCS'), L.unitKey('Nº')); assert.strictEqual(L.unitKey('sqm'), L.unitKey('M²')); assert.notStrictEqual(L.unitKey('M²'), L.unitKey('M³'));
+  var n = 1; function row(desc, unit, no) { return { id: n++, no: no || '', desc: desc, unit: unit || '', qty: unit ? 10 : 0, rate: 0 }; }
+  var boq = [row('Reinforcement steel bar according to structural drawing, cutting, bending, placing and tying'), row('a) ø8mm deformed bar', 'KG'), row('d) ø14mm deformed bar', 'KG'),
+    row('Single pole switch', 'PCS', '11.2'), row('Load and cart away surplus excavated material to a suitable dumping place', 'M³', '1.6'), row('b) In foundation columns', 'M³')];
+  var ms = L.matchTemplates(boq.filter(function (i) { return i.unit; }), [], {}, boq, bi), by = {};
+  ms.forEach(function (m) { by[m.item.desc] = m; });
+  assert.ok(/8mm def bars/.test(by['a) ø8mm deformed bar'].tpl.name) && by['a) ø8mm deformed bar'].confident, 'right diameter');
+  assert.ok(/14mm def bars/.test(by['d) ø14mm deformed bar'].tpl.name), 'right diameter 14');
+  assert.ok(by['Single pole switch'] && by['Single pole switch'].confident, 'PCS = Nº, wording differs');
+  assert.ok(by['Load and cart away surplus excavated material to a suitable dumping place'], 'long wording still found');
+  /* a unit that does not fit is never matched (concrete m³ is not formwork m²) */
+  assert.ok(ms.every(function (m) { return L.unitKey(m.tpl.unit) === L.unitKey(m.item.unit); }), 'units agree');
+})();
