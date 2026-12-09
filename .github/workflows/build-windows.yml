@@ -3,8 +3,10 @@ name: Build Windows installer
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'electron/**', 'app/build.gradle', '.github/workflows/build-windows.yml']
+    paths: ['web/**', 'electron/**', 'tests/**', 'app/build.gradle', '.github/workflows/build-windows.yml']
     tags: ['v*']
+  pull_request:
+    paths: ['web/**', 'electron/**', 'tests/**', 'app/build.gradle', '.github/workflows/build-windows.yml']
   workflow_dispatch:
 
 permissions:
