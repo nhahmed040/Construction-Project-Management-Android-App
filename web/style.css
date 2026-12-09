@@ -1114,3 +1114,6 @@ body.space-home .toptitle { padding-right: 132px; }
 .tpw-item input.tpw-qty { width: 96px; height: auto; flex: none; min-height: 40px; padding: 6px 8px; text-align: right; font: inherit; border: 1px solid var(--border); border-radius: 8px; background: var(--card, transparent); color: inherit; }
 
 .tpw-div { margin-top: 14px; font-size: 1rem; font-weight: 700; }
+/* tab icons are line icons (svg), sized like the old emoji and coloured by the tab */
+.tabs button span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; line-height: 1; }
+.tabs button span svg { width: 24px; height: 24px; display: block; }
