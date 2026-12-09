@@ -1,4 +1,4 @@
-/* Rate analysis in Excel: one sheet per BoQ section holding the "DETAILS OF UNIT RATE BREAK DOWN AND ANALYSIS" block of every
+/* Rate analysis in Excel: one sheet per work category (chapter) holding the "DETAILS OF UNIT RATE BREAK DOWN AND ANALYSIS" block of every
    item, plus Materials, Rates and Missing Prices sheets. Prices are live formulas into those sheets, so a price typed
    on Materials (column D) or Rates recalculates every unit cost. Pure functions: no DOM access. */
 (function (root, factory) {
@@ -42,10 +42,22 @@
     var matById = {}, labById = {}, eqById = {};
     lib.materials.forEach(function (m) { matById[m.id] = m; }); lib.labour.forEach(function (m) { labById[m.id] = m; }); lib.equipment.forEach(function (m) { eqById[m.id] = m; });
 
-    /* ---- sections: a group row starts one; items before the first group go to "Analysis" ---- */
-    var secs = [], cur = null;
+    /* ---- sections: one sheet per work category. A numbered chapter ("1. EXCAVATION & EARTH WORK") under a group ("A. SUBSTRUCTURE")
+       is one sheet, named like the MCH workbook ("A1 Excavation & Earth Work"), so site clearing, bulk, pit and trench excavation
+       sit together. A BoQ without chapters gets one sheet per group; items before the first group go to "Analysis" ---- */
+    var secs = [], cur = null, grp = null;
+    function titleCase(t) { return t.toLowerCase().replace(/(^|[\s(\/&-])([a-z]+)/g, function (m, a, w) { return a + (a && /^(and|of|for|to|in|on|with)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)); }); }
     boq.forEach(function (it, idx) {
-      if (L.isGroupRow(it)) { cur = { g: it, items: [] }; secs.push(cur); return; }
+      if (L.isGroupRow(it)) {
+        grp = it; cur = { g: it, items: [] }; secs.push(cur); return;
+      }
+      if (L.isLineRow(it)) {
+        var lm = /^\s*(\d+)\s*[.\/)-]?\s*(.*)$/.exec(String(it.desc || '')), gl = grp && /^\s*([A-Za-z])\b/.exec(String(grp.no || grp.desc || ''));
+        var label = (gl ? gl[1].toUpperCase() : '') + (lm ? lm[1] : (it.no || ''));
+        var title = (lm ? lm[2] : String(it.desc || '')).trim();
+        if (title && title === title.toUpperCase()) title = titleCase(title);
+        cur = { g: { no: label, desc: title || String(it.desc || '') }, items: [] }; secs.push(cur); return;
+      }
       if (!L.isItemRow(it) || !byItem[it.id]) return;
       if (!cur) { cur = { g: { no: '', desc: 'Analysis' }, items: [] }; secs.push(cur); }
       cur.items.push({ it: it, row: 9 + idx });

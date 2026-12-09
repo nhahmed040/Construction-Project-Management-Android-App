@@ -347,3 +347,15 @@ console.log('v2.55 ok');
   rows.forEach(function (r) { (r || []).forEach(function (c) { if (c && typeof c.v === 'string') txt.push(c.v); }); });
   assert.ok(txt.some(function (x) { return /^Review flags: /.test(x); }), 'Excel shows a Review flags line like the MCH workbook');
 })();
+(function () {
+  /* one sheet per work category: all excavation analyses sit together, named like the MCH workbook */
+  var LB = require('../web/analysis-library.js'), TBd = require('../web/template-building.js').building, AE = require('../web/analysis-excel.js');
+  var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), d = L.newDesign(boq), bi = L.builtinTemplates(LB);
+  L.matchTemplates(d.boq.filter(L.isItemRow), [], {}, d.boq, bi).forEach(function (m) { d.analyses.push(L.analysisFromTemplate(m.tpl, m.item.id, L.sanitizePriceLib({}))); });
+  var names = AE.build({ design: d }, L.sanitizePriceLib({})).sheets.map(function (s) { return s.name; });
+  assert.ok(names.indexOf('A1 Excavation & Earth Work') === 0, 'excavation sheet: ' + names.slice(0, 3));
+  assert.ok(names.some(function (n) { return /^B\d+ Concrete Work/.test(n); }) && names.length > 8 && names.length < 45, 'categories, not one sheet per item: ' + names.length);
+  var ex = AE.build({ design: d }, L.sanitizePriceLib({})).sheets[0], txt = [];
+  ex.rows.forEach(function (r) { (r || []).forEach(function (c) { if (c && typeof c.v === 'string' && /^Work item-/.test(c.v)) txt.push(c.v); }); });
+  assert.ok(txt.length >= 5, 'several excavation items on one sheet: ' + txt.length);
+})();
