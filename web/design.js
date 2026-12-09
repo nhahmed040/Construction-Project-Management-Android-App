@@ -386,6 +386,8 @@
     var pn = A.panel(t('dz_tpl_tab'));
     pn.appendChild(A.el('p', 'muted small', t('dz_tpl_note')));
     pn.appendChild(A.kv(t('dz_tpl_count'), String(tp.length)));
+    pn.appendChild(A.kv(t('dz_builtin_count'), String(builtinLib().length)));
+    pn.appendChild(A.el('p', 'muted small', t('dz_builtin_note')));
     if (edit) { var r = A.el('div', 'btnrow'); r.appendChild(A.btn('📥 ' + t('dz_import_an'), 'primary', function () { importAnalyses(p, A); })); pn.appendChild(r); }
     body.appendChild(pn);
     if (!tp.length) { body.appendChild(A.el('p', 'empty', t('dz_tpl_none'))); return; }
@@ -405,20 +407,28 @@
     });
     body.appendChild(list);
   }
+  /* the built-in analyses (no prices), made once */
+  var builtinCache = null;
+  function builtinLib() {
+    if (!builtinCache) builtinCache = window.CBAnalysisLib ? L.builtinTemplates(window.CBAnalysisLib) : [];
+    return builtinCache;
+  }
   function itemsWithout(p) {
     var done = {}; p.design.analyses.forEach(function (z) { done[z.itemId] = 1; });
     return { items: p.design.boq.filter(L.isItemRow), done: done };
   }
   function applyFromLibrary(p, A) {
-    var t = A.t, tp = A.tpls(), lib = A.lib(), s = itemsWithout(p);
-    if (!tp.length) { A.toast(t('dz_tpl_none')); return; }
-    var ms = L.matchTemplates(s.items, tp, s.done, p.design.boq);
+    var t = A.t, tp = A.tpls(), lib = A.lib(), s = itemsWithout(p), bi = builtinLib();
+    if (!tp.length && !bi.length) { A.toast(t('dz_tpl_none')); return; }
+    var ms = L.matchTemplates(s.items, tp, s.done, p.design.boq, bi);
     if (!ms.length) { A.toast(t('dz_apply_none')); return; }
+    var left = s.items.filter(function (i) { return !s.done[i.id] && !ms.some(function (m) { return m.item === i; }); }).length;
     function put(m) { p.design.analyses.push(L.analysisFromTemplate(m.tpl, m.item.id, lib)); }
     var conf = ms.filter(function (m) { return m.confident; }), rev = ms.filter(function (m) { return !m.confident; });
     var ov = A.el('div', 'overlay open sheetov'), md = A.el('div', 'modal importmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); A.save(); A.renderAll(); }
     md.appendChild(A.el('h2', null, t('dz_apply_lib')));
+    if (left) md.appendChild(A.el('p', 'muted small', t('dz_apply_left', { n: left })));
     if (conf.length) {
       md.appendChild(A.el('p', 'muted small', t('dz_apply_conf_note', { n: conf.length })));
       var cb = A.btn(t('dz_apply_conf', { n: conf.length }), 'primary block', function () { conf.forEach(put); conf = []; cb.hidden = true; A.toast(t('dz_apply_done', { n: ms.length - rev.length })); redraw(); });
@@ -431,7 +441,7 @@
       rev.slice().forEach(function (m) {
         var r = A.el('div', 'improw');
         r.appendChild(A.el('div', 'title', (m.item.no ? m.item.no + '  ' : '') + m.item.desc.slice(0, 160)));
-        r.appendChild(A.el('div', 'detail', '→ ' + m.tpl.name.slice(0, 160) + ' · ' + t('dz_match_pct', { p: Math.round(m.score * 100) })));
+        r.appendChild(A.el('div', 'detail', '→ ' + m.tpl.name.slice(0, 160) + ' · ' + t('dz_match_pct', { p: Math.round(m.score * 100) }) + (m.builtin ? ' · ' + t('dz_builtin') : '') + (m.tpl.check ? ' · ⚠ ' + t('dz_builtin_check') : '') + (m.tpl.note ? ' — ' + m.tpl.note : '')));
         var row = A.el('div', 'btnrow');
         row.appendChild(A.btn(t('dz_use_it'), 'primary', function () { put(m); rev.splice(rev.indexOf(m), 1); redraw(); }));
         row.appendChild(A.btn(t('dz_skip'), '', function () { rev.splice(rev.indexOf(m), 1); redraw(); }));

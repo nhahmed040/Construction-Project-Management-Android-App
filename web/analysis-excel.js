@@ -131,7 +131,7 @@
         for (var z4 = 6; z4 <= 8; z4++) put(pc + 5, z4, { s: secFill });
         put(pc + 5, 9, { f: 'J' + (pc + 3) + '+J' + (pc + 4), v: r6(c.total), s: total });
         put(pc + 7, 0, { v: 'Notes:', s: bold });
-        if (an.note) put(pc + 8, 0, { v: an.note, s: base });
+        if (an.note) { var nl = String(an.note).split('\n'); put(pc + 8, 0, { v: nl[0], s: base }); if (nl.length > 1) put(pc + 9, 0, { v: nl.slice(1).join(' '), s: base }); }
         if (an.applied != null && Math.abs(an.applied - it.rate) < 0.005) rates[it.id] = 'ROUND(' + qs(name) + 'J' + (pc + 5) + ',2)';
         b = pc + 11;
       });
