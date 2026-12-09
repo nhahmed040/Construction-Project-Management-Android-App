@@ -1920,8 +1920,11 @@
     // withholding tax and VAT withheld are charged on the part that is paid; the held (retained) part carries them when it is released
     var vp = project.vat || 0;
     var retBase = round2(retention / (1 + vp / 100)), retVat = round2(retention - retBase);
-    var wht = round2((cert.gross - retBase) * project.wht / 100);
-    var vatWht = round2((vat - retVat) * (project.vatWhtPct == null ? 50 : project.vatWhtPct) / 100);
+    // the advance was taxed when it was paid (advanceCalc), so the part of the work that repays it is not taxed a second time
+    var rec = cert.advanceRecovery || 0;
+    var recBase = round2(rec / (1 + vp / 100)), recVat = round2(rec - recBase);
+    var wht = Math.max(0, round2((cert.gross - retBase - recBase) * project.wht / 100));
+    var vatWht = Math.max(0, round2((vat - retVat - recVat) * (project.vatWhtPct == null ? 50 : project.vatWhtPct) / 100));
     var penalty = cert.penalty || 0;
     var payable = round2(cert.gross - retention - cert.advanceRecovery + vat - penalty);
     var cashDue = round2(payable - wht - vatWht);
