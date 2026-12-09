@@ -312,3 +312,28 @@ console.log('v2.55 ok');
   ok(st.settings.userTemplates.length === 1, 'settings keep valid templates only');
   console.log('user template ok');
 })();
+
+/* ---- built-in rate analysis library (v2.61) ---- */
+(function () {
+  var LB = require('../web/analysis-library.js'), TBd = require('../web/template-building.js').building;
+  var bi = L.builtinTemplates(LB);
+  assert.ok(bi.length >= 100, 'library size');
+  assert.ok(bi.every(function (t) { return t.mats.every(function (m) { return m.price === 0; }) && t.labs.every(function (x) { return x.wage === 0; }) && t.eqps.every(function (x) { return x.rental === 0; }); }), 'no prices in the library');
+  /* every entry points at a real template item with the same wording and unit */
+  var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), par = L.boqParents(boq);
+  var byName = {};
+  boq.forEach(function (i) { if (!L.isItemRow(i)) return; byName[((i.no ? '' : par[i.id] ? par[i.id] + ' ' : '') + i.desc).slice(0, 300)] = i; });
+  bi.forEach(function (t) { var it = byName[t.name]; assert.ok(it, 'item exists: ' + t.name.slice(0, 50)); assert.strictEqual(L.normUnit(it.unit), L.normUnit(t.unit), 'unit ' + t.name.slice(0, 50)); });
+  /* template items are matched, "check" ones go to the review list, my own wins */
+  var d = L.newDesign(boq), items = d.boq.filter(L.isItemRow);
+  var ms = L.matchTemplates(items, [], {}, d.boq, bi);
+  assert.ok(ms.length >= 100 && ms.every(function (m) { return m.builtin; }));
+  assert.ok(ms.some(function (m) { return m.confident; }) && ms.every(function (m) { return !(m.confident && m.tpl.check); }));
+  var one = ms.filter(function (m) { return m.confident; })[0];
+  var mine = L.sanitizeTemplate({ name: one.item.desc, unit: one.item.unit, output: 99, mats: [], labs: [], eqps: [] });
+  var ms2 = L.matchTemplates([one.item], [mine], {}, d.boq, bi);
+  assert.strictEqual(ms2[0].tpl.output, 99, 'your own analysis wins');
+  assert.strictEqual(L.matchTemplates([one.item], [], { [one.item.id]: 1 }, d.boq, bi).length, 0, 'items with an analysis are left alone');
+  var an = L.analysisFromTemplate(one.tpl, one.item.id, { materials: [], labour: [], equipment: [], overhead: 0.1, profit: 0.1 });
+  assert.ok(an.output > 0 && an.labs.length, 'analysis made from the library');
+})();
