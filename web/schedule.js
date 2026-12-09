@@ -100,11 +100,16 @@
     var s = p.sched, off = offMap(s), rows = [];
     var projStart = toDays(s.start) != null ? toDays(s.start) : (toDays(p.startDate) != null ? toDays(p.startDate) : toDays(L.todayStr()));
     var byId = {}, prevId = null, curHead = null, lastHead = null, nest = s.nest || {};
+    /* blocks (sub-projects) run side by side: each one starts its own chain on its own start date (or the project start) */
+    var blockDef = {}, lastBlk = null;
+    (p.blocks || []).forEach(function (b) { blockDef[b.id] = b; });
     p.boq.forEach(function (i) {
       if (i.kind === 'sum') { curHead = lastHead = null; return; }
+      var blkId = blockDef[i.blk] ? i.blk : '';
+      if (blkId !== lastBlk) { if (lastBlk !== null && (p.blocks || []).length) prevId = null; lastBlk = blkId; }
       var lvl = levelOf(i), amount = lvl === 2 ? i.qty * i.rate : 0;
       if (lvl < 2) curHead = lastHead = null;
-      var row = { id: i.id, level: lvl, kind: i.kind || (amount > 0 ? 'item' : 'plain'), no: i.no || '', desc: i.desc, unit: i.unit || '', qty: i.qty, rate: i.rate, amount: amount, done: i.done || 0, dur: 0, sd: null, fd: null, start: '', finish: '', pct: 0, earned: 0 };
+      var row = { blk: blkId, id: i.id, level: lvl, kind: i.kind || (amount > 0 ? 'item' : 'plain'), no: i.no || '', desc: i.desc, unit: i.unit || '', qty: i.qty, rate: i.rate, amount: amount, done: i.done || 0, dur: 0, sd: null, fd: null, start: '', finish: '', pct: 0, earned: 0 };
       if (lvl === 2) {
         var t = s.tasks[String(i.id)] || { dur: 0, mp: {}, eq: {} };
         row.task = t; row.dur = t.dur; row.earned = i.done * i.rate;
@@ -166,7 +171,7 @@
         st = nextWork(toDays(t.start), off);
         if (r.explicit && wanted != null && wanted > st) r.conflict = gapWork(st, wanted, off);
       } else {
-        st = wanted != null ? wanted : projStart;
+        st = wanted != null ? wanted : (r.blk && blockDef[r.blk] && toDays(blockDef[r.blk].start) != null ? toDays(blockDef[r.blk].start) : projStart);
         if (t.snet && toDays(t.snet) != null) st = Math.max(st, toDays(t.snet));
         st = nextWork(st, off);
         if (t.delay > 0) st = addWork(st, Math.round(t.delay), off);
@@ -234,8 +239,21 @@
       if (r.cycle) cycles.push(r.id);
     });
     critical.sort(function (a, b) { return byId[String(a)].sd - byId[String(b)].sd || byId[String(a)].fd - byId[String(b)].fd; });
+    /* per block: planned dates from its tasks, its value and progress, and how late it is against its own end date */
+    var blocks = (p.blocks || []).map(function (b) {
+      var o = { id: b.id, name: b.name, targetStart: b.start || '', targetEnd: b.end || '', count: 0, sd: null, fd: null, start: '', finish: '', total: 0, earned: 0, pct: 0, late: 0 };
+      rows.forEach(function (r) {
+        if (r.blk !== b.id || r.level !== 2 || r.head) return;
+        o.total += r.amount; o.earned += r.earned;
+        if (r.sd != null) { o.count++; o.sd = o.sd == null ? r.sd : Math.min(o.sd, r.sd); o.fd = o.fd == null ? r.fd : Math.max(o.fd, r.fd); }
+      });
+      if (o.sd != null) { o.start = fromDays(o.sd); o.finish = fromDays(o.fd); }
+      o.pct = o.total > 0 ? o.earned / o.total * 100 : 0;
+      if (o.fd != null && toDays(b.end) != null && o.fd > toDays(b.end)) o.late = o.fd - toDays(b.end);
+      return o;
+    });
     return {
-      rows: rows, off: off, count: n, sd: lo2, fd: hi2,
+      blocks: blocks, rows: rows, off: off, count: n, sd: lo2, fd: hi2,
       start: lo2 == null ? '' : fromDays(lo2), finish: hi2 == null ? '' : fromDays(hi2),
       workDays: lo2 == null ? 0 : workCount(lo2, hi2, off), calDays: lo2 == null ? 0 : hi2 - lo2 + 1,
       total: total, earned: earnedAll, pct: total > 0 ? earnedAll / total * 100 : 0,
