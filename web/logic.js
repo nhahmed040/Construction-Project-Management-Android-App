@@ -216,7 +216,8 @@
     var r = p.advRecv || { receipts: [], wht: '', vatWht: '', assumed: false };
     var payable = round2(num(p.advance, 0)), vp = num(p.vat, 0, 100);
     var vat = round2(payable * vp / (100 + vp)), base = round2(payable - vat);
-    var wht = round2(base * num(p.wht, 0, 100) / 100);
+    // withholding tax on the advance is a project choice (whtOnAdv: 'adv' = taken when the advance is paid, 'pay' = only on certificates); VAT withheld is always taken on the advance
+    var wht = p.whtOnAdv === 'pay' ? 0 : round2(base * num(p.wht, 0, 100) / 100);
     var vatWht = round2(vat * (p.vatWhtPct == null ? 50 : p.vatWhtPct) / 100);
     var received = sum(r.receipts, function (x) { return x.amount; });
     var settled = round2((r.wht ? wht : 0) + (r.vatWht ? vatWht : 0));
@@ -1331,6 +1332,7 @@
       endDate: isDate(p.endDate) ? p.endDate : '',
       vat: num(p.vat, 0, 100),
       wht: num(p.wht, 0, 100),
+      whtOnAdv: p.whtOnAdv === 'pay' ? 'pay' : 'adv',
       retention: num(p.retention, 0, 100),
       approveDays: p.approveDays == null || p.approveDays === '' ? CERT_APPROVE_DAYS : Math.round(num(p.approveDays, 1, 365)),
       stampV: p.stampV === 1 ? 1 : 0,
@@ -1979,8 +1981,11 @@
     // withholding tax and VAT withheld are charged on the part that is paid; the held (retained) part carries them when it is released
     var vp = project.vat || 0;
     var retBase = round2(retention / (1 + vp / 100)), retVat = round2(retention - retBase);
-    var wht = round2((cert.gross - retBase) * project.wht / 100);
-    var vatWht = round2((vat - retVat) * (project.vatWhtPct == null ? 50 : project.vatWhtPct) / 100);
+    // the advance was taxed when it was paid (advanceCalc), so the part of the work that repays it is not taxed a second time
+    var rec = cert.advanceRecovery || 0;
+    var recBase = round2(rec / (1 + vp / 100)), recVat = round2(rec - recBase);
+    var wht = Math.max(0, round2((cert.gross - retBase - (project.whtOnAdv === 'pay' ? 0 : recBase)) * project.wht / 100));
+    var vatWht = Math.max(0, round2((vat - retVat - recVat) * (project.vatWhtPct == null ? 50 : project.vatWhtPct) / 100));
     var penalty = cert.penalty || 0;
     var payable = round2(cert.gross - retention - cert.advanceRecovery + vat - penalty);
     var cashDue = round2(payable - wht - vatWht);
