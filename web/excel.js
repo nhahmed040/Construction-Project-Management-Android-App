@@ -581,8 +581,63 @@
   }
   /* Summary + BOQ workbook: the contract only (up to the Amount columns), with the whole Take Off Sheet and Bar Schedule.
      It is not tied to a payment, so there are no Previous / Current / To-date columns. */
+  /* a sheet name Excel accepts (31 characters, none of \ / ? * [ ] :), unique within the workbook */
+  function sheetNameFor(base, used) {
+    var n = String(base || 'Block').replace(/[\\\/?*\[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28) || 'Block', k = 1, out = n;
+    while (used[out.toLowerCase()]) { k++; out = n.slice(0, 28 - String(k).length - 1) + ' ' + k; }
+    used[out.toLowerCase()] = 1;
+    return out;
+  }
+  /* A project with blocks: a Grand Summary (one line per block, the total, VAT and the grand total), then for each block
+     its own Summary sheet (A Sub structure, B Super structure ...) and its own BOQ sheet, like a hospital BoQ with a sheet per building. */
+  function blocksWorkbook(p) {
+    var used = { 'grand summary': 1 }, parts = [], sheets = [], vat = p.vat;
+    var groups = p.blocks.map(function (b) { return { id: b.id, name: b.name }; });
+    if (p.boq.some(function (i) { return !i.blk || !p.blocks.some(function (b) { return b.id === i.blk; }); }) && p.boq.some(function (i) { return L.isItemRow(i) && !(i.blk && p.blocks.some(function (b) { return b.id === i.blk; })); })) groups.push({ id: '', name: 'General' });
+    groups.forEach(function (g) {
+      var rows = p.boq.filter(function (i) { return g.id ? i.blk === g.id : !(i.blk && p.blocks.some(function (b) { return b.id === i.blk; })); });
+      if (!rows.some(L.isItemRow)) return;
+      var pb = Object.assign({}, p, { boq: rows, name: p.name + ' - ' + g.name });
+      var progress = L.boqProgress(pb, null);
+      var bn = sheetNameFor(g.name, used), sn = sheetNameFor(g.name + ' SUM', used);
+      var boq = boqSheet(pb, progress, bn);
+      var sum = summarySheet(pb, boq, sn, bn);
+      keepCols(boq.sheet, 6); keepCols(sum.sheet, 4);
+      parts.push({ name: g.name, sumName: sn, row: sum.totalRow, total: sum.totals.amt });
+      sheets.push(sum.sheet, boq.sheet);
+    });
+    var rows = [];
+    function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
+    var big = { sz: 14, b: true };
+    put(2, 1, { v: 'Project :- ' + p.name, s: big });
+    put(3, 1, { v: 'Location :- ' + p.location, s: big });
+    put(4, 1, { v: 'Client :- ' + p.client, s: big });
+    put(5, 1, { v: 'Contractor :- ' + p.contractor, s: big });
+    var hs = { b: true, sz: 14, border: 'medium', fill: HEAD_FILL, h: 'center' }, cell = { b: true, sz: 14, border: 'thin' }, cellN = st({ fmt: MONEY, h: 'right' }, cell);
+    put(7, 1, { v: 'GRAND SUMMARY', s: hs }); put(7, 2, { s: hs }); put(7, 3, { s: hs });
+    put(8, 1, { v: 'No.', s: hs }); put(8, 2, { v: 'DESCRIPTION OF BLOCKS', s: hs }); put(8, 3, { v: 'AMOUNT IN BIRR', s: hs });
+    var r = 9, tot = 0;
+    parts.forEach(function (x, k) {
+      put(r, 1, { v: (k + 1) + '.0', s: st({ h: 'center' }, cell) }); put(r, 2, { v: x.name.toUpperCase(), s: cell });
+      put(r, 3, { f: q(x.sumName) + 'D' + x.row, v: x.total, s: cellN }); tot += x.total; r++;
+    });
+    var first = 9, last = r - 1, totRow = r;
+    put(r, 1, { s: cell }); put(r, 2, { v: 'TOTAL', s: st({ fill: HEAD_FILL, h: 'center' }, cell) });
+    put(r, 3, { f: last >= first ? 'SUM(C' + first + ':C' + last + ')' : '0', v: tot, s: st({ fill: HEAD_FILL }, cellN) }); r++;
+    put(r, 1, { s: cell }); put(r, 2, { v: 'VAT (' + vat + '%)', s: cell }); put(r, 3, { f: 'C' + totRow + '*' + (vat / 100), v: tot * vat / 100, s: cellN }); r++;
+    put(r, 1, { s: cell }); put(r, 2, { v: 'GRAND TOTAL WITH VAT', s: st({ fill: HEAD_FILL }, cell) });
+    put(r, 3, { f: 'C' + totRow + '+C' + (r - 1), v: tot * (1 + vat / 100), s: st({ fill: HEAD_FILL }, cellN) });
+    var grand = { name: 'Grand Summary', cols: [2, 8, 56, 24], rows: rows, landscape: true };
+    return { sheets: [grand].concat(sheets) };
+  }
   function boqWorkbook(project) {
     var p = prep(project);
+    if ((p.blocks || []).length && p.boq.some(function (i) { return i.blk; })) {
+      var bw = blocksWorkbook(p);
+      if ((p.takeoff || []).length) bw.sheets.push(QX.sheet(p, p.takeoff));
+      if ((p.bars || []).length) BX.sheets(p, p.bars).forEach(function (b) { bw.sheets.push(b.def); });
+      return bw;
+    }
     var progress = L.boqProgress(p, null);
     var boq = boqSheet(p, progress, 'BOQ');
     var sum = summarySheet(p, boq, 'Summary', 'BOQ');
