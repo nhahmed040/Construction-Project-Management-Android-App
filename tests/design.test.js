@@ -317,13 +317,13 @@ console.log('v2.55 ok');
 (function () {
   var LB = require('../web/analysis-library.js'), TBd = require('../web/template-building.js').building;
   var bi = L.builtinTemplates(LB);
-  assert.ok(bi.length >= 100, 'library size');
+  assert.ok(bi.length >= 250 && bi.filter(function (t) { return t.extra; }).length >= 100, 'library size');
   assert.ok(bi.every(function (t) { return t.mats.every(function (m) { return m.price === 0; }) && t.labs.every(function (x) { return x.wage === 0; }) && t.eqps.every(function (x) { return x.rental === 0; }); }), 'no prices in the library');
   /* every entry points at a real template item with the same wording and unit */
   var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), par = L.boqParents(boq);
   var byName = {};
   boq.forEach(function (i) { if (!L.isItemRow(i)) return; byName[((i.no ? '' : par[i.id] ? par[i.id] + ' ' : '') + i.desc).slice(0, 300).trim()] = i; });
-  bi.forEach(function (t) { t.name = t.name; var it = byName[t.name]; assert.ok(it, 'item exists: ' + t.name.slice(0, 50)); assert.strictEqual(L.normUnit(it.unit), L.normUnit(t.unit), 'unit ' + t.name.slice(0, 50)); });
+  bi.filter(function (t) { return !t.extra; }).forEach(function (t) { var it = byName[t.name]; assert.ok(it, 'item exists: ' + t.name.slice(0, 50)); assert.strictEqual(L.normUnit(it.unit), L.normUnit(t.unit), 'unit ' + t.name.slice(0, 50)); });
   /* template items are matched, "check" ones go to the review list, my own wins */
   var d = L.newDesign(boq), items = d.boq.filter(L.isItemRow);
   var ms = L.matchTemplates(items, [], {}, d.boq, bi);
@@ -375,4 +375,35 @@ console.log('v2.55 ok');
   var el = res.sheets[names.indexOf('Electrical')], heads = [];
   el.rows.forEach(function (r) { (r || []).forEach(function (c) { if (c && typeof c.v === 'string' && /^\d+\. /.test(c.v) && c.v.indexOf('DETAILS') < 0) heads.push(c.v); }); });
   assert.ok(heads.length >= 3, 'chapter headings inside the electrical sheet: ' + heads.length);
+})();
+(function () {
+  /* a BoQ with its own wording (other units, typos, long headings) still matches the built-in library */
+  var LB = require('../web/analysis-library.js'), bi = L.builtinTemplates(LB);
+  assert.strictEqual(L.unitKey('PCS'), L.unitKey('Nº')); assert.strictEqual(L.unitKey('sqm'), L.unitKey('M²')); assert.notStrictEqual(L.unitKey('M²'), L.unitKey('M³'));
+  var n = 1; function row(desc, unit, no) { return { id: n++, no: no || '', desc: desc, unit: unit || '', qty: unit ? 10 : 0, rate: 0 }; }
+  var boq = [row('Reinforcement steel bar according to structural drawing, cutting, bending, placing and tying'), row('a) ø8mm deformed bar', 'KG'), row('d) ø14mm deformed bar', 'KG'),
+    row('Single pole switch', 'PCS', '11.2'), row('Load and cart away surplus excavated material to a suitable dumping place', 'M³', '1.6'), row('b) In foundation columns', 'M³')];
+  var ms = L.matchTemplates(boq.filter(function (i) { return i.unit; }), [], {}, boq, bi), by = {};
+  ms.forEach(function (m) { by[m.item.desc] = m; });
+  assert.ok(/8mm def bars/.test(by['a) ø8mm deformed bar'].tpl.name) && by['a) ø8mm deformed bar'].confident, 'right diameter');
+  assert.ok(/14mm def bars/.test(by['d) ø14mm deformed bar'].tpl.name), 'right diameter 14');
+  assert.ok(by['Single pole switch'] && by['Single pole switch'].confident, 'PCS = Nº, wording differs');
+  assert.ok(by['Load and cart away surplus excavated material to a suitable dumping place'], 'long wording still found');
+  /* a unit that does not fit is never matched (concrete m³ is not formwork m²) */
+  assert.ok(ms.every(function (m) { return L.unitKey(m.tpl.unit) === L.unitKey(m.item.unit); }), 'units agree');
+})();
+(function () {
+  /* sub-items are judged part by part, "Ditto" continues the item before it, opposites do not match */
+  var LB = require('../web/analysis-library.js'), bi = L.builtinTemplates(LB), n = 5000;
+  function row(desc, unit, no) { return { id: n++, no: no || '', desc: desc, unit: unit || '', qty: unit ? 10 : 0, rate: 0 }; }
+  var boq = [row('Reinforced concrete class C-25 with a minimum cement content of 420kg/m3'), row('c) In grade beams', 'M³'), row('b) In foundation columns', 'M³'),
+    row('Apply two coats of plastering with total thickness of 17mm. The first coat shall be 5mm thick in cement mortar (1:2.5) and second coat 12mm thick in cement mortar (1:4) :'), row('a) to internal wall surface', 'M²'), row('d) to external wall surface & gutter', 'M²'),
+    row('20cm thick Hollow Concrete Block wall bedded in cement mortar (1:4)', 'M²', '2.1'), row('Ditto but 15cm thick HCB for parapet wall .', 'M²', '2.2')];
+  var ms = L.matchTemplates(boq.filter(function (i) { return i.unit; }), [], {}, boq, bi), by = {};
+  ms.forEach(function (m) { by[m.item.desc] = m; });
+  assert.ok(/grade beam/i.test(by['c) In grade beams'].tpl.name), 'grade beams, not plain beams');
+  assert.ok(/b\) To Foundation Columns/.test(by['b) In foundation columns'].tpl.name));
+  assert.ok(/a\) to internal wall surface/.test(by['a) to internal wall surface'].tpl.name) && /b\) to external wall surface/.test(by['d) to external wall surface & gutter'].tpl.name), 'internal/external kept apart');
+  assert.ok(/15 cm thick/.test(by['Ditto but 15cm thick HCB for parapet wall .'].tpl.name), 'Ditto continues the item before');
+  assert.ok(L.libSimilarity('stone masonry above ground level', 'stone masonry foundation below ground level') < L.libSimilarity('stone masonry below ground level', 'stone masonry foundation below ground level'), 'above is not below');
 })();

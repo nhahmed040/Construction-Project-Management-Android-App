@@ -931,6 +931,70 @@
     var small = Math.min(ta.length, tb.length), contain = common / small;
     return Math.max(j, contain >= 1 && small >= 3 ? 0.85 : 0);
   }
+  /* units written in different ways that mean the same (PCS = Nº = no, sqm = m2, lm = m ...) */
+  function unitKey(u) {
+    var k = normUnit(u).replace(/^(sqm|squaremeters?|m2)$/, 'm2').replace(/^(cum|cubicmeters?|m3)$/, 'm3').replace(/^(lm|ml|mtr|rm|metre|meter|mt)$/, 'm');
+    if (/^(n|no|nr|nos|pcs|pc|pce|piece|pieces|each|ea|unit|units|pt|pts|point|points|set|sets|nr)$/.test(k) || k === 'n' ) return 'no';
+    return k;
+  }
+  var LSTOP = ('supply fix fixed fixing install installed installation apply applied provide provided construct constructed make made using use used thick thickness class ' +
+    'including incl necessary accessories accessory according specified specification complete completed finished finish well mixed mix minimum min maximum max size type isolated pad position suitable approved existing ' +
+    'each every total number the and for with per all any not than from that this are its shall only work works item items as per ' +
+    'cast casts fully ready required requirement additional extra wall walls').split(' ');
+  var LSTOPS = {}; LSTOP.forEach(function (w) { LSTOPS[w] = 1; });
+  var LSYN = { masaonry: 'masonry', masonery: 'masonry', masonary: 'masonry', peripherial: 'peripheral', peripheral: 'peripheral', gung: 'gang', gungs: 'gang', trachytic: 'stone', basaltic: 'stone', trachyte: 'stone', basalt: 'stone',
+    porcyline: 'porcelain', porcelane: 'porcelain', terazzo: 'terrazzo', galvanised: 'galvanized', plastering: 'plaster', plastered: 'plaster', painting: 'paint', excavating: 'excavation', excavate: 'excavation', backfill: 'fill', filling: 'fill', cart: 'haul', carting: 'haul', haulage: 'haul', deformed: 'def', ecualyptus: 'eucalyptus', bars: 'bar', terazzo: 'terrazzo', terrazo: 'terrazzo', terrazzo: 'terrazzo', porcelain: 'ceramic', porcyline: 'ceramic', porcelane: 'ceramic', tick: 'thick', wooden: 'wood', timber: 'wood', damping: 'dump', dumping: 'dump', jb: 'box' };
+  function libTokens(s) {
+    var txt = String(s || '').toLowerCase().replace(/[²]/g, '2').replace(/[³]/g, '3')
+      .replace(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*(cm|mm)\b/g, '$1$3 $2$3')           // 10-12 cm = 10cm 12cm
+      .replace(/(\d+(?:\.\d+)?)\s*(cm|mm|mtr|ml|m)\b/g, function (m, v, u) { return 'n' + Math.round(parseFloat(v) * (u === 'cm' ? 10 : u === 'mtr' || u === 'm' ? 1000 : 1) * 100) / 100 + 'mm'; })   // every size in mm (75ml = a typo for 75mm)
+      .replace(/\bc[\s-]*(\d+)\b/g, 'cc$1');
+    var seen = {}, out = [];
+    txt.split(/[^a-z0-9.]+/).forEach(function (w) {
+      w = w.replace(/^\.+|\.+$/g, '');
+      if (!w || (w.length < 3 && !/\d/.test(w))) return;
+      if (/^\d{4,}$/.test(w) || /^\d+$/.test(w) && w.length < 2) return;
+      w = LSYN[w] || w;
+      if (!/\d/.test(w) && w.length > 4) w = w.replace(/(ies)$/, 'y').replace(/(ing|ed|es|s)$/, '');
+      if (LSTOPS[w] || LSTOPS[w + 's']) return;
+      if (!seen[w]) { seen[w] = 1; out.push(w); }
+    });
+    return out;
+  }
+  /* how rare each key word is among the library names: rare words (8mm, gypsum, skirting) count more than common ones (concrete, fix) */
+  function libWeights(list) {
+    var df = {}, n = 0;
+    (list || []).forEach(function (t) { n++; libTokens(t.name).forEach(function (w) { df[w] = (df[w] || 0) + 1; }); });
+    return { n: Math.max(n, 1), df: df };
+  }
+  /* 0..1 for the built-in library: the key words of the shorter text found in the longer one (rare words count more),
+     numbers (thickness, class, diameter) must agree. weights: from libWeights, optional */
+  function libSimilarity(a, b, wt, minCommon, cover) {
+    var ta = libTokens(a), tb = libTokens(b);
+    if (!ta.length || !tb.length) return 0;
+    function w(x) { var v = wt ? 1 + Math.log(wt.n / (1 + (wt.df[x] || 0))) : 1; return /\d/.test(x) ? v * 1.6 : v; }
+    var sb = {}, sa = {}; tb.forEach(function (x) { sb[x] = 1; }); ta.forEach(function (x) { sa[x] = 1; });
+    var wc = 0, wa = 0, wb = 0, common = 0;
+    ta.forEach(function (x) { wa += w(x); if (sb[x]) { wc += w(x); common++; } });
+    tb.forEach(function (x) { wb += w(x); });
+    var score = cover ? 0.6 * (wc / wa) + 0.2 * (wc / wb) + 0.2 * (wc / (wa + wb - wc)) : 0.65 * (wc / Math.min(wa, wb)) + 0.35 * (wc / (wa + wb - wc));
+    var na = ta.filter(function (x) { return /\d/.test(x); }), nb = tb.filter(function (x) { return /\d/.test(x); });
+    if (na.length && nb.length) {
+      var nc = na.filter(function (x) { return sb[x]; }).length;
+      if (!nc) score *= 0.5; else if (nc < Math.min(na.length, nb.length)) score *= 0.85;
+    }
+    [['above', 'below'], ['internal', 'external'], ['inner', 'outer'], ['upper', 'lower'], ['interior', 'exterior']].forEach(function (pr) {
+      if ((sa[pr[0]] && !sa[pr[1]] && sb[pr[1]] && !sb[pr[0]]) || (sa[pr[1]] && !sa[pr[0]] && sb[pr[0]] && !sb[pr[1]])) score *= 0.6;
+    });
+    if (common < (minCommon || 2)) score *= 0.5;
+    return score;
+  }
+  /* a library name that ends with a lettered part ("... a) to internal wall surface") is a heading and a part: judged apart from a BoQ sub-item and its heading */
+  function libParts(name) {
+    var m = /\s\(?[a-zA-Z]\)\s+(?=\S)/g, last = -1, r;
+    while ((r = m.exec(name))) last = r.index;
+    return last > 15 && name.length - last > 6 ? { head: name.slice(0, last), tail: name.slice(last) } : null;
+  }
   function sanitizeTemplate(x) {
     if (!x || typeof x !== 'object' || !str(x.name, 300)) return null;
     function lines(list, fn) { return (Array.isArray(list) ? list : []).slice(0, 60).map(fn).filter(Boolean); }
@@ -975,7 +1039,7 @@
         labs: (e.c || []).map(function (m) { return { trade: m[0], no: m[1], uf: m[2] }; }),
         eqps: (e.e || []).map(function (m) { return { name: m[0], no: m[1], uf: m[2] }; }) });
       if (!t) return null;
-      t.builtin = true; t.check = !!e.r; t.source = e.s || '';
+      t.builtin = true; t.extra = !!e.x; t.check = !!e.r; t.source = e.s || ''; t.parts = libParts(t.name);
       return t;
     }).filter(Boolean);
   }
@@ -983,19 +1047,37 @@
      your own templates (tpls) win over the built-in ones (builtin); a built-in marked "check" is never confident */
   function matchTemplates(items, tpls, doneIds, boq, builtin) {
     var out = [], par = boq ? boqParents(boq) : {};
+    var wt = builtin && builtin.length ? (builtin._wt || (builtin._wt = libWeights(builtin))) : null;
+    /* "Ditto but ..." continues the wording of the item before it */
+    var eff = {}, last = '';
+    items.forEach(function (it) {
+      var d = String(it.desc || '');
+      if (/^\s*ditto\b/i.test(d) && last) eff[it.id] = last + ' ' + d.replace(/^\s*ditto\b[\s,]*(but)?/i, ' ');
+      else { eff[it.id] = d; if (it.unit) last = d; }
+    });
     function best(it, list) {
-      var b = null, bs = 0;
-      list.forEach(function (t) { var s = Math.max(descSimilarity(it.desc, t.name), par[it.id] ? descSimilarity(par[it.id] + ' ' + it.desc, t.name) : 0); if (s > bs) { bs = s; b = t; } });
-      return { tpl: b, score: bs };
+      var b = null, bs = 0, second = 0, desc = eff[it.id] || it.desc;
+      list.forEach(function (t) {
+        if (t.unit && it.unit && unitKey(t.unit) !== unitKey(it.unit)) return;
+        var pp = t.builtin && it.no ? '' : par[it.id], full = pp ? pp + ' ' + desc : desc, s;
+        /* a sub-item ("a) to internal wall surface") is judged with its heading, never alone: alone it fits too many analyses */
+        if (t.builtin) {
+          s = Math.max(descSimilarity(full, t.name), libSimilarity(full, t.name, wt));
+          if (pp && t.parts) s = Math.max(s, 0.45 * libSimilarity(pp, t.parts.head, wt) + 0.55 * libSimilarity(desc, t.parts.tail, wt, 1, true));
+        } else s = Math.max(descSimilarity(desc, t.name), pp ? descSimilarity(full, t.name) : 0);
+        if (t.extra) s = Math.max(0, s - 0.04);   /* the template-tied analysis wins a close call */
+        if (s > bs) { second = bs; bs = s; b = t; } else if (s > second) second = s;
+      });
+      return { tpl: b, score: bs, margin: bs - second };
     }
-    function same(b, it) { return !b.unit || !it.unit || normUnit(b.unit) === normUnit(it.unit); }
+    function same(b, it) { return !b.unit || !it.unit || unitKey(b.unit) === unitKey(it.unit); }
     items.forEach(function (it) {
       if (doneIds && doneIds[it.id]) return;
       var u = best(it, tpls), g = builtin && builtin.length ? best(it, builtin) : { tpl: null, score: 0 };
       var useU = u.tpl && u.score >= 0.5 && (!g.tpl || (u.score >= 0.8 && same(u.tpl, it)) || u.score >= g.score);
       var pick = useU ? u : (g.tpl && g.score >= 0.5 ? g : null);
       if (!pick) return;
-      out.push({ item: it, tpl: pick.tpl, score: pick.score, confident: pick.score >= 0.8 && same(pick.tpl, it) && !pick.tpl.check, builtin: !!pick.tpl.builtin });
+      out.push({ item: it, tpl: pick.tpl, score: pick.score, confident: (pick.score >= (pick.tpl.builtin ? 0.75 : 0.8) || (pick.tpl.builtin && pick.score >= 0.55 && pick.margin >= 0.2)) && same(pick.tpl, it) && !pick.tpl.check, builtin: !!pick.tpl.builtin });
     });
     return out;
   }
@@ -2777,7 +2859,7 @@
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
-    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, normUnit: normUnit, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });
