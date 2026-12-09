@@ -392,3 +392,18 @@ console.log('v2.55 ok');
   /* a unit that does not fit is never matched (concrete m³ is not formwork m²) */
   assert.ok(ms.every(function (m) { return L.unitKey(m.tpl.unit) === L.unitKey(m.item.unit); }), 'units agree');
 })();
+(function () {
+  /* sub-items are judged part by part, "Ditto" continues the item before it, opposites do not match */
+  var LB = require('../web/analysis-library.js'), bi = L.builtinTemplates(LB), n = 5000;
+  function row(desc, unit, no) { return { id: n++, no: no || '', desc: desc, unit: unit || '', qty: unit ? 10 : 0, rate: 0 }; }
+  var boq = [row('Reinforced concrete class C-25 with a minimum cement content of 420kg/m3'), row('c) In grade beams', 'M³'), row('b) In foundation columns', 'M³'),
+    row('Apply two coats of plastering with total thickness of 17mm. The first coat shall be 5mm thick in cement mortar (1:2.5) and second coat 12mm thick in cement mortar (1:4) :'), row('a) to internal wall surface', 'M²'), row('d) to external wall surface & gutter', 'M²'),
+    row('20cm thick Hollow Concrete Block wall bedded in cement mortar (1:4)', 'M²', '2.1'), row('Ditto but 15cm thick HCB for parapet wall .', 'M²', '2.2')];
+  var ms = L.matchTemplates(boq.filter(function (i) { return i.unit; }), [], {}, boq, bi), by = {};
+  ms.forEach(function (m) { by[m.item.desc] = m; });
+  assert.ok(/c\) To grade beams/.test(by['c) In grade beams'].tpl.name), 'grade beams, not plain beams');
+  assert.ok(/b\) To Foundation Columns/.test(by['b) In foundation columns'].tpl.name));
+  assert.ok(/a\) to internal wall surface/.test(by['a) to internal wall surface'].tpl.name) && /b\) to external wall surface/.test(by['d) to external wall surface & gutter'].tpl.name), 'internal/external kept apart');
+  assert.ok(/15 cm thick/.test(by['Ditto but 15cm thick HCB for parapet wall .'].tpl.name), 'Ditto continues the item before');
+  assert.ok(L.libSimilarity('stone masonry above ground level', 'stone masonry foundation below ground level') < L.libSimilarity('stone masonry below ground level', 'stone masonry foundation below ground level'), 'above is not below');
+})();
