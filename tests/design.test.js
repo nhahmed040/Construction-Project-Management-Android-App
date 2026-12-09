@@ -323,7 +323,7 @@ console.log('v2.55 ok');
   var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), par = L.boqParents(boq);
   var byName = {};
   boq.forEach(function (i) { if (!L.isItemRow(i)) return; byName[((i.no ? '' : par[i.id] ? par[i.id] + ' ' : '') + i.desc).slice(0, 300)] = i; });
-  bi.forEach(function (t) { var it = byName[t.name]; assert.ok(it, 'item exists: ' + t.name.slice(0, 50)); assert.strictEqual(L.normUnit(it.unit), L.normUnit(t.unit), 'unit ' + t.name.slice(0, 50)); });
+  bi.forEach(function (t) { t.name = t.name; var it = byName[t.name]; assert.ok(it, 'item exists: ' + t.name.slice(0, 50)); assert.strictEqual(L.normUnit(it.unit), L.normUnit(t.unit), 'unit ' + t.name.slice(0, 50)); });
   /* template items are matched, "check" ones go to the review list, my own wins */
   var d = L.newDesign(boq), items = d.boq.filter(L.isItemRow);
   var ms = L.matchTemplates(items, [], {}, d.boq, bi);
@@ -336,4 +336,14 @@ console.log('v2.55 ok');
   assert.strictEqual(L.matchTemplates([one.item], [], { [one.item.id]: 1 }, d.boq, bi).length, 0, 'items with an analysis are left alone');
   var an = L.analysisFromTemplate(one.tpl, one.item.id, { materials: [], labour: [], equipment: [], overhead: 0.1, profit: 0.1 });
   assert.ok(an.output > 0 && an.labs.length, 'analysis made from the library');
+})();
+(function () {
+  var LB = require('../web/analysis-library.js'), bi = L.builtinTemplates(LB), AE = require('../web/analysis-excel.js');
+  var flagged = bi.filter(function (t) { return t.check; })[0];
+  assert.ok(/Review flags: /.test(flagged.note), 'flagged analyses carry their review flags in the note');
+  var d = L.newDesign([{ no: '1.1', desc: flagged.name, unit: flagged.unit, qty: 5, rate: 0 }]), it = d.boq[0];
+  d.analyses.push(L.analysisFromTemplate(flagged, it.id, L.sanitizePriceLib({})));
+  var res = AE.build({ design: d }, L.sanitizePriceLib({})), rows = res.sheets[0].rows, txt = [];
+  rows.forEach(function (r) { (r || []).forEach(function (c) { if (c && typeof c.v === 'string') txt.push(c.v); }); });
+  assert.ok(txt.some(function (x) { return /^Review flags: /.test(x); }), 'Excel shows a Review flags line like the MCH workbook');
 })();
