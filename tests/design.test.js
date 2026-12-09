@@ -101,6 +101,10 @@ console.log('design ok');
   var txt = JSON.stringify(wb.sheets);
   assert.ok(txt.indexOf('Materials!$G$5') > 0 && txt.indexOf('Rates!$B$7') > 0 && txt.indexOf('Rates!$C$3') > 0, 'links into library sheets');
   assert.ok(txt.indexOf("ROUND('Excavation'!J") > 0, 'BOQ rate links to the block');
+  /* every Rates!$B$n link must land on the row that holds that trade or machine (the equipment links were once one row too low) */
+  var rsh = wb.sheets.filter(function (s) { return s.name === 'Rates'; })[0], rl = txt.match(/Rates!\$B\$(\d+)/g) || [];
+  assert.ok(rl.length >= 2, 'labour and equipment links are there');
+  rl.forEach(function (m) { var r = Number(m.replace(/\D/g, '')), c0 = rsh.rows[r - 1] && rsh.rows[r - 1][0]; assert.ok(c0 && (c0.v === 'Daily labour' || c0.v === 'Tools'), 'Rates!$B$' + r + ' holds ' + (c0 && c0.v)); });
   assert.ok(X.build(wb).length > 1000);
   require('fs').writeFileSync(process.env.AN_OUT || '/dev/null', Buffer.from(X.build(wb)));
   console.log('analysis excel ok');
