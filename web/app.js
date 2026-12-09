@@ -2429,7 +2429,7 @@
     var p = L.sanitizeProject({ name: '', vat: 15, wht: 3, retention: 5, advancePct: 20, recoveryPct: 20, vatWhtPct: 50, sched: { prod: state.settings.prodDefault || undefined } }, state.projects.length + 1), made = null;
     p.name = '';
     window.CBTemplateWizard.open({
-      t: t, template: window.CBTemplates.building, templates: [window.CBTemplates.building].concat(state.settings.userTemplates || []), toast: toast, docs: true,
+      t: t, template: window.CBTemplates.building, templates: [window.CBTemplates.building, window.CBTemplates.hospital].concat(state.settings.userTemplates || []), toast: toast, docs: true,
       onDeleteTemplate: function (id) { state.settings.userTemplates = (state.settings.userTemplates || []).filter(function (x) { return x.id !== id; }); save(); },
       zone: (state.settings.priceLib && state.settings.priceLib.zone) || '',
       onCreate: function (r) {
