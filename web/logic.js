@@ -941,9 +941,12 @@
     'cast casts fully ready required requirement additional extra wall walls').split(' ');
   var LSTOPS = {}; LSTOP.forEach(function (w) { LSTOPS[w] = 1; });
   var LSYN = { masaonry: 'masonry', masonery: 'masonry', masonary: 'masonry', peripherial: 'peripheral', peripheral: 'peripheral', gung: 'gang', gungs: 'gang', trachytic: 'stone', basaltic: 'stone', trachyte: 'stone', basalt: 'stone',
-    porcyline: 'porcelain', porcelane: 'porcelain', terazzo: 'terrazzo', galvanised: 'galvanized', plastering: 'plaster', plastered: 'plaster', painting: 'paint', excavating: 'excavation', excavate: 'excavation', backfill: 'fill', filling: 'fill', cart: 'haul', carting: 'haul', haulage: 'haul', deformed: 'def', bars: 'bar', terazzo: 'terrazzo', terrazo: 'terrazzo', terrazzo: 'terrazzo', porcelain: 'ceramic', porcyline: 'ceramic', porcelane: 'ceramic', tick: 'thick', wooden: 'wood', timber: 'wood', damping: 'dump', dumping: 'dump', jb: 'box' };
+    porcyline: 'porcelain', porcelane: 'porcelain', terazzo: 'terrazzo', galvanised: 'galvanized', plastering: 'plaster', plastered: 'plaster', painting: 'paint', excavating: 'excavation', excavate: 'excavation', backfill: 'fill', filling: 'fill', cart: 'haul', carting: 'haul', haulage: 'haul', deformed: 'def', ecualyptus: 'eucalyptus', bars: 'bar', terazzo: 'terrazzo', terrazo: 'terrazzo', terrazzo: 'terrazzo', porcelain: 'ceramic', porcyline: 'ceramic', porcelane: 'ceramic', tick: 'thick', wooden: 'wood', timber: 'wood', damping: 'dump', dumping: 'dump', jb: 'box' };
   function libTokens(s) {
-    var txt = String(s || '').toLowerCase().replace(/[²]/g, '2').replace(/[³]/g, '3').replace(/(\d+(?:\.\d+)?)\s*(cm|mm|mtr|m)\b/g, 'n$1$2').replace(/\bc[\s-]*(\d+)\b/g, 'cc$1');
+    var txt = String(s || '').toLowerCase().replace(/[²]/g, '2').replace(/[³]/g, '3')
+      .replace(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*(cm|mm)\b/g, '$1$3 $2$3')           // 10-12 cm = 10cm 12cm
+      .replace(/(\d+(?:\.\d+)?)\s*(cm|mm|mtr|ml|m)\b/g, function (m, v, u) { return 'n' + Math.round(parseFloat(v) * (u === 'cm' ? 10 : u === 'mtr' || u === 'm' ? 1000 : 1) * 100) / 100 + 'mm'; })   // every size in mm (75ml = a typo for 75mm)
+      .replace(/\bc[\s-]*(\d+)\b/g, 'cc$1');
     var seen = {}, out = [];
     txt.split(/[^a-z0-9.]+/).forEach(function (w) {
       w = w.replace(/^\.+|\.+$/g, '');
@@ -1034,7 +1037,7 @@
         labs: (e.c || []).map(function (m) { return { trade: m[0], no: m[1], uf: m[2] }; }),
         eqps: (e.e || []).map(function (m) { return { name: m[0], no: m[1], uf: m[2] }; }) });
       if (!t) return null;
-      t.builtin = true; t.check = !!e.r; t.source = e.s || ''; t.parts = libParts(t.name);
+      t.builtin = true; t.extra = !!e.x; t.check = !!e.r; t.source = e.s || ''; t.parts = libParts(t.name);
       return t;
     }).filter(Boolean);
   }
@@ -1060,6 +1063,7 @@
           s = Math.max(descSimilarity(full, t.name), libSimilarity(full, t.name, wt));
           if (pp && t.parts) s = Math.max(s, 0.45 * libSimilarity(pp, t.parts.head, wt) + 0.55 * libSimilarity(desc, t.parts.tail, wt, 1, true));
         } else s = Math.max(descSimilarity(desc, t.name), pp ? descSimilarity(full, t.name) : 0);
+        if (t.extra) s = Math.max(0, s - 0.04);   /* the template-tied analysis wins a close call */
         if (s > bs) { second = bs; bs = s; b = t; } else if (s > second) second = s;
       });
       return { tpl: b, score: bs, margin: bs - second };

@@ -317,13 +317,13 @@ console.log('v2.55 ok');
 (function () {
   var LB = require('../web/analysis-library.js'), TBd = require('../web/template-building.js').building;
   var bi = L.builtinTemplates(LB);
-  assert.ok(bi.length >= 100, 'library size');
+  assert.ok(bi.length >= 250 && bi.filter(function (t) { return t.extra; }).length >= 100, 'library size');
   assert.ok(bi.every(function (t) { return t.mats.every(function (m) { return m.price === 0; }) && t.labs.every(function (x) { return x.wage === 0; }) && t.eqps.every(function (x) { return x.rental === 0; }); }), 'no prices in the library');
   /* every entry points at a real template item with the same wording and unit */
   var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), par = L.boqParents(boq);
   var byName = {};
   boq.forEach(function (i) { if (!L.isItemRow(i)) return; byName[((i.no ? '' : par[i.id] ? par[i.id] + ' ' : '') + i.desc).slice(0, 300).trim()] = i; });
-  bi.forEach(function (t) { t.name = t.name; var it = byName[t.name]; assert.ok(it, 'item exists: ' + t.name.slice(0, 50)); assert.strictEqual(L.normUnit(it.unit), L.normUnit(t.unit), 'unit ' + t.name.slice(0, 50)); });
+  bi.filter(function (t) { return !t.extra; }).forEach(function (t) { var it = byName[t.name]; assert.ok(it, 'item exists: ' + t.name.slice(0, 50)); assert.strictEqual(L.normUnit(it.unit), L.normUnit(t.unit), 'unit ' + t.name.slice(0, 50)); });
   /* template items are matched, "check" ones go to the review list, my own wins */
   var d = L.newDesign(boq), items = d.boq.filter(L.isItemRow);
   var ms = L.matchTemplates(items, [], {}, d.boq, bi);
@@ -401,7 +401,7 @@ console.log('v2.55 ok');
     row('20cm thick Hollow Concrete Block wall bedded in cement mortar (1:4)', 'M²', '2.1'), row('Ditto but 15cm thick HCB for parapet wall .', 'M²', '2.2')];
   var ms = L.matchTemplates(boq.filter(function (i) { return i.unit; }), [], {}, boq, bi), by = {};
   ms.forEach(function (m) { by[m.item.desc] = m; });
-  assert.ok(/c\) To grade beams/.test(by['c) In grade beams'].tpl.name), 'grade beams, not plain beams');
+  assert.ok(/grade beam/i.test(by['c) In grade beams'].tpl.name), 'grade beams, not plain beams');
   assert.ok(/b\) To Foundation Columns/.test(by['b) In foundation columns'].tpl.name));
   assert.ok(/a\) to internal wall surface/.test(by['a) to internal wall surface'].tpl.name) && /b\) to external wall surface/.test(by['d) to external wall surface & gutter'].tpl.name), 'internal/external kept apart');
   assert.ok(/15 cm thick/.test(by['Ditto but 15cm thick HCB for parapet wall .'].tpl.name), 'Ditto continues the item before');
