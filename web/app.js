@@ -2342,6 +2342,7 @@
       { key: 'vat', label: t('vat_pct'), type: 'number', min: 0, max: 100, value: p.vat },
       { key: 'retention', label: t('retention_pct'), type: 'number', min: 0, max: 100, value: p.retention },
       { key: 'wht', label: t('wht_pct'), type: 'number', min: 0, max: 100, value: p.wht },
+      { key: 'whtOnAdv', label: t('wht_on_adv'), type: 'select', value: p.whtOnAdv === 'pay' ? 'pay' : 'adv', options: [{ value: 'adv', label: t('wht_on_adv_adv') }, { value: 'pay', label: t('wht_on_adv_pay') }] },
       { key: 'vatWhtPct', label: t('vat_wht_pct'), type: 'number', min: 0, max: 100, value: p.vatWhtPct },
       { key: 'variation', label: t('variation_total'), type: 'number', min: 0, value: p.variation || '' },
       { key: 'rebate', label: t('rebate_pct'), type: 'number', min: 0, max: 100, value: p.rebate || '' },
@@ -2379,6 +2380,10 @@
     // the advance received is a % of the contract sum including VAT
     p.advance = p.contractSum > 0 ? L.round2(L.contractWithVat(p) * p.advancePct / 100) : p.advance;
     p.wht = Math.min(100, Math.max(0, L.round2(v.wht)));
+    // changing where withholding is taken changes the balances once an advance was received: ask first
+    var mode = v.whtOnAdv === 'pay' ? 'pay' : 'adv';
+    if (mode !== (p.whtOnAdv === 'pay' ? 'pay' : 'adv') && L.advanceCalc(p).received > 0 && !window.confirm(t('wht_on_adv_confirm'))) mode = p.whtOnAdv === 'pay' ? 'pay' : 'adv';
+    p.whtOnAdv = mode;
     p.retention = Math.min(100, Math.max(0, L.round2(v.retention)));
     p.contractor = v.contractor.slice(0, 60); p.variation = Math.max(0, L.round2(v.variation)); p.rebate = Math.min(100, Math.max(0, L.round2(v.rebate)));
     p.startDate = L.isDate(v.startDate) ? v.startDate : '';
@@ -2924,10 +2929,10 @@
     card.appendChild(kv('+ ' + t('vat_amt') + ' (' + pct(p.vat) + ')', money(a.vat)));
     card.appendChild(kv(t('payable'), money(a.payable), 'total'));
     card.appendChild(el('h4', 'subhead', t('pay_to_contractor')));
-    card.appendChild(kv('− ' + t('wht_amt') + ' (' + pct(p.wht) + ')', money(a.wht)));
+    if (p.whtOnAdv !== 'pay') card.appendChild(kv('− ' + t('wht_amt') + ' (' + pct(p.wht) + ')', money(a.wht)));
     card.appendChild(kv('− ' + t('vat_wht_amt') + ' (' + pct(p.vatWhtPct) + ' ' + t('of_vat') + ')', money(a.vatWht)));
     card.appendChild(kv(t('cash_due'), money(a.cashDue), 'total'));
-    card.appendChild(kv(t('wht_receipt'), p.advRecv.wht || t('receipt_missing'), p.advRecv.wht || !(a.wht > 0) ? '' : 'neg'));
+    if (p.whtOnAdv !== 'pay') card.appendChild(kv(t('wht_receipt'), p.advRecv.wht || t('receipt_missing'), p.advRecv.wht || !(a.wht > 0) ? '' : 'neg'));
     card.appendChild(kv(t('vat_wht_receipt'), p.advRecv.vatWht || t('receipt_missing'), p.advRecv.vatWht || !(a.vatWht > 0) ? '' : 'neg'));
     if (a.assumed) card.appendChild(el('p', 'note', t('adv_assumed')));
     else {
@@ -2956,10 +2961,10 @@
       openForm({
         title: t('tax_receipts'),
         fields: [
-          { key: 'wht', label: t('wht_receipt'), type: 'text', value: p.advRecv.wht, max: 30 },
+          p.whtOnAdv === 'pay' ? null : { key: 'wht', label: t('wht_receipt'), type: 'text', value: p.advRecv.wht, max: 30 },
           { key: 'vatWht', label: t('vat_wht_receipt'), type: 'text', value: p.advRecv.vatWht, max: 30 }
-        ],
-        onSubmit: function (v) { p.advRecv.wht = v.wht.slice(0, 30); p.advRecv.vatWht = v.vatWht.slice(0, 30); save(); renderAll(); return null; }
+        ].filter(Boolean),
+        onSubmit: function (v) { if (v.wht != null) p.advRecv.wht = v.wht.slice(0, 30); p.advRecv.vatWht = v.vatWht.slice(0, 30); save(); renderAll(); return null; }
       });
     }));
     card.appendChild(row);
