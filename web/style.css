@@ -1117,3 +1117,18 @@ body.space-home .toptitle { padding-right: 132px; }
 /* tab icons are line icons (svg), sized like the old emoji and coloured by the tab */
 .tabs button span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; line-height: 1; }
 .tabs button span svg { width: 24px; height: 24px; display: block; }
+
+/* blocks: a header above the rows of one sub-project, foldable */
+.boqrow.blockrow { background: linear-gradient(90deg, #0f6b5c, #1b8f7a); color: #fff; border-radius: 12px; margin-top: 10px; }
+.boqrow.blockrow .boqtag { background: rgba(255,255,255,.22); color: #fff; }
+.boqrow.blockrow .title { font-size: 1.05rem; font-weight: 800; }
+.boqrow.blockrow .detail { color: rgba(255,255,255,.85); }
+.boqrow.blockrow .boqamt, .boqrow.blockrow .boqmenu { color: #fff; }
+table.grid tr.blockrow td { background: #0f6b5c; color: #fff; font-weight: 700; cursor: pointer; }
+table.grid tr.blockrow .boqmenu { color: #fff; }
+
+.srow.blockhead { background: #0f6b5c; color: #fff; border-radius: 12px; margin-top: 10px; }
+.srow.blockhead .smeta { color: rgba(255,255,255,.85); }
+table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700; }
+.blockcard { padding: 8px 0; border-top: 1px solid var(--line, #e3e6ee); }
+.blockcard:first-of-type { border-top: 0; }
