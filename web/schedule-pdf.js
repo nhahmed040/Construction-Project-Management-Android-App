@@ -99,8 +99,8 @@
   }
 
   /* authority and signature line in the bottom margin of every printed page (page margin boxes) */
-  var SIGNLINE = ['Prepared by', 'Checked by', 'Approved by'].map(function (x) { return x + ':  Name :- ____________   Signature :- ____________   Date :- __________'; }).join('          ');
-  var SIGNCSS = '@bottom-left { content: "' + SIGNLINE + '"; white-space: pre; text-align: left; font: 8pt Calibri, Arial, sans-serif; vertical-align: top; margin-top: 2mm; } ';
+  function sbox(pos, who) { return '@bottom-' + pos + ' { content: "' + who + ' By :- ________________   Signature :- ______________   Date :- __________"; width: 33.33%; white-space: pre; text-align: left; font: 8pt Calibri, Arial, sans-serif; vertical-align: top; margin-top: 2mm; } '; }
+  var SIGNCSS = sbox('left', 'Prepared') + sbox('center', 'Checked') + sbox('right', 'Approved');
 
   var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 11mm 8mm; ' + SIGNCSS + '}' +
     '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
