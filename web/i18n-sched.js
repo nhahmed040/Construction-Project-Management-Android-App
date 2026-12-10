@@ -133,7 +133,7 @@
     sch_tap_assign: 'Tap a task to set how many are needed.', sch_none_assigned: 'Nobody assigned',
     sch_confirm_delete: 'Delete "{name}"? It is removed from every task.',
     sch_split_mode: 'Where the split comes from', sch_mode_preset: 'Presets and default split', sch_mode_an: 'Rate analysis (material / labour / equipment)',
-    sch_mode_full: 'Rate analysis with its own overhead and profit', sch_mode_count: '{n} of {m} items from analyses', sch_ind_short: 'overhead + profit',
+    sch_mode_full: 'Rate analysis with its own overhead and profit', sch_mode_count: '{n} of {m} items from analyses', sch_mode_why: '{z} without an analysis, {b} with an incomplete one (missing price, output or crew)', sch_ind_short: 'overhead + profit',
     sch_cf_settings: 'Cost split', sch_misc: 'Miscellaneous', sch_overhead: 'Overhead', sch_profit: 'Profit', sch_wht: 'Withholding tax',
     sch_material: 'Material', sch_labour: 'Labour', sch_equip: 'Equipment and tools', sch_default_split: 'Default split',
     sch_adv: 'Advance payment', sch_interim: 'Interim payments', sch_edit: 'Edit',
