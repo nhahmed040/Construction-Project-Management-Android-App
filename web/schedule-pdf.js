@@ -36,6 +36,12 @@
     return css.join(';');
   }
 
+  /* the blue title band of the Gantt pages: title, contractor, then the project information */
+  function bannerHtml(b) {
+    return '<div class="ban"><div class="bt"><span>' + esc(b.title) + '</span><span class="bc">' + esc(b.contractor) + '</span></div><div class="bi">' +
+      (b.info || []).filter(function (x) { return x && x[1]; }).map(function (x) { return '<span>' + esc(x[0]) + ' ' + esc(x[1]) + '</span>'; }).join('') + '</div></div>';
+  }
+
   /* one sheet as one or two tables: the title block above the header, then the table with its header row(s) repeated */
   function sheetHtml(sh, first) {
     var cols = sh.cols || [], ncol = cols.length;
@@ -72,12 +78,14 @@
     sh.rows.forEach(function (row, i) {
       var r = i + 1;
       if (!row) { if (pt && r >= head0) body += '<tr class="gap"><td colspan="' + ncol + '"></td></tr>'; else if (!pt) top += '<tr class="gap"><td colspan="' + ncol + '"></td></tr>'; return; }
+      if (sh.banner && r <= 4) return;   // the title block is drawn as the blue banner
       if (pt && r < head0) top += rowHtml(row, r, false);
       else if (pt && r <= head1) head += rowHtml(row, r, true);
       else body += rowHtml(row, r, false);
     });
     var cls = 'sheet' + (first ? '' : ' pb') + (sh.name === 'Gantt' ? ' gantt' : '');
     var h = '<section class="' + cls + '" style="font-size:' + fs.toFixed(2) + 'pt">';
+    if (sh.banner) h += bannerHtml(sh.banner);
     if (top) h += '<table class="top">' + colgroup + '<tbody>' + top + '</tbody></table>';
     h += '<table class="grid">' + colgroup + (head ? '<thead>' + head + '</thead>' : '') + '<tbody>' + body + '</tbody></table></section>';
     return h;
@@ -91,6 +99,9 @@
     'td, th { padding: 1pt 2pt; overflow: hidden; line-height: 1.15; font-weight: normal; }' +
     'th { font-weight: 700; } .c { overflow: hidden; word-break: break-word; }' +
     'tr.gap td { height: 6pt; } .top td { white-space: nowrap; overflow: visible; } .pb { page-break-before: always; }' +
+    '.ban { margin: 0 0 4pt; } .ban .bt { background: #1f3864; color: #fff; font: 700 11pt Calibri, Arial, sans-serif; padding: 3pt 5pt; display: flex; justify-content: space-between; }' +
+    '.ban .bc { font-weight: 400; font-size: 9pt; } .ban .bi { font: 700 9pt Calibri, Arial, sans-serif; padding: 2pt 5pt; background: #d9e1f2; } .ban .bi span { margin-right: 16px; }' +
+    '.sheet:not(.gantt) .grid th { background: #1f3864 !important; color: #fff !important; }' +
     '.gantt td, .gantt th { padding: 0 1pt; } .gpage { page-break-inside: avoid; break-inside: avoid; }';
 
   /* ---------- Gantt pages: the same chart as on screen, drawn as vector graphics ----------
