@@ -464,23 +464,25 @@
   }
   /* what one unit of an item's rate analysis is made of, as % of its price: material, labour, equipment, overhead, profit.
      null when the item has no analysis or it is not complete (a missing price, no output). */
-  function anShares(p, it) {
+  function anInfo(p, it) {
     var a = it ? analysisFor(p, it) : null;
-    if (!a) return null;
+    if (!a) return { s: null, why: 'none' };
     var c = L.analysisCalc(a);
-    if (!c.ok || !(c.total > 0)) return null;
-    return { mat: c.a / c.total * 100, lab: c.b / c.total * 100, eq: c.c / c.total * 100, oh: c.oh / c.total * 100, pf: c.pf / c.total * 100 };
+    if (!c.ok || !(c.total > 0)) return { s: null, why: 'incomplete' };
+    return { s: { mat: c.a / c.total * 100, lab: c.b / c.total * 100, eq: c.c / c.total * 100, oh: c.oh / c.total * 100, pf: c.pf / c.total * 100 } };
   }
+  function anShares(p, it) { return anInfo(p, it).s; }
   /* The split of one BoQ item. Order: a split typed in by hand; then the rate analysis (when the project's split mode asks for it and the
      analysis is complete); then the preset the item was given; then the default split. from = which of these it was.
      mode 'an': the analysis gives material : labour : equipment, scaled into the project's own pool (100 - misc - overhead - profit).
      mode 'full': the analysis also gives the overhead and profit of the item (ind), miscellaneous is 0 on that line. */
   function splitOf(p, id, it) {
     var cf = p.sched.cf, t = p.sched.tasks[String(id)], pool = poolOf(cf), mode = cf.mode || 'preset';
-    var hand = !!(t && t.split && t.su);
+    var hand = !!(t && t.split && t.su), why;
     if (mode !== 'preset' && !hand) {
       if (!it) it = (p.boq || []).filter(function (z) { return z.id === id; })[0];
-      var s = anShares(p, it);
+      var inf = anInfo(p, it), s = inf.s;
+      why = inf.why;   // set only when the analysis could not be used: 'none' (no analysis for the item) or 'incomplete' (a missing price, no output or crew)
       if (s) {
         if (mode === 'full') {
           var oh = r2(s.oh), pf = r2(s.pf), rp = Math.max(0, r2(100 - oh - pf)), fs = fitSplit([s.mat, s.lab, s.eq], rp);
@@ -493,12 +495,12 @@
     var sp = t && t.split ? t.split : cf.defSplit;
     var m = sp[0], l = sp[1], e = sp.length > 2 ? sp[2] : pool - m - l;
     return { mat: m, lab: l, eq: Math.max(0, r2(e)), pool: pool, over: Math.abs(m + l + e - pool) > 0.01 || e < -0.005, custom: !!(t && t.split),
-      from: t && t.split ? (t.su ? 'hand' : 'preset') : 'default' };
+      from: t && t.split ? (t.su ? 'hand' : 'preset') : 'default', why: why };
   }
 
   function cashflow(p) {
     var cf = p.sched.cf, vat = p.vat, wht = p.wht || 0, rows = [];
-    var tot = { amount: 0, mat: 0, lab: 0, eq: 0, misc: 0, oh: 0, profit: 0, wht: 0, vat: 0 }, nItems = 0, nAn = 0;
+    var tot = { amount: 0, mat: 0, lab: 0, eq: 0, misc: 0, oh: 0, profit: 0, wht: 0, vat: 0 }, nItems = 0, nAn = 0, nNone = 0, nBad = 0;
     p.boq.forEach(function (i) {
       if (!L.isItemRow(i) || L.isHeading(i)) return;
       var a = i.qty * i.rate, sp = splitOf(p, i.id, i);
@@ -507,14 +509,14 @@
         mat: a * sp.mat / 100, lab: a * sp.lab / 100, eq: a * sp.eq / 100,
         misc: a * ind.misc / 100, oh: a * ind.oh / 100, profit: a * ind.profit / 100, wht: a * wht / 100, vat: a * vat / 100 };
       Object.keys(tot).forEach(function (k) { tot[k] += r[k]; });
-      if (a > 0) { nItems++; if (sp.from === 'analysis') nAn++; }
+      if (a > 0) { nItems++; if (sp.from === 'analysis') nAn++; else if (sp.why === 'none') nNone++; else if (sp.why === 'incomplete') nBad++; }
       rows.push(r);
     });
     var direct = tot.mat + tot.lab + tot.eq, indirect = tot.misc + tot.oh + tot.profit;
     var shares = {};
     ['mat', 'lab', 'eq', 'misc', 'oh', 'profit'].forEach(function (k) { shares[k] = tot.amount > 0 ? tot[k] / tot.amount : 0; });
     return { rows: rows, totals: tot, direct: direct, indirect: indirect, shares: shares, withVat: tot.amount + tot.vat, whtPct: wht,
-      net: tot.amount + tot.vat - tot.wht, vatPct: vat, mode: cf.mode || 'preset', nItems: nItems, nAnalysis: nAn };
+      net: tot.amount + tot.vat - tot.wht, vatPct: vat, mode: cf.mode || 'preset', nItems: nItems, nAnalysis: nAn, nNoAnalysis: nNone, nIncomplete: nBad };
   }
 
   /* value of work planned up to and including day dayN (linear over each task's working days) */

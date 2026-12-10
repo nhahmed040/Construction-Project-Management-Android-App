@@ -71,6 +71,8 @@ ok('modes an and full fall back when the analysis is incomplete or missing', fun
     assert.ok(!cf.rows[1].split.ind && !cf.rows[2].split.ind, mode + ': fallback rows keep the project indirect');
     assert.strictEqual(cf.nAnalysis, 2, mode + ': two of the four items come from analyses');
     assert.strictEqual(cf.nItems, 4);
+    assert.strictEqual(cf.rows[1].split.why, 'incomplete'); assert.strictEqual(cf.rows[2].split.why, 'none');
+    assert.strictEqual(cf.nIncomplete, 1, mode + ': one analysis is incomplete'); assert.strictEqual(cf.nNoAnalysis, 1, mode + ': one item has no analysis');
   });
 });
 

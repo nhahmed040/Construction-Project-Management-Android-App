@@ -1767,7 +1767,7 @@
     st.appendChild(c.kv(t('sch_misc'), cf.misc + '%'));
     st.appendChild(c.kv(t('sch_overhead'), cf.overhead + '%'));
     st.appendChild(c.kv(t('sch_profit'), cf.profit + '%'));
-    st.appendChild(c.kv(t('sch_split_mode'), t('sch_mode_' + (cf.mode || 'preset')) + (cf.mode && cf.mode !== 'preset' ? ' (' + t('sch_mode_count', { n: cfw.nAnalysis, m: cfw.nItems }) + ')' : '')));
+    st.appendChild(c.kv(t('sch_split_mode'), t('sch_mode_' + (cf.mode || 'preset')) + (cf.mode && cf.mode !== 'preset' ? ' (' + t('sch_mode_count', { n: cfw.nAnalysis, m: cfw.nItems }) + (cfw.nIncomplete || cfw.nNoAnalysis ? ': ' + t('sch_mode_why', { b: cfw.nIncomplete, z: cfw.nNoAnalysis }) : '') + ')' : '')));
     st.appendChild(c.kv(t('sch_default_split'), t('sch_material') + ' ' + cf.defSplit[0] + '% · ' + t('sch_labour') + ' ' + cf.defSplit[1] + '% · ' + t('sch_equip') + ' ' + cf.defSplit[2] + '%'));
     st.appendChild(c.kv(t('sch_wht_pay'), (p.wht || 0) + '%'));
     if (cf.legacy) st.appendChild(c.el('p', 'muted small', t('sch_legacy_note')));
