@@ -46,8 +46,13 @@
   function sheetHtml(sh, first) {
     var cols = sh.cols || [], ncol = cols.length;
     sh.rows.forEach(function (r) { if (r && r.length > ncol) ncol = r.length; });
-    var total = 0, widths = [];
-    for (var c = 0; c < ncol; c++) { widths[c] = cols[c] || 8.43; total += widths[c]; }
+    var total = 0, widths = [], vfin = -1, vrow = null;
+    if (/^(Man Power|Equipment)$/.test(sh.name)) sh.rows.forEach(function (row) { if (!row || vrow) return; for (var q = 0; q < row.length; q++) if (row[q] && row[q].v === 'Finish') { vfin = q; vrow = row; } });
+    for (var c = 0; c < ncol; c++) {
+      widths[c] = cols[c] || 8.43;
+      if (vrow && c > vfin && vrow[c] && typeof vrow[c].v === 'string' && !/^daily|^total/i.test(vrow[c].v)) widths[c] = Math.min(widths[c], 4.6);   // vertical type headers need little width
+      total += widths[c];
+    }
     var fs = Math.max(4.2, Math.min(9, 1000 / (total * 0.62)));   // all columns across an A3 page
     var rowH = function (r) { var h = sh.heights && sh.heights[r]; return h ? (h / 11 * fs * 0.95) : 0; };
     // merged cells
@@ -94,10 +99,9 @@
   }
 
   /* authority and signature line in the bottom margin of every printed page (page margin boxes) */
-  function box(pos, label) { return '@bottom-' + pos + ' { content: "' + label + ': Name ________ Sign ________ Date ______"; white-space: nowrap; text-align: left; font: 7pt Calibri, Arial, sans-serif; border: 0.5pt solid #444; padding: 0.8mm 1.5mm; vertical-align: top; margin-top: 2mm; } '; }
-  var SIGNCSS = box('left', 'Prepared by (Contractor)') + box('center', 'Checked by (Consultant / Supervisor)') + box('right', 'Approved by (Client)');
+  var SIGNCSS = '@bottom-left { content: "Prepared by:   Name ____________   Signature ____________   Date ________\\A Checked by:   Name ____________   Signature ____________   Date ________\\A Approved by:   Name ____________   Signature ____________   Date ________"; white-space: pre; text-align: left; font: 7.5pt Calibri, Arial, sans-serif; line-height: 1.55; vertical-align: top; margin-top: 2mm; } ';
 
-  var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 13mm 8mm; ' + SIGNCSS + '}' +
+  var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 15mm 8mm; ' + SIGNCSS + '}' +
     '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
     'body { font-family: Calibri, Arial, sans-serif; margin: 0; color: #000; }' +
     'table { width: 100%; border-collapse: collapse; table-layout: fixed; }' +
@@ -115,7 +119,7 @@
   /* ---------- Gantt pages: the same chart as on screen, drawn as vector graphics ----------
      g = { S, sc, prog, hidden[], asOf, title, fmtDate(iso), monthLabel(key), keyFn(iso), day(iso), labels{} } */
   function ganttHtml(g) {
-    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 765, RH = 13.5, HEAD = 40, FOOT = 18;
+    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 755, RH = 13.5, HEAD = 40, FOOT = 18;
     if (sc.sd == null) return '';
     var rows = [];
     if (g.summary) rows.push(g.summary);           // the whole project, first line of the first page

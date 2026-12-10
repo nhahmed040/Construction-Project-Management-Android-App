@@ -169,13 +169,6 @@
     for (var z = 0; z <= cAm; z++) put(r, z, { s: cell });
     put(r, 1, { v: 'Total', s: st({ b: true }, cell) });
     put(r, cAm, { f: 'SUM(' + col(cAm) + '10:' + col(cAm) + (r - 1) + ')', v: total, s: st({ fmt: MONEY, h: 'right', b: true }, cell) });
-    var sg = r + 3, bold = st({ b: true }, base);
-    [[0, 'Contractor/Project Manager'], [3, 'Site Supervisor'], [6, 'Approved by Client'], [cAm - 1, 'Approved by Construction office']].forEach(function (b) {
-      put(sg, b[0], { v: b[1], s: bold });
-      put(sg + 1, b[0], { v: 'Name:_______________________', s: base });
-      put(sg + 2, b[0], { v: 'Signature:_____________________', s: base });
-      put(sg + 3, b[0], { v: 'Date:_________________________', s: base });
-    });
     var cols = [5, 52, 8, 12, 14, 16, 16].concat(hasPrev ? [16] : []).concat([14, 20]);
     return { name: 'Variation Order', cols: cols, rows: rows, merges: merges, heights: heights, landscape: true };
   }
@@ -635,7 +628,7 @@
   /* the authority / signature line in the printed page footer of every sheet that is not a certificate, the cover or the take-off
      (the take-off sheet draws its own boxes at the foot of each page) */
   function signAll(wb) {
-    wb.sheets.forEach(function (s) { if (!/^(Cover|Take Off Sheet|Certificate|Variation Order)$/.test(s.name)) s.sign = true; });
+    wb.sheets.forEach(function (s) { if (!/^(Cover|Take Off Sheet|Certificate)$/.test(s.name)) s.sign = true; });
     return wb;
   }
   function boqWorkbook(project) { return signAll(boqWorkbook0(project)); }
