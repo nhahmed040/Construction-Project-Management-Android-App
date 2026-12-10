@@ -164,6 +164,7 @@
       });
     }
 
+    function asBlocks() { return ST.blocks === undefined ? !!T.blocks : !!ST.blocks; }
     function step4() {
       var nsec = secs.filter(function (s) { return count(s.idx) > 0; }).length, n = ST.start === 'standard' ? total() : 0;
       var c = el('div', 'tpw-card sum');
@@ -172,6 +173,12 @@
         .concat(ST.start === 'standard' ? [[t('tp_sections_n'), nsec + ' / ' + secs.length], [t('tp_items_n'), String(n)]] : [])
         .forEach(function (kv) { var r = el('div', 'tpw-kv'); r.appendChild(el('span', null, kv[0])); r.appendChild(el('b', null, kv[1])); c.appendChild(r); });
       body.appendChild(c);
+      if (ST.start === 'standard' && secs.length > 1 && o.docs) {
+        var bl = el('label', 'tpw-check'), cb = el('input'); cb.type = 'checkbox'; cb.checked = asBlocks();
+        cb.addEventListener('change', function () { ST.blocks = cb.checked; });
+        bl.appendChild(cb); bl.appendChild(el('span', null, ' ' + t('tp_blocks'))); body.appendChild(bl);
+        body.appendChild(el('p', 'tpw-note', t('tp_blocks_note')));
+      }
       var nx = el('div', 'tpw-card next'); nx.appendChild(el('div', 'tpw-t', t('tp_next_title')));
       (ST.start === 'standard' ? (o.docs ? ['tp_nd1', 'tp_nd2', 'tp_nd3'] : ['tp_n1', 'tp_n2', 'tp_n3']) : [o.docs ? 'tp_nd0' : 'tp_n0']).forEach(function (k) { nx.appendChild(el('div', 'tpw-s dark', t(k))); });
       body.appendChild(nx);
@@ -211,9 +218,10 @@
       if (!validate()) return;
       if (ST.step === 1) { go(ST.start === 'empty' ? 4 : 2); return; }
       if (ST.step < 4) { go(ST.step + 1); return; }
-      var rows = ST.start === 'standard' ? L.boqFromTemplate(T, { items: ST.picks, qty: ST.qty }) : null;
+      var bk = ST.start === 'standard' && o.docs && secs.length > 1 && asBlocks();
+      var rows = ST.start === 'standard' ? L.boqFromTemplate(T, { items: ST.picks, qty: ST.qty, blocks: bk }) : null;
       ST.made = rows ? rows.filter(function (i) { return i.unit; }).length : 0;
-      o.onCreate({ name: ST.name.trim(), zone: ST.zone.trim(), rows: rows });
+      o.onCreate({ name: ST.name.trim(), zone: ST.zone.trim(), rows: rows, blocks: rows && bk ? L.templateBlocks(T, rows) : [] });
       ST.step = 5; draw();
     });
     draw();
