@@ -1383,7 +1383,16 @@
   function sanitizeBlock(b) {
     if (!b || typeof b !== 'object' || !validId(b.id) && !(typeof b.id === 'string' && /^[A-Za-z0-9_-]{1,12}$/.test(b.id))) return null;
     var nm = str(b.name, 60); if (!nm) return null;
-    return { id: String(b.id).slice(0, 12), name: nm, start: isDate(b.start) ? b.start : '', end: isDate(b.end) ? b.end : '' };
+    var ob = { id: String(b.id).slice(0, 12), name: nm, start: isDate(b.start) ? b.start : '', end: isDate(b.end) ? b.end : '' };
+    if (b.supp) ob.supp = true;   // a supplementary contract: its items are measured and certified like the rest, but shown apart from the main contract
+    return ob;
+  }
+  /* the value (before VAT) of the supplementary contract: the items of its blocks, or the amount typed in the project when there are none */
+  function supplementaryValue(p) {
+    var ids = {}, any = false;
+    (p.blocks || []).forEach(function (b) { if (b.supp) { ids[b.id] = 1; any = true; } });
+    if (any) { var v = 0; (p.boq || []).forEach(function (i) { if (isItemRow(i) && ids[i.blk]) v += i.qty * i.rate; }); if (v > 0) return round2(v); }
+    return round2(num(p.supplementary, 0));
   }
   function newBlockId() { return 'b' + newId().toString(36).slice(-6); }
   /* the blocks with their rows, totals and progress, in the order they appear in the BoQ; rows with no block are left out */
@@ -2153,7 +2162,8 @@
     return {
       contractSum: p.contractSum,
       certified: certified,
-      pctComplete: p.contractSum > 0 ? round2(certified / p.contractSum * 100) : 0,
+      supplementary: supplementaryValue(p),
+      pctComplete: p.contractSum > 0 ? round2(certified / (p.contractSum + supplementaryValue(p)) * 100) : 0,
       retentionHeld: sum(calcs, function (c) { return c.retention; }),
       advance: p.advance, advanceRecovered: advanceRecovered, advanceBalance: round2(p.advance - advanceRecovered),
       payableTotal: payableTotal,
@@ -2702,7 +2712,7 @@
     var s = projectSummary(state, projectId), p = null;
     if (!s) return null;
     state.projects.forEach(function (x) { if (x.id === projectId) p = x; });
-    var value = round2(s.contractSum + (s.variationTotal || 0));
+    var value = round2(s.contractSum + (s.supplementary || 0) + (s.variationTotal || 0));
     var out = {
       value: value, certified: s.certified, cost: s.costTotal,
       profitNow: round2(s.certified - s.costTotal),
@@ -2906,7 +2916,7 @@
     billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
     projectBooks: projectBooks, projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
-    sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
+    sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
