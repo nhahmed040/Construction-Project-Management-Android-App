@@ -280,10 +280,12 @@
       // free space down to the foot of the page, then the signature box (always at the bottom of the page)
       var gap = Math.floor(CAP - tot);
       if (gap > 4) { var sp = emptyRow(); push(sp, Math.min(gap, 400)); }
+      if (!(typeof window !== 'undefined' && window.CBSignOn === false)) {
       var sr = emptyRow();
       sr[1] = { v: 'Prepared By :- ____________   Signature :- __________   Date :- ______      Checked By :- ____________   Signature :- __________   Date :- ______      Approved By :- ____________   Signature :- __________   Date :- ______', s: { font: FONT, sz: 6.5, h: 'left', v: 'center' } };
       var sn = push(sr, 16);
       merges.push(colLetter(1) + sn + ':' + colLetter(11) + sn);
+      }
       if (i < chunks.length) breaks.push(rows.length);
     }
 

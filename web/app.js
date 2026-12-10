@@ -913,6 +913,7 @@
     $('langSel').value = state.settings.lang;
     $('themeSel').value = state.settings.theme;
     $('calSel').value = state.settings.calendar;
+    $('signSel').checked = state.settings.signLine !== false;
     var cs = $('curSel');
     cs.textContent = '';
     L.CURRENCIES.forEach(function (c) { cs.appendChild(option(c, c === 'none' ? '—' : c)); });
@@ -2622,7 +2623,7 @@
         if (meas.length) blocks.push({ title: t('dz_measured'), head: [{ h: t('item_no') }, { h: t('item_desc') }, { h: t('unit') }, { h: t('dz_measured_col'), n: 1 }, { h: t('dz_boq_col'), n: 1 }], rows: meas });
         var ttl = t('dz_title') + ' – ' + p.name;
         printDoc(ttl, window.CBPrint.tableHtml({ title: ttl, lang: state.settings.lang, sub: [d.info.projectNo, p.client, p.location].filter(Boolean).join(' · '),
-          meta: [[t('dz_consultant'), d.info.consultant || '–'], [t('dz_description'), d.info.description || '–']], blocks: blocks, note: '' }));
+          meta: [[t('dz_consultant'), d.info.consultant || '–'], [t('dz_description'), d.info.description || '–']], blocks: blocks, note: '', sign: true }));
       },
       docOnly: isDocOnly,
       tpls: function () { if (!state.settings.analysisLib) state.settings.analysisLib = []; return state.settings.analysisLib; },
@@ -3598,6 +3599,7 @@
   var lastScreenKey = '';
   function screenKey() { return [ui.view, ui.space, ui.spacePage, ui.dzTab, ui.projectId, ui.tab, ui.section, ui.listOpen].join('|'); }
   function renderAll() {
+    window.CBSignOn = state.settings.signLine !== false;   // read by the Excel, PDF and print builders
     var keepY = window.pageYOffset, key0 = screenKey(), same = key0 === lastScreenKey;
     renderAllNow();
     lastScreenKey = screenKey();
@@ -4354,7 +4356,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.75.0', APP_BUILD = 109;
+  var APP_VERSION = '2.76.0', APP_BUILD = 110;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -4414,6 +4416,7 @@
   });
 
   /* ---------- settings ---------- */
+  $('signSel').addEventListener('change', function () { state.settings.signLine = this.checked; window.CBSignOn = this.checked; save(); });
   $('langSel').addEventListener('change', function () { state.settings.lang = this.value; save(); renderAll(); });
   $('curSel').addEventListener('change', function () { state.settings.currency = this.value; save(); renderAll(); });
   $('themeSel').addEventListener('change', function () { state.settings.theme = this.value; save(); applyTheme(); });

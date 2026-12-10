@@ -1654,7 +1654,7 @@
     return {
       v: 3,
       current: 'main',
-      settings: { lang: 'en', currency: 'ETB', theme: 'system', calendar: 'gregorian', pinHash: '', pinSalt: '', prodDefault: null, presets: [], hiddenPresets: [], hiddenTypes: [], newType: '' },
+      settings: { lang: 'en', currency: 'ETB', theme: 'system', calendar: 'gregorian', pinHash: '', pinSalt: '', prodDefault: null, presets: [], hiddenPresets: [], hiddenTypes: [], newType: '', signLine: true },
       books: [{ id: 'main', name: 'Main', projectId: '', businessId: '', entries: [] }],
       projects: [],
       contacts: [],
@@ -1743,6 +1743,7 @@
     if (THEMES.indexOf(rs.theme) >= 0) s.settings.theme = rs.theme;
     if (CALENDARS.indexOf(rs.calendar) >= 0) s.settings.calendar = rs.calendar;
     if (rs.prodDefault && typeof rs.prodDefault === 'object') s.settings.prodDefault = sanitizeProd(rs.prodDefault);
+    s.settings.signLine = rs.signLine !== false;
     s.settings.newType = typeof rs.newType === 'string' ? rs.newType.slice(0, 40) : '';
     s.settings.presets = sanitizePresetList(rs.presets);
     s.settings.priceLib = sanitizePriceLib(rs.priceLib);
