@@ -215,7 +215,7 @@
     var wPts = 0; COLS.forEach(function (w) { wPts += (w * 7 + 5) * 0.75; });
     var scale = Math.min(1, ((PAGE_W_IN - MARGIN.l - MARGIN.r) * 72) / wPts);
     var headH = 0; for (var hh = 1; hh <= HEAD_ROWS; hh++) headH += heights[hh] || 12.75;
-    var SIGN_H = 3 * 17 + 6;                     // the authority / signature box at the foot of every page
+    var SIGN_H = 4 * 16 + 6;                     // the authority / signature box at the foot of every page
     var CAP = ((PAGE_H_IN - MARGIN.t - MARGIN.b) * 72) / scale * 0.95 - headH - 10 - SIGN_H;
 
     function hOf(a, b) { var t = 0; for (var r = a; r <= b; r++) t += SH[r] || 12.75; return t; }
@@ -280,11 +280,12 @@
       // free space down to the foot of the page, then the signature box (always at the bottom of the page)
       var gap = Math.floor(CAP - tot);
       if (gap > 4) { var sp = emptyRow(); push(sp, Math.min(gap, 400)); }
-      ['Prepared by:', 'Checked by:', 'Approved by:'].forEach(function (lab) {
+      var SEG = [[1, 4, 'Prepared By'], [5, 9, 'Checked By'], [10, 11, 'Approved By']];
+      ['', 'Name :- ___________', 'Signature :- ________', 'Date :- ___________'].forEach(function (lab, k) {
         var sr = emptyRow();
-        sr[1] = { v: lab + '   Name ______________________   Signature ______________________   Date ____________', s: { font: FONT, sz: 9, h: 'left', v: 'center' } };
-        var sn = push(sr, 17);
-        merges.push(colLetter(1) + sn + ':' + colLetter(11) + sn);
+        SEG.forEach(function (sg) { sr[sg[0]] = { v: k ? lab : sg[2], s: { font: FONT, sz: 9, b: k === 0, h: 'left', v: 'center' } }; });
+        var sn = push(sr, 16);
+        SEG.forEach(function (sg) { merges.push(colLetter(sg[0]) + sn + ':' + colLetter(sg[1]) + sn); });
       });
       if (i < chunks.length) breaks.push(rows.length);
     }

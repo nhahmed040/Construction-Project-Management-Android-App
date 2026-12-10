@@ -99,9 +99,10 @@
   }
 
   /* authority and signature line in the bottom margin of every printed page (page margin boxes) */
-  var SIGNCSS = '@bottom-left { content: "Prepared by:   Name ____________   Signature ____________   Date ________\\A Checked by:   Name ____________   Signature ____________   Date ________\\A Approved by:   Name ____________   Signature ____________   Date ________"; white-space: pre; text-align: left; font: 7.5pt Calibri, Arial, sans-serif; line-height: 1.55; vertical-align: top; margin-top: 2mm; } ';
+  var SIGNLINE = ['Prepared by', 'Checked by', 'Approved by'].map(function (x) { return x + ':  Name :- ____________   Signature :- ____________   Date :- __________'; }).join('          ');
+  var SIGNCSS = '@bottom-left { content: "' + SIGNLINE + '"; white-space: pre; text-align: left; font: 8pt Calibri, Arial, sans-serif; vertical-align: top; margin-top: 2mm; } ';
 
-  var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 15mm 8mm; ' + SIGNCSS + '}' +
+  var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 11mm 8mm; ' + SIGNCSS + '}' +
     '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
     'body { font-family: Calibri, Arial, sans-serif; margin: 0; color: #000; }' +
     'table { width: 100%; border-collapse: collapse; table-layout: fixed; }' +
@@ -119,7 +120,7 @@
   /* ---------- Gantt pages: the same chart as on screen, drawn as vector graphics ----------
      g = { S, sc, prog, hidden[], asOf, title, fmtDate(iso), monthLabel(key), keyFn(iso), day(iso), labels{} } */
   function ganttHtml(g) {
-    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 755, RH = 13.5, HEAD = 40, FOOT = 18;
+    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 770, RH = 13.5, HEAD = 40, FOOT = 18;
     if (sc.sd == null) return '';
     var rows = [];
     if (g.summary) rows.push(g.summary);           // the whole project, first line of the first page
