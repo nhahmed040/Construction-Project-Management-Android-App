@@ -259,6 +259,25 @@
     body.appendChild(pn);
   }
 
+  /* blocks (sub-projects): one card each with its own dates, progress and lateness */
+  function blocksPanel(c, body) {
+    var p = c.p, t = c.t, A = c.A, sc = c.sc;
+    if (!(p.blocks || []).length || !sc.blocks || !sc.blocks.length) return;
+    var info = {}; L.boqBlocks(p).forEach(function (b) { info[b.id] = b; });
+    var pn = c.panel(t('sch_blocks'), { key: 'sch_blocks', sum: String(sc.blocks.length) });
+    sc.blocks.forEach(function (b) {
+      var bi = info[b.id] || {}, prog = bi.progress || 0;
+      var card = c.el('div', 'blockcard');
+      card.appendChild(c.kv(b.name, (Math.round(prog * 10) / 10) + '%', b.late > 0 ? 'neg' : ''));
+      if (b.sd != null) card.appendChild(c.kv(t('sch_period'), A.fmtDate(b.start) + ' → ' + A.fmtDate(b.finish)));
+      else card.appendChild(c.el('p', 'muted small', t('sch_not_planned')));
+      if (b.targetStart || b.targetEnd) card.appendChild(c.kv(t('sch_target'), (b.targetStart ? A.fmtDate(b.targetStart) : '…') + ' → ' + (b.targetEnd ? A.fmtDate(b.targetEnd) : '…')));
+      if (b.late > 0) card.appendChild(c.el('div', 'warn', t('sch_block_late', { n: b.late })));
+      var bar = c.el('div', 'pbar'), f = c.el('i'); f.style.width = Math.min(100, Math.round(prog)) + '%'; bar.appendChild(f); card.appendChild(bar);
+      pn.appendChild(card);
+    });
+    body.appendChild(pn);
+  }
   function secSchedule(body, p, A) {
     var c = ctx(p, A), t = c.t, sc = c.sc;
     var pn = c.panel(t('sch_summary'), sc.count ? { key: 'sch_summary', sum: A.fmtDate(sc.start) + ' → ' + A.fmtDate(sc.finish) + ' · ' + sc.workDays + ' d' } : null);
@@ -286,6 +305,7 @@
     foldBar(c, body);
     if (noteIfEmpty(c, body)) return;
     var g = S.progress(p, sc, asOfDate());
+    blocksPanel(c, body);
     if (sc.count) weekPanel(c, body);
     if (sc.count) progressPanel(c, body, g);
     if (sc.count) criticalPanel(c, body, g);
@@ -305,8 +325,19 @@
       sl.appendChild(sm);
       list.appendChild(sl);
     }
+    var lastB = null;
     sc.rows.forEach(function (r, ri) {
       if (hid[ri]) return;
+      if (sc.blocks && sc.blocks.length && r.blk && r.blk !== lastB) {
+        var bb = sc.blocks.filter(function (x) { return x.id === r.blk; })[0];
+        if (bb) {
+          var bl = c.el('div', 'srow lv0 d0 head blockhead'), bt = c.el('div', 'stitle');
+          bt.appendChild(c.el('span', 'sid', '▣')); bt.appendChild(document.createTextNode(bb.name)); bl.appendChild(bt);
+          if (bb.sd != null) bl.appendChild(c.el('div', 'smeta', A.fmtDate(bb.start) + ' → ' + A.fmtDate(bb.finish)));
+          list.appendChild(bl);
+        }
+      }
+      lastB = r.blk || '';
       var line = c.el('div', 'srow lv' + r.level + ' d' + r.depth + (r.head ? ' head' : '') + (r.level === 2 && r.kind === 'plain' ? ' plain' : ''));
       line.style.setProperty('--d', r.depth);
       var title = c.el('div', 'stitle');
@@ -371,8 +402,20 @@
       cell(pt, (Math.round(pr0.pct * 10) / 10) + '%', 'num');
       tbd.appendChild(pt);
     }
+    var lastB2 = null;
     sc.rows.forEach(function (r, ri) {
       if (hid[ri]) return;
+      if (sc.blocks && sc.blocks.length && r.blk && r.blk !== lastB2) {
+        var bb = sc.blocks.filter(function (x) { return x.id === r.blk; })[0];
+        if (bb) {
+          var btr = document.createElement('tr'); btr.className = 'blockhead';
+          cell(btr, '▣'); cell(btr, bb.name); cell(btr, ''); cell(btr, ''); cell(btr, bb.sd != null ? A.fmtDate(bb.start) : ''); cell(btr, bb.sd != null ? A.fmtDate(bb.finish) : ''); cell(btr, ''); cell(btr, '', 'num');
+          if (!NOCOST) cell(btr, A.money(L.round2(bb.total)), 'num');
+          cell(btr, (Math.round(bb.pct * 10) / 10) + '%', 'num');
+          tbd.appendChild(btr);
+        }
+      }
+      lastB2 = r.blk || '';
       var tr = document.createElement('tr');
       tr.className = r.level === 0 ? 'g' : (r.head ? 'l' : '');
       if (r.critical) tr.className += ' crit';

@@ -1126,3 +1126,9 @@ body.space-home .toptitle { padding-right: 132px; }
 .boqrow.blockrow .boqamt, .boqrow.blockrow .boqmenu { color: #fff; }
 table.grid tr.blockrow td { background: #0f6b5c; color: #fff; font-weight: 700; cursor: pointer; }
 table.grid tr.blockrow .boqmenu { color: #fff; }
+
+.srow.blockhead { background: #0f6b5c; color: #fff; border-radius: 12px; margin-top: 10px; }
+.srow.blockhead .smeta { color: rgba(255,255,255,.85); }
+table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700; }
+.blockcard { padding: 8px 0; border-top: 1px solid var(--line, #e3e6ee); }
+.blockcard:first-of-type { border-top: 0; }
