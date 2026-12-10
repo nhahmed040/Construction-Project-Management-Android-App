@@ -112,6 +112,8 @@
     function cut(txt, w, bold) { var m = Math.max(2, Math.floor(w / (FS * (bold ? 0.56 : 0.5)))); txt = String(txt == null ? '' : txt); return txt.length > m ? txt.slice(0, m - 1) + '…' : txt; }
     function X(d) { return LABEL + (d - a) * dw; }
     var out = '';
+    /* project information above every page: contractor, project, client, location, dates */
+    var infoHtml = (g.info && g.info.length) ? '<div style="font:700 9pt Calibri,Arial,sans-serif;margin:0 0 3px;line-height:1.35">' + g.info.filter(function (x) { return x && x[1]; }).map(function (x) { return '<span style="margin-right:14px">' + esc(x[0]) + ' ' + esc(x[1]) + '</span>'; }).join('') + '</div>' : '';
     for (var pg = 0; pg < pages; pg++) {
       var r0 = pg * perPage, part = rows.slice(r0, r0 + perPage), H = HEAD + part.length * RH + 2, s = '';
       // header: months band, then days (or weeks when they are too narrow)
@@ -192,7 +194,7 @@
       [['#1f3864', lb.group || 'Group'], ['#8ea9db', lb.section || 'Section'], ['#2f75b5', lb.taskL || 'Task'], ['#c0392b', lb.critical || 'Critical'], ['#e0a526', lb.plan || 'Planned'], ['#555', lb.done || 'Actual (dark part of the bar)'], ['#e03a2f', lb.today || 'Today']].forEach(function (q) {
         leg += '<rect x="' + lx + '" y="' + (ly - 5) + '" width="9" height="5" fill="' + q[0] + '"/><text x="' + (lx + 12) + '" y="' + ly + '" font-size="5.8">' + esc(q[1]) + '</text>'; lx += 24 + String(q[1]).length * 3.1;
       });
-      out += '<section class="gpage pb"><svg xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto" viewBox="0 0 ' + W.toFixed(1) + ' ' + (H + FOOT).toFixed(1) + '" preserveAspectRatio="xMinYMin meet" font-family="Calibri, Arial, sans-serif">' + s + body + links + tl + leg + '</svg></section>';
+      out += '<section class="gpage pb">' + infoHtml + '<svg xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto" viewBox="0 0 ' + W.toFixed(1) + ' ' + (H + FOOT).toFixed(1) + '" preserveAspectRatio="xMinYMin meet" font-family="Calibri, Arial, sans-serif">' + s + body + links + tl + leg + '</svg></section>';
     }
     return out;
   }
