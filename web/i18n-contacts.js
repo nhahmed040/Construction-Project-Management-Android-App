@@ -74,7 +74,7 @@
       reminders: 'Reminders', due_date: 'Due date', due_label: 'due', overdue: 'Overdue', due_soon: 'Due soon', bills_due_banner: '⏰ {n} bills or certificates need follow-up', unpaid_cert: 'Certificate unpaid by client', unpaid_bill: 'Bill to pay',
       export_report: 'Export report', export_excel: 'Excel', export_pdf: 'PDF / print', report_title: 'Cash report', this_book: 'This book', all_books_opt: 'All books',
       export_boq_xlsx: 'Export Summary BOQ (Excel)', export_cert_xlsx: 'Certificate (Excel)', xlsx_saved: 'Excel file ready', period: 'Period',
-      contractor_name: 'Contractor name', variation_total: 'Variation orders total', rebate_pct: 'Rebate %',
+      contractor_name: 'Contractor name', variation_total: 'Variation orders total', supplementary_total: 'Supplementary contract', rebate_pct: 'Rebate %',
       by_category: 'Category', by_mode: 'Payment mode', by_member: 'Member', by_contact: 'Contact', by_book: 'Book',
       cf_delete_row: 'Delete “{name}”? This cannot be undone.', cf_pay_bill: 'Record payment of {amount} to {name}? This cannot be undone.',
       cf_receive: 'Record {amount} received for {name}? This cannot be undone.', cf_wages: 'Mark wages of {total} for {from} – {to} as paid? This cannot be undone.',
