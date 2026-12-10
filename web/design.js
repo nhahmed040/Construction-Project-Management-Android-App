@@ -95,6 +95,29 @@
 
   /* --- step 2: the design BoQ (its own rows, rates optional until the document is approved) --- */
   function total(d) { return d.boq.reduce(function (s, i) { return s + (L.isItemRow(i) ? L.itemAmount(i) : 0); }, 0); }
+  /* rename, dates and delete for a block of the design BoQ (the rows stay when a block is deleted) */
+  function blockMenu(p, A, b) {
+    var t = A.t, d = p.design;
+    A.actionSheet(b.name, [
+      { label: t('block_rename'), run: function () {
+        A.openForm({ title: t('block_rename'), fields: [{ key: 'name', label: t('block_name'), type: 'text', value: b.name, max: 60, required: true }],
+          onSubmit: function (v) { if (!v.name.trim()) return t('required'); b.name = v.name.trim().slice(0, 60); A.save(); A.renderAll(); return null; } });
+      } },
+      { label: t('block_dates'), run: function () {
+        A.openForm({ title: t('block_dates'), fields: [{ key: 'start', label: t('start_date'), type: 'date', value: b.start }, { key: 'end', label: t('end_date'), type: 'date', value: b.end }],
+          onSubmit: function (v) {
+            var s = L.isDate(v.start) ? v.start : '', e = L.isDate(v.end) ? v.end : '';
+            if (s && e && e < s) return t('block_dates_bad');
+            b.start = s; b.end = e; A.save(); A.renderAll(); return null;
+          } });
+      } },
+      { label: t('block_delete'), danger: true, run: function () {
+        if (!window.confirm(t('block_delete_ask', { name: b.name }))) return;
+        d.boq.forEach(function (r) { if (r.blk === b.id) delete r.blk; });
+        d.blocks = d.blocks.filter(function (x) { return x.id !== b.id; }); A.save(); A.renderAll();
+      } }
+    ]);
+  }
   function boqStep(body, p, A) {
     var t = A.t, d = p.design, locked = L.designLocked(p, 'boq'), edit = A.canEdit(p) && !locked;
     back(body, p, A);
@@ -134,7 +157,12 @@
         bmt.appendChild(A.el('div', 'detail', t('boq_items_n', { n: bx.n })));
         btp.appendChild(bmt); btp.appendChild(A.el('div', 'boqamt', A.money(bx.total)));
         btp.addEventListener('click', function () { if (fo) delete fold[key]; else fold[key] = 1; try { window.localStorage.setItem(FK, JSON.stringify(fold)); } catch (e) {} A.renderAll(); });
-        bh.appendChild(btp); list.appendChild(bh);
+        bh.appendChild(btp);
+        if (edit) {
+          var bmb = A.btn('⋯', 'boqmenu', function (e) { if (e) e.stopPropagation(); blockMenu(p, A, bx.b); });
+          bmb.setAttribute('aria-label', t('row_menu')); bh.appendChild(bmb);
+        }
+        list.appendChild(bh);
       }
       if (bx && fold['d' + p.id + ':' + it.blk]) return;
       var r = A.el('div', 'boqrow');
