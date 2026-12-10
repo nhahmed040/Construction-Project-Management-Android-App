@@ -91,7 +91,11 @@
     return h;
   }
 
-  var CSS = '@page { size: A3 landscape; margin: 8mm; }' +
+  /* authority and signature line in the bottom margin of every printed page (page margin boxes) */
+  function box(pos, label) { return '@bottom-' + pos + ' { content: "' + label + '\\A Name: ______________  Signature: ______________  Date: __________"; white-space: pre-wrap; text-align: left; font: 9pt Calibri, Arial, sans-serif; border: 0.5pt solid #444; padding: 1.5mm 2mm; vertical-align: top; margin-top: 3mm; } '; }
+  var SIGNCSS = box('left', 'Prepared by (Contractor)') + box('center', 'Checked by (Consultant / Supervisor)') + box('right', 'Approved by (Client)');
+
+  var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 22mm 8mm; ' + SIGNCSS + '}' +
     '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
     'body { font-family: Calibri, Arial, sans-serif; margin: 0; color: #000; }' +
     'table { width: 100%; border-collapse: collapse; table-layout: fixed; }' +
@@ -107,7 +111,7 @@
   /* ---------- Gantt pages: the same chart as on screen, drawn as vector graphics ----------
      g = { S, sc, prog, hidden[], asOf, title, fmtDate(iso), monthLabel(key), keyFn(iso), day(iso), labels{} } */
   function ganttHtml(g) {
-    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 790, RH = 13.5, HEAD = 40, FOOT = 18;
+    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 735, RH = 13.5, HEAD = 40, FOOT = 18;
     if (sc.sd == null) return '';
     var rows = [];
     if (g.summary) rows.push(g.summary);           // the whole project, first line of the first page

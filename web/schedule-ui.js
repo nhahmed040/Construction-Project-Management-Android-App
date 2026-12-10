@@ -101,7 +101,7 @@
   function exportExcel(c) {
     var p = c.p;
     if (NOCOST) { c.A.toast(c.A.t('role_no_access')); return; }
-    c.A.saveWorkbook('Schedule-' + c.A.safeName(p.name), window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel }));
+    c.A.saveWorkbook('Schedule-' + c.A.safeName(p.name), window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused() }));
   }
 
   /* PDF (print): every sheet of the Excel export, A3 landscape */
@@ -140,6 +140,7 @@
     try { var sv = JSON.parse(localStorage.getItem('cbs.pdf.parts') || 'null'); if (sv && typeof sv === 'object') PARTS.forEach(function (x) { if (typeof sv[x[0]] === 'boolean') o[x[0]] = sv[x[0]]; }); } catch (e) { /* all */ }
     return o;
   }
+  function pdfUnused() { try { return localStorage.getItem('cbs.pdf.unused') === '1'; } catch (e) { return false; } }
   function pdfPartsMenu(c) {
     var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal menusheet'), cur = pdfParts();
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
@@ -151,6 +152,9 @@
       row.appendChild(cb); row.appendChild(c.el('span', null, c.t(x[2])));
       m.appendChild(row);
     });
+    var ur = c.el('label', 'colopt'), ucb = c.el('input'); ucb.type = 'checkbox'; ucb.checked = pdfUnused();
+    ucb.addEventListener('change', function () { try { localStorage.setItem('cbs.pdf.unused', ucb.checked ? '1' : '0'); } catch (e) { /* not kept */ } });
+    ur.appendChild(ucb); ur.appendChild(c.el('span', null, c.t('sch_pdf_unused'))); if (!NOCOST) m.appendChild(ur);
     m.appendChild(c.el('p', 'muted small', c.t('sch_pdf_parts_note')));
     m.appendChild(c.btn(c.t('sch_export_pdf'), 'primary block', function () {
       var any = PARTS.some(function (x) { return cur[x[0]] && !(NOCOST && x[0] !== 'gantt'); });
@@ -170,7 +174,7 @@
     var sel = mode === 'gantt' ? { gantt: true } : (mode && typeof mode === 'object' ? mode : pdfParts());
     if (NOCOST) sel = { gantt: !!sel.gantt };
     var wantNames = {}; PARTS.forEach(function (x) { if (sel[x[0]] && x[0] !== 'gantt') x[1].split('|').forEach(function (n) { wantNames[n] = true; }); });
-    var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel }), t = c.t, sc = c.sc, asOf = asOfDate();
+    var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused() }), t = c.t, sc = c.sc, asOf = asOfDate();
     /* the Gantt pages are drawn as vector graphics, the same chart as on screen (folded sections stay folded) */
     var sucMap = sc.sd == null ? {} : S.successors(sc), pr2 = projectRow(c);
     var gg = sc.sd == null ? null : { summary: pr2, S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title') + ' - ' + (p.name || ''),

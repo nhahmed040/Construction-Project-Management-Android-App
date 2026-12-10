@@ -204,7 +204,7 @@
       try {
         if (!recs.length) { alert('There are no bar lines to export. Add bar lines first.'); return; }
         if (!window.CPBARX || !window.CBXlsx) { alert('Excel export is unavailable. Reload the app and try again.'); return; }
-        var wb = { sheets: window.CPBARX.sheets(p, recs).map(function (s) { return s.def; }) };
+        var wb = { sheets: window.CPBARX.sheets(p, recs).map(function (s) { s.def.sign = true; return s.def; }) };
         if (hooks.saveWorkbook) hooks.saveWorkbook('Bar-Schedule-' + (p.name || 'project').replace(/[\\/:*?"<>|]/g, '-'), wb);
       } catch (err) { console.error('Bar schedule export failed', err); alert('Excel export failed: ' + (err && err.message ? err.message : err)); }
     };
