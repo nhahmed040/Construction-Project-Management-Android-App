@@ -43,6 +43,7 @@ console.log('ok   hospital template');
   require('../web/norms.js'); var S = require('../web/schedule.js'), qty = {};
   H.rows.forEach(function (r, i) { if (r[0] === 'i') qty[i] = 10; });
   var rows = L.boqFromTemplate(H, { items: H.rows.map(function (r) { return r[0] === 'i'; }), qty: qty });
+  rows.forEach(function (i, x) { i.id = 900000 + x; });   // distinct ids whatever the clock does
   var gold = rows.map(function (i) { return i.norm || ''; }), ids = rows.map(function (i) { return i.id; });
   rows.forEach(function (i) { delete i.norm; });
   var p = L.sanitizeProject({ name: 't', sched: {} }, 1); p.boq = rows; S.generate(p, { only: 'all', strategy: 'boq' });
