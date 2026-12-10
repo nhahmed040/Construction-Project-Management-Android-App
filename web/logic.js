@@ -946,6 +946,7 @@
     var txt = String(s || '').toLowerCase().replace(/[²]/g, '2').replace(/[³]/g, '3')
       .replace(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*(cm|mm)\b/g, '$1$3 $2$3')           // 10-12 cm = 10cm 12cm
       .replace(/(\d+(?:\.\d+)?)\s*(cm|mm|mtr|ml|m)\b/g, function (m, v, u) { return 'n' + Math.round(parseFloat(v) * (u === 'cm' ? 10 : u === 'mtr' || u === 'm' ? 1000 : 1) * 100) / 100 + 'mm'; })   // every size in mm (75ml = a typo for 75mm)
+      .replace(/\b(one|two|three|four|1|2|3|4)\s+coats?\b/g, function (m, n) { return ' n' + ({ one: 1, two: 2, three: 3, four: 4 }[n] || n) + 'coat '; })   // two coats = 2 coats
       .replace(/\bc[\s-]*(\d+)\b/g, 'cc$1');
     var seen = {}, out = [];
     txt.split(/[^a-z0-9.]+/).forEach(function (w) {
@@ -1129,7 +1130,7 @@
       for (var r = 0; r < rows.length; r++) {
         var head = /^Work item-\d+\s*\(\s*BOQ item\s+([^,)]+)/i.exec(txt(r, 0));
         if (!head) {
-          var fb = readStoreBlock(sh, r, val, txt, sheets);
+          var fb = readStoreBlock(sh, r, val, txt, sheets) || readHourlyBlock(sh, r, val, txt);
           if (fb) { blocks.push(fb.block); r = fb.end; }
           continue;
         }
@@ -1195,6 +1196,38 @@
     }
     if (!b.mats.length && !b.labs.length && !b.eqps.length) return null;
     if (!b.unit && b.ounit) b.unit = b.ounit.split('/')[0];
+    return { block: b, end: i };
+  }
+  /* the older "ANALYSIS SHEET FOR DIRECT & INDIRECT COST" layout: "WORK ITEM: ( 3.1 )" with the description beside it, the quantity (1 and the unit),
+     "LABOUR HOURLY OUTPUT: 1.25 m2/hr", then Material | Labour | Equipment tables. An hourly output is changed to a day of 8 hours, a daily one is kept. */
+  function readHourlyBlock(sh, r, val, txt) {
+    var rows = sh.rows || [], hd = /^work\s*item\s*:?\s*\(\s*([^)]*?)\s*\)/i.exec(txt(r, 0));
+    if (!hd) return null;
+    var h = -1, i, c, d, o;
+    for (i = r; i < r + 10 && i < rows.length; i++) if (/^type of material/i.test(txt(i, 0))) { h = i; break; }
+    if (h < 0) return null;
+    var extra = [];
+    for (c = 2; c < 9; c++) { var xt = txt(r, c); if (xt && !/equip/i.test(xt) && !/^[\d.]+$/.test(xt)) extra.push(xt); else if (/equip/i.test(xt)) break; }
+    var b = { sheet: sh.name, no: hd[1].trim(), desc: (txt(r, 1) + ' ' + extra.join(' ')).replace(/\s+/g, ' ').trim(), unit: '', output: 0, mats: [], labs: [], eqps: [], note: '', layout: 'hourly' }, per = 8, daily = false;
+    for (i = Math.max(0, r - 3); i < h; i++) {
+      var q = /total\s+q[a-z]*nti?ty of work item/i.test(txt(i, 0));
+      if (q) for (c = 1; c < 8; c++) { var uc = txt(i, c); if (uc && !/^[\d.]+$/.test(uc) && uc.length <= 8 && !/result|birr/i.test(uc)) { b.unit = uc; break; } }
+      for (c = 1; c < 20; c++) {
+        var lab = /labou?r\s+(hourly|daily)\s+out\s*put/i.exec(txt(i, c));
+        if (lab) { daily = /daily/i.test(lab[1]); for (d = c + 1; d < c + 6; d++) { o = val(i, d); if (o != null && o > 0) { b.output = o; b.ounit = txt(i, d + 1); break; } } }
+      }
+    }
+    var wageDaily = /daily/i.test(txt(h, 9)) || /daily/i.test(txt(h, 8));
+    if (!b.output) return null;
+    if (!daily && !wageDaily) b.output = Math.round(b.output * per * 1000) / 1000;
+    if (!b.unit && b.ounit) b.unit = b.ounit.split('/')[0].replace(/\.$/, '');
+    for (i = h + 1; i < rows.length && !/^total\s*\(1/i.test(txt(i, 0)) && !/^work\s*item/i.test(txt(i, 0)) && !/^analysis sheet/i.test(txt(i, 0)); i++) {
+      var m0 = txt(i, 0);
+      if (m0 && (val(i, 2) || 0) > 0) b.mats.push({ desc: m0, unit: txt(i, 1), qty: val(i, 2) || 0, price: val(i, 3) || 0 });
+      if (txt(i, 5) && /[a-z]/i.test(txt(i, 5)) && !/^(making|fixing)$/i.test(txt(i, 5)) && !/^total|daily output|hourly output/i.test(txt(i, 5))) b.labs.push({ trade: txt(i, 5), no: val(i, 6) || 0, uf: val(i, 7) == null ? 1 : val(i, 7), wage: (val(i, 8) || 0) * (daily || wageDaily ? 1 : per) });
+      if (txt(i, 10) && !/^total|output/i.test(txt(i, 10))) b.eqps.push({ name: txt(i, 10), no: val(i, 11) || 0, uf: 1, rental: (val(i, 12) || 0) * (daily || wageDaily ? 1 : per) });
+    }
+    if (!b.mats.length && !b.labs.length) return null;
     return { block: b, end: i };
   }
   /* a BoQ rate that is a link to a block's total tells exactly which BoQ item the block prices; blocks no BoQ row points to and that repeat a linked block are dropped */

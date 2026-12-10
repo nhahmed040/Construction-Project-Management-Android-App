@@ -407,3 +407,21 @@ console.log('v2.55 ok');
   assert.ok(/15 cm thick/.test(by['Ditto but 15cm thick HCB for parapet wall .'].tpl.name), 'Ditto continues the item before');
   assert.ok(L.libSimilarity('stone masonry above ground level', 'stone masonry foundation below ground level') < L.libSimilarity('stone masonry below ground level', 'stone masonry foundation below ground level'), 'above is not below');
 })();
+(function () {
+  /* the older "ANALYSIS SHEET FOR DIRECT & INDIRECT COST" layout is read too: hourly output becomes a day of 8 hours */
+  var rows = [
+    ['ANALYSIS SHEET FOR DIRECT & INDIRECT COST'],
+    ['PROJECT: ', 'EXCAVATION', '', '', '', '', '', '', 'LABOUR HOURLY OUTPUT: ', '', '', 1.25, 'm2/hr.'],
+    ['WORK ITEM:  ( 3.1 )', '20cm. Clearing and demolishing', '', '', '', '', '', '', 'EQUIPEMENT:   Tool'],
+    ['TOTAL QANTITY OF WORK ITEM: ', '', 1, 'm2', '', '', '', '', 'RESULT: '],
+    [], ['Material Cost', '', '', '', '', 'Labour Cost'],
+    ['Type of Material', 'Unit', 'Qty *', 'Rate', 'Cost per Unit', 'Labour by Grade', 'No.', 'UF', '** Indexed Hourly Cost', 'Hourly Cost', 'Type of Equipment', 'No.', 'Hourly Rental', 'Hourly Cost'],
+    ['Nail', 'kg', 0.02, 200, 4, 'DL', 2, 1, 31.25, 62.5, 'Tools', 1, 5, 5],
+    ['', '', '', '', '', 'Foreman', 1, 0.1, 62.5, 6.25],
+    ['Total (1:-01)', '', '', '', '', 'Total (1:02)', '', '', '', 68.75, 'Total (1:03)']
+  ];
+  var bl = L.analysisBlocks([{ name: 'All', rows: rows }]);
+  assert.strictEqual(bl.length, 1, 'one block');
+  assert.strictEqual(bl[0].no, '3.1'); assert.strictEqual(bl[0].unit, 'm2'); assert.strictEqual(bl[0].output, 10, '1.25 per hour = 10 per day');
+  assert.strictEqual(bl[0].labs.length, 2); assert.strictEqual(bl[0].labs[0].no, 2); assert.strictEqual(bl[0].mats[0].desc, 'Nail'); assert.strictEqual(bl[0].eqps[0].name, 'Tools');
+})();
