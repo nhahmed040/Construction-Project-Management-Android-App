@@ -158,7 +158,7 @@
     sch_legend_plan: 'Planned', sch_legend_late: 'Late',
     sch_zoom: 'Zoom', sch_task: 'Task', sch_legend_group: 'Part', sch_legend_section: 'Section', sch_legend_task: 'Task', sch_legend_done: 'Done',
     sch_pdf_parts: 'Include in the PDF', sch_part_schedule: 'Schedule', sch_part_gantt: 'Gantt chart', sch_part_manpower: 'Manpower', sch_part_equipment: 'Equipment', sch_part_cash: 'Cash flow',
-    sch_pdf_parts_note: 'Pick what to print. Site staff without cost access get the Gantt only.', sch_pdf_none: 'Tick at least one part',
+    sch_pdf_parts_note: 'Pick what to print. Site staff without cost access get the Gantt only.', sch_pdf_unused: 'Include unused manpower and equipment types (also for the Excel export)', sch_pdf_none: 'Tick at least one part',
     sch_gantt_note: 'Weeks start on Monday. Tap a task to change its duration or start. The red line is today.'
   };
   var d = window.CB_I18N.en || (window.CB_I18N.en = {});

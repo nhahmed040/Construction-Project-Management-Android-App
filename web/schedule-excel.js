@@ -311,15 +311,22 @@
     var sc = S.compute(p), cfw = S.cashflow(p), pay = S.payments(p, sc);
     var mp = S.manpower(p, sc, keyFn), eq = S.equipment(p, sc, keyFn);
     var wb = { sheets: [] };
+    /* manpower and equipment types that no task uses are left out (unless opts.includeUnused) */
+    function usedOnly(list, field) {
+      if (opts.includeUnused) return list;
+      return list.filter(function (x) { return sc.rows.some(function (row) { return row.level === 2 && row.task && row.task[field] && row.task[field][String(x.id)] > 0; }); });
+    }
+    function usedRows(u) { if (opts.includeUnused) return u; var o = Object.assign({}, u); o.rows = u.rows.filter(function (r) { return r.always || r.days > 0 || r.peak > 0; }); return o; }
     scheduleSheet(wb, p, sc);
-    matrixSheet(wb, p, sc, 'Man Power', 'Man Power Schedule', p.sched.roles, 'mp');
-    monthGrid(wb, p, 'Man Power Schedule', 'Man power schedule and acquisition', mp, label, ['Man Power Type', 'Assigned Person', 'Type of Employment'], function (u) { return u.item.person; });
-    matrixSheet(wb, p, sc, 'Equipment', 'Equipment Schedule', p.sched.equip, 'eq');
-    monthGrid(wb, p, 'Equipment Schedule', 'Equipment schedule and acquisition', eq, label, ['Type of Machinery / Equipment', '', 'Source of Equipment'], function () { return ''; });
+    matrixSheet(wb, p, sc, 'Man Power', 'Man Power Schedule', usedOnly(p.sched.roles, 'mp'), 'mp');
+    monthGrid(wb, p, 'Man Power Schedule', 'Man power schedule and acquisition', usedRows(mp), label, ['Man Power Type', 'Assigned Person', 'Type of Employment'], function (u) { return u.item.person; });
+    matrixSheet(wb, p, sc, 'Equipment', 'Equipment Schedule', usedOnly(p.sched.equip, 'eq'), 'eq');
+    monthGrid(wb, p, 'Equipment Schedule', 'Equipment schedule and acquisition', usedRows(eq), label, ['Type of Machinery / Equipment', '', 'Source of Equipment'], function () { return ''; });
     cashSheet(wb, p, sc, cfw);
     paymentSheet(wb, p, pay);
     ganttSheet(wb, p, sc);
     uniformRows(wb);
+    wb.sheets.forEach(function (s) { s.sign = true; });
     return wb;
   }
 

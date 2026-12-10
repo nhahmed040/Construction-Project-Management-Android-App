@@ -632,7 +632,14 @@
     var grand = { name: 'Grand Summary', cols: [2, 8, 56, 24], rows: rows, landscape: true };
     return { sheets: [grand].concat(sheets) };
   }
-  function boqWorkbook(project) {
+  /* the authority / signature line in the printed page footer of every sheet that is not a certificate, the cover or the take-off
+     (the take-off sheet draws its own boxes at the foot of each page) */
+  function signAll(wb) {
+    wb.sheets.forEach(function (s) { if (!/^(Cover|Take Off Sheet|Certificate|Variation Order)$/.test(s.name)) s.sign = true; });
+    return wb;
+  }
+  function boqWorkbook(project) { return signAll(boqWorkbook0(project)); }
+  function boqWorkbook0(project) {
     var p = prep(project);
     if ((p.blocks || []).length && p.boq.some(function (i) { return i.blk; })) {
       var bw = blocksWorkbook(p);
@@ -698,7 +705,7 @@
     DESIGN_EXPORT = true; ANALYSIS_RATES = an ? an.rates : null;
     try {
       var wb = boqWorkbook(v); wb.sheets.unshift(coverSheet(prep(project)));
-      if (an) an.sheets.forEach(function (s) { wb.sheets.push(s); });
+      if (an) an.sheets.forEach(function (s) { s.sign = true; wb.sheets.push(s); });
       return wb;
     } finally { DESIGN_EXPORT = false; ANALYSIS_RATES = null; }
   }

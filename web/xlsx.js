@@ -163,9 +163,9 @@
       '<sheetFormatPr defaultRowHeight="15"/>' +
       (cols ? '<cols>' + cols + '</cols>' : '') +
       '<sheetData>' + rows + '</sheetData>' + merges +
-      '<pageMargins left="' + ((sh.margins || {}).l || 0.5) + '" right="' + ((sh.margins || {}).r || 0.5) + '" top="' + ((sh.margins || {}).t || 0.6) + '" bottom="' + ((sh.margins || {}).b || 0.6) + '" header="0.3" footer="0.3"/>' +
+      '<pageMargins left="' + ((sh.margins || {}).l || 0.5) + '" right="' + ((sh.margins || {}).r || 0.5) + '" top="' + ((sh.margins || {}).t || 0.6) + '" bottom="' + (sh.sign ? Math.max(0.95, (sh.margins || {}).b || 0) : ((sh.margins || {}).b || 0.6)) + '" header="0.3" footer="0.3"/>' +
       '<pageSetup paperSize="9" orientation="' + (sh.landscape ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/>' +
-      (sh.footer ? '<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>' : '') +
+      (sh.sign ? '<headerFooter><oddHeader>&amp;8&amp;RPage &amp;P of &amp;N</oddHeader><oddFooter>&amp;8&amp;LPrepared by (Contractor)\nName / Sign: ____________&amp;CChecked by (Consultant)\nName / Sign: ____________&amp;RApproved by (Client)\nName / Sign: ____________</oddFooter></headerFooter>' : sh.footer ? '<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>' : '') +
       ((sh.rowBreaks || []).length ? '<rowBreaks count="' + sh.rowBreaks.length + '" manualBreakCount="' + sh.rowBreaks.length + '">' + sh.rowBreaks.map(function (b) { return '<brk id="' + b + '" max="16383" man="1"/>'; }).join('') + '</rowBreaks>' : '') +
       '</worksheet>';
   }
