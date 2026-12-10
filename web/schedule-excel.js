@@ -32,6 +32,7 @@
   }
   function titleBlock(sh, p, title, ncols) {
     var b = { b: true, sz: 12, font: F };
+    sh.banner = { contractor: p.contractor || '', title: title, info: [['Project :-', p.name], ['Client :-', p.client], ['Location :-', p.location]] };
     sh.put(1, 0, { v: p.contractor || '', s: st({ sz: 13 }, b) });
     sh.put(1, 3, { v: title, s: b });
     sh.put(2, 0, { v: 'Project :- ' + p.name, s: b });

@@ -112,7 +112,7 @@
     try { var sv = JSON.parse(localStorage.getItem('cbs.gantt.pdfcols') || 'null'); if (sv && typeof sv === 'object') GCOLS.forEach(function (x) { if (typeof sv[x.k] === 'boolean') o[x.k] = sv[x.k]; }); } catch (e) { /* defaults */ }
     return o;
   }
-  function pdfColumnsMenu(c, go) {
+  function pdfColumnsMenu(c, go, saveOnly) {
     var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal menusheet'), cur = pdfCols();
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
     m.appendChild(c.el('h2', null, c.t('sch_pdf_cols')));
@@ -124,7 +124,7 @@
       m.appendChild(row);
     });
     m.appendChild(c.el('p', 'muted small', c.t('sch_pdf_cols_note')));
-    m.appendChild(c.btn(c.t('sch_export_pdf_gantt'), 'primary block', function () {
+    m.appendChild(c.btn(saveOnly ? c.t('save') : c.t('sch_export_pdf_gantt'), 'primary block', function () {
       try { localStorage.setItem('cbs.gantt.pdfcols', JSON.stringify(cur)); } catch (e) { /* not kept */ }
       close(); go();
     }));
@@ -133,27 +133,59 @@
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
     document.body.appendChild(ov);
   }
+  /* which parts go into the PDF: remembered choice */
+  var PARTS = [['schedule', 'Schedule', 'sch_part_schedule', true], ['gantt', 'Gantt', 'sch_part_gantt', false], ['manpower', 'Man Power|Man Power Schedule', 'sch_part_manpower', true], ['equipment', 'Equipment|Equipment Schedule', 'sch_part_equipment', true], ['cash', 'Cash Flow|Cash Flow Summary', 'sch_part_cash', true]];
+  function pdfParts() {
+    var o = {}; PARTS.forEach(function (x) { o[x[0]] = true; });
+    try { var sv = JSON.parse(localStorage.getItem('cbs.pdf.parts') || 'null'); if (sv && typeof sv === 'object') PARTS.forEach(function (x) { if (typeof sv[x[0]] === 'boolean') o[x[0]] = sv[x[0]]; }); } catch (e) { /* all */ }
+    return o;
+  }
+  function pdfPartsMenu(c) {
+    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal menusheet'), cur = pdfParts();
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    m.appendChild(c.el('h2', null, c.t('sch_pdf_parts')));
+    PARTS.forEach(function (x) {
+      if (NOCOST && x[0] !== 'gantt') return;
+      var row = c.el('label', 'colopt'), cb = c.el('input'); cb.type = 'checkbox'; cb.checked = !!cur[x[0]];
+      cb.addEventListener('change', function () { cur[x[0]] = cb.checked; });
+      row.appendChild(cb); row.appendChild(c.el('span', null, c.t(x[2])));
+      m.appendChild(row);
+    });
+    m.appendChild(c.el('p', 'muted small', c.t('sch_pdf_parts_note')));
+    m.appendChild(c.btn(c.t('sch_export_pdf'), 'primary block', function () {
+      var any = PARTS.some(function (x) { return cur[x[0]] && !(NOCOST && x[0] !== 'gantt'); });
+      if (!any) { c.A.toast(c.t('sch_pdf_none')); return; }
+      try { localStorage.setItem('cbs.pdf.parts', JSON.stringify(cur)); } catch (e) { /* not kept */ }
+      close(); exportPdf(c, cur);
+    }));
+    m.appendChild(c.btn(c.t('sch_pdf_cols') + ' ▸', 'block', function () { pdfColumnsMenu(c, function () { /* saved */ }, true); }));
+    m.appendChild(c.btn(c.t('close'), 'block', close));
+    ov.appendChild(m);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    document.body.appendChild(ov);
+  }
+
   function exportPdf(c, mode) {
     var p = c.p, A = c.A;
-    if (NOCOST && mode !== 'gantt') { A.toast(A.t('role_no_access')); return; }
+    var sel = mode === 'gantt' ? { gantt: true } : (mode && typeof mode === 'object' ? mode : pdfParts());
+    if (NOCOST) sel = { gantt: !!sel.gantt };
+    var wantNames = {}; PARTS.forEach(function (x) { if (sel[x[0]] && x[0] !== 'gantt') x[1].split('|').forEach(function (n) { wantNames[n] = true; }); });
     var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel }), t = c.t, sc = c.sc, asOf = asOfDate();
     /* the Gantt pages are drawn as vector graphics, the same chart as on screen (folded sections stay folded) */
     var sucMap = sc.sd == null ? {} : S.successors(sc), pr2 = projectRow(c);
     var gg = sc.sd == null ? null : { summary: pr2, S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title') + ' - ' + (p.name || ''),
+      info: [[t('proj_name') + ' :-', p.name], [t('client_name') + ' :-', p.client], [t('location') + ' :-', p.location], ['', p.contractor], [t('sch_start_col') + ' :-', A.fmtDate(S.fromDays(sc.sd))], [t('sch_finish_col') + ' :-', A.fmtDate(S.fromDays(sc.fd))]],
       fmtDate: function (iso) { return A.fmtDate(iso); }, monthLabel: c.monthLabel, keyFn: c.keyFn, day: function (iso) { return String(A.cal().parts(iso).d); },
       cols: GCOLS.filter(function (x) { return pdfCols()[x.k] && !(NOCOST && x.money); }).map(function (x) { return { k: x.k, h: t(x.h) }; }),
       cell: function (r, k) { var task = r.level === 2 && !r.head; if (r.summary) return k === 'amount' ? money2(r.amount) : ''; if (k === 'qty') return qtyText(r); if (k === 'rate') return task ? money2(r.rate) : ''; if (k === 'amount') return task ? money2(r.amount) : ''; return k === 'succ' && task ? S.formatLinks(sucMap[String(r.id)] || [], sc) : ''; },
       labels: { task: t('sch_task'), days: t('sch_days_col'), start: t('sch_start_col'), finish: t('sch_finish_col'), pred: t('sch_pred_col'), page: t('sch_page'), d: t('sch_d_short'), today: t('sch_today'),
         group: t('sch_legend_group'), section: t('sch_legend_section'), taskL: t('sch_legend_task'), critical: t('sch_critical'), plan: t('sch_legend_plan'), done: t('sch_legend_done') } };
     var title = 'Schedule - ' + (p.name || ''), P = window.CBSchedPdf;
-    function build(keep) { return P.html({ sheets: wb.sheets.filter(keep) }, title, A.lang(), gg); }
-    var html;
-    if (mode === 'gantt') { if (!gg) { A.toast(t('sch_no_schedule')); return; } html = build(function () { return false; }); }
-    else {
-      html = build(function () { return true; });
-      /* a very big document can stall the phone's print preview: offer the schedule and the Gantt only */
-      if (html.length > 5000000 && window.confirm(t('sch_pdf_big', { n: Math.round(html.length / 1048576) }))) html = build(function (sh, i) { return i === 0; });
-    }
+    function build(keep) { return P.html({ sheets: wb.sheets.filter(keep) }, title, A.lang(), sel.gantt ? gg : null); }
+    if (sel.gantt && !gg && !Object.keys(wantNames).length) { A.toast(t('sch_no_schedule')); return; }
+    var html = build(function (sh) { return !!wantNames[sh.name]; });
+    /* a very big document can stall the phone's print preview: offer the first part only */
+    if (html.length > 5000000 && window.confirm(t('sch_pdf_big', { n: Math.round(html.length / 1048576) }))) html = build(function (sh, i) { return i === 0 && !!wantNames[sh.name]; });
     A.printDoc(title, html);
   }
 
@@ -1356,7 +1388,7 @@
           ['⬆️ ' + c.t('sch_import'), function () { pickImport(c, false); }]
         ];
         if (p.boq.length && !NOCOST) items.push(['📊 ' + c.t('rb_title'), function () { openBudget(c); }]);
-        if (p.boq.length) { items.push(['📗 ' + c.t('sch_export'), function () { exportExcel(c); }]); items.push(['📄 ' + c.t('sch_export_pdf'), function () { exportPdf(c); }]); }
+        if (p.boq.length) { items.push(['📗 ' + c.t('sch_export'), function () { exportExcel(c); }]); items.push(['📄 ' + c.t('sch_export_pdf'), function () { pdfPartsMenu(c); }]); }
         menuSheet(c, c.t('sch_menu_setup') + ' / ' + c.t('sch_menu_io'), items);
       });
       more.setAttribute('aria-label', c.t('sch_menu_setup') + ' / ' + c.t('sch_menu_io'));

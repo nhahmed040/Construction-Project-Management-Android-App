@@ -677,6 +677,12 @@ ok('pdf: the Gantt is drawn as vector pages with links, today line and progress'
   assert.ok(/class="gpage pb"/.test(h) && /<svg /.test(h) && /Gantt chart - G/.test(h));
   assert.ok(!/weeks start on Monday/.test(h), 'the grid Gantt sheet is replaced');
   assert.ok(/stroke="#e03a2f"/.test(h), 'today line');
+  assert.ok(/class="ban"/.test(h) && /Construction Schedule/.test(h), 'the other sheets get the blue title banner');
+  assert.ok(!/<table class="top"[^>]*>(?:(?!<\/table>).)*Project :-/.test(h), 'the old plain title block is replaced');
+  g.info = [['Client :-', 'ACME Ltd'], ['Location :-', 'Adama'], ['x', '']];
+  var hi = P.html(wb, 'G', 'en', g);
+  assert.ok(/ACME Ltd/.test(hi) && /Location :- Adama/.test(hi) && !/>x </.test(hi), 'project information is printed above the Gantt pages');
+  assert.ok(!/ACME Ltd/.test(h), 'no info block when none is given');
   assert.ok(P.html(wb, 'G', 'en').indexOf('<section class="gpage') < 0, 'without g the workbook sheets are used as before');
   g.hidden = sc.rows.map(function (r, i) { return i > 5; });
   assert.ok(P.ganttHtml(g).length < h.length, 'folded rows are left out');
