@@ -46,8 +46,13 @@
   function sheetHtml(sh, first) {
     var cols = sh.cols || [], ncol = cols.length;
     sh.rows.forEach(function (r) { if (r && r.length > ncol) ncol = r.length; });
-    var total = 0, widths = [];
-    for (var c = 0; c < ncol; c++) { widths[c] = cols[c] || 8.43; total += widths[c]; }
+    var total = 0, widths = [], vfin = -1, vrow = null;
+    if (/^(Man Power|Equipment)$/.test(sh.name)) sh.rows.forEach(function (row) { if (!row || vrow) return; for (var q = 0; q < row.length; q++) if (row[q] && row[q].v === 'Finish') { vfin = q; vrow = row; } });
+    for (var c = 0; c < ncol; c++) {
+      widths[c] = cols[c] || 8.43;
+      if (vrow && c > vfin && vrow[c] && typeof vrow[c].v === 'string' && !/^daily|^total/i.test(vrow[c].v)) widths[c] = Math.min(widths[c], 4.6);   // vertical type headers need little width
+      total += widths[c];
+    }
     var fs = Math.max(4.2, Math.min(9, 1000 / (total * 0.62)));   // all columns across an A3 page
     var rowH = function (r) { var h = sh.heights && sh.heights[r]; return h ? (h / 11 * fs * 0.95) : 0; };
     // merged cells
@@ -94,10 +99,9 @@
   }
 
   /* authority and signature line in the bottom margin of every printed page (page margin boxes) */
-  function box(pos, label) { return '@bottom-' + pos + ' { content: "' + label + ': Name ________ Sign ________ Date ______"; white-space: nowrap; text-align: left; font: 7pt Calibri, Arial, sans-serif; border: 0.5pt solid #444; padding: 0.8mm 1.5mm; vertical-align: top; margin-top: 2mm; } '; }
-  var SIGNCSS = box('left', 'Prepared by (Contractor)') + box('center', 'Checked by (Consultant / Supervisor)') + box('right', 'Approved by (Client)');
+  var SIGNCSS = '@bottom-left { content: "Prepared by:   Name ____________   Signature ____________   Date ________\\A Checked by:   Name ____________   Signature ____________   Date ________\\A Approved by:   Name ____________   Signature ____________   Date ________"; white-space: pre; text-align: left; font: 7.5pt Calibri, Arial, sans-serif; line-height: 1.55; vertical-align: top; margin-top: 2mm; } ';
 
-  var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 13mm 8mm; ' + SIGNCSS + '}' +
+  var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 15mm 8mm; ' + SIGNCSS + '}' +
     '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
     'body { font-family: Calibri, Arial, sans-serif; margin: 0; color: #000; }' +
     'table { width: 100%; border-collapse: collapse; table-layout: fixed; }' +
@@ -115,7 +119,7 @@
   /* ---------- Gantt pages: the same chart as on screen, drawn as vector graphics ----------
      g = { S, sc, prog, hidden[], asOf, title, fmtDate(iso), monthLabel(key), keyFn(iso), day(iso), labels{} } */
   function ganttHtml(g) {
-    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 765, RH = 13.5, HEAD = 40, FOOT = 18;
+    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 755, RH = 13.5, HEAD = 40, FOOT = 18;
     if (sc.sd == null) return '';
     var rows = [];
     if (g.summary) rows.push(g.summary);           // the whole project, first line of the first page
@@ -125,14 +129,15 @@
     (g.cols || [{ k: 'days', h: lb.days || 'Days' }, { k: 'start', h: lb.start || 'Start' }, { k: 'finish', h: lb.finish || 'Finish' }, { k: 'pred', h: lb.pred || 'Pred.' }]).forEach(function (x) { cols.push({ k: x.k, w: CW[x.k] || 44, h: x.h }); });
     var LABEL = cols.reduce(function (t, c) { return t + c.w; }, 0), a = sc.sd - ((S.dow(sc.sd) + 6) % 7), b = sc.fd, n = b - a + 1;
     var dw = Math.min(16, (PW - LABEL - 2) / n), TW = n * dw, W = LABEL + TW;
-    var perPage = Math.max(8, Math.floor((PH - HEAD - FOOT) / RH)), pages = Math.max(1, Math.ceil(rows.length / perPage));
+    var infoLines = (g.info || []).filter(function (x) { return x && x[1]; }).map(function (x) { return x[0] + ' ' + x[1]; }), IH = infoLines.length ? infoLines.length * 9.4 + 4 : 0;
+    var perPage = Math.max(8, Math.floor((PH - IH - HEAD - FOOT) / RH)), pages = Math.max(1, Math.ceil(rows.length / perPage));
     var today = S.toDays(g.asOf || ''), by = (g.prog && g.prog.by) || {}, FS = 6.2;
     var rowIdx = {}; rows.forEach(function (r, i) { rowIdx[String(r.id)] = i; });
     function cut(txt, w, bold) { var m = Math.max(2, Math.floor(w / (FS * (bold ? 0.56 : 0.5)))); txt = String(txt == null ? '' : txt); return txt.length > m ? txt.slice(0, m - 1) + '…' : txt; }
     function X(d) { return LABEL + (d - a) * dw; }
     var out = '';
     /* project information above every page: contractor, project, client, location, dates */
-    var infoHtml = (g.info && g.info.length) ? '<div style="font:700 9pt Calibri,Arial,sans-serif;margin:0 0 3px;line-height:1.35">' + g.info.filter(function (x) { return x && x[1]; }).map(function (x) { return '<div>' + esc(x[0]) + ' ' + esc(x[1]) + '</div>'; }).join('') + '</div>' : '';
+    var infoSvg = infoLines.map(function (t, k) { return '<text x="1" y="' + (8 + k * 9.4).toFixed(1) + '" font-size="7.4" font-weight="700">' + esc(t) + '</text>'; }).join('');
     for (var pg = 0; pg < pages; pg++) {
       var r0 = pg * perPage, part = rows.slice(r0, r0 + perPage), H = HEAD + part.length * RH + 2, s = '';
       // header: months band, then days (or weeks when they are too narrow)
@@ -214,7 +219,7 @@
       [['#1f3864', lb.group || 'Group'], ['#8ea9db', lb.section || 'Section'], ['#2f75b5', lb.taskL || 'Task'], ['#c0392b', lb.critical || 'Critical'], ['#e0a526', lb.plan || 'Planned'], ['#555', lb.done || 'Actual (dark part of the bar)'], ['#e03a2f', lb.today || 'Today']].forEach(function (q) {
         leg += '<rect x="' + lx + '" y="' + (ly - 5) + '" width="9" height="5" fill="' + q[0] + '"/><text x="' + (lx + 12) + '" y="' + ly + '" font-size="5.8">' + esc(q[1]) + '</text>'; lx += 24 + String(q[1]).length * 3.1;
       });
-      out += '<section class="gpage pb">' + infoHtml + '<svg xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto" viewBox="0 0 ' + W.toFixed(1) + ' ' + (H + FOOT).toFixed(1) + '" preserveAspectRatio="xMinYMin meet" font-family="Calibri, Arial, sans-serif">' + s + body + links + tl + leg + '</svg></section>';
+      out += '<section class="gpage pb"><svg xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto" viewBox="0 0 ' + W.toFixed(1) + ' ' + (H + FOOT + IH).toFixed(1) + '" preserveAspectRatio="xMinYMin meet" font-family="Calibri, Arial, sans-serif">' + infoSvg + '<g transform="translate(0,' + IH.toFixed(1) + ')">' + s + body + links + tl + leg + '</g></svg></section>';
     }
     return out;
   }
