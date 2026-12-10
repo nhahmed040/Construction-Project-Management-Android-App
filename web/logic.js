@@ -1450,6 +1450,7 @@
       recoveryPct: num(p.recoveryPct == null ? 20 : p.recoveryPct, 0, 100),
       vatWhtPct: num(p.vatWhtPct == null ? 50 : p.vatWhtPct, 0, 100),
       variation: num(p.variation, 0),
+      supplementary: num(p.supplementary, 0),   // supplementary contract amount before VAT: shown beside the variation orders, not added to any total
       rebate: num(p.rebate, 0, 100),
       contractor: str(p.contractor, 60),
       budgets: budgets,

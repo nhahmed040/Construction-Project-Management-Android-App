@@ -2464,6 +2464,7 @@
       { key: 'whtOnAdv', label: t('wht_on_adv'), type: 'select', value: p.whtOnAdv === 'pay' ? 'pay' : 'adv', options: [{ value: 'adv', label: t('wht_on_adv_adv') }, { value: 'pay', label: t('wht_on_adv_pay') }] },
       { key: 'vatWhtPct', label: t('vat_wht_pct'), type: 'number', min: 0, max: 100, value: p.vatWhtPct },
       { key: 'variation', label: t('variation_total'), type: 'number', min: 0, value: p.variation || '' },
+      { key: 'supplementary', label: t('supplementary_total'), type: 'number', min: 0, value: p.supplementary || '' },
       { key: 'rebate', label: t('rebate_pct'), type: 'number', min: 0, max: 100, value: p.rebate || '' },
       { key: 'startDate', label: t('start_date'), type: 'date', value: p.startDate },
       { key: 'endDate', label: t('end_date'), type: 'date', value: p.endDate },
@@ -2504,7 +2505,7 @@
     if (mode !== (p.whtOnAdv === 'pay' ? 'pay' : 'adv') && L.advanceCalc(p).received > 0 && !window.confirm(t('wht_on_adv_confirm'))) mode = p.whtOnAdv === 'pay' ? 'pay' : 'adv';
     p.whtOnAdv = mode;
     p.retention = Math.min(100, Math.max(0, L.round2(v.retention)));
-    p.contractor = v.contractor.slice(0, 60); p.variation = Math.max(0, L.round2(v.variation)); p.rebate = Math.min(100, Math.max(0, L.round2(v.rebate)));
+    p.contractor = v.contractor.slice(0, 60); p.variation = Math.max(0, L.round2(v.variation)); p.supplementary = Math.max(0, L.round2(v.supplementary)); p.rebate = Math.min(100, Math.max(0, L.round2(v.rebate)));
     p.startDate = L.isDate(v.startDate) ? v.startDate : '';
     p.endDate = L.isDate(v.endDate) ? v.endDate : '';
     p.decimals = Math.min(4, Math.max(0, Math.round(v.decimals))); if (!isFinite(p.decimals)) p.decimals = 2;
@@ -2829,6 +2830,7 @@
     info.appendChild(kv(t('cl_wht', { p: pct(p.wht) }), money(s.whtTotal)));
     info.appendChild(kv(t('cl_vat_wht', { p: pct(p.vatWhtPct) }), money(s.vatWhtTotal)));
     if (s.variationTotal > 0) info.appendChild(kv(t('variation_total_all'), money(s.variationTotal)));
+    if (p.supplementary > 0) info.appendChild(kv(t('supplementary_total'), money(p.supplementary)));
     info.appendChild(el('p', 'note', t('cl_amounts_note')));
     info.appendChild(kv(t('due_from_client'), money(s.clientOutstanding), s.clientOutstanding > 0 ? 'pos' : '', 'total'));
     info.appendChild(el('p', 'note', t('cert_formula')));
