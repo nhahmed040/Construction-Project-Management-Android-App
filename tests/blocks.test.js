@@ -28,3 +28,19 @@ assert.strictEqual(b[1].rows, 1);
 /* a project with no blocks is unchanged */
 assert.deepStrictEqual(L.sanitizeProject({ name: 'x' }, 1).blocks, []);
 console.log('ok   blocks');
+
+/* wizard: each section of a template becomes a block; blocks travel with the BoQ between design and contract */
+const H = require('../web/template-hospital.js').hospital;
+const pickAll = H.rows.map(r => r[0] === 'i');
+const rowsB = L.boqFromTemplate(H, { items: pickAll, blocks: true }), blks = L.templateBlocks(H, rowsB);
+assert.strictEqual(H.blocks, true, 'hospital template starts with blocks on');
+assert.strictEqual(blks.length, 9, 'nine blocks');
+assert.ok(rowsB.every(i => i.blk), 'every row sits in a block');
+assert.ok(!L.boqFromTemplate(H, { items: pickAll }).some(i => i.blk), 'without the option no row has a block');
+const dz = L.newDesign(rowsB, blks);
+assert.strictEqual(dz.blocks.length, 9, 'design keeps the blocks');
+assert.strictEqual(dz.boq.filter(i => i.blk === 'opd').length > 100, true);
+const merged = L.mergeBlocks([{ id: 'opd', name: 'Mine', start: '', end: '' }], dz.blocks, dz.boq);
+assert.strictEqual(merged.length, 10, 'added blocks are kept');
+assert.ok(!dz.boq.some(i => i.blk === 'opd'), 'rows of a clashing block follow the new id');
+console.log('ok   blocks wizard');
