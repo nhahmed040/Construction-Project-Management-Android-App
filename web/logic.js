@@ -415,10 +415,27 @@
       if (!keep[k]) return;
       var q = pick.qty && on[k] ? Number(pick.qty[k]) : 0;
       var o = { id: newId(), no: r[1], desc: r[2], unit: r[3], qty: q > 0 && isFinite(q) ? q : 0, rate: 0, done: 0, ref: r[4], norm: r[7] || '' };
+      if (pick.blocks) o.blk = String(r[5]);   // each section becomes a block
       if (r[0] === 'g') o.kind = 'group'; else if (r[0] === 'l') o.kind = 'line'; else if (r[0] === 's') o.kind = 'sum';
       var s = sanitizeBoqItem(o); if (s) out.push(s);
     });
     return out;
+  }
+  /* the blocks of a BoQ made with pick.blocks: one per section that has rows, named like the section */
+  function templateBlocks(tpl, rows) {
+    var seen = {}; (rows || []).forEach(function (i) { if (i.blk) seen[i.blk] = 1; });
+    return (tpl.sections || []).filter(function (s) { return seen[String(s[0])]; }).map(function (s) { return sanitizeBlock({ id: String(s[0]).slice(0, 12), name: s[1] }); }).filter(Boolean);
+  }
+  /* blocks coming into a project that has some: a block with an id already there gets a new id (its rows follow) */
+  function mergeBlocks(into, blocks, rows) {
+    var have = {}; (into || []).forEach(function (b) { have[b.id] = 1; });
+    var map = {}, out = (into || []).slice();
+    (blocks || []).forEach(function (b) {
+      var id = b.id; if (have[id]) { id = newBlockId(); while (have[id]) id = newBlockId(); }
+      have[id] = 1; map[b.id] = id; out.push({ id: id, name: b.name, start: b.start, end: b.end });
+    });
+    (rows || []).forEach(function (i) { if (i.blk) { if (map[i.blk]) i.blk = map[i.blk]; else delete i.blk; } });
+    return out.slice(0, 60);
   }
   /* ---------- your own templates: the structure of a finished BoQ kept for the next project ---------- */
   var UT_KINDS = ['g', 'l', 'i', 'n', 's'];
@@ -1316,12 +1333,12 @@
     take.forEach(function (x) { delete x.cert; }); bars.forEach(function (x) { delete x.cert; });
     return {
       info: { projectNo: str(inf.projectNo, 40), consultant: str(inf.consultant, 80), contractor: str(inf.contractor, 80), description: str(inf.description, 300) },
-      boq: boq, takeoff: take, bars: bars, docs: docs, analyses: ans,
+      boq: boq, blocks: mapList(d.blocks, sanitizeBlock, 60), takeoff: take, bars: bars, docs: docs, analyses: ans,
       created: isDate(d.created) ? d.created : ''
     };
   }
-  function newDesign(copyBoq) {
-    var d = sanitizeDesign({ created: todayStr(), boq: copyBoq || [] });
+  function newDesign(copyBoq, copyBlocks) {
+    var d = sanitizeDesign({ created: todayStr(), boq: copyBoq || [], blocks: copyBlocks || [] });
     d.boq.forEach(function (i) { i.id = newId(); });
     return d;
   }
@@ -2888,7 +2905,7 @@
     billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
     projectBooks: projectBooks, projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
-    sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, newBlockId: newBlockId, boqBlocks: boqBlocks,
+    sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
