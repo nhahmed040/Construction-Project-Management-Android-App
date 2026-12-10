@@ -37,3 +37,19 @@ console.log('ok   hospital template');
   assert.ok(!joint.norm, 'an expansion joint is not a cable');
   console.log('ok   hospital norm links');
 })();
+
+/* the wording matcher alone (no explicit link) agrees with every curated link, and does not send these lines astray */
+(function () {
+  var S = require('../web/schedule.js'), qty = {};
+  H.rows.forEach(function (r, i) { if (r[0] === 'i') qty[i] = 10; });
+  var rows = L.boqFromTemplate(H, { items: H.rows.map(function (r) { return r[0] === 'i'; }), qty: qty });
+  var gold = rows.map(function (i) { return i.norm || ''; }), ids = rows.map(function (i) { return i.id; });
+  rows.forEach(function (i) { delete i.norm; });
+  var p = L.sanitizeProject({ name: 't', sched: {} }, 1); p.boq = rows; S.generate(p, { only: 'all', strategy: 'boq' });
+  var wrong = [];
+  rows.forEach(function (i, x) { if (gold[x] && p.sched.tasks[String(ids[x])].tpl !== gold[x]) wrong.push(i.desc.slice(0, 50) + ' ' + gold[x]); });
+  assert.deepStrictEqual(wrong, [], 'wording matcher disagrees with the curated links');
+  function tplOfDesc(re) { var k = rows.filter(function (i) { return re.test(i.desc); })[0]; return p.sched.tasks[String(k.id)].tpl; }
+  assert.strictEqual(tplOfDesc(/chip wood expansion joint/i) === 'et115', false, 'an expansion joint is not asphalt compaction');
+  console.log('ok   hospital wording matcher');
+})();
