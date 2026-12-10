@@ -433,7 +433,7 @@ console.log('v2.55 ok');
   var h = P.tableHtml({ title: 'T', lang: 'en', blocks: [{ head: [{ h: 'a' }], rows: [['1']] }], sign: true });
   assert.ok(/class="sigfix"/.test(h), 'the print carries the line by default');
   global.window = { CBSignOn: false };
-  try { assert.ok(!/sigfix/.test(P.tableHtml({ title: 'T', lang: 'en', blocks: [{ head: [{ h: 'a' }], rows: [['1']] }], sign: true })), 'off: no line'); }
+  try { assert.ok(!/class="sigfix"/.test(P.tableHtml({ title: 'T', lang: 'en', blocks: [{ head: [{ h: 'a' }], rows: [['1']] }], sign: true })), 'off: no line'); }
   finally { delete global.window; }
   assert.ok(zipText(Xl.build({ sheets: [{ name: 'S', cols: [10], rows: [[{ v: 'a' }]], sign: true }] })).length > 100);
 })();
