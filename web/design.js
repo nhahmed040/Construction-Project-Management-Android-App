@@ -111,6 +111,7 @@
             b.start = s; b.end = e; A.save(); A.renderAll(); return null;
           } });
       } },
+      { label: b.supp ? t('block_supp_off') : t('block_supp_on'), run: function () { if (b.supp) delete b.supp; else b.supp = true; A.save(); A.renderAll(); } },
       { label: t('block_delete'), danger: true, run: function () {
         if (!window.confirm(t('block_delete_ask', { name: b.name }))) return;
         d.boq.forEach(function (r) { if (r.blk === b.id) delete r.blk; });

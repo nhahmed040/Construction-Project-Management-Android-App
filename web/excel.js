@@ -286,11 +286,12 @@
     });
 
     // contract value block (right)
-    var contractBase = p.contractSum > 0 ? p.contractSum : sum.totals.amt;
-    var contractCell = p.contractSum > 0 ? { v: contractBase } : { f: q(sumName) + 'D' + sum.totalRow, v: contractBase };
+    var suppV = L.supplementaryValue(p);
+    var contractBase = p.contractSum > 0 ? p.contractSum : r2(sum.totals.amt - ((p.blocks || []).some(function (b) { return b.supp; }) ? suppV : 0));
+    var contractCell = p.contractSum > 0 ? { v: contractBase } : (suppV > 0 && (p.blocks || []).some(function (b) { return b.supp; }) ? { v: contractBase } : { f: q(sumName) + 'D' + sum.totalRow, v: contractBase });
     var vTot = L.variationTotal(p);
-    var afterRebate, rebateAmt = r2(-(contractBase + vTot) * p.rebate / 100);
-    afterRebate = r2(contractBase + vTot + rebateAmt);
+    var afterRebate, rebateAmt = r2(-(contractBase + suppV + vTot) * p.rebate / 100);
+    afterRebate = r2(contractBase + suppV + vTot + rebateAmt);
     var cvLab = st({ h: 'right', border: 'medium' }, base);
     put(5, G, { v: 'Contract Value', s: head }); put(5, H, { v: 'Amount(Birr)', s: head });
     function cv(r, label, c, bold2) {
@@ -300,9 +301,9 @@
       put(r, H, o);
     }
     cv(6, 'Main contract :', contractCell);
-    cv(7, 'Supplementary Cont. :', { v: '-' });
+    cv(7, 'Supplementary Cont. :', suppV > 0 ? { v: suppV } : { v: '-' });
     cv(8, 'Variation orders :', vTot > 0 ? { v: vTot } : { v: '-' });
-    cv(9, 'Rebate(' + p.rebate + '%) :', p.rebate > 0 ? { f: '-(H6+H8)*' + (p.rebate / 100), v: rebateAmt } : { v: '-' });
+    cv(9, 'Rebate(' + p.rebate + '%) :', p.rebate > 0 ? { f: '-(H6+H7+H8)*' + (p.rebate / 100), v: rebateAmt } : { v: '-' });
     cv(10, 'After rebate :', { f: 'SUM(H6:H9)', v: afterRebate }, true);
     cv(11, p.vat + ' % VAT :', { f: 'H10*' + vat, v: afterRebate * vat }, true);
     cv(12, 'Total :', { f: 'H10+H11', v: afterRebate * (1 + vat) }, true);
@@ -415,7 +416,8 @@
 
     // contract value block (right), the same as on the certificate
     var vTot = L.variationTotal(p);
-    var rebateAmt = r2(-(p.contractSum + vTot) * p.rebate / 100), afterRebate = r2(p.contractSum + vTot + rebateAmt);
+    var suppV = L.supplementaryValue(p);
+    var rebateAmt = r2(-(p.contractSum + suppV + vTot) * p.rebate / 100), afterRebate = r2(p.contractSum + suppV + vTot + rebateAmt);
     var cvLab = st({ h: 'right', border: 'medium' }, base);
     put(5, G, { v: 'Contract Value', s: head }); put(5, H, { v: 'Amount(Birr)', s: head });
     function cv(r, label, c, bold2) {
@@ -425,9 +427,9 @@
       put(r, H, o);
     }
     cv(6, 'Main contract :', { v: p.contractSum });
-    cv(7, 'Supplementary Cont. :', { v: '-' });
+    cv(7, 'Supplementary Cont. :', suppV > 0 ? { v: suppV } : { v: '-' });
     cv(8, 'Variation orders :', vTot > 0 ? { v: vTot } : { v: '-' });
-    cv(9, 'Rebate(' + p.rebate + '%) :', p.rebate > 0 ? { f: '-(H6+H8)*' + (p.rebate / 100), v: rebateAmt } : { v: '-' });
+    cv(9, 'Rebate(' + p.rebate + '%) :', p.rebate > 0 ? { f: '-(H6+H7+H8)*' + (p.rebate / 100), v: rebateAmt } : { v: '-' });
     cv(10, 'After rebate :', { f: 'SUM(H6:H9)', v: afterRebate }, true);
     cv(11, p.vat + ' % VAT :', { f: 'H10*' + vat, v: afterRebate * vat }, true);
     cv(12, 'Total :', { f: 'H10+H11', v: afterRebate * (1 + vat) }, true);
