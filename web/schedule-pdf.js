@@ -39,7 +39,7 @@
   /* the blue title band of the Gantt pages: title, contractor, then the project information */
   function bannerHtml(b) {
     return '<div class="ban"><div class="bt"><span>' + esc(b.title) + '</span><span class="bc">' + esc(b.contractor) + '</span></div><div class="bi">' +
-      (b.info || []).filter(function (x) { return x && x[1]; }).map(function (x) { return '<span>' + esc(x[0]) + ' ' + esc(x[1]) + '</span>'; }).join('') + '</div></div>';
+      (b.info || []).filter(function (x) { return x && x[1]; }).map(function (x) { return '<div>' + esc(x[0]) + ' ' + esc(x[1]) + '</div>'; }).join('') + '</div></div>';
   }
 
   /* one sheet as one or two tables: the title block above the header, then the table with its header row(s) repeated */
@@ -62,6 +62,7 @@
     var colgroup = '<colgroup>' + widths.map(function (w) { return '<col style="width:' + (w / total * 100).toFixed(3) + '%">'; }).join('') + '</colgroup>';
     function rowHtml(row, r, inHead) {
       var tag = inHead ? 'th' : 'td', h = rowH(r), out = '<tr>';
+      var finIdx = -1; if (inHead && row) for (var fc = 0; fc < row.length; fc++) if (row[fc] && row[fc].v === 'Finish') finIdx = fc;
       for (var c = 0; c < ncol; c++) {
         if (hidden[r + ':' + c]) continue;
         var cell = row && row[c], sp = span[r + ':' + c], v = cell ? cell.v : '';
@@ -69,6 +70,7 @@
         var txt = typeof v === 'number' ? fmtNum(v, cell.s && cell.s.fmt) : v;
         var s = cell && cell.s ? cell.s : (row ? {} : {});
         var attrs = (sp && sp.cs > 1 ? ' colspan="' + sp.cs + '"' : '') + (sp && sp.rs > 1 ? ' rowspan="' + sp.rs + '"' : '');
+        if (inHead && /^(Man Power|Equipment)$/.test(sh.name) && typeof txt === 'string' && txt && c > finIdx && finIdx >= 0 && !/^daily|^total/i.test(txt) && !(sp && sp.cs > 1)) { out += '<th class="vh" style="' + cellStyle(s, fs) + '"><div class="vt">' + esc(txt) + '</div></th>'; continue; }
         var inner = h ? '<div class="c" style="height:' + h.toFixed(1) + 'pt">' + esc(txt) + '</div>' : esc(txt);
         out += '<' + tag + attrs + ' style="' + cellStyle(s, fs) + '">' + inner + '</' + tag + '>';
       }
@@ -92,10 +94,10 @@
   }
 
   /* authority and signature line in the bottom margin of every printed page (page margin boxes) */
-  function box(pos, label) { return '@bottom-' + pos + ' { content: "' + label + '\\A Name: ______________  Signature: ______________  Date: __________"; white-space: pre-wrap; text-align: left; font: 9pt Calibri, Arial, sans-serif; border: 0.5pt solid #444; padding: 1.5mm 2mm; vertical-align: top; margin-top: 3mm; } '; }
+  function box(pos, label) { return '@bottom-' + pos + ' { content: "' + label + ': Name ________ Sign ________ Date ______"; white-space: nowrap; text-align: left; font: 7pt Calibri, Arial, sans-serif; border: 0.5pt solid #444; padding: 0.8mm 1.5mm; vertical-align: top; margin-top: 2mm; } '; }
   var SIGNCSS = box('left', 'Prepared by (Contractor)') + box('center', 'Checked by (Consultant / Supervisor)') + box('right', 'Approved by (Client)');
 
-  var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 22mm 8mm; ' + SIGNCSS + '}' +
+  var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 13mm 8mm; ' + SIGNCSS + '}' +
     '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
     'body { font-family: Calibri, Arial, sans-serif; margin: 0; color: #000; }' +
     'table { width: 100%; border-collapse: collapse; table-layout: fixed; }' +
@@ -103,6 +105,8 @@
     'td, th { padding: 1pt 2pt; overflow: hidden; line-height: 1.15; font-weight: normal; }' +
     'th { font-weight: 700; } .c { overflow: hidden; word-break: break-word; }' +
     'tr.gap td { height: 6pt; } .top td { white-space: nowrap; overflow: visible; } .pb { page-break-before: always; }' +
+    '.grid tbody td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; } .grid tbody td > .c { height: 1.25em !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .grid thead th > .c { height: auto !important; }' +
+    '.vt { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; margin: 0 auto; max-height: 120pt; text-align: left; } th.vh { padding: 2pt 0; vertical-align: bottom; }' +
     '.ban { margin: 0 0 4pt; } .ban .bt { background: #1f3864; color: #fff; font: 700 11pt Calibri, Arial, sans-serif; padding: 3pt 5pt; display: flex; justify-content: space-between; }' +
     '.ban .bc { font-weight: 400; font-size: 9pt; } .ban .bi { font: 700 9pt Calibri, Arial, sans-serif; padding: 2pt 5pt; background: #d9e1f2; } .ban .bi span { margin-right: 16px; }' +
     '.sheet:not(.gantt) .grid th { background: #1f3864 !important; color: #fff !important; }' +
@@ -111,7 +115,7 @@
   /* ---------- Gantt pages: the same chart as on screen, drawn as vector graphics ----------
      g = { S, sc, prog, hidden[], asOf, title, fmtDate(iso), monthLabel(key), keyFn(iso), day(iso), labels{} } */
   function ganttHtml(g) {
-    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 735, RH = 13.5, HEAD = 40, FOOT = 18;
+    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 765, RH = 13.5, HEAD = 40, FOOT = 18;
     if (sc.sd == null) return '';
     var rows = [];
     if (g.summary) rows.push(g.summary);           // the whole project, first line of the first page
@@ -128,7 +132,7 @@
     function X(d) { return LABEL + (d - a) * dw; }
     var out = '';
     /* project information above every page: contractor, project, client, location, dates */
-    var infoHtml = (g.info && g.info.length) ? '<div style="font:700 9pt Calibri,Arial,sans-serif;margin:0 0 3px;line-height:1.35">' + g.info.filter(function (x) { return x && x[1]; }).map(function (x) { return '<span style="margin-right:14px">' + esc(x[0]) + ' ' + esc(x[1]) + '</span>'; }).join('') + '</div>' : '';
+    var infoHtml = (g.info && g.info.length) ? '<div style="font:700 9pt Calibri,Arial,sans-serif;margin:0 0 3px;line-height:1.35">' + g.info.filter(function (x) { return x && x[1]; }).map(function (x) { return '<div>' + esc(x[0]) + ' ' + esc(x[1]) + '</div>'; }).join('') + '</div>' : '';
     for (var pg = 0; pg < pages; pg++) {
       var r0 = pg * perPage, part = rows.slice(r0, r0 + perPage), H = HEAD + part.length * RH + 2, s = '';
       // header: months band, then days (or weeks when they are too narrow)
@@ -179,8 +183,9 @@
             if (gi && gi.status === 'late') body += '<rect x="' + x1.toFixed(2) + '" y="' + by0.toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" rx="1" fill="none" stroke="#c0392b" stroke-width=".9"/>';
             if (w >= 24) body += '<text x="' + (x1 + 2).toFixed(2) + '" y="' + (by0 + 5.6).toFixed(1) + '" font-size="5.2" fill="#fff">' + esc(gi && gi.actual > 0 ? Math.round(gi.actual * 100) + '%' : (S.fmtNum ? S.fmtNum(r.dur) : r.dur) + (lb.d || 'd')) + '</text>';
           } else {   // section and group rows: a bracket, like a summary bar
-            body += '<rect x="' + x1.toFixed(2) + '" y="' + by0.toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" fill="' + col + '"/>';
-            body += '<path d="M' + x1.toFixed(2) + ' ' + (by0 + bh).toFixed(1) + 'v3l3 -3z M' + (x1 + w).toFixed(2) + ' ' + (by0 + bh).toFixed(1) + 'v3l-3 -3z" fill="' + col + '"/>';
+            // thin summary bar with short end ticks
+            body += '<rect x="' + x1.toFixed(2) + '" y="' + (by0 + 1).toFixed(1) + '" width="' + w.toFixed(2) + '" height="1.8" fill="' + col + '"/>';
+            body += '<rect x="' + x1.toFixed(2) + '" y="' + (by0 + 1).toFixed(1) + '" width="1.2" height="4.6" fill="' + col + '"/><rect x="' + (x1 + w - 1.2).toFixed(2) + '" y="' + (by0 + 1).toFixed(1) + '" width="1.2" height="4.6" fill="' + col + '"/>';
             if (gi && gi.actual > 0 && w >= 24) body += '<text x="' + (x1 + w + 2).toFixed(2) + '" y="' + (by0 + 4.6).toFixed(1) + '" font-size="5.2" fill="#444">' + Math.round(gi.actual * 100) + '%</text>';
           }
         }
