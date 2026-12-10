@@ -1767,6 +1767,7 @@
     st.appendChild(c.kv(t('sch_misc'), cf.misc + '%'));
     st.appendChild(c.kv(t('sch_overhead'), cf.overhead + '%'));
     st.appendChild(c.kv(t('sch_profit'), cf.profit + '%'));
+    st.appendChild(c.kv(t('sch_split_mode'), t('sch_mode_' + (cf.mode || 'preset')) + (cf.mode && cf.mode !== 'preset' ? ' (' + t('sch_mode_count', { n: cfw.nAnalysis, m: cfw.nItems }) + ')' : '')));
     st.appendChild(c.kv(t('sch_default_split'), t('sch_material') + ' ' + cf.defSplit[0] + '% · ' + t('sch_labour') + ' ' + cf.defSplit[1] + '% · ' + t('sch_equip') + ' ' + cf.defSplit[2] + '%'));
     st.appendChild(c.kv(t('sch_wht_pay'), (p.wht || 0) + '%'));
     if (cf.legacy) st.appendChild(c.el('p', 'muted small', t('sch_legacy_note')));
@@ -1843,7 +1844,7 @@
       var line = c.el('div', 'srow lv2' + (x.split.over ? ' bad' : ''));
       line.tabIndex = 0; line.setAttribute('role', 'button');
       line.appendChild(c.el('div', 'stitle', (x.no ? x.no + '  ' : '') + x.desc));
-      line.appendChild(c.el('div', 'smeta', money(L.round2(x.amount)) + ' · ' + x.split.mat + '/' + x.split.lab + '/' + x.split.eq + '%' + (x.split.custom ? ' ✎' : '') + (x.split.over ? ' ⚠' : '')));
+      line.appendChild(c.el('div', 'smeta', money(L.round2(x.amount)) + ' · ' + x.split.mat + '/' + x.split.lab + '/' + x.split.eq + '%' + (x.split.from === 'analysis' ? ' ⚙' : x.split.custom ? ' ✎' : '') + (x.split.ind ? ' · ' + t('sch_ind_short') + ' ' + L.round2(x.split.ind.oh + x.split.ind.profit) + '%' : '') + (x.split.over ? ' ⚠' : '')));
       line.addEventListener('click', function () { editSplit(c, x); });
       lp.appendChild(line);
     });
@@ -1864,6 +1865,8 @@
     c.A.openForm({
       title: t('sch_cf_settings'),
       fields: [
+        { key: 'mode', label: t('sch_split_mode'), type: 'select', value: cf.mode || 'preset', options: [
+          { value: 'preset', label: t('sch_mode_preset') }, { value: 'an', label: t('sch_mode_an') }, { value: 'full', label: t('sch_mode_full') }] },
         { key: 'misc', label: t('sch_misc') + ' %', type: 'number', min: 0, max: 100, value: cf.misc },
         { key: 'overhead', label: t('sch_overhead') + ' %', type: 'number', min: 0, max: 100, value: cf.overhead },
         { key: 'profit', label: t('sch_profit') + ' %', type: 'number', min: 0, max: 100, value: cf.profit },
@@ -1899,6 +1902,7 @@
           if (tk.split && tk.split.length >= 3) tk.split = S.fitSplit(tk.split, pool);
         });
         cf.misc = v.misc; cf.overhead = v.overhead; cf.profit = v.profit;
+        cf.mode = v.mode === 'an' || v.mode === 'full' ? v.mode : 'preset';
         cf.defSplit = sp.map(L.round2); cf.advPct = Math.min(100, v.adv); cf.legacy = false;
         p.wht = Math.min(100, Math.max(0, v.wht));
         var n = Math.max(0, Math.min(20, Math.round(v.interim)));
@@ -1912,6 +1916,8 @@
   function editSplit(c, x) {
     var t = c.t, p = c.p, cf = p.sched.cf, pool = S.poolOf(cf);
     var task = p.sched.tasks[String(x.id)] || (p.sched.tasks[String(x.id)] = { dur: 0, start: '', par: false, mp: {}, eq: {} });
+    // a split that came from the rate analysis may have another pool (full mode): start the form from the same shares inside the project's pool
+    var start = x.split.from === 'analysis' ? S.fitSplit([x.split.mat, x.split.lab, x.split.eq], pool).map(L.round2) : [x.split.mat, x.split.lab, x.split.eq];
     c.A.openForm({
       title: x.desc.slice(0, 60),
       fields: [
@@ -1921,18 +1927,18 @@
             var sp = val === 'default' ? cf.defSplit : S.presetSplit(cf, val);
             if (sp) { set('mat', sp[0]); set('lab', sp[1]); set('eq', sp[2]); }
           } },
-        { key: 'mat', label: t('sch_material') + ' %', type: 'number', min: 0, max: 100, value: x.split.mat },
-        { key: 'lab', label: t('sch_labour') + ' %', type: 'number', min: 0, max: 100, value: x.split.lab },
-        { key: 'eq', label: t('sch_equip') + ' %', type: 'number', min: 0, max: 100, value: x.split.eq },
+        { key: 'mat', label: t('sch_material') + ' %', type: 'number', min: 0, max: 100, value: start[0] },
+        { key: 'lab', label: t('sch_labour') + ' %', type: 'number', min: 0, max: 100, value: start[1] },
+        { key: 'eq', label: t('sch_equip') + ' %', type: 'number', min: 0, max: 100, value: start[2] },
         { type: 'note', text: t('sch_split_pool', { pool: pool }) }
       ],
       onSubmit: function (v) {
-        if (v.preset === 'default') { delete task.split; }
+        if (v.preset === 'default') { delete task.split; delete task.su; }
         else {
           var sp = [v.mat, v.lab, v.eq];
           var sum = L.round2(sp[0] + sp[1] + sp[2]);
           if (Math.abs(sum - pool) > 0.01) return t('sch_split_sum', { sum: sum, pool: pool, left: L.round2(pool - sum) });
-          task.split = sp.map(L.round2);
+          task.split = sp.map(L.round2); task.su = true;   // typed in by hand: the rate analysis does not replace it
         }
         c.A.save(); c.A.rerender();
         return null;
