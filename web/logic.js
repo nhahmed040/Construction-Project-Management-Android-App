@@ -562,6 +562,7 @@
     if (Array.isArray(t.split) && t.split.length >= 2) {
       var m = Math.min(num(t.split[0], 0, 100), 100), l = Math.min(num(t.split[1], 0, 100), 100);
       out.split = t.split.length >= 3 ? [m, l, Math.min(num(t.split[2], 0, 100), 100)] : [m, l];   // two numbers = an older save: equipment is the rest
+      if (t.su) out.su = true;   // the split was typed in by hand: the rate analysis never replaces it
     }
     return out;
   }
@@ -691,6 +692,7 @@
       hol: hol,
       cf: {
         misc: misc, overhead: overhead, profit: profit,
+        mode: cf.mode === 'an' || cf.mode === 'full' ? cf.mode : 'preset',   // where the material / labour / equipment split comes from: presets, the rate analysis, or the analysis with its own overhead and profit
         defSplit: ds, presets: presets, legacy: legacy, advPct: num(cf.advPct == null ? 20 : cf.advPct, 0, 100),
         interim: schedInt(cf.interim == null ? 3 : cf.interim, 0, 20), cuts: cuts
       }

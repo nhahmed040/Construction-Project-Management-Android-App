@@ -151,7 +151,7 @@
       sh.put(r, 0, { v: x.no, s: CEN }); sh.put(r, 1, { v: x.desc, s: TXT }); sh.put(r, 2, { v: x.unit, s: CEN });
       sh.put(r, 3, { v: x.qty, s: QT }); sh.put(r, 4, { v: x.rate, s: st({ fmt: '#,##0.00####' }, NUM) });
       sh.put(r, 5, { v: x.amount, f: 'D' + r + '*E' + r, s: NUM });
-      var pc = [x.split.mat, x.split.lab, x.split.eq, p.sched.cf.misc, p.sched.cf.overhead, p.sched.cf.profit, p.wht || 0, p.vat];
+      var pc = [x.split.mat, x.split.lab, x.split.eq, x.ind.misc, x.ind.oh, x.ind.profit, p.wht || 0, p.vat];
       var vals = [x.mat, x.lab, x.eq, x.misc, x.oh, x.profit, x.wht, x.vat];
       for (var k = 0; k < 8; k++) sh.put(r, 6 + k, { v: vals[k], f: 'F' + r + '*' + pc[k] / 100, s: NUM });
     });
