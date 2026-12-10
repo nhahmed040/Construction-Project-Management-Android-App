@@ -125,14 +125,15 @@
     (g.cols || [{ k: 'days', h: lb.days || 'Days' }, { k: 'start', h: lb.start || 'Start' }, { k: 'finish', h: lb.finish || 'Finish' }, { k: 'pred', h: lb.pred || 'Pred.' }]).forEach(function (x) { cols.push({ k: x.k, w: CW[x.k] || 44, h: x.h }); });
     var LABEL = cols.reduce(function (t, c) { return t + c.w; }, 0), a = sc.sd - ((S.dow(sc.sd) + 6) % 7), b = sc.fd, n = b - a + 1;
     var dw = Math.min(16, (PW - LABEL - 2) / n), TW = n * dw, W = LABEL + TW;
-    var perPage = Math.max(8, Math.floor((PH - HEAD - FOOT) / RH)), pages = Math.max(1, Math.ceil(rows.length / perPage));
+    var infoLines = (g.info || []).filter(function (x) { return x && x[1]; }).map(function (x) { return x[0] + ' ' + x[1]; }), IH = infoLines.length ? infoLines.length * 9.4 + 4 : 0;
+    var perPage = Math.max(8, Math.floor((PH - IH - HEAD - FOOT) / RH)), pages = Math.max(1, Math.ceil(rows.length / perPage));
     var today = S.toDays(g.asOf || ''), by = (g.prog && g.prog.by) || {}, FS = 6.2;
     var rowIdx = {}; rows.forEach(function (r, i) { rowIdx[String(r.id)] = i; });
     function cut(txt, w, bold) { var m = Math.max(2, Math.floor(w / (FS * (bold ? 0.56 : 0.5)))); txt = String(txt == null ? '' : txt); return txt.length > m ? txt.slice(0, m - 1) + '…' : txt; }
     function X(d) { return LABEL + (d - a) * dw; }
     var out = '';
     /* project information above every page: contractor, project, client, location, dates */
-    var infoHtml = (g.info && g.info.length) ? '<div style="font:700 9pt Calibri,Arial,sans-serif;margin:0 0 3px;line-height:1.35">' + g.info.filter(function (x) { return x && x[1]; }).map(function (x) { return '<div>' + esc(x[0]) + ' ' + esc(x[1]) + '</div>'; }).join('') + '</div>' : '';
+    var infoSvg = infoLines.map(function (t, k) { return '<text x="1" y="' + (8 + k * 9.4).toFixed(1) + '" font-size="7.4" font-weight="700">' + esc(t) + '</text>'; }).join('');
     for (var pg = 0; pg < pages; pg++) {
       var r0 = pg * perPage, part = rows.slice(r0, r0 + perPage), H = HEAD + part.length * RH + 2, s = '';
       // header: months band, then days (or weeks when they are too narrow)
@@ -214,7 +215,7 @@
       [['#1f3864', lb.group || 'Group'], ['#8ea9db', lb.section || 'Section'], ['#2f75b5', lb.taskL || 'Task'], ['#c0392b', lb.critical || 'Critical'], ['#e0a526', lb.plan || 'Planned'], ['#555', lb.done || 'Actual (dark part of the bar)'], ['#e03a2f', lb.today || 'Today']].forEach(function (q) {
         leg += '<rect x="' + lx + '" y="' + (ly - 5) + '" width="9" height="5" fill="' + q[0] + '"/><text x="' + (lx + 12) + '" y="' + ly + '" font-size="5.8">' + esc(q[1]) + '</text>'; lx += 24 + String(q[1]).length * 3.1;
       });
-      out += '<section class="gpage pb">' + infoHtml + '<svg xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto" viewBox="0 0 ' + W.toFixed(1) + ' ' + (H + FOOT).toFixed(1) + '" preserveAspectRatio="xMinYMin meet" font-family="Calibri, Arial, sans-serif">' + s + body + links + tl + leg + '</svg></section>';
+      out += '<section class="gpage pb"><svg xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto" viewBox="0 0 ' + W.toFixed(1) + ' ' + (H + FOOT + IH).toFixed(1) + '" preserveAspectRatio="xMinYMin meet" font-family="Calibri, Arial, sans-serif">' + infoSvg + '<g transform="translate(0,' + IH.toFixed(1) + ')">' + s + body + links + tl + leg + '</g></svg></section>';
     }
     return out;
   }
