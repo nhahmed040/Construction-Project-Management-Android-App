@@ -2557,7 +2557,7 @@
       onDeleteTemplate: function (id) { state.settings.userTemplates = (state.settings.userTemplates || []).filter(function (x) { return x.id !== id; }); save(); },
       zone: (state.settings.priceLib && state.settings.priceLib.zone) || '',
       onCreate: function (r) {
-        p.name = r.name; p.design = L.newDesign(r.rows || []); p.docOnly = true;
+        p.name = r.name; p.design = L.newDesign(r.rows || [], r.blocks || []); p.docOnly = true;
         if (r.zone) { if (!state.settings.priceLib) state.settings.priceLib = L.sanitizePriceLib(null); state.settings.priceLib.zone = r.zone; }
         state.projects.push(p); made = r; save();
       },
@@ -2640,10 +2640,12 @@
       useContract: function (p) {
         var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.done = 0; delete c.hist; return c; });
         function apply(replace) {
-          var before = p.boq.slice();
-          p.boq = (replace ? src : p.boq.concat(src)).slice(0, 3000); p.boqLines = 2;
+          var before = p.boq.slice(), blocksBefore = (p.blocks || []).slice();
+          var rowsIn = src.map(function (i) { return Object.assign({}, i); });
+          p.blocks = L.mergeBlocks(replace ? [] : p.blocks, JSON.parse(JSON.stringify(p.design.blocks || [])), rowsIn);
+          p.boq = (replace ? rowsIn : p.boq.concat(rowsIn)).slice(0, 3000); p.boqLines = 2;
           save(); renderAll();
-          toast(t('dz_used', { n: src.length }), { label: t('undo'), run: function () { p.boq = before; save(); renderAll(); } });
+          toast(t('dz_used', { n: src.length }), { label: t('undo'), run: function () { p.boq = before; p.blocks = blocksBefore; save(); renderAll(); } });
         }
         if (!p.boq.length) { apply(true); return; }
         actionSheet(t('dz_use_contract'), [
@@ -2666,7 +2668,7 @@
   }
   function secDesign(body, p) { window.CBDesignUI.render(body, p, designHelpers()); }
   function startDesign(p, copy) {
-    p.design = L.newDesign(copy ? JSON.parse(JSON.stringify(p.boq)) : []);
+    p.design = L.newDesign(copy ? JSON.parse(JSON.stringify(p.boq)) : [], copy ? JSON.parse(JSON.stringify(p.blocks || [])) : []);
     window.CBDesignUI.reset(p.id);
     ui.section = 'design'; save(); renderAll(); window.scrollTo(0, 0);
   }

@@ -29,6 +29,36 @@ assert.strictEqual(b[1].rows, 1);
 assert.deepStrictEqual(L.sanitizeProject({ name: 'x' }, 1).blocks, []);
 console.log('ok   blocks');
 
+/* Excel: a project with blocks exports a Grand Summary, and a Summary and BOQ sheet per block */
+const E = require('../web/excel.js');
+const xb = [], mk = (b, nm) => { xb.push({ id: xb.length + 1, kind: 'group', desc: 'A. SUBSTRUCTURE', blk: b }); for (let i = 0; i < 2; i++) xb.push({ id: xb.length + 1, no: String(i + 1), desc: nm + ' item ' + i, unit: 'M3', qty: 10, rate: 100 + i, done: 0, blk: b }); };
+mk('opd', 'OPD'); mk('mch', 'MCH');
+const xp = L.sanitizeProject({ name: 'Hospital', vat: 15, boqLines: 2, blocks: [{ id: 'opd', name: 'OPD' }, { id: 'mch', name: 'MCH' }], boq: xb }, 1);
+const wb = E.boqWorkbook(xp);
+assert.deepStrictEqual(wb.sheets.map(s => s.name), ['Grand Summary', 'OPD SUM', 'OPD', 'MCH SUM', 'MCH']);
+const gs = wb.sheets[0].rows.filter(Boolean).map(r => r.map(c => c && (c.f || c.v)).filter(x => x != null && x !== ''));
+assert.ok(gs.some(r => r.includes('GRAND TOTAL WITH VAT')), 'grand total with VAT');
+assert.ok(gs.some(r => String(r[2]).indexOf("'OPD SUM'!D") === 0), 'a block line links to its own summary');
+/* no blocks: unchanged */
+assert.deepStrictEqual(E.boqWorkbook(L.sanitizeProject({ name: 'x', boqLines: 2, boq: xb.map(i => Object.assign({}, i, { blk: undefined })) }, 1)).sheets.map(s => s.name).slice(0, 2), ['Summary', 'BOQ']);
+console.log('ok   blocks excel');
+
+/* wizard: each section of a template becomes a block; blocks travel with the BoQ between design and contract */
+const H = require('../web/template-hospital.js').hospital;
+const pickAll = H.rows.map(r => r[0] === 'i');
+const rowsB = L.boqFromTemplate(H, { items: pickAll, blocks: true }), blks = L.templateBlocks(H, rowsB);
+assert.strictEqual(H.blocks, true, 'hospital template starts with blocks on');
+assert.strictEqual(blks.length, 9, 'nine blocks');
+assert.ok(rowsB.every(i => i.blk), 'every row sits in a block');
+assert.ok(!L.boqFromTemplate(H, { items: pickAll }).some(i => i.blk), 'without the option no row has a block');
+const dz = L.newDesign(rowsB, blks);
+assert.strictEqual(dz.blocks.length, 9, 'design keeps the blocks');
+assert.strictEqual(dz.boq.filter(i => i.blk === 'opd').length > 100, true);
+const merged = L.mergeBlocks([{ id: 'opd', name: 'Mine', start: '', end: '' }], dz.blocks, dz.boq);
+assert.strictEqual(merged.length, 10, 'added blocks are kept');
+assert.ok(!dz.boq.some(i => i.blk === 'opd'), 'rows of a clashing block follow the new id');
+console.log('ok   blocks wizard');
+
 /* schedule: blocks run side by side, each from its own start date, and report their own dates */
 const S = require('../web/schedule.js');
 const q = L.sanitizeProject({ name: 'H', startDate: '2026-01-05', boqLines: 2,
