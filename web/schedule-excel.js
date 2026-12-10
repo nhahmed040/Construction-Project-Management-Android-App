@@ -326,7 +326,7 @@
     paymentSheet(wb, p, pay);
     ganttSheet(wb, p, sc);
     uniformRows(wb);
-    wb.sheets.forEach(function (s) { s.sign = true; });
+    wb.sheets.forEach(function (s) { s.sign = 'line'; });
     return wb;
   }
 
