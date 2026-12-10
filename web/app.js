@@ -1799,7 +1799,8 @@
     if (!seesCosts(p)) { secBoqSimple(body, p); return; }
     var s = L.boqSummary(p);
     var sm = L.projectSummary(state, p.id);
-    var differs = s.total > 0 && Math.abs(s.total - p.contractSum) >= 0.01;
+    var suppV = (p.blocks || []).some(function (b) { return b.supp; }) ? L.supplementaryValue(p) : 0;   // a supplementary block is not part of the main contract
+    var differs = s.total > 0 && Math.abs(s.total - suppV - p.contractSum) >= 0.01;
 
     var pn = panel(t('boq_title'), { key: 'boq_sum', sum: money(s.total) + ' · ' + pct(s.pct) });
     pn.appendChild(kv(t('boq_total'), money(s.total)));
@@ -1807,7 +1808,7 @@
     pn.appendChild(kv(t('physical_pct'), pct(s.pct)));
     pn.appendChild(budgetBar(s.earned, s.total || 1));
     pn.appendChild(kv(t('certified'), money(sm.certified)));
-    if (differs && p.contractSum > 0) pn.appendChild(kv(t('boq_vs_contract'), money(L.round2(s.total - p.contractSum)), 'neg'));
+    if (differs && p.contractSum > 0) pn.appendChild(kv(t('boq_vs_contract'), money(L.round2(s.total - suppV - p.contractSum)), 'neg'));
     body.appendChild(pn);
 
     var trio = el('div', 'btnrow boqtrio');
@@ -1836,7 +1837,7 @@
         if (!window.confirm(t('make_lines_ask'))) return;
         p.boq = L.migrateBoq(p.boq); save(); renderAll();
       } });
-      if (differs) acts.push({ label: t('set_contract_from_boq'), run: function () { p.contractSum = s.total; save(); renderAll(); } });
+      if (differs) acts.push({ label: t('set_contract_from_boq'), run: function () { p.contractSum = L.round2(s.total - suppV); save(); renderAll(); } });
       actionSheet(t('more_btn'), acts);
     }));
     body.appendChild(row);
@@ -1861,7 +1862,7 @@
       if (bh) {
         var bt = blockText(p, bh), fo = isFolded(p, bh.id);
         var bw = el('div', 'boqrow typed blockrow'), btp = el('div', 'boqtop'), bmt = el('div', 'meta');
-        bmt.appendChild(el('span', 'boqtag', (fo ? '▸ ' : '▾ ') + t('block')));
+        bmt.appendChild(el('span', 'boqtag', (fo ? '▸ ' : '▾ ') + (bh.supp ? t('supplementary_total') : t('block'))));
         bmt.appendChild(el('div', 'title', bh.name));
         bmt.appendChild(el('div', 'detail', bt.line));
         btp.appendChild(bmt); btp.appendChild(el('div', 'boqamt', bt.total));
@@ -2023,6 +2024,7 @@
             b.start = s; b.end = e; save(); renderAll(); return null;
           } });
       } },
+      { label: b.supp ? t('block_supp_off') : t('block_supp_on'), run: function () { if (b.supp) delete b.supp; else b.supp = true; save(); renderAll(); } },
       { label: t('block_fold_all'), run: function () { p.blocks.forEach(function (x) { setFold(p, x.id, true); }); renderAll(); } },
       { label: t('block_unfold_all'), run: function () { p.blocks.forEach(function (x) { setFold(p, x.id, false); }); renderAll(); } },
       { label: t('block_delete'), danger: true, run: function () {
@@ -2464,6 +2466,7 @@
       { key: 'whtOnAdv', label: t('wht_on_adv'), type: 'select', value: p.whtOnAdv === 'pay' ? 'pay' : 'adv', options: [{ value: 'adv', label: t('wht_on_adv_adv') }, { value: 'pay', label: t('wht_on_adv_pay') }] },
       { key: 'vatWhtPct', label: t('vat_wht_pct'), type: 'number', min: 0, max: 100, value: p.vatWhtPct },
       { key: 'variation', label: t('variation_total'), type: 'number', min: 0, value: p.variation || '' },
+      { key: 'supplementary', label: t('supplementary_total'), type: 'number', min: 0, value: p.supplementary || '' },
       { key: 'rebate', label: t('rebate_pct'), type: 'number', min: 0, max: 100, value: p.rebate || '' },
       { key: 'startDate', label: t('start_date'), type: 'date', value: p.startDate },
       { key: 'endDate', label: t('end_date'), type: 'date', value: p.endDate },
@@ -2504,7 +2507,7 @@
     if (mode !== (p.whtOnAdv === 'pay' ? 'pay' : 'adv') && L.advanceCalc(p).received > 0 && !window.confirm(t('wht_on_adv_confirm'))) mode = p.whtOnAdv === 'pay' ? 'pay' : 'adv';
     p.whtOnAdv = mode;
     p.retention = Math.min(100, Math.max(0, L.round2(v.retention)));
-    p.contractor = v.contractor.slice(0, 60); p.variation = Math.max(0, L.round2(v.variation)); p.rebate = Math.min(100, Math.max(0, L.round2(v.rebate)));
+    p.contractor = v.contractor.slice(0, 60); p.variation = Math.max(0, L.round2(v.variation)); p.supplementary = Math.max(0, L.round2(v.supplementary)); p.rebate = Math.min(100, Math.max(0, L.round2(v.rebate)));
     p.startDate = L.isDate(v.startDate) ? v.startDate : '';
     p.endDate = L.isDate(v.endDate) ? v.endDate : '';
     p.decimals = Math.min(4, Math.max(0, Math.round(v.decimals))); if (!isFinite(p.decimals)) p.decimals = 2;
@@ -2829,6 +2832,7 @@
     info.appendChild(kv(t('cl_wht', { p: pct(p.wht) }), money(s.whtTotal)));
     info.appendChild(kv(t('cl_vat_wht', { p: pct(p.vatWhtPct) }), money(s.vatWhtTotal)));
     if (s.variationTotal > 0) info.appendChild(kv(t('variation_total_all'), money(s.variationTotal)));
+    if (L.supplementaryValue(p) > 0) info.appendChild(kv(t('supplementary_total'), money(L.supplementaryValue(p))));
     info.appendChild(el('p', 'note', t('cl_amounts_note')));
     info.appendChild(kv(t('due_from_client'), money(s.clientOutstanding), s.clientOutstanding > 0 ? 'pos' : '', 'total'));
     info.appendChild(el('p', 'note', t('cert_formula')));
