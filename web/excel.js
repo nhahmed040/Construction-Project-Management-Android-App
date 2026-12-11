@@ -689,20 +689,20 @@
     return { name: 'Cover', cols: [3, 22, 18, 18, 14, 14, 28], rows: rows, merges: merges };
   }
   /* the rate analyses of a contract made without a design document: the same analysis sheets, on the contract's own BoQ */
-  function analysisWorkbook(project, lib) {
+  function analysisWorkbook(project, lib, tpls) {
     if (!ANX) return null;
-    var an = ANX.build({ design: { boq: project.boq || [], analyses: project.analyses || [] } }, lib);
+    var an = ANX.build({ design: { boq: project.boq || [], analyses: project.analyses || [] } }, lib, tpls);
     if (!an.sheets.length) return null;
     an.sheets.forEach(function (s) { s.sign = true; });
     return { sheets: an.sheets };
   }
   var ANALYSIS_RATES = null;   // item id -> formula that links a BOQ rate to its analysis block
   var DESIGN_EXPORT = false;   // while building the design workbook: no contractor line and no VAT lines
-  function designWorkbook(project, lib) {
+  function designWorkbook(project, lib, tpls) {
     var d = project.design;
     var v = JSON.parse(JSON.stringify(project));
     v.boq = d.boq; v.takeoff = d.takeoff; v.bars = d.bars; v.certs = []; v.docOnly = !!project.docOnly;
-    var an = ANX && (d.analyses || []).length ? ANX.build(project, lib) : null;
+    var an = ANX && (d.analyses || []).length ? ANX.build(project, lib, tpls) : null;
     DESIGN_EXPORT = true; ANALYSIS_RATES = an ? an.rates : null;
     try {
       var wb = boqWorkbook(v); wb.sheets.unshift(coverSheet(prep(project)));

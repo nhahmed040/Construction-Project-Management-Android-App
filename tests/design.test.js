@@ -540,3 +540,16 @@ console.log('v2.55 ok');
   assert.ok(res.after > res.before, 'new total is higher');
   console.log('apu phase 4 ok');
 })();
+(function () {
+  var E = require('../web/excel.js');
+  var lib = L.sanitizePriceLib({ materials: [{ id: 1, code: 'M1', desc: 'Cement', pUnit: 'kg', price: 20, aUnit: 'kg', conv: 1, date: '2026-12-01', hist: [['2026-06-01', 18]] }], labour: [{ id: 2, trade: 'Mason', wage: 500, date: '2020-01-01' }], equipment: [], staleMonths: 6 });
+  var tpl = L.sanitizeTemplate({ id: 77, name: 'Concrete', unit: 'M3', code: 'A-001', rev: 2, mats: [], labs: [{ trade: 'Mason', no: 1, uf: 1, wage: 500 }], eqps: [] });
+  var an = L.sanitizeAnalysis({ id: 5, itemId: 11, output: 2, apu: '77', apuRev: 1, mats: [{ id: 6, desc: 'Cement', unit: 'kg', qty: 300, price: 20, ref: 1 }], labs: [{ id: 7, trade: 'Mason', no: 1, uf: 1, wage: 500, ref: 2 }], eqps: [], hist: [{ d: '', total: 100, why: 'before' }, { d: '2026-12-01', total: 120, why: 'price' }] });
+  var pr = { name: 'P', design: { boq: [{ id: 11, no: '1', desc: 'Concrete', unit: 'M3', qty: 4, rate: 0 }], analyses: [an], docs: { boq: { status: 'draft' } } } };
+  var wb = E.analysisWorkbook({ boq: pr.design.boq, analyses: [an] }, lib, [tpl]), names = wb.sheets.map(function (s) { return s.name; });
+  assert.ok(names.indexOf('Library Info') > names.indexOf('Missing Prices'), 'report sheets come after the existing ones');
+  assert.ok(names.indexOf('Price Changes') > 0 && names.indexOf('Stale Prices') > 0, 'price change and stale reports present');
+  var plain = E.analysisWorkbook({ boq: pr.design.boq, analyses: [L.sanitizeAnalysis({ id: 5, itemId: 11, output: 2, labs: [{ id: 7, trade: 'Mason', no: 1, uf: 1, wage: 500 }] })] }, L.sanitizePriceLib({ materials: [], labour: [{ id: 2, trade: 'Mason', wage: 500 }], equipment: [] }), []);
+  assert.deepStrictEqual(plain.sheets.map(function (s) { return s.name; }).filter(function (n) { return /Library Info|Price Changes|Stale Prices/.test(n); }), [], 'old data gives the same sheets as before');
+  console.log('apu phase 5 ok');
+})();
