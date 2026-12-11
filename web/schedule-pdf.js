@@ -100,9 +100,9 @@
 
   /* authority and signature line in the bottom margin of every printed page (page margin boxes) */
   function sbox(pos, who) { return '@bottom-' + pos + ' { content: "' + who + ' By :- ________________   Signature :- ______________   Date :- __________"; width: 33.33%; white-space: pre; text-align: left; font: 8pt Calibri, Arial, sans-serif; vertical-align: top; margin-top: 2mm; } '; }
-  var SIGNCSS = sbox('left', 'Prepared') + sbox('center', 'Checked') + sbox('right', 'Approved');
+  function signCss() { return (typeof window !== 'undefined' && window.CBSignOn === false) ? '' : sbox('left', 'Prepared') + sbox('center', 'Checked') + sbox('right', 'Approved'); }
 
-  var CSS = '@page { size: A3 landscape; margin: 8mm 8mm 11mm 8mm; ' + SIGNCSS + '}' +
+  function pageCss() { return '@page { size: A3 landscape; margin: 8mm 8mm 11mm 8mm; ' + signCss() + '}' +
     '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
     'body { font-family: Calibri, Arial, sans-serif; margin: 0; color: #000; }' +
     'table { width: 100%; border-collapse: collapse; table-layout: fixed; }' +
@@ -115,7 +115,7 @@
     '.ban { margin: 0 0 4pt; } .ban .bt { background: #1f3864; color: #fff; font: 700 11pt Calibri, Arial, sans-serif; padding: 3pt 5pt; display: flex; justify-content: space-between; }' +
     '.ban .bc { font-weight: 400; font-size: 9pt; } .ban .bi { font: 700 9pt Calibri, Arial, sans-serif; padding: 2pt 5pt; background: #d9e1f2; } .ban .bi span { margin-right: 16px; }' +
     '.sheet:not(.gantt) .grid th { background: #1f3864 !important; color: #fff !important; }' +
-    '.gantt td, .gantt th { padding: 0 1pt; } .gpage { page-break-inside: avoid; break-inside: avoid; }';
+    '.gantt td, .gantt th { padding: 0 1pt; } .gpage { page-break-inside: avoid; break-inside: avoid; }'; }
 
   /* ---------- Gantt pages: the same chart as on screen, drawn as vector graphics ----------
      g = { S, sc, prog, hidden[], asOf, title, fmtDate(iso), monthLabel(key), keyFn(iso), day(iso), labels{} } */
@@ -230,7 +230,7 @@
   function html(wb, title, lang, g) {
     var sheets = wb.sheets.filter(function (sh) { return !(g && sh.name === 'Gantt'); });
     var body = sheets.map(function (sh, i) { return sheetHtml(sh, i === 0); }).join('') + (g ? ganttHtml(g) : '');
-    return '<!doctype html><html lang="' + esc(lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + CSS + '</style></head><body>' + body + '</body></html>';
+    return '<!doctype html><html lang="' + esc(lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + pageCss() + '</style></head><body>' + body + '</body></html>';
   }
 
   return { html: html, fmtNum: fmtNum, ganttHtml: ganttHtml };

@@ -40,6 +40,8 @@
     '.sign { display: flex; gap: 24pt; margin-top: 36pt; }',
     '.sign div { flex: 1; border-top: 1px solid #111; padding-top: 3pt; font-size: 10pt; }',
     '.note { color: #555; font-size: 9pt; margin-top: 8pt; }',
+    'table.wrap, table.wrap > tbody > tr > td, table.wrap > tfoot > tr > td { border: 0; padding: 0; } table.wrap { width: 100%; } .wf { height: 9mm; }',
+    '.sigfix { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; font-size: 6pt; white-space: nowrap; }',
     '.pb { page-break-before: always; }'
   ].join('\n');
 
@@ -286,6 +288,11 @@
       if (b.totals) { h += '<table>'; b.totals.forEach(function (r) { h += row(r[0], r[1], r[2] || ''); }); h += '</table>'; }
     });
     if (d.note) h += '<p class="note">' + esc(d.note) + '</p>';
+    if (d.sign && !(typeof window !== 'undefined' && window.CBSignOn === false)) {
+      // the signature line at the foot of every printed page: a fixed line, and an empty table footer that keeps the text clear of it
+      var g = ['Prepared', 'Checked', 'Approved'].map(function (x) { return '<span>' + x + ' By :- ________ Signature :- ________ Date :- _____</span>'; }).join('');
+      h = '<table class="wrap"><tbody><tr><td>' + h + '</td></tr></tbody><tfoot><tr><td class="wf"></td></tr></tfoot></table><div class="sigfix">' + g + '</div>';
+    }
     return page(d.title, d.lang, h);
   }
 
