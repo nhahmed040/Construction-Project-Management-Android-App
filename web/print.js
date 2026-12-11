@@ -290,7 +290,7 @@
     if (d.note) h += '<p class="note">' + esc(d.note) + '</p>';
     if (d.sign && !(typeof window !== 'undefined' && window.CBSignOn === false)) {
       // the signature line at the foot of every printed page: a fixed line, and an empty table footer that keeps the text clear of it
-      var g = ['Prepared', 'Checked', 'Approved'].map(function (x) { return '<span>' + x + ' By :- ________ Signature :- ________ Date :- _____</span>'; }).join('');
+      var g = ['Prepared', 'Checked', 'Approved'].map(function (x) { return '<span>' + x + ' By :- _____________ Signature :- ______ Date :- ___</span>'; }).join('');
       h = '<table class="wrap"><tbody><tr><td>' + h + '</td></tr></tbody><tfoot><tr><td class="wf"></td></tr></tfoot></table><div class="sigfix">' + g + '</div>';
     }
     return page(d.title, d.lang, h);
