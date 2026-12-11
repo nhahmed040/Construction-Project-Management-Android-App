@@ -2636,7 +2636,7 @@
           fields: [{ type: 'note', text: t('dz_start_contract_ask') }].concat(projectFields(p).filter(function (f) { return ['name', 'client', 'location', 'startDate', 'endDate', 'decimals'].indexOf(f.key) < 0; })),
           onSubmit: function (v) {
             applyProjectValues(p, Object.assign({ name: p.name, client: p.client, location: p.location, startDate: p.startDate, endDate: p.endDate, decimals: p.decimals }, v));
-            p.boq = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.done = 0; delete c.hist; return c; }); p.boqLines = 2;
+            p.boq = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.dref = i.id; c.done = 0; delete c.hist; return c; }); p.boqLines = 2;
             p.docOnly = false; ui.section = 'overview'; ui.tab = 'overview'; ui.listOpen = '';
             save(); renderAll(); toast(t('dz_contract_started')); return null;
           }
@@ -2644,7 +2644,7 @@
       },
       exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p, state.settings.priceLib)); },
       useContract: function (p) {
-        var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.done = 0; delete c.hist; return c; });
+        var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.dref = i.id; c.done = 0; delete c.hist; return c; });
         function apply(replace) {
           var before = p.boq.slice(), blocksBefore = (p.blocks || []).slice();
           var rowsIn = src.map(function (i) { return Object.assign({}, i); });
@@ -4359,7 +4359,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.77.0', APP_BUILD = 111;
+  var APP_VERSION = '2.78.0', APP_BUILD = 112;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

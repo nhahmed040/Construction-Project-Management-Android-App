@@ -437,14 +437,37 @@
 
   /* --- analysis templates: kept on the device, copied into any project --- */
   function addTemplates(A, list) {
-    var lib = A.tpls();
+    var lib = A.tpls(), today = L.todayStr(), saved = [];
     list.forEach(function (x) {
       if (!x) return;
       var at = -1;
       lib.forEach(function (y, i) { if (at < 0 && y.name.toLowerCase() === x.name.toLowerCase() && L.normUnit(y.unit) === L.normUnit(x.unit)) at = i; });
-      if (at >= 0) { x.id = lib[at].id; lib[at] = x; } else lib.push(x);
+      L.stampTemplate(x, at >= 0 ? lib[at] : null, today, at >= 0 ? '' : L.nextTemplateCode(lib));
+      if (at >= 0) lib[at] = x; else lib.push(x);
+      saved.push(x);
     });
     A.save();
+    return saved;
+  }
+  /* the library item (saved or built-in) an analysis is linked to */
+  function apuOf(A, an) {
+    if (!an.apu) return null;
+    var hit = A.tpls().filter(function (x) { return String(x.id) === String(an.apu); })[0];
+    if (hit) return hit;
+    return builtinLib().filter(function (x) { return x.key === an.apu; })[0] || null;
+  }
+  function linkApu(p, A, an, it) {
+    var t = A.t, all = A.tpls().concat(builtinLib()), sc = [];
+    all.forEach(function (x) {
+      if (L.normUnit(x.unit) !== L.normUnit(it.unit)) return;
+      var s2 = L.descSimilarity(it.desc, x.name); if (s2 > 0.3) sc.push({ x: x, s: s2 });
+    });
+    sc.sort(function (a, b) { return b.s - a.s; });
+    if (!sc.length) { A.toast(t('dz_link_none')); return; }
+    A.actionSheet(t('dz_link_pick'), sc.slice(0, 6).map(function (m) {
+      return { label: (m.x.code ? m.x.code + ' · ' : '') + m.x.name.slice(0, 90) + ' · ' + Math.round(m.s * 100) + '%' + (m.x.builtin ? ' · ' + t('dz_builtin') : ''),
+        run: function () { an.apu = m.x.builtin ? m.x.key : m.x.id; an.apuRev = m.x.rev || 1; A.save(); A.renderAll(); } };
+    }));
   }
   function tplPage(body, p, A) {
     var t = A.t, tp = A.tpls(), lib = A.lib(), edit = A.canEdit(p);
@@ -459,13 +482,26 @@
     var list = A.panel(null);
     tp.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (x) {
       var c = L.analysisCalc(L.analysisFromTemplate(x, 1, lib)), r2 = A.el('div', 'boqrow');
-      r2.appendChild(A.el('div', 'title', x.name.length > 140 ? x.name.slice(0, 140) + '…' : x.name));
-      r2.appendChild(A.el('div', 'detail', x.unit + ' · ' + t('dz_an_unit_cost') + ' ' + A.money(c.total) + (c.ok ? '' : '  ⚠ ' + t('dz_an_incomplete'))));
+      r2.appendChild(A.el('div', 'title', (x.code ? x.code + '  ' : '') + (x.name.length > 140 ? x.name.slice(0, 140) + '…' : x.name)));
+      r2.appendChild(A.el('div', 'detail', x.unit + ' · ' + t('dz_an_unit_cost') + ' ' + A.money(c.total) + (c.ok ? '' : '  ⚠ ' + t('dz_an_incomplete')) + ' · ' + t('dz_rev') + ' ' + (x.rev || 1) + (x.updated ? ' · ' + A.fmtDate(x.updated) : '') + (x.cat ? ' · ' + x.cat : '')));
       if (edit) {
         r2.tabIndex = 0; r2.setAttribute('role', 'button');
         r2.addEventListener('click', function () {
-          if (!window.confirm(t('dz_tpl_delete'))) return;
-          var all = A.tpls(); all.splice(all.indexOf(x), 1); A.save(); A.renderAll();
+          A.actionSheet(x.name.slice(0, 80), [
+            { label: t('dz_tpl_edit'), run: function () {
+              A.openForm({ title: t('dz_tpl_edit'), fields: [{ key: 'code', label: t('dz_f_code'), type: 'text', value: x.code || '', max: 20 }, { key: 'cat', label: t('dz_f_cat'), type: 'text', value: x.cat || '', max: 40 }],
+                onSubmit: function (v) {
+                  var dup = A.tpls().some(function (z) { return z !== x && v.code && z.code === v.code; });
+                  if (dup) return t('dz_code_used');
+                  if (v.code) x.code = v.code.trim(); else delete x.code;
+                  if (v.cat) x.cat = v.cat.trim(); else delete x.cat;
+                  A.save(); A.renderAll(); return null;
+                } });
+            } },
+            { label: t('delete'), run: function () {
+              if (!window.confirm(t('dz_tpl_delete'))) return;
+              var all = A.tpls(); all.splice(all.indexOf(x), 1); A.save(); A.renderAll();
+            } }]);
         });
       }
       list.appendChild(r2);
@@ -599,6 +635,16 @@
     tp.appendChild(A.kv(t('dz_lib_profit') + ' (' + Math.round(an.profit * 10000) / 100 + '%)', A.money(c.pf)));
     tp.appendChild(A.kv(t('dz_an_unit_cost') + ' (' + it.unit + ')', A.money(c.total), 'pos', true));
     tp.appendChild(A.el('div', c.ok ? 'muted small' : 'warn', c.ok ? t('dz_an_ok') : t('dz_an_check', { n: c.missing })));
+    var ap = apuOf(A, an);
+    if (an.apu) {
+      var lk = A.panel(t('dz_apu_link'));
+      if (ap) {
+        lk.appendChild(A.kv(ap.name.slice(0, 80), (ap.code ? ap.code + ' · ' : '') + t('dz_rev') + ' ' + (an.apuRev || 1)));
+        if (!ap.builtin && (ap.rev || 1) > (an.apuRev || 1)) lk.appendChild(A.el('div', 'warn', t('dz_apu_newer', { r: ap.rev })));
+      } else lk.appendChild(A.el('p', 'muted small', t('dz_apu_gone')));
+      if (edit) lk.appendChild(A.btn(t('dz_unlink'), '', function () { delete an.apu; delete an.apuRev; A.save(); A.renderAll(); }));
+      body.appendChild(lk);
+    }
     if (an.hist && an.hist.length) {
       var hp = A.panel(t('dz_an_hist'));
       an.hist.slice().reverse().forEach(function (h2) { hp.appendChild(A.kv((h2.d ? A.fmtDate(h2.d) : t('dz_hist_before')) + (h2.why && h2.why !== 'before' ? ' · ' + t('dz_why_' + h2.why) : ''), A.money(h2.total))); });
@@ -618,7 +664,8 @@
         if (n) L.noteTotal(an, before, 'refresh');
         A.save(); A.renderAll(); A.toast(t('dz_an_refreshed', { n: n }));
       }));
-      rb.appendChild(A.btn('📚 ' + t('dz_save_tpl'), '', function () { addTemplates(A, [L.templateFromAnalysis(an, it)]); A.toast(t('dz_tpl_saved')); }));
+      rb.appendChild(A.btn('📚 ' + t('dz_save_tpl'), '', function () { var sv = addTemplates(A, [L.templateFromAnalysis(an, it)])[0]; if (sv) { an.apu = sv.id; an.apuRev = sv.rev || 1; A.save(); A.renderAll(); } A.toast(t('dz_tpl_saved')); }));
+      rb.appendChild(A.btn('🔗 ' + t('dz_link_lib'), '', function () { linkApu(p, A, an, it); }));
       rb.appendChild(A.btn(t('delete'), '', function () {
         if (!window.confirm(t('dz_an_delete'))) return;
         d.analyses = d.analyses.filter(function (z) { return z !== an; }); v.item = 0; A.save(); A.renderAll();
