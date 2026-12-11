@@ -314,6 +314,7 @@
     if (A.canEdit(p)) {
       var br = A.el('div', 'btnrow');
       br.appendChild(A.btn('📚 ' + t('dz_apply_lib'), '', function () { applyFromLibrary(p, A); }));
+      br.appendChild(A.btn('⚙ ' + t('dz_norm_btn'), '', function () { fromNorms(p, A); }));
       br.appendChild(A.btn('📥 ' + t('dz_import_an'), '', function () { importAnalyses(p, A); }));
       pn.appendChild(br);
     }
@@ -437,9 +438,9 @@
     var hit = list.filter(function (x) { return String(x[key]).toLowerCase() === name; })[0];
     return hit || list.filter(function (x) { var k = String(x[key]).toLowerCase(); return k.indexOf(name) >= 0 || name.indexOf(k) >= 0; })[0] || null;
   }
-  function newAnalysis(p, A, it) {
+  function newAnalysis(p, A, it, head) {
     var lib = A.lib(), norm = null;
-    try { norm = window.CBSched.normOf(it, ''); } catch (e) { norm = null; }
+    try { norm = window.CBSched.normOf(it, head || ''); } catch (e) { norm = null; }
     var an = { id: L.newId(), itemId: it.id, output: norm && norm.out ? norm.out : 0, overhead: lib.overhead, profit: lib.profit, mats: [], labs: [], eqps: [], note: norm && norm.label ? 'Norm: ' + norm.label : '', applied: null };
     if (norm) {
       Object.keys(norm.crew).forEach(function (k) { var m = libMatch(lib.labour, 'trade', k); an.labs.push({ id: L.newId(), trade: k, no: norm.crew[k], uf: 1, wage: m && m.wage ? m.wage : 0, ref: m ? m.id : 0 }); });
@@ -596,6 +597,26 @@
   function itemsWithout(p) {
     var done = {}; p.design.analyses.forEach(function (z) { done[z.itemId] = 1; });
     return { items: p.design.boq.filter(L.isItemRow), done: done };
+  }
+  /* option: an analysis for every BoQ item that has none, from its productivity norm: the daily output, the crew and the equipment,
+     priced from the price library. Materials are left empty for the engineer to add, so the rate is labour and equipment only until then. */
+  function fromNorms(p, A) {
+    var t = A.t, s = itemsWithout(p), par = L.boqParents(p.design.boq), lib = A.lib(), fit = [], noWage = 0;
+    s.items.forEach(function (it) {
+      if (s.done[it.id]) return;
+      var n = null; try { n = window.CBSched.normOf(it, par[it.id] || ''); } catch (e) { n = null; }
+      if (!n || !n.id || n.id === 'general' || !(n.out > 0) || !Object.keys(n.crew).length) return;
+      if (L.normUnit(n.unit) !== L.normUnit(it.unit)) return;
+      fit.push(it);
+    });
+    if (!fit.length) { A.toast(t('dz_norm_none')); return; }
+    A.actionSheet(t('dz_norm_found', { n: fit.length }), [{ label: t('dz_norm_make', { n: fit.length }), run: function () {
+      var before = p.design.analyses.length;
+      fit.forEach(function (it) { newAnalysis(p, A, it, par[it.id] || ''); });
+      p.design.analyses.slice(before).forEach(function (an) { an.labs.forEach(function (m) { if (!(m.wage > 0)) noWage++; }); an.eqps.forEach(function (m) { if (!(m.rental > 0)) noWage++; }); });
+      A.save(); A.renderAll();
+      A.toast(t('dz_norm_done', { n: fit.length, w: noWage }));
+    } }]);
   }
   function applyFromLibrary(p, A) {
     var t = A.t, tp = A.tpls(), lib = A.lib(), s = itemsWithout(p), bi = builtinLib();
