@@ -38,7 +38,7 @@
     lib.materials.forEach(function (m, i) { matRow[m.id] = 5 + i; });
     lib.labour.forEach(function (m, i) { labRow[m.id] = 7 + i; });
     var eqHead = 7 + lib.labour.length + 3;
-    lib.equipment.forEach(function (m, i) { eqRow[m.id] = eqHead + 1 + i; });
+    lib.equipment.forEach(function (m, i) { eqRow[m.id] = eqHead + i; });
     var matById = {}, labById = {}, eqById = {};
     lib.materials.forEach(function (m) { matById[m.id] = m; }); lib.labour.forEach(function (m) { labById[m.id] = m; }); lib.equipment.forEach(function (m) { eqById[m.id] = m; });
 

@@ -74,8 +74,10 @@
     });
     projInit = true;
   }
+  var plSnap = null;   // the price library as it was before the current edit: the old value of a changed price goes into its history
   function save() {
     rev++;
+    if (state.settings.priceLib) { if (plSnap) L.recordPriceHistory(plSnap, state.settings.priceLib); plSnap = L.priceSnap(state.settings.priceLib); }
     state.projects.forEach(function (p) { L.trackHist(p, null, histSeen); });   // dated progress, used to measure the real output per day
     touchBooks();
     touchProjects();
@@ -1481,7 +1483,7 @@
 
   var GROUPS = [
     { id: 'overview', icon: '📊', secs: ['overview', 'design'] },
-    { id: 'admin', icon: '🗂️', secs: ['boq', 'client', 'budget', 'bills', 'labour', 'diary'] },
+    { id: 'admin', icon: '🗂️', secs: ['boq', 'rates', 'client', 'budget', 'bills', 'labour', 'diary'] },
     { id: 'pm', icon: '🗓️', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }
   ];
   function groupOf(sec) {
@@ -1522,8 +1524,10 @@
     ui.lastSec = ui.lastSec || {}; ui.lastSec[grp.id] = ui.section;
     var gsecs = allow ? grp.secs.filter(function (s) { return allow.indexOf(s) >= 0; }) : grp.secs;
     gsecs = gsecs.filter(function (s) { return s !== 'design' || p.design; });
+    gsecs = gsecs.filter(function (s) { return s !== 'rates' || !p.design; });   // a contract with a design document keeps its analyses there
     if (isDocOnly(p)) gsecs = ['design'];
     if (ui.section === 'design' && !p.design) ui.section = 'overview';
+    if (ui.section === 'rates' && p.design) ui.section = 'boq';
     if (gsecs.length > 1) {
       var seg = el('div', 'seg subseg');
       gsecs.forEach(function (sec) {
@@ -1545,7 +1549,7 @@
     var body = el('div', 'stack');
     root.appendChild(body);
     if (SCHED_SECTIONS.indexOf(ui.section) >= 0) { window.CBSchedUI.render(ui.section, body, p, schedHelpers()); foldAllBar(body); return; }
-    ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, labour: secLabour, diary: secDiary, books: secBooks, design: secDesign })[ui.section](body, p);
+    ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, labour: secLabour, diary: secDiary, books: secBooks, design: secDesign, rates: secRates })[ui.section](body, p);
     foldAllBar(body);
   }
 
@@ -2592,7 +2596,7 @@
   function canDesign(p) { return curRole(p) !== 'site' && canWrite(p, 'info'); }
   function designHelpers() {
     return {
-      t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
+      t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
       actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
@@ -2634,15 +2638,16 @@
           fields: [{ type: 'note', text: t('dz_start_contract_ask') }].concat(projectFields(p).filter(function (f) { return ['name', 'client', 'location', 'startDate', 'endDate', 'decimals'].indexOf(f.key) < 0; })),
           onSubmit: function (v) {
             applyProjectValues(p, Object.assign({ name: p.name, client: p.client, location: p.location, startDate: p.startDate, endDate: p.endDate, decimals: p.decimals }, v));
-            p.boq = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.done = 0; delete c.hist; return c; }); p.boqLines = 2;
+            p.boq = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.dref = i.id; c.done = 0; delete c.hist; return c; }); p.boqLines = 2;
             p.docOnly = false; ui.section = 'overview'; ui.tab = 'overview'; ui.listOpen = '';
             save(); renderAll(); toast(t('dz_contract_started')); return null;
           }
         });
       },
+      exportAnalyses: function (p) { var r = p.real || p, wb = window.CBExcel.analysisWorkbook(r, state.settings.priceLib); if (!wb) { toast(t('dz_no_analyses')); return; } saveWorkbook('Rate-Analysis-' + safeName(r.name), wb); },
       exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p, state.settings.priceLib)); },
       useContract: function (p) {
-        var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.done = 0; delete c.hist; return c; });
+        var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.dref = i.id; c.done = 0; delete c.hist; return c; });
         function apply(replace) {
           var before = p.boq.slice(), blocksBefore = (p.blocks || []).slice();
           var rowsIn = src.map(function (i) { return Object.assign({}, i); });
@@ -2670,6 +2675,7 @@
     ['boq', 'takeoff', 'bars'].forEach(function (k) { Object.defineProperty(v, k, { get: function () { return d[k]; }, set: function (x) { d[k] = x; } }); });
     return v;
   }
+  function secRates(body, p) { window.CBDesignUI.contractRates(body, p, designHelpers()); }
   function secDesign(body, p) { window.CBDesignUI.render(body, p, designHelpers()); }
   function startDesign(p, copy) {
     p.design = L.newDesign(copy ? JSON.parse(JSON.stringify(p.boq)) : [], copy ? JSON.parse(JSON.stringify(p.blocks || [])) : []);
@@ -3599,6 +3605,7 @@
   var lastScreenKey = '';
   function screenKey() { return [ui.view, ui.space, ui.spacePage, ui.dzTab, ui.projectId, ui.tab, ui.section, ui.listOpen].join('|'); }
   function renderAll() {
+    if (!plSnap && state.settings.priceLib) plSnap = L.priceSnap(state.settings.priceLib);
     window.CBSignOn = state.settings.signLine !== false;   // read by the Excel, PDF and print builders
     var keepY = window.pageYOffset, key0 = screenKey(), same = key0 === lastScreenKey;
     renderAllNow();
@@ -4356,7 +4363,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.76.0', APP_BUILD = 110;
+  var APP_VERSION = '2.80.0', APP_BUILD = 114;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

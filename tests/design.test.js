@@ -101,6 +101,10 @@ console.log('design ok');
   var txt = JSON.stringify(wb.sheets);
   assert.ok(txt.indexOf('Materials!$G$5') > 0 && txt.indexOf('Rates!$B$7') > 0 && txt.indexOf('Rates!$C$3') > 0, 'links into library sheets');
   assert.ok(txt.indexOf("ROUND('Excavation'!J") > 0, 'BOQ rate links to the block');
+  /* every Rates!$B$n link must land on the row that holds that trade or machine (the equipment links were once one row too low) */
+  var rsh = wb.sheets.filter(function (s) { return s.name === 'Rates'; })[0], rl = txt.match(/Rates!\$B\$(\d+)/g) || [];
+  assert.ok(rl.length >= 2, 'labour and equipment links are there');
+  rl.forEach(function (m) { var r = Number(m.replace(/\D/g, '')), c0 = rsh.rows[r - 1] && rsh.rows[r - 1][0]; assert.ok(c0 && (c0.v === 'Daily labour' || c0.v === 'Tools'), 'Rates!$B$' + r + ' holds ' + (c0 && c0.v)); });
   assert.ok(X.build(wb).length > 1000);
   require('fs').writeFileSync(process.env.AN_OUT || '/dev/null', Buffer.from(X.build(wb)));
   console.log('analysis excel ok');
@@ -449,4 +453,90 @@ console.log('v2.55 ok');
   try { assert.ok(!/class="sigfix"/.test(P.tableHtml({ title: 'T', lang: 'en', blocks: [{ head: [{ h: 'a' }], rows: [['1']] }], sign: true })), 'off: no line'); }
   finally { delete global.window; }
   assert.ok(zipText(Xl.build({ sheets: [{ name: 'S', cols: [10], rows: [[{ v: 'a' }]], sign: true }] })).length > 100);
+})();
+
+(function () {   // APU plan, phase 1: history, pins, links kept; preview does not change anything
+  var lib = L.sanitizePriceLib({ materials: [{ desc: 'Cement', pUnit: 'kg', price: 20, aUnit: 'kg', date: '2026-01-01' }], labour: [{ trade: 'Mason', wage: 500, date: '2026-01-01' }], equipment: [] });
+  var cem = lib.materials[0], snap = L.priceSnap(lib);
+  cem.price = 25; cem.date = '2026-04-01';
+  assert.strictEqual(L.recordPriceHistory(snap, lib), 1, 'one history point for a real change');
+  assert.deepStrictEqual(cem.hist, [['2026-01-01', 20]]);
+  assert.strictEqual(L.recordPriceHistory(snap, lib), 0, 'the same change is not noted twice');
+  for (var i = 0; i < 20; i++) { var s2 = L.priceSnap(lib); cem.price += 1; cem.date = '2026-05-0' + (1 + i % 9); L.recordPriceHistory(s2, lib); }
+  assert.strictEqual(cem.hist.length, 12, 'at most 12 past prices');
+  var rt = L.sanitizePriceLib(JSON.parse(JSON.stringify(lib)));
+  assert.strictEqual(rt.materials[0].hist.length, 12, 'history survives the sanitizer');
+  assert.strictEqual(L.sanitizePriceLib({ materials: [{ desc: 'X', price: 5 }] }).materials[0].hist, undefined, 'no hist field without a history');
+
+  var boq = [{ id: 1, no: '1', desc: 'Wall', unit: 'm2', qty: 10, rate: 0 }];
+  var a = L.sanitizeAnalysis({ itemId: 1, output: 10, mats: [{ desc: 'Cement', unit: 'kg', qty: 2, price: 10, ref: cem.id }, { desc: 'Sand', unit: 'm3', qty: 1, price: 5, ref: cem.id, pin: true }], labs: [{ trade: 'Mason', no: 2, uf: 1, wage: 500 }], eqps: [], apu: 'wall:m2', apuRev: 3, hist: [{ d: '2026-01-01', total: 99.5, why: 'price' }] });
+  assert.ok(a.mats[1].pin === true && a.mats[0].pin === undefined, 'pin kept only when set');
+  assert.strictEqual(a.apu, 'wall:m2'); assert.strictEqual(a.apuRev, 3); assert.strictEqual(a.hist.length, 1);
+  var plain = L.sanitizeAnalysis({ itemId: 1, output: 10, mats: [], labs: [], eqps: [] });
+  assert.ok(plain.hist === undefined && plain.apu === undefined, 'an old analysis stays the same');
+  var tot0 = L.analysisCalc(a).total;
+  var pv = L.pushPreview([{ boq: boq, analyses: [a] }], function (c) { return L.propagatePrice(c, 'materials', cem, 'price'); });
+  assert.strictEqual(pv.lines, 1, 'the pinned line is not counted'); assert.strictEqual(pv.skipped, 1);
+  assert.strictEqual(L.analysisCalc(a).total, tot0, 'the preview changes nothing');
+  assert.strictEqual(a.hist.length, 1, 'and writes no history');
+  var r = L.propagatePrice([a], 'materials', cem, 'price');
+  assert.strictEqual(r.lines, 1); assert.strictEqual(a.mats[1].price, 5, 'pinned price kept');
+  assert.strictEqual(a.hist.length, 2, 'the new total is noted'); assert.strictEqual(a.hist[1].why, 'price');
+  assert.strictEqual(L.propagatePrice([a], 'materials', cem, 'price').lines, 0, 'a second push changes nothing'); assert.strictEqual(a.hist.length, 2);
+  var ro = L.auditRates([{ design: { boq: boq.concat([{ id: 2, no: '2', desc: 'Slab', unit: 'm3', qty: 1, rate: 0 }]), analyses: [a] } }], lib, '2026-12-11');
+  assert.strictEqual(ro.analyses, 1); assert.strictEqual(ro.noAnalysis, 1); assert.strictEqual(ro.pinned, 1); assert.strictEqual(ro.tied, 2); assert.strictEqual(ro.loose, 1);
+  var bi = L.sanitizeProject({ name: 'C', boq: [{ id: L.newId(), no: '1', desc: 'Wall', unit: 'm2', qty: 1, rate: 1, dref: 7 }] }, 1).boq[0];
+  assert.strictEqual(bi.dref, 7, 'the design-item link is kept on a contract item');
+  var tp = L.sanitizeTemplate({ name: 'T', code: 'CW-01', cat: 'Concrete', rev: 2, updated: '2026-12-01', mats: [], labs: [], eqps: [] });
+  assert.ok(tp.code === 'CW-01' && tp.cat === 'Concrete' && tp.rev === 2 && tp.updated === '2026-12-01', 'saved APU identity kept');
+  console.log('apu phase 1 ok');
+})();
+(function () {
+  var S = require('../web/schedule.js');
+  var a = L.stampTemplate(L.sanitizeTemplate({ name: 'Conc', unit: 'M3', output: 5, mats: [{ desc: 'Cement', unit: 'kg', qty: 300 }], labs: [], eqps: [] }), null, '2026-12-01', L.nextTemplateCode([]));
+  assert.strictEqual(a.code, 'A-001'); assert.strictEqual(a.updated, '2026-12-01'); assert.strictEqual(a.rev, undefined);
+  var same = L.stampTemplate(L.sanitizeTemplate({ name: 'Conc', unit: 'M3', output: 5, mats: [{ desc: 'Cement', unit: 'kg', qty: 300 }], labs: [], eqps: [] }), a, '2026-12-05', '');
+  assert.ok(same.id === a.id && same.code === 'A-001' && !same.rev && same.updated === '2026-12-01', 'saving the same content again changes nothing');
+  var chg = L.stampTemplate(L.sanitizeTemplate({ name: 'Conc', unit: 'M3', output: 6, mats: [{ desc: 'Cement', unit: 'kg', qty: 300 }], labs: [], eqps: [] }), a, '2026-12-05', '');
+  assert.ok(chg.rev === 2 && chg.updated === '2026-12-05' && chg.code === 'A-001', 'a change raises the revision');
+  assert.strictEqual(L.nextTemplateCode([a, chg]), 'A-002');
+  assert.strictEqual(L.builtinKey('Conc', 'M3'), L.builtinKey(' conc ', 'm3'), 'built-in key is stable');
+  assert.notStrictEqual(L.builtinKey('Conc', 'M3'), L.builtinKey('Conc', 'M2'));
+  var an = L.sanitizeAnalysis({ itemId: 9, apu: a.id, apuRev: 2, mats: [], labs: [{ trade: 'M', no: 1, uf: 1, wage: 5 }], eqps: [], output: 2 });
+  assert.ok(an.apu === String(a.id) && an.apuRev === 2, 'link kept');
+  assert.strictEqual(L.sanitizeAnalysis({ itemId: 9, mats: [], labs: [], eqps: [] }).apu, undefined, 'never linked on its own');
+  var pr = { design: { boq: [{ id: 100, no: '1', desc: 'Concrete', unit: 'M3', qty: 1 }], analyses: [{ id: 5, itemId: 100, output: 2, labs: [{ trade: 'M', no: 1, uf: 1, wage: 5 }], mats: [], eqps: [] }] } };
+  assert.strictEqual(S.analysisFor(pr, { id: 200, no: '1', desc: 'Concrete edited', dref: 100 }).id, 5, 'found by dref after wording edit');
+  assert.strictEqual(S.analysisFor(pr, { id: 200, no: '1', desc: 'Concrete edited' }), null);
+  console.log('apu phase 2 ok');
+})();
+(function () {
+  var S = require('../web/schedule.js');
+  var base = L.sanitizeProject({ name: 'C', boq: [{ id: 11, no: '1', desc: 'Concrete', unit: 'M3', qty: 4, rate: 0 }], boqLines: 2 }, 1);
+  assert.strictEqual(base.analyses, undefined, 'no analyses key unless there are some');
+  base.analyses = [{ id: 3, itemId: 11, output: 2, overhead: 0.1, profit: 0.1, mats: [], labs: [{ id: 4, trade: 'Mason', no: 1, uf: 1, wage: 50 }], eqps: [] }];
+  var q = L.sanitizeProject(JSON.parse(JSON.stringify(base)), 1);
+  assert.ok(q.analyses && q.analyses.length === 1 && q.analyses[0].itemId === 11, 'contract analyses are kept');
+  assert.strictEqual(S.analysisFor(q, q.boq[0]).id, 3, 'the schedule finds a contract analysis');
+  var au = L.auditRates([q], { materials: [], labour: [], equipment: [] }, '2026-12-01');
+  assert.ok(au.analyses === 1 && au.items === 1 && au.noAnalysis === 0, 'audit counts contract analyses');
+  var rec = L.projectRecords(q), back = L.applyProjectRecords(JSON.parse(JSON.stringify(q)), rec);
+  assert.ok(back.analyses && back.analyses.length === 1, 'a sync rebuild keeps the local analyses');
+  console.log('apu phase 3 ok');
+})();
+(function () {
+  var lib = { materials: [], labour: [], equipment: [], overhead: 0.1, profit: 0.1 };
+  var tpl = L.sanitizeTemplate({ id: 77, name: 'Conc', unit: 'M3', rev: 2, output: 5, mats: [], labs: [{ trade: 'Mason', no: 2, uf: 1, wage: 100 }], eqps: [] });
+  var an = L.sanitizeAnalysis({ id: 5, itemId: 9, apu: 77, apuRev: 1, applied: 33, output: 5, mats: [], labs: [{ trade: 'Mason', no: 1, uf: 1, wage: 100, pin: true }], eqps: [] });
+  var pr = { name: 'P', design: L.newDesign([{ id: 9, no: '1', desc: 'Conc', unit: 'M3', qty: 1, rate: 0 }]) };
+  an.itemId = pr.design.boq[0].id; pr.design.analyses = [an];
+  var u = L.apuUsage([pr], [tpl]);
+  assert.ok(u['77'] && u['77'].length === 1 && u['77'][0].behind === true && u['77'][0].locked === false, 'usage found and behind');
+  var before = JSON.stringify(an);
+  var res = L.analysisUpdated(an, tpl, lib);
+  assert.strictEqual(JSON.stringify(an), before, 'the update is worked out on a copy');
+  assert.ok(res.an.id === 5 && res.an.applied === 33 && res.an.apuRev === 2 && res.an.labs[0].no === 2 && res.an.labs[0].pin === true, 'lines replaced, pin kept');
+  assert.ok(res.an.hist && res.an.hist.length === 2 && res.an.hist[1].why === 'apu', 'old total kept in history');
+  assert.ok(res.after > res.before, 'new total is higher');
+  console.log('apu phase 4 ok');
 })();

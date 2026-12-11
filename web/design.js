@@ -219,14 +219,15 @@
           { key: 'all', label: t('dz_vat_all'), type: 'select', value: 'keep', options: [{ value: 'keep', label: t('dz_vat_keep') }, { value: 'yes', label: t('dz_vat_all_yes') }, { value: 'no', label: t('dz_vat_all_no') }] }],
           onSubmit: function (v) {
             lib.vatRate = Math.min(100, Math.max(0, Math.round((Number(v.rate) || 0) * 100) / 100));
-            var up = { lines: 0, items: 0 };
+            var changed = [];
             lib.materials.forEach(function (m) {
               var was = L.matUnitPrice(m);
               if (v.all === 'yes') m.vat = lib.vatRate; else if (v.all === 'no') m.vat = 0; else if (m.vat > 0) m.vat = lib.vatRate;
-              if (L.matUnitPrice(m) !== was) A.projects().forEach(function (q) { if (q.design && !L.designLocked(q, 'boq')) { var r = L.propagatePrice(q.design.analyses, 'materials', m); up.lines += r.lines; up.items += r.items; } });
+              if (L.matUnitPrice(m) !== was) changed.push({ kind: 'materials', entry: m });
             });
+            A.save();
+            if (changed.length) pushPrices(A, changed, 'vat');
             A.save(); A.renderAll();
-            if (up.lines) A.toast(t('dz_price_pushed', { n: up.lines, m: up.items }));
             return null;
           } });
       }));
@@ -268,6 +269,7 @@
       else if (libTab === 'equipment') { title = it.name; detail = it.rental ? fnum(it.rental) + ' ' + t('dz_per_day') : '⚠ ' + t('dz_price_missing'); if (it.note) detail += ' · ' + it.note; }
       if (it.date) { var mo = L.monthsSince(it.date, today), old = lib.staleMonths > 0 && mo != null && mo >= lib.staleMonths; detail += '  · ' + (old ? '⏳ ' : '') + it.date; }
       r.appendChild(A.el('div', 'title', title)); r.appendChild(A.el('div', 'detail', detail));
+      if (it.hist && it.hist.length) r.appendChild(A.el('div', 'detail muted', '↶ ' + it.hist.slice(0, 4).map(function (h) { return fnum(h[1]) + (h[0] ? ' (' + h[0] + ')' : ''); }).join(' · ')));
       if (edit) { r.tabIndex = 0; r.setAttribute('role', 'button'); r.addEventListener('click', function () { editLib(A, libTab, it); }); }
       list.appendChild(r);
     });
@@ -278,11 +280,22 @@
   var rview = {};   // project id -> { tab: 'an' | 'lib', item: BoQ item id or 0 }
   function rv(p) { return rview[p.id] || (rview[p.id] = { tab: 'an', item: 0 }); }
   function anOf(p, itemId) { return p.design.analyses.filter(function (z) { return z.itemId === itemId; })[0] || null; }
+  /* a contract made without a design document keeps its own analyses on the project (p.analyses, item ids of the contract BoQ).
+     The Rates screens are given a stand-in whose "design" is that BoQ and list; once a certificate exists the rates are locked, as for an approved design BoQ. */
+  function contractRates(p) {
+    if (!Array.isArray(p.analyses)) p.analyses = [];
+    var d = { docs: { boq: { status: p.certs && p.certs.length ? 'approved' : 'draft' } } };
+    Object.defineProperty(d, 'boq', { get: function () { return p.boq; }, set: function (x) { p.boq = x; }, enumerable: true });
+    Object.defineProperty(d, 'analyses', { get: function () { return p.analyses; }, set: function (x) { p.analyses = x; }, enumerable: true });
+    var q = Object.create(p); q.design = d; q.contractRates = true; q.real = p;
+    return q;
+  }
+  function contractRatesPage(body, p, A) { ratesStep(body, contractRates(p), A); }
   function ratesStep(body, p, A) {
     var t = A.t, v = rv(p);
     if (v.item && p.design.boq.some(function (i) { return i.id === v.item; })) return analysisPage(body, p, A, v);
     v.item = 0;
-    back(body, p, A);
+    if (!p.contractRates) back(body, p, A);
     var tabs = A.el('div', 'seg subseg');
     [['an', 'dz_an_tab'], ['tpl', 'dz_tpl_tab'], ['lib', 'dz_lib_title']].forEach(function (x) {
       var b = A.btn(t(x[1]), v.tab === x[0] ? 'active' : '', function () { v.tab = x[0]; A.renderAll(); }); b.setAttribute('data-ro', '1'); tabs.appendChild(b);
@@ -291,11 +304,13 @@
     if (v.tab === 'lib') return libPage(body, p, A);
     if (v.tab === 'all') return allRatesPage(body, p, A, v);
     if (v.tab === 'miss') return missingPage(body, p, A, v);
+    if (v.tab === 'audit') return auditPage(body, p, A, v);
     if (v.tab === 'tpl') return tplPage(body, p, A);
     var d = p.design, items = d.boq.filter(L.isItemRow);
     var pn = A.panel(t('dz_an_tab'));
     pn.appendChild(A.kv(t('dz_an_done'), d.analyses.filter(function (z) { return d.boq.some(function (i) { return i.id === z.itemId; }); }).length + ' / ' + items.length));
     pn.appendChild(A.el('p', 'muted small', t('dz_an_note')));
+    if (p.contractRates) pn.appendChild(A.el('p', L.designLocked(p, 'boq') ? 'warn' : 'muted small', t(L.designLocked(p, 'boq') ? 'dz_contract_locked' : 'dz_contract_rates_note')));
     if (A.canEdit(p)) {
       var br = A.el('div', 'btnrow');
       br.appendChild(A.btn('📚 ' + t('dz_apply_lib'), '', function () { applyFromLibrary(p, A); }));
@@ -305,7 +320,9 @@
     var nm = L.missingPrices(d.boq, d.analyses, A.lib()).length, br2 = A.el('div', 'btnrow');
     br2.appendChild(A.btn('💰 ' + t('dz_all_title'), '', function () { v.tab = 'all'; A.renderAll(); window.scrollTo(0, 0); }));
     if (nm) br2.appendChild(A.btn('⚠ ' + t('dz_miss_title', { n: nm }), '', function () { v.tab = 'miss'; A.renderAll(); window.scrollTo(0, 0); }));
-    br2.firstChild.setAttribute('data-ro', '1'); if (br2.children[1]) br2.children[1].setAttribute('data-ro', '1');
+    br2.appendChild(A.btn('📋 ' + t('dz_audit_title'), '', function () { v.tab = 'audit'; A.renderAll(); window.scrollTo(0, 0); }));
+    if (p.contractRates && d.analyses.length) { var bx = A.btn('📊 ' + t('dz_export_an'), '', function () { A.exportAnalyses(p); }); bx.setAttribute('data-ro', '1'); br2.appendChild(bx); }
+    br2.firstChild.setAttribute('data-ro', '1'); if (br2.children[1]) br2.children[1].setAttribute('data-ro', '1'); br2.lastChild.setAttribute('data-ro', '1');
     pn.appendChild(br2);
     body.appendChild(pn);
     if (!d.boq.length) { body.appendChild(A.el('p', 'empty', t('dz_need_boq'))); return; }
@@ -332,6 +349,17 @@
     body.appendChild(list);
   }
   /* every BoQ item beside its analysed rate: check them all, then use them all as the BoQ rates */
+  /* read-only: what the rate analysis holds on this device (changes nothing) */
+  function auditPage(body, p, A, v) {
+    var t = A.t, bk = A.btn('← ' + t('dz_an_tab'), 'backlink', function () { v.tab = 'an'; A.renderAll(); }); bk.setAttribute('data-ro', '1'); body.appendChild(bk);
+    var o = L.auditRates(A.projects(), A.lib(), L.todayStr(), window.CBSched && window.CBSched.analysisFor);
+    var pn = A.panel(t('dz_audit_title'));
+    pn.appendChild(A.el('p', 'muted small', t('dz_audit_note')));
+    [['dz_au_projects', o.projects], ['dz_au_items', o.items], ['dz_au_noan', o.noAnalysis], ['dz_au_an', o.analyses], ['dz_au_complete', o.complete], ['dz_au_incomplete', o.incomplete],
+     ['dz_au_lines', o.lines], ['dz_au_tied', o.tied], ['dz_au_loose', o.loose], ['dz_au_pinned', o.pinned], ['dz_au_hist', o.withHist], ['dz_au_stale', o.stalePrices], ['dz_au_undated', o.undated], ['dz_au_contract', o.contractNoMatch]
+    ].forEach(function (r) { pn.appendChild(A.kv(t(r[0]), String(r[1]))); });
+    body.appendChild(pn);
+  }
   function allRatesPage(body, p, A, v) {
     var t = A.t, d = p.design, edit = A.canEdit(p), locked = L.designLocked(p, 'boq'), o = L.ratesOverview(d.boq, d.analyses);
     var bk = A.btn('← ' + t('dz_an_tab'), 'backlink', function () { v.tab = 'an'; A.renderAll(); }); bk.setAttribute('data-ro', '1'); body.appendChild(bk);
@@ -349,6 +377,10 @@
     if (edit) {
       var br = A.el('div', 'btnrow');
       br.appendChild(A.btn(t('dz_all_refresh'), '', function () {
+        var pv = L.pushPreview([{ boq: d.boq, analyses: d.analyses }], function (copy) { return { lines: L.refreshAnalyses(copy, A.lib()) }; });
+        if (!pv.lines) { A.toast(t('dz_an_refreshed', { n: 0 })); return; }
+        var sample = pv.rows.slice(0, 5).map(function (r) { return (r.no ? r.no + ' ' : '') + A.money(r.before) + ' → ' + A.money(r.after); }).join('\n');
+        if (!window.confirm(t('dz_push_preview', { n: pv.lines, m: pv.items }) + '\n\n' + sample + (pv.rows.length > 5 ? '\n…' : ''))) return;
         var n = L.refreshAnalyses(d.analyses, A.lib()); A.save(); A.renderAll(); A.toast(t('dz_an_refreshed', { n: n }));
       }));
       if (!locked && ch.length) br.appendChild(A.btn(t('dz_all_use', { n: ch.length }), 'primary', function () {
@@ -418,40 +450,142 @@
 
   /* --- analysis templates: kept on the device, copied into any project --- */
   function addTemplates(A, list) {
-    var lib = A.tpls();
+    var lib = A.tpls(), today = L.todayStr(), saved = [];
     list.forEach(function (x) {
       if (!x) return;
       var at = -1;
       lib.forEach(function (y, i) { if (at < 0 && y.name.toLowerCase() === x.name.toLowerCase() && L.normUnit(y.unit) === L.normUnit(x.unit)) at = i; });
-      if (at >= 0) { x.id = lib[at].id; lib[at] = x; } else lib.push(x);
+      L.stampTemplate(x, at >= 0 ? lib[at] : null, today, at >= 0 ? '' : L.nextTemplateCode(lib));
+      if (at >= 0) lib[at] = x; else lib.push(x);
+      saved.push(x);
     });
     A.save();
+    return saved;
   }
+  /* the library item (saved or built-in) an analysis is linked to */
+  function apuOf(A, an) {
+    if (!an.apu) return null;
+    var hit = A.tpls().filter(function (x) { return String(x.id) === String(an.apu); })[0];
+    if (hit) return hit;
+    return builtinLib().filter(function (x) { return x.key === an.apu; })[0] || null;
+  }
+  function linkApu(p, A, an, it) {
+    var t = A.t, all = A.tpls().concat(builtinLib()), sc = [];
+    all.forEach(function (x) {
+      if (L.normUnit(x.unit) !== L.normUnit(it.unit)) return;
+      var s2 = L.descSimilarity(it.desc, x.name); if (s2 > 0.3) sc.push({ x: x, s: s2 });
+    });
+    sc.sort(function (a, b) { return b.s - a.s; });
+    if (!sc.length) { A.toast(t('dz_link_none')); return; }
+    A.actionSheet(t('dz_link_pick'), sc.slice(0, 6).map(function (m) {
+      return { label: (m.x.code ? m.x.code + ' · ' : '') + m.x.name.slice(0, 90) + ' · ' + Math.round(m.s * 100) + '%' + (m.x.builtin ? ' · ' + t('dz_builtin') : ''),
+        run: function () { an.apu = m.x.builtin ? m.x.key : m.x.id; an.apuRev = m.x.rev || 1; A.save(); A.renderAll(); } };
+    }));
+  }
+  var tq = { q: '', cat: '' };
   function tplPage(body, p, A) {
     var t = A.t, tp = A.tpls(), lib = A.lib(), edit = A.canEdit(p);
+    var use = L.apuUsage(A.projects(), tp);
     var pn = A.panel(t('dz_tpl_tab'));
     pn.appendChild(A.el('p', 'muted small', t('dz_tpl_note')));
     pn.appendChild(A.kv(t('dz_tpl_count'), String(tp.length)));
     pn.appendChild(A.kv(t('dz_builtin_count'), String(builtinLib().length)));
     pn.appendChild(A.el('p', 'muted small', t('dz_builtin_note')));
+    var nBehind = 0; Object.keys(use).forEach(function (k) { use[k].forEach(function (u) { if (u.behind) nBehind++; }); });
+    if (nBehind) pn.appendChild(A.el('div', 'warn', t('dz_behind_total', { n: nBehind })));
     if (edit) { var r = A.el('div', 'btnrow'); r.appendChild(A.btn('📥 ' + t('dz_import_an'), 'primary', function () { importAnalyses(p, A); })); pn.appendChild(r); }
     body.appendChild(pn);
-    if (!tp.length) { body.appendChild(A.el('p', 'empty', t('dz_tpl_none'))); return; }
-    var list = A.panel(null);
-    tp.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (x) {
-      var c = L.analysisCalc(L.analysisFromTemplate(x, 1, lib)), r2 = A.el('div', 'boqrow');
-      r2.appendChild(A.el('div', 'title', x.name.length > 140 ? x.name.slice(0, 140) + '…' : x.name));
-      r2.appendChild(A.el('div', 'detail', x.unit + ' · ' + t('dz_an_unit_cost') + ' ' + A.money(c.total) + (c.ok ? '' : '  ⚠ ' + t('dz_an_incomplete'))));
+    /* search and category */
+    var fp = A.panel(null), q = A.el('input', 'search'); q.type = 'search'; q.placeholder = t('dz_tpl_search'); q.value = tq.q; q.setAttribute('data-ro', '1');
+    fp.appendChild(q);
+    var cats = []; tp.forEach(function (x) { if (x.cat && cats.indexOf(x.cat) < 0) cats.push(x.cat); }); cats.sort();
+    var cs = null;
+    if (cats.length) {
+      cs = A.el('select'); cs.setAttribute('data-ro', '1');
+      [''].concat(cats).forEach(function (c) { var o = document.createElement('option'); o.value = c; o.textContent = c || t('dz_all_cats'); if (c === tq.cat) o.selected = true; cs.appendChild(o); });
+      fp.appendChild(cs);
+    }
+    body.appendChild(fp);
+    var box = A.el('div'); body.appendChild(box);
+    function redraw() {
+      box.textContent = '';
+      var qs = tq.q.trim().toLowerCase(), words = qs ? qs.split(/\s+/) : [];
+      function hit(x) { var h = ((x.code || '') + ' ' + x.name + ' ' + (x.cat || '')).toLowerCase(); return words.every(function (w) { return h.indexOf(w) >= 0; }); }
+      var mine = tp.filter(function (x) { return (!tq.cat || x.cat === tq.cat) && hit(x); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+      var built = qs && !tq.cat ? builtinLib().filter(hit).slice(0, 40) : [];
+      if (!tp.length && !qs) { box.appendChild(A.el('p', 'empty', t('dz_tpl_none'))); return; }
+      if (!mine.length && !built.length) { box.appendChild(A.el('p', 'empty', t('dz_tpl_nohit'))); return; }
+      var list = A.panel(null);
+      mine.forEach(function (x) { list.appendChild(tplRow(p, A, x, lib, use[String(x.id)] || [], edit)); });
+      if (built.length) { list.appendChild(A.el('h3', null, t('dz_builtin'))); built.forEach(function (x) { list.appendChild(tplRow(p, A, x, lib, use[x.key] || [], false)); }); }
+      box.appendChild(list);
+    }
+    var tmr = 0;
+    q.addEventListener('input', function () { tq.q = q.value; clearTimeout(tmr); tmr = setTimeout(redraw, 150); });
+    if (cs) cs.addEventListener('change', function () { tq.cat = cs.value; redraw(); });
+    redraw();
+  }
+  function tplRow(p, A, x, lib, uses, edit) {
+    var t = A.t, c = L.analysisCalc(L.analysisFromTemplate(x, 1, lib)), r2 = A.el('div', 'boqrow'), behind = uses.filter(function (u) { return u.behind; }).length;
+    r2.appendChild(A.el('div', 'title', (x.code ? x.code + '  ' : '') + (x.name.length > 140 ? x.name.slice(0, 140) + '…' : x.name)));
+    r2.appendChild(A.el('div', 'detail', x.unit + ' · ' + t('dz_an_unit_cost') + ' ' + A.money(c.total) + (c.ok ? '' : '  ⚠ ' + t('dz_an_incomplete')) + (x.builtin ? '' : ' · ' + t('dz_rev') + ' ' + (x.rev || 1) + (x.updated ? ' · ' + A.fmtDate(x.updated) : '') + (x.cat ? ' · ' + x.cat : '')) +
+      (uses.length ? ' · ' + t('dz_used_in', { n: uses.length }) : '') + (behind ? ' · ⚠ ' + t('dz_behind', { n: behind }) : '')));
+    r2.tabIndex = 0; r2.setAttribute('role', 'button');
+    r2.addEventListener('click', function () {
+      var acts = [];
+      if (uses.length) acts.push({ label: t('dz_where_used', { n: uses.length }), run: function () { usedPage(p, A, x, uses, lib); } });
       if (edit) {
-        r2.tabIndex = 0; r2.setAttribute('role', 'button');
-        r2.addEventListener('click', function () {
+        acts.push({ label: t('dz_tpl_edit'), run: function () {
+          A.openForm({ title: t('dz_tpl_edit'), fields: [{ key: 'code', label: t('dz_f_code'), type: 'text', value: x.code || '', max: 20 }, { key: 'cat', label: t('dz_f_cat'), type: 'text', value: x.cat || '', max: 40 }],
+            onSubmit: function (v) {
+              var dup = A.tpls().some(function (z) { return z !== x && v.code && z.code === v.code; });
+              if (dup) return t('dz_code_used');
+              if (v.code) x.code = v.code.trim(); else delete x.code;
+              if (v.cat) x.cat = v.cat.trim(); else delete x.cat;
+              A.save(); A.renderAll(); return null;
+            } });
+        } });
+        acts.push({ label: t('delete'), run: function () {
           if (!window.confirm(t('dz_tpl_delete'))) return;
           var all = A.tpls(); all.splice(all.indexOf(x), 1); A.save(); A.renderAll();
-        });
+        } });
       }
-      list.appendChild(r2);
+      if (acts.length) A.actionSheet(x.name.slice(0, 80), acts);
     });
-    body.appendChild(list);
+    return r2;
+  }
+  /* the BoQ items that use a library analysis: which are behind its latest revision, and an update of the ones you tick, with the new rate shown first */
+  function usedPage(p, A, x, uses, lib) {
+    var t = A.t, ov = A.el('div', 'overlay open sheetov'), md = A.el('div', 'modal importmodal'), picks = [];
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); A.renderAll(); }
+    md.appendChild(A.el('h2', null, (x.code ? x.code + '  ' : '') + x.name.slice(0, 100)));
+    md.appendChild(A.el('p', 'muted small', t('dz_update_note', { r: x.rev || 1 })));
+    var box = A.el('div', 'importlist'), canEdit = A.canEdit(p) && !x.builtin;
+    uses.forEach(function (u) {
+      var row = A.el('div', 'improw'), cb = document.createElement('input'), pv = u.behind && !u.locked ? L.analysisUpdated(JSON.parse(JSON.stringify(u.an)), x, lib) : null;
+      cb.type = 'checkbox'; cb.disabled = !pv || !canEdit; cb.checked = false;
+      if (pv) picks.push({ cb: cb, u: u });
+      var ttl = A.el('div', 'title'); ttl.appendChild(cb); ttl.appendChild(document.createTextNode(' ' + u.p.name + ' · ' + (u.item.no ? u.item.no + ' ' : '') + u.item.desc.slice(0, 100)));
+      row.appendChild(ttl);
+      row.appendChild(A.el('div', 'detail', t('dz_rev') + ' ' + (u.an.apuRev || 1) + ' → ' + (x.rev || 1) + (u.locked ? ' · 🔒 ' + t('dz_locked_short') : u.behind ? ' · ' + A.money(pv.before) + ' → ' + A.money(pv.after) : ' · ' + t('dz_up_to_date'))));
+      box.appendChild(row);
+    });
+    md.appendChild(box);
+    if (canEdit && picks.length) {
+      md.appendChild(A.btn(t('dz_update_sel'), 'primary block', function () {
+        var chosen = picks.filter(function (z) { return z.cb.checked; });
+        if (!chosen.length) { A.toast(t('dz_pick_some')); return; }
+        if (!window.confirm(t('dz_update_ask', { n: chosen.length }))) return;
+        chosen.forEach(function (z) {
+          var res = L.analysisUpdated(z.u.an, x, lib), list = z.u.p.design ? z.u.p.design.analyses : z.u.p.analyses;
+          list[list.indexOf(z.u.an)] = res.an;
+        });
+        A.save(); A.toast(t('dz_updated', { n: chosen.length })); close();
+      }));
+      md.appendChild(A.btn(t('dz_tick_all'), 'block', function () { picks.forEach(function (z) { z.cb.checked = true; }); }));
+    }
+    md.appendChild(A.btn(t('close'), 'block', close));
+    ov.appendChild(md); document.body.appendChild(ov);
   }
   /* the built-in analyses (no prices), made once */
   var builtinCache = null;
@@ -564,7 +698,7 @@
         if (kind === 'mats') { ttl = x.desc; det = fnum(x.qty) + ' ' + x.unit + ' × ' + (x.price ? fnum(x.price) : '⚠ ' + t('dz_price_missing')) + ' = ' + A.money(x.qty * x.price) + (x.note ? ' · ' + x.note : ''); }
         else if (kind === 'labs') { ttl = x.trade; det = x.no + ' × ' + x.uf + ' × ' + (x.wage ? fnum(x.wage) : '⚠ ' + t('dz_price_missing')) + ' = ' + A.money(x.no * x.uf * x.wage) + ' / ' + t('dz_an_day'); }
         else { ttl = x.name; det = x.no + ' × ' + x.uf + ' × ' + (x.rental ? fnum(x.rental) : '⚠ ' + t('dz_price_missing')) + ' = ' + A.money(x.no * x.uf * x.rental) + ' / ' + t('dz_an_day'); }
-        r.appendChild(A.el('div', 'title', ttl)); r.appendChild(A.el('div', 'detail', det));
+        r.appendChild(A.el('div', 'title', (x.pin ? '📌 ' : '') + ttl)); r.appendChild(A.el('div', 'detail', det));
         if (edit) { r.tabIndex = 0; r.setAttribute('role', 'button'); r.addEventListener('click', function () { editLine(p, A, an, kind, x); }); }
         pn.appendChild(r);
       });
@@ -580,6 +714,21 @@
     tp.appendChild(A.kv(t('dz_lib_profit') + ' (' + Math.round(an.profit * 10000) / 100 + '%)', A.money(c.pf)));
     tp.appendChild(A.kv(t('dz_an_unit_cost') + ' (' + it.unit + ')', A.money(c.total), 'pos', true));
     tp.appendChild(A.el('div', c.ok ? 'muted small' : 'warn', c.ok ? t('dz_an_ok') : t('dz_an_check', { n: c.missing })));
+    var ap = apuOf(A, an);
+    if (an.apu) {
+      var lk = A.panel(t('dz_apu_link'));
+      if (ap) {
+        lk.appendChild(A.kv(ap.name.slice(0, 80), (ap.code ? ap.code + ' · ' : '') + t('dz_rev') + ' ' + (an.apuRev || 1)));
+        if (!ap.builtin && (ap.rev || 1) > (an.apuRev || 1)) lk.appendChild(A.el('div', 'warn', t('dz_apu_newer', { r: ap.rev })));
+      } else lk.appendChild(A.el('p', 'muted small', t('dz_apu_gone')));
+      if (edit) lk.appendChild(A.btn(t('dz_unlink'), '', function () { delete an.apu; delete an.apuRev; A.save(); A.renderAll(); }));
+      body.appendChild(lk);
+    }
+    if (an.hist && an.hist.length) {
+      var hp = A.panel(t('dz_an_hist'));
+      an.hist.slice().reverse().forEach(function (h2) { hp.appendChild(A.kv((h2.d ? A.fmtDate(h2.d) : t('dz_hist_before')) + (h2.why && h2.why !== 'before' ? ' · ' + t('dz_why_' + h2.why) : ''), A.money(h2.total))); });
+      body.appendChild(hp);
+    }
     if (edit) {
       var rb = A.el('div', 'btnrow');
       if (!lockedBoq) rb.appendChild(A.btn(t('dz_an_use'), 'primary', function () {
@@ -587,13 +736,15 @@
         it.rate = Math.round(c.total * 100) / 100; an.applied = it.rate; A.save(); A.renderAll(); A.toast(t('dz_an_used', { r: A.money(it.rate) }));
       })); else tp.appendChild(A.el('div', 'warn', t('dz_locked')));
       rb.appendChild(A.btn(t('dz_an_refresh'), '', function () {
-        var n = 0;
-        an.mats.forEach(function (m) { var x = lib.materials.filter(function (y) { return y.id === m.ref; })[0]; if (x && L.matUnitPrice(x) && L.matUnitPrice(x) !== m.price) { m.price = L.matUnitPrice(x); n++; } });
-        an.labs.forEach(function (m) { var x = lib.labour.filter(function (y) { return y.id === m.ref; })[0]; if (x && x.wage && x.wage !== m.wage) { m.wage = x.wage; n++; } });
-        an.eqps.forEach(function (m) { var x = lib.equipment.filter(function (y) { return y.id === m.ref; })[0]; if (x && x.rental && x.rental !== m.rental) { m.rental = x.rental; n++; } });
+        var n = 0, before = L.analysisCalc(an).total;
+        an.mats.forEach(function (m) { var x = lib.materials.filter(function (y) { return y.id === m.ref; })[0]; if (x && L.matUnitPrice(x) && L.matUnitPrice(x) !== m.price && !m.pin) { m.price = L.matUnitPrice(x); n++; } });
+        an.labs.forEach(function (m) { var x = lib.labour.filter(function (y) { return y.id === m.ref; })[0]; if (x && x.wage && x.wage !== m.wage && !m.pin) { m.wage = x.wage; n++; } });
+        an.eqps.forEach(function (m) { var x = lib.equipment.filter(function (y) { return y.id === m.ref; })[0]; if (x && x.rental && x.rental !== m.rental && !m.pin) { m.rental = x.rental; n++; } });
+        if (n) L.noteTotal(an, before, 'refresh');
         A.save(); A.renderAll(); A.toast(t('dz_an_refreshed', { n: n }));
       }));
-      rb.appendChild(A.btn('📚 ' + t('dz_save_tpl'), '', function () { addTemplates(A, [L.templateFromAnalysis(an, it)]); A.toast(t('dz_tpl_saved')); }));
+      rb.appendChild(A.btn('📚 ' + t('dz_save_tpl'), '', function () { var sv = addTemplates(A, [L.templateFromAnalysis(an, it)])[0]; if (sv) { an.apu = sv.id; an.apuRev = sv.rev || 1; A.save(); A.renderAll(); } A.toast(t('dz_tpl_saved')); }));
+      rb.appendChild(A.btn('🔗 ' + t('dz_link_lib'), '', function () { linkApu(p, A, an, it); }));
       rb.appendChild(A.btn(t('delete'), '', function () {
         if (!window.confirm(t('dz_an_delete'))) return;
         d.analyses = d.analyses.filter(function (z) { return z !== an; }); v.item = 0; A.save(); A.renderAll();
@@ -644,16 +795,18 @@
         ln.no = v.no; ln.uf = v.uf; an.eqps.push(L.sanitizeAnalysis({ itemId: an.itemId, eqps: [ln] }).eqps[0]); A.save(); A.renderAll(); return null;
       } });
   }
+  function PIN(t, x) { return { key: 'pin', label: t('dz_pin'), type: 'select', value: x.pin ? 'yes' : 'no', options: [{ value: 'no', label: t('dz_pin_no') }, { value: 'yes', label: t('dz_pin_yes') }] }; }
   function editLine(p, A, an, kind, x) {
     var t = A.t, f;
     if (kind === 'mats') f = [{ key: 'desc', label: t('item_desc'), type: 'text', value: x.desc, max: 120, required: true }, { key: 'unit', label: t('unit'), type: 'text', value: x.unit, max: 12 },
-      { key: 'qty', label: t('dz_an_qty_unit'), type: 'number', min: 0, value: x.qty || '' }, { key: 'price', label: t('dz_f_unit_price'), type: 'number', min: 0, value: x.price || '' }, { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 120 }];
+      { key: 'qty', label: t('dz_an_qty_unit'), type: 'number', min: 0, value: x.qty || '' }, { key: 'price', label: t('dz_f_unit_price'), type: 'number', min: 0, value: x.price || '' }, PIN(t, x), { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 120 }];
     else if (kind === 'labs') f = [{ key: 'trade', label: t('dz_f_trade'), type: 'text', value: x.trade, max: 60, required: true }, { key: 'no', label: t('dz_an_no'), type: 'number', min: 0, value: x.no },
-      { key: 'uf', label: t('dz_an_uf'), type: 'number', min: 0, value: x.uf }, { key: 'wage', label: t('dz_f_wage'), type: 'number', min: 0, value: x.wage || '' }];
+      { key: 'uf', label: t('dz_an_uf'), type: 'number', min: 0, value: x.uf }, { key: 'wage', label: t('dz_f_wage'), type: 'number', min: 0, value: x.wage || '' }, PIN(t, x)];
     else f = [{ key: 'name', label: t('dz_f_equipment'), type: 'text', value: x.name, max: 80, required: true }, { key: 'no', label: t('dz_an_no'), type: 'number', min: 0, value: x.no },
-      { key: 'uf', label: t('dz_an_uf'), type: 'number', min: 0, value: x.uf }, { key: 'rental', label: t('dz_f_rental'), type: 'number', min: 0, value: x.rental || '' }];
+      { key: 'uf', label: t('dz_an_uf'), type: 'number', min: 0, value: x.uf }, { key: 'rental', label: t('dz_f_rental'), type: 'number', min: 0, value: x.rental || '' }, PIN(t, x)];
     A.openForm({ title: t('edit_item'), fields: f,
       onSubmit: function (v) {
+        v = Object.assign({}, v, { pin: v.pin === 'yes' });
         var probe = L.sanitizeAnalysis({ itemId: an.itemId, mats: kind === 'mats' ? [Object.assign({}, x, v)] : [], labs: kind === 'labs' ? [Object.assign({}, x, v)] : [], eqps: kind === 'eqps' ? [Object.assign({}, x, v)] : [] });
         var ni = probe[kind][0]; if (!ni) return t('required');
         an[kind][an[kind].indexOf(x)] = ni; A.save(); A.renderAll(); return null;
@@ -684,6 +837,21 @@
       { key: 'date', label: t('dz_f_date'), type: 'date', value: x.date || '' },
       { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 200 }]; }
   };
+  /* a price changed: say what the push into the analyses would do, then push only when the user agrees (a pinned line is skipped) */
+  function pushPrices(A, changes, why) {
+    var t = A.t, groups = [], live = [];
+    A.projects().forEach(function (q) { if (q.design && !L.designLocked(q, 'boq')) { groups.push({ boq: q.design.boq, analyses: q.design.analyses }); live.push(q.design.analyses); } });
+    A.projects().forEach(function (q) { if (!q.design && q.analyses && q.analyses.length && !(q.certs && q.certs.length)) { groups.push({ boq: q.boq, analyses: q.analyses }); live.push(q.analyses); } });
+    function run(list) { var r = { lines: 0, skipped: 0 }; changes.forEach(function (c) { var x = L.propagatePrice(list, c.kind, c.entry, why); r.lines += x.lines; r.skipped += x.skipped; }); return r; }
+    var pv = L.pushPreview(groups, run);
+    if (!pv.lines) { if (pv.skipped) A.toast(t('dz_push_skipped', { n: pv.skipped })); return; }
+    var sample = pv.rows.slice(0, 5).map(function (r) { return (r.no ? r.no + ' ' : '') + A.money(r.before) + ' → ' + A.money(r.after); }).join('\n');
+    var msg = t('dz_push_preview', { n: pv.lines, m: pv.items }) + (pv.skipped ? '\n' + t('dz_push_skipped', { n: pv.skipped }) : '') + '\n\n' + sample + (pv.rows.length > 5 ? '\n…' : '');
+    if (!window.confirm(msg)) { A.toast(t('dz_push_later')); return; }
+    var tot = { lines: 0, items: 0 };
+    live.forEach(function (list) { var r = { lines: 0, items: 0 }; changes.forEach(function (c) { var x = L.propagatePrice(list, c.kind, c.entry, why); r.lines += x.lines; }); tot.lines += r.lines; });
+    A.toast(t('dz_price_pushed', { n: tot.lines, m: pv.items }));
+  }
   var LIB_SAN = { materials: 'sanitizeMat', labour: 'sanitizeLab', equipment: 'sanitizeEqp' };
   function editLib(A, kind, it) {
     var t = A.t, lib = A.lib();
@@ -697,10 +865,9 @@
         if (it) lib[kind][lib[kind].indexOf(it)] = ni; else lib[kind].push(ni);
         var pf = kind === 'materials' ? 'price' : kind === 'labour' ? 'wage' : 'rental';
         if ((!it || ni[pf] !== it[pf]) && ni[pf] > 0 && (!ni.date || (it && ni.date === it.date))) ni.date = L.todayStr();   // a new or changed price gets today's date unless you set another
-        var up = { lines: 0, items: 0 };
-        if (it) A.projects().forEach(function (q) { if (q.design && !L.designLocked(q, 'boq')) { var r = L.propagatePrice(q.design.analyses, kind, ni); up.lines += r.lines; up.items += r.items; } });
+        A.save();   // records the old price in the entry's history
+        if (it) pushPrices(A, [{ kind: kind, entry: ni }], 'price');
         A.save(); A.renderAll();
-        if (up.lines) A.toast(t('dz_price_pushed', { n: up.lines, m: up.items }));
         return null;
       },
       onDelete: it ? function () {
@@ -990,5 +1157,5 @@
     });
   }
   function openStep(id, k) { view[id] = k; if (k === 'rates') rv({ id: id }).item = 0; }
-  window.CBDesignUI = { render: render, total: total, reset: function (id) { delete view[id]; }, library: library, documents: documents, openStep: openStep };
+  window.CBDesignUI = { render: render, contractRates: contractRatesPage, total: total, reset: function (id) { delete view[id]; }, library: library, documents: documents, openStep: openStep };
 })();

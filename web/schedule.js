@@ -1408,6 +1408,7 @@
     for (i = 0; i < (p.analyses || []).length; i++) if (p.analyses[i].itemId === it.id) return p.analyses[i];
     if (!design) return null;
     for (i = 0; i < design.analyses.length; i++) if (design.analyses[i].itemId === it.id) return design.analyses[i];
+    if (it.dref) for (i = 0; i < design.analyses.length; i++) if (design.analyses[i].itemId === it.dref) return design.analyses[i];
     var di = norm(it.no) ? (design.boq || []).filter(function (z) { return norm(z.no) === norm(it.no) && norm(z.desc) === norm(it.desc); })[0] : null;
     if (!di) return null;
     for (i = 0; i < design.analyses.length; i++) if (design.analyses[i].itemId === di.id) return design.analyses[i];
