@@ -2644,8 +2644,8 @@
           }
         });
       },
-      exportAnalyses: function (p) { var r = p.real || p, wb = window.CBExcel.analysisWorkbook(r, state.settings.priceLib); if (!wb) { toast(t('dz_no_analyses')); return; } saveWorkbook('Rate-Analysis-' + safeName(r.name), wb); },
-      exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p, state.settings.priceLib)); },
+      exportAnalyses: function (p) { var r = p.real || p, wb = window.CBExcel.analysisWorkbook(r, state.settings.priceLib, state.settings.analysisLib); if (!wb) { toast(t('dz_no_analyses')); return; } saveWorkbook('Rate-Analysis-' + safeName(r.name), wb); },
+      exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p, state.settings.priceLib, state.settings.analysisLib)); },
       useContract: function (p) {
         var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.dref = i.id; c.done = 0; delete c.hist; return c; });
         function apply(replace) {
@@ -4363,7 +4363,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.80.0', APP_BUILD = 114;
+  var APP_VERSION = '2.81.0', APP_BUILD = 115;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

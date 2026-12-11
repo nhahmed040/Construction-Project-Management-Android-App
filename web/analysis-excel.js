@@ -17,7 +17,7 @@
 
   /* the sheet name of a BoQ section: its number and title, at most 31 characters, never twice */
   function sheetNames(groups) {
-    var used = { 'BOQ': 1, 'Summary': 1, 'Cover': 1, 'Materials': 1, 'Rates': 1, 'Missing Prices': 1 }, out = [];
+    var used = { 'BOQ': 1, 'Summary': 1, 'Cover': 1, 'Materials': 1, 'Rates': 1, 'Missing Prices': 1, 'Library Info': 1, 'Price Changes': 1, 'Stale Prices': 1 }, out = [];
     groups.forEach(function (g, i) {
       var base = safeName((g.no ? g.no + ' ' : '') + (g.desc || '')).slice(0, 31).trim() || 'Analysis ' + (i + 1), nm = base, k = 2;
       while (used[nm.toLowerCase()]) { var suf = ' ' + k++; nm = base.slice(0, 31 - suf.length) + suf; }
@@ -27,7 +27,7 @@
   }
 
   /* project: has design { boq, analyses }; lib: the price library. Returns { sheets, rates: { itemId: formula text }, count } */
-  function build(project, lib) {
+  function build(project, lib, tpls) {
     var d = project.design, boq = d.boq, ans = (d.analyses || []).filter(function (a) { return boq.some(function (i) { return i.id === a.itemId; }); });
     lib = lib || { materials: [], labour: [], equipment: [], overhead: 0.1, profit: 0.1 };
     if (!ans.length) return { sheets: [], rates: {}, count: 0 };
@@ -197,6 +197,54 @@
         miss ? { f: 'IF(Materials!D' + r + '<>"","YES","NO - still blank")', v: 'NO - still blank', s: box } : { v: 'Substitute price in use', s: box }]);
     });
     sheets.push({ name: 'Missing Prices', cols: [11, 62, 13, 90, 40, 22], rows: mp });
+
+    /* ---- reports, added after the existing sheets and only when there is something to report ---- */
+    var rtoday = L.todayStr(), t2 = function (x) { return { v: x, s: box }; }, t2w = function (x) { return { v: x, s: boxW }; };
+    var rtitle = function (x) { return [{ v: x, s: st({ b: true, sz: 13 }, base) }]; };
+    var rhd = function (list) { return list.map(function (h) { return { v: h, s: head }; }); };
+    function rmoney(x) { return { v: r6(x), s: num }; }
+    /* the library item each analysis is linked to, with its revision and its changes of total */
+    var tById = {}; (tpls || []).forEach(function (x) { tById[String(x.id)] = x; });
+    var rli = [];
+    boq.forEach(function (it) {
+      var an = byItem[it.id]; if (!an || !(an.apu || (an.hist && an.hist.length))) return;
+      var tp = an.apu ? tById[String(an.apu)] : null, c = L.analysisCalc(an), hs = (an.hist || []);
+      rli.push([t2(it.no), t2w(it.desc), t2(it.unit), t2(tp && tp.code || ''), t2w(tp ? tp.name : an.apu ? (/^b/.test(an.apu) ? 'Built-in analysis' : 'Not in the library now') : ''),
+        t2(an.apu ? an.apuRev || 1 : ''), t2(tp ? tp.rev || 1 : ''), rmoney(c.total), t2(hs.length ? hs[hs.length - 1].d : ''),
+        t2w(hs.map(function (h) { return (h.d || 'before') + ': ' + h.total.toFixed(2) + (h.why && h.why !== 'before' ? ' (' + h.why + ')' : ''); }).join('\n'))]);
+    });
+    if (rli.length) sheets.push({ name: 'Library Info', cols: [9, 56, 8, 11, 44, 10, 10, 14, 13, 50],
+      rows: [rtitle('LIBRARY LINKS AND RATE HISTORY'), [], rhd(['Item', 'Description', 'Unit', 'Code', 'Library analysis', 'Linked rev', 'Latest rev', 'Unit cost now', 'Last change', 'Change history (date: unit cost)'])].concat(rli) });
+    /* every price that has changed: old value to new value, with the date it was set */
+    var rpc = [];
+    [['Material', 'materials', 'desc', 'price'], ['Labour', 'labour', 'trade', 'wage'], ['Equipment', 'equipment', 'name', 'rental']].forEach(function (k) {
+      lib[k[1]].forEach(function (m) {
+        if (!m.hist || !m.hist.length) return;
+        var newer = { d: m.date || '', v: k[1] === 'materials' ? m.price : m[k[3]] };
+        m.hist.forEach(function (h) {
+          var pct = h[1] > 0 ? Math.round((newer.v - h[1]) / h[1] * 10000) / 100 : null;
+          rpc.push([t2(k[0]), t2w(m[k[2]]), t2(h[0] || ''), { v: r6(h[1]), s: num }, t2(newer.d), { v: r6(newer.v), s: num }, pct == null ? t2('') : { v: pct, s: num }]);
+          newer = { d: h[0], v: h[1] };
+        });
+      });
+    });
+    if (rpc.length) sheets.push({ name: 'Price Changes', cols: [12, 56, 13, 14, 13, 14, 12],
+      rows: [rtitle('PRICE CHANGES (most recent first for each price)'), [], rhd(['Kind', 'Price', 'Old date', 'Old price', 'New date', 'New price', 'Change %'])].concat(rpc) });
+    /* analysis lines whose price in the library is older than the limit */
+    var rsp = L.stalePrices(lib, rtoday), rstale = {};
+    rsp.stale.forEach(function (x) { rstale[x.kind + ':' + x.entry.id] = x; });
+    var rsl = [];
+    boq.forEach(function (it) {
+      var an = byItem[it.id]; if (!an) return;
+      [['materials', an.mats, 'desc'], ['labour', an.labs, 'trade'], ['equipment', an.eqps, 'name']].forEach(function (g) {
+        g[1].forEach(function (m) {
+          var x = m.ref ? rstale['' + g[0] + ':' + m.ref] : null; if (!x) return;
+          rsl.push([t2(it.no), t2w(it.desc), t2(g[0]), t2w(m[g[2]]), t2(x.entry.date || ''), { v: x.months, s: num }]);
+        });
+      });
+    });
+    if (rsl.length) sheets.push({ name: 'Stale Prices', cols: [9, 56, 12, 48, 13, 12],
+      rows: [rtitle('PRICES OLDER THAN ' + lib.staleMonths + ' MONTHS (as of ' + rtoday + ')'), [], rhd(['Item', 'Description', 'Kind', 'Line', 'Price date', 'Months old'])].concat(rsl) });
     return { sheets: sheets, rates: rates, count: ans.length };
   }
 
