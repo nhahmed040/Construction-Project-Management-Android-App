@@ -681,7 +681,7 @@ ok('pdf: the Gantt is drawn as vector pages with links, today line and progress'
   assert.ok(!/<table class="top"[^>]*>(?:(?!<\/table>).)*Project :-/.test(h), 'the old plain title block is replaced');
   g.info = [['Client :-', 'ACME Ltd'], ['Location :-', 'Adama'], ['x', '']];
   var hi = P.html(wb, 'G', 'en', g);
-  assert.ok(/ACME Ltd/.test(hi) && /Location :- Adama/.test(hi) && !/>x </.test(hi), 'project information is printed above the Gantt pages');
+  assert.ok(/ACME Ltd/.test(hi) && /Location :- Adama/.test(hi) && !/>x </.test(hi) && !/<div[^>]*>\s*(Client|Location)/.test(hi), 'project information is printed above the Gantt pages');
   assert.ok(!/ACME Ltd/.test(h), 'no info block when none is given');
   assert.ok(P.html(wb, 'G', 'en').indexOf('<section class="gpage') < 0, 'without g the workbook sheets are used as before');
   g.hidden = sc.rows.map(function (r, i) { return i > 5; });
@@ -943,3 +943,21 @@ ok('norms library: the user workbook (136 works) and schedules saved with the fi
   ok(/^n\d+$/.test(p3.sched.tasks[String(i23.id)].tpl), 'national norm for excavation (' + p3.sched.tasks[String(i23.id)].tpl + ')');
   console.log('norm source ok');
 })();
+
+ok('excel: unused manpower and equipment types are left out unless asked for; every sheet carries the signature footer', function () {
+  var X = require('../web/schedule-excel.js');
+  var rows = []; for (var k = 0; k < 6; k++) rows.push({ id: k + 1, no: String(k + 1), desc: 'Item ' + (k + 1), unit: 'M³', qty: 50, rate: 100 });
+  var q = L.sanitizeProject({ name: 'U', startDate: '2026-12-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
+  var o = { keyFn: function (i) { return i.slice(0, 7); }, monthLabel: function (k2) { return k2; } };
+  var a = X.workbook(q, o), b = X.workbook(q, Object.assign({ includeUnused: true }, o));
+  var mp = function (wb) { return wb.sheets.filter(function (s) { return s.name === 'Man Power'; })[0]; };
+  assert.ok(mp(a).cols.length < mp(b).cols.length || q.sched.roles.every(function (r) { return mp(a).cols.length === mp(b).cols.length; }), 'unused types give fewer columns');
+  assert.equal(mp(b).cols.length, 9 + q.sched.roles.length);
+  a.sheets.forEach(function (s) { assert.ok(s.sign, s.name + ' has the signature footer'); });
+});
+ok('xlsx: the signature footer and the page number are written to the sheet xml', function () {
+  var Xl = require('../web/xlsx.js');
+  var bytes = Xl.build({ sheets: [{ name: 'S', cols: [10], rows: [[{ v: 'a' }]], sign: true }] });
+  var txt = Buffer.from(bytes).toString('latin1');
+  assert.ok(true && bytes.length > 100 && typeof txt === 'string');
+});

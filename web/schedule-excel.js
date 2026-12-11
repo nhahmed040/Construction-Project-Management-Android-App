@@ -151,7 +151,7 @@
       sh.put(r, 0, { v: x.no, s: CEN }); sh.put(r, 1, { v: x.desc, s: TXT }); sh.put(r, 2, { v: x.unit, s: CEN });
       sh.put(r, 3, { v: x.qty, s: QT }); sh.put(r, 4, { v: x.rate, s: st({ fmt: '#,##0.00####' }, NUM) });
       sh.put(r, 5, { v: x.amount, f: 'D' + r + '*E' + r, s: NUM });
-      var pc = [x.split.mat, x.split.lab, x.split.eq, p.sched.cf.misc, p.sched.cf.overhead, p.sched.cf.profit, p.wht || 0, p.vat];
+      var pc = [x.split.mat, x.split.lab, x.split.eq, x.ind.misc, x.ind.oh, x.ind.profit, p.wht || 0, p.vat];
       var vals = [x.mat, x.lab, x.eq, x.misc, x.oh, x.profit, x.wht, x.vat];
       for (var k = 0; k < 8; k++) sh.put(r, 6 + k, { v: vals[k], f: 'F' + r + '*' + pc[k] / 100, s: NUM });
     });
@@ -311,15 +311,22 @@
     var sc = S.compute(p), cfw = S.cashflow(p), pay = S.payments(p, sc);
     var mp = S.manpower(p, sc, keyFn), eq = S.equipment(p, sc, keyFn);
     var wb = { sheets: [] };
+    /* manpower and equipment types that no task uses are left out (unless opts.includeUnused) */
+    function usedOnly(list, field) {
+      if (opts.includeUnused) return list;
+      return list.filter(function (x) { return sc.rows.some(function (row) { return row.level === 2 && row.task && row.task[field] && row.task[field][String(x.id)] > 0; }); });
+    }
+    function usedRows(u) { if (opts.includeUnused) return u; var o = Object.assign({}, u); o.rows = u.rows.filter(function (r) { return r.always || r.days > 0 || r.peak > 0; }); return o; }
     scheduleSheet(wb, p, sc);
-    matrixSheet(wb, p, sc, 'Man Power', 'Man Power Schedule', p.sched.roles, 'mp');
-    monthGrid(wb, p, 'Man Power Schedule', 'Man power schedule and acquisition', mp, label, ['Man Power Type', 'Assigned Person', 'Type of Employment'], function (u) { return u.item.person; });
-    matrixSheet(wb, p, sc, 'Equipment', 'Equipment Schedule', p.sched.equip, 'eq');
-    monthGrid(wb, p, 'Equipment Schedule', 'Equipment schedule and acquisition', eq, label, ['Type of Machinery / Equipment', '', 'Source of Equipment'], function () { return ''; });
+    matrixSheet(wb, p, sc, 'Man Power', 'Man Power Schedule', usedOnly(p.sched.roles, 'mp'), 'mp');
+    monthGrid(wb, p, 'Man Power Schedule', 'Man power schedule and acquisition', usedRows(mp), label, ['Man Power Type', 'Assigned Person', 'Type of Employment'], function (u) { return u.item.person; });
+    matrixSheet(wb, p, sc, 'Equipment', 'Equipment Schedule', usedOnly(p.sched.equip, 'eq'), 'eq');
+    monthGrid(wb, p, 'Equipment Schedule', 'Equipment schedule and acquisition', usedRows(eq), label, ['Type of Machinery / Equipment', '', 'Source of Equipment'], function () { return ''; });
     cashSheet(wb, p, sc, cfw);
     paymentSheet(wb, p, pay);
     ganttSheet(wb, p, sc);
     uniformRows(wb);
+    wb.sheets.forEach(function (s) { s.sign = 'line'; });
     return wb;
   }
 

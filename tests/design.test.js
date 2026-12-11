@@ -438,3 +438,15 @@ console.log('v2.55 ok');
   assert2.ok(sim('Cartaway surplus excavated material', 'Cart away surplus excavated material up to 1km') > 0.7, 'cartaway = cart away');
   console.log('ok   rate analysis wording');
 })();
+
+(function () {   // signature line setting
+  var Xl = require('../web/xlsx.js'), P = require('../web/print.js');
+  var zipText = function (b) { return Buffer.from(b).toString('latin1'); };
+  assert.ok(typeof Xl.build === 'function');
+  var h = P.tableHtml({ title: 'T', lang: 'en', blocks: [{ head: [{ h: 'a' }], rows: [['1']] }], sign: true });
+  assert.ok(/class="sigfix"/.test(h), 'the print carries the line by default');
+  global.window = { CBSignOn: false };
+  try { assert.ok(!/class="sigfix"/.test(P.tableHtml({ title: 'T', lang: 'en', blocks: [{ head: [{ h: 'a' }], rows: [['1']] }], sign: true })), 'off: no line'); }
+  finally { delete global.window; }
+  assert.ok(zipText(Xl.build({ sheets: [{ name: 'S', cols: [10], rows: [[{ v: 'a' }]], sign: true }] })).length > 100);
+})();

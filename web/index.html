@@ -172,6 +172,7 @@
           </select>
         </label>
         <label class="field"><span data-i18n="currency">Currency</span><select id="curSel"></select></label>
+        <label class="field check"><input type="checkbox" id="signSel"> <span data-i18n="set_signline">Print the signature line (Prepared, Checked, Approved) on exports and prints</span></label>
         <label class="field"><span data-i18n="calendar">Calendar</span>
           <select id="calSel">
             <option value="gregorian" data-i18n="cal_gregorian">Gregorian</option>
@@ -333,6 +334,12 @@
           <li data-i18n="about_new_d25">Excel import and the library now read the older "ANALYSIS SHEET FOR DIRECT & INDIRECT COST" sheets too (hourly output becomes an 8-hour day): the Specification BoQ file brings 519 more analyses, the library now holds 721</li>
           <li data-i18n="about_new_d26">The Gantt PDF now shows the project information (project, client, location, contractor, start and finish) above every page.</li>
           <li data-i18n="about_new_d27">PDF export: choose what to print (Schedule, Gantt, Manpower, Equipment, Cash flow). All pages now share the Gantt style: blue title band with the project information.</li>
+          <li data-i18n="about_new_d28">Every printed page now ends with an authority and signature line (Prepared by Contractor, Checked by Consultant, Approved by Client): boxes on the Take Off sheet, a footer line on the other Excel sheets, and boxes on every PDF page. Manpower and equipment types that no task uses are left out (tick "Include unused types" to keep them).</li>
+          <li data-i18n="about_new_d29">PDF export polished: project information on separate lines, one line per row, vertical manpower and equipment type headers, smaller signature boxes and thinner summary bars in the Gantt.</li>
+          <li data-i18n="about_new_d30">Signature lines are now plain text, no boxes: Prepared by, Checked by, Approved by, each with Name, Signature and Date, at the bottom of every page (PDF and Excel, including Take Off and Variation Order). Vertical type columns are narrower.</li>
+          <li data-i18n="about_new_d31">Signature lines: BoQ-related sheets (Summary, BoQ, Take Off, Bar Schedule, Variation Order, Analysis) end every page with three columns Prepared By, Checked By, Approved By (Name, Signature, Date); schedule sheets and the PDF use one line across the A3 page.</li>
+          <li data-i18n="about_new_d32">Signature line is now one line on every sheet: Prepared By, Checked By, Approved By, each with Signature and Date, spread evenly across the page; the page number is smaller.</li>
+          <li data-i18n="about_new_d33">New setting "Print the signature line" (on by default): it controls the signature line on all Excel exports, the PDF and the 🖨 Print of design documents, which now carries it at the foot of every page.</li>
           <li data-i18n="about_new_d24">Rate analysis library now holds every analysis from your workbooks (295, was 117): doors, windows, trusses, purlins, gutters, copping, ditches, manholes, cables, pavements and more. Sizes in cm and mm are compared as the same number (10 cm = 100 mm)</li>
           <li data-i18n="about_new_d23">Library matching improved: sub-items (a, b, c) are matched by their own words and their heading separately, "Ditto but …" continues the item above, spelling and synonyms (terrazzo, ceramic/porcelain, wooden/wood), above/below and internal/external are kept apart, and a clear winner counts as confident (Specification BoQ: 50 matched, 15 confident)</li>
           <li data-i18n="about_new_d22">Apply from library now matches BoQs written in your own words: key words weigh by rarity, thickness/class/diameter numbers must agree, units like PCS = Nº, and a unit that does not fit is never matched (12 confident + 23 to check on the Specification BoQ, was 1)</li>

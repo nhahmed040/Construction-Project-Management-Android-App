@@ -12,6 +12,7 @@
 })(this, function () {
   'use strict';
 
+  function signOff() { return typeof window !== 'undefined' && window.CBSignOn === false; }   // Settings: print the signature line
   function esc(v) {
     return String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -163,9 +164,9 @@
       '<sheetFormatPr defaultRowHeight="15"/>' +
       (cols ? '<cols>' + cols + '</cols>' : '') +
       '<sheetData>' + rows + '</sheetData>' + merges +
-      '<pageMargins left="' + ((sh.margins || {}).l || 0.5) + '" right="' + ((sh.margins || {}).r || 0.5) + '" top="' + ((sh.margins || {}).t || 0.6) + '" bottom="' + ((sh.margins || {}).b || 0.6) + '" header="0.3" footer="0.3"/>' +
+      '<pageMargins left="' + ((sh.margins || {}).l || 0.5) + '" right="' + ((sh.margins || {}).r || 0.5) + '" top="' + ((sh.margins || {}).t || 0.6) + '" bottom="' + (sh.sign && !signOff() ? Math.max(0.7, (sh.margins || {}).b || 0) : ((sh.margins || {}).b || 0.6)) + '" header="0.3" footer="0.3"/>' +
       '<pageSetup paperSize="9" orientation="' + (sh.landscape ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/>' +
-      (sh.footer ? '<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>' : '') +
+      (sh.sign && !signOff() ? (sh.sign === 'line' ? '<headerFooter><oddHeader>&amp;7&amp;RPage &amp;P of &amp;N</oddHeader><oddFooter>&amp;L&amp;7Prepared By :- __________  Signature :- ________  Date :- ______&amp;C&amp;7Checked By :- __________  Signature :- ________  Date :- ______&amp;R&amp;7Approved By :- __________  Signature :- ________  Date :- ______</oddFooter></headerFooter>' :  '<headerFooter><oddHeader>&amp;7&amp;RPage &amp;P of &amp;N</oddHeader><oddFooter>&amp;L&amp;6Prepared By :- __________  Signature :- _________  Date :- _____&amp;C&amp;6Checked By :- __________  Signature :- _________  Date :- _____&amp;R&amp;6Approved By :- __________  Signature :- _________  Date :- _____</oddFooter></headerFooter>') : sh.footer ? '<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>' : '') +
       ((sh.rowBreaks || []).length ? '<rowBreaks count="' + sh.rowBreaks.length + '" manualBreakCount="' + sh.rowBreaks.length + '">' + sh.rowBreaks.map(function (b) { return '<brk id="' + b + '" max="16383" man="1"/>'; }).join('') + '</rowBreaks>' : '') +
       '</worksheet>';
   }

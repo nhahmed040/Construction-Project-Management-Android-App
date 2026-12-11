@@ -462,30 +462,61 @@
     var m = /^u(\d+)$/.exec(id || ''), q = m && cf.presets && cf.presets[+m[1]];
     return q ? fitSplit(q.split, poolOf(cf)) : null;
   }
-  function splitOf(p, id) {
-    var cf = p.sched.cf, t = p.sched.tasks[String(id)], pool = poolOf(cf);
+  /* what one unit of an item's rate analysis is made of, as % of its price: material, labour, equipment, overhead, profit.
+     null when the item has no analysis or it is not complete (a missing price, no output). */
+  function anInfo(p, it) {
+    var a = it ? analysisFor(p, it) : null;
+    if (!a) return { s: null, why: 'none' };
+    var c = L.analysisCalc(a);
+    if (!c.ok || !(c.total > 0)) return { s: null, why: 'incomplete' };
+    return { s: { mat: c.a / c.total * 100, lab: c.b / c.total * 100, eq: c.c / c.total * 100, oh: c.oh / c.total * 100, pf: c.pf / c.total * 100 } };
+  }
+  function anShares(p, it) { return anInfo(p, it).s; }
+  /* The split of one BoQ item. Order: a split typed in by hand; then the rate analysis (when the project's split mode asks for it and the
+     analysis is complete); then the preset the item was given; then the default split. from = which of these it was.
+     mode 'an': the analysis gives material : labour : equipment, scaled into the project's own pool (100 - misc - overhead - profit).
+     mode 'full': the analysis also gives the overhead and profit of the item (ind), miscellaneous is 0 on that line. */
+  function splitOf(p, id, it) {
+    var cf = p.sched.cf, t = p.sched.tasks[String(id)], pool = poolOf(cf), mode = cf.mode || 'preset';
+    var hand = !!(t && t.split && t.su), why;
+    if (mode !== 'preset' && !hand) {
+      if (!it) it = (p.boq || []).filter(function (z) { return z.id === id; })[0];
+      var inf = anInfo(p, it), s = inf.s;
+      why = inf.why;   // set only when the analysis could not be used: 'none' (no analysis for the item) or 'incomplete' (a missing price, no output or crew)
+      if (s) {
+        if (mode === 'full') {
+          var oh = r2(s.oh), pf = r2(s.pf), rp = Math.max(0, r2(100 - oh - pf)), fs = fitSplit([s.mat, s.lab, s.eq], rp);
+          return { mat: fs[0], lab: fs[1], eq: fs[2], pool: rp, over: false, custom: false, from: 'analysis', ind: { misc: 0, oh: oh, profit: pf } };
+        }
+        var an = fitSplit([s.mat, s.lab, s.eq], pool);
+        return { mat: an[0], lab: an[1], eq: an[2], pool: pool, over: false, custom: false, from: 'analysis' };
+      }
+    }
     var sp = t && t.split ? t.split : cf.defSplit;
     var m = sp[0], l = sp[1], e = sp.length > 2 ? sp[2] : pool - m - l;
-    return { mat: m, lab: l, eq: Math.max(0, r2(e)), pool: pool, over: Math.abs(m + l + e - pool) > 0.01 || e < -0.005, custom: !!(t && t.split) };
+    return { mat: m, lab: l, eq: Math.max(0, r2(e)), pool: pool, over: Math.abs(m + l + e - pool) > 0.01 || e < -0.005, custom: !!(t && t.split),
+      from: t && t.split ? (t.su ? 'hand' : 'preset') : 'default', why: why };
   }
 
   function cashflow(p) {
     var cf = p.sched.cf, vat = p.vat, wht = p.wht || 0, rows = [];
-    var tot = { amount: 0, mat: 0, lab: 0, eq: 0, misc: 0, oh: 0, profit: 0, wht: 0, vat: 0 };
+    var tot = { amount: 0, mat: 0, lab: 0, eq: 0, misc: 0, oh: 0, profit: 0, wht: 0, vat: 0 }, nItems = 0, nAn = 0, nNone = 0, nBad = 0;
     p.boq.forEach(function (i) {
       if (!L.isItemRow(i) || L.isHeading(i)) return;
-      var a = i.qty * i.rate, sp = splitOf(p, i.id);
-      var r = { id: i.id, no: i.no, desc: i.desc, unit: i.unit, qty: i.qty, rate: i.rate, amount: a, split: sp,
+      var a = i.qty * i.rate, sp = splitOf(p, i.id, i);
+      var ind = sp.ind || { misc: cf.misc, oh: cf.overhead, profit: cf.profit };   // indirect % of the price: the project's, or the analysis' own
+      var r = { id: i.id, no: i.no, desc: i.desc, unit: i.unit, qty: i.qty, rate: i.rate, amount: a, split: sp, ind: ind,
         mat: a * sp.mat / 100, lab: a * sp.lab / 100, eq: a * sp.eq / 100,
-        misc: a * cf.misc / 100, oh: a * cf.overhead / 100, profit: a * cf.profit / 100, wht: a * wht / 100, vat: a * vat / 100 };
+        misc: a * ind.misc / 100, oh: a * ind.oh / 100, profit: a * ind.profit / 100, wht: a * wht / 100, vat: a * vat / 100 };
       Object.keys(tot).forEach(function (k) { tot[k] += r[k]; });
+      if (a > 0) { nItems++; if (sp.from === 'analysis') nAn++; else if (sp.why === 'none') nNone++; else if (sp.why === 'incomplete') nBad++; }
       rows.push(r);
     });
     var direct = tot.mat + tot.lab + tot.eq, indirect = tot.misc + tot.oh + tot.profit;
     var shares = {};
     ['mat', 'lab', 'eq', 'misc', 'oh', 'profit'].forEach(function (k) { shares[k] = tot.amount > 0 ? tot[k] / tot.amount : 0; });
     return { rows: rows, totals: tot, direct: direct, indirect: indirect, shares: shares, withVat: tot.amount + tot.vat, whtPct: wht,
-      net: tot.amount + tot.vat - tot.wht, vatPct: vat };
+      net: tot.amount + tot.vat - tot.wht, vatPct: vat, mode: cf.mode || 'preset', nItems: nItems, nAnalysis: nAn, nNoAnalysis: nNone, nIncomplete: nBad };
   }
 
   /* value of work planned up to and including day dayN (linear over each task's working days) */
@@ -1505,6 +1536,7 @@
         if (pid === 'earth_mach' && /trench|manual|by hand|hand dug/i.test(x.it.desc || '')) pid = 'earth_lab';
         var sp = pid ? presetSplit(s.cf, pid) : null, def = s.cf.defSplit;
         if (sp && !(Math.abs(sp[0] - def[0]) < 0.01 && Math.abs(sp[1] - def[1]) < 0.01 && Math.abs(sp[2] - def[2]) < 0.01)) t.split = sp; else delete t.split;
+        delete t.su;   // a regenerated split is the preset's again, not a hand-typed one
         delete t.pred; delete t.delay; delete t.snet;
       });
       if (strategy === 'trade') {
@@ -1822,7 +1854,7 @@
         Object.keys(it.mp || {}).forEach(function (n) { if (ids.role[n]) t.mp[ids.role[n]] = it.mp[n]; });
         Object.keys(it.eq || {}).forEach(function (n) { if (ids.equip[n]) t.eq[ids.equip[n]] = it.eq[n]; });
         var ds = sched.cf.defSplit, pl = poolOf(sched.cf);
-        if (it.split) { var isp = [it.split[0], it.split[1], Math.max(0, r2(pl - it.split[0] - it.split[1]))]; if (!(Math.abs(isp[0] - ds[0]) < 0.01 && Math.abs(isp[1] - ds[1]) < 0.01 && Math.abs(isp[2] - ds[2]) < 0.01)) t.split = isp; }
+        if (it.split) { var isp = [it.split[0], it.split[1], Math.max(0, r2(pl - it.split[0] - it.split[1]))]; if (!(Math.abs(isp[0] - ds[0]) < 0.01 && Math.abs(isp[1] - ds[1]) < 0.01 && Math.abs(isp[2] - ds[2]) < 0.01)) { t.split = isp; t.su = true; } }
         tasks[String(id)] = t;
       }
     });
@@ -1845,7 +1877,7 @@
     normOf: function (item, head) { var t = templateOf(item, head) || DEFAULT_TPL; return { id: t.id, label: t.label, unit: t.unit || item.unit, out: (t.per && (t.per[item.unit] || t.per.def)) || 0, crew: t.crew || {}, eq: t.eq || {} }; },
     budget: budget, analysisFor: analysisFor, raUsable: raUsable, raUnmatched: raUnmatched, roleNames: roleNames, roleFor: roleFor, NAT_LIST: NAT_LIST, natPair: natPair, canonUnit: canon, NAT_REGIONS: NAT_REGIONS, natOutput: natOutput,
     compute: compute, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, actualOutput: actualOutput, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
-    PRESETS: PRESETS, presetList: presetList, presetSplit: presetSplit, fitSplit: fitSplit, poolOf: poolOf, splitOf: splitOf, indirectPct: indirectPct, cashflow: cashflow, earnedBy: earnedBy, payments: payments, monthlyValue: monthlyValue,
+    PRESETS: PRESETS, presetList: presetList, presetSplit: presetSplit, fitSplit: fitSplit, poolOf: poolOf, splitOf: splitOf, anShares: anShares, indirectPct: indirectPct, cashflow: cashflow, earnedBy: earnedBy, payments: payments, monthlyValue: monthlyValue,
     parseWorkbook: parseWorkbook, applyImport: applyImport, parseDate: parseDate, parseDur: parseDur, fmtNum: fmtNum
   };
 });
