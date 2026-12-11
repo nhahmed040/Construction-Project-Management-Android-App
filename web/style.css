@@ -546,7 +546,7 @@ body.view-entries.books-home #bookBtn, body.view-entries.books-home .fab { displ
 
 /* BoQ import preview */
 .importmodal { max-height: 90vh; overflow: auto; }
-.importlist { max-height: 42vh; overflow: auto; border: 1px solid rgba(128,128,128,.3); border-radius: 10px; margin: 8px 0; }
+.importlist { max-height: 50vh; overflow: auto; border: 1px solid rgba(128,128,128,.3); border-radius: 10px; margin: 8px 0; }
 .improw { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-bottom: 1px solid rgba(128,128,128,.18); font-size: .88rem; }
 .improw .stext { display: flex; flex-direction: column; min-width: 0; }
 .improw .stext b { font-weight: 500; overflow-wrap: anywhere; }
@@ -1132,3 +1132,9 @@ table.grid tr.blockrow .boqmenu { color: #fff; }
 table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700; }
 .blockcard { padding: 8px 0; border-top: 1px solid var(--line, #e3e6ee); }
 .blockcard:first-of-type { border-top: 0; }
+/* rows with a title, a detail line and buttons: stacked, so the description gets the full width */
+.improw.col { flex-direction: column; align-items: stretch; gap: 4px; }
+.improw.col .title { font-weight: 600; overflow-wrap: anywhere; }
+.improw.col .detail { overflow-wrap: anywhere; }
+.improw.col .btnrow { display: flex; gap: 8px; }
+.improw.col .btnrow .btn, .improw.col .btnrow button { flex: 1; }

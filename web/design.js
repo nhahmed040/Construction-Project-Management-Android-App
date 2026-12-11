@@ -563,7 +563,7 @@
     md.appendChild(A.el('p', 'muted small', t('dz_update_note', { r: x.rev || 1 })));
     var box = A.el('div', 'importlist'), canEdit = A.canEdit(p) && !x.builtin;
     uses.forEach(function (u) {
-      var row = A.el('div', 'improw'), cb = document.createElement('input'), pv = u.behind && !u.locked ? L.analysisUpdated(JSON.parse(JSON.stringify(u.an)), x, lib) : null;
+      var row = A.el('div', 'improw col'), cb = document.createElement('input'), pv = u.behind && !u.locked ? L.analysisUpdated(JSON.parse(JSON.stringify(u.an)), x, lib) : null;
       cb.type = 'checkbox'; cb.disabled = !pv || !canEdit; cb.checked = false;
       if (pv) picks.push({ cb: cb, u: u });
       var ttl = A.el('div', 'title'); ttl.appendChild(cb); ttl.appendChild(document.createTextNode(' ' + u.p.name + ' · ' + (u.item.no ? u.item.no + ' ' : '') + u.item.desc.slice(0, 100)));
@@ -640,7 +640,7 @@
       box.textContent = '';
       if (rev.length) box.appendChild(A.el('h3', null, t('dz_apply_review', { n: rev.length })));
       rev.slice().forEach(function (m) {
-        var r = A.el('div', 'improw');
+        var r = A.el('div', 'improw col');
         r.appendChild(A.el('div', 'title', (m.item.no ? m.item.no + '  ' : '') + m.item.desc.slice(0, 160)));
         r.appendChild(A.el('div', 'detail', '→ ' + m.tpl.name.slice(0, 160) + ' · ' + t('dz_match_pct', { p: Math.round(m.score * 100) }) + (m.builtin ? ' · ' + t('dz_builtin') : '') + (m.tpl.check ? ' · ⚠ ' + t('dz_builtin_check') : '') + (m.tpl.note ? ' — ' + m.tpl.note : '')));
         var row = A.el('div', 'btnrow');
