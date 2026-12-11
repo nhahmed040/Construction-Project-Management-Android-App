@@ -2199,7 +2199,7 @@
     var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal importmodal');
     var cur = 0, mode = p.boq.length ? 'replace' : 'add', withDone = true, dz = !!p.isDesign, withQty = true, withRate = true;
     /* a file with several BoQ sheets (one per building) can become blocks: summary sheets and empty ones are left unticked */
-    var asBlocks = false, chosen = sheets.map(function (sh) { return sh.res.counts.item >= 3 && !/\bsumm?(ary)?\b/i.test(sh.name); });
+    var asBlocks = false, chosen = sheets.map(function (sh) { return sh.res.counts.item + sh.res.counts.row >= 3 && !/\bsumm?(ary)?\b|\bsum\d?\b|\bsu\d\b|\s[sS]$|take-?off|rebar|\bbar\b|\bcover\b/i.test(sh.name); });
     var canBlocks = sheets.length > 1 && !dz && chosen.filter(Boolean).length > 1;
     if (canBlocks) asBlocks = true;
     /* design documents: quantities and rates can each be left out (at least one stays: an item with neither is just a note row) */
@@ -2224,7 +2224,7 @@
           var lb = el('label', 'check'), cb = el('input');
           cb.type = 'checkbox'; cb.checked = chosen[i];
           cb.addEventListener('change', function () { chosen[i] = cb.checked; draw(); });
-          lb.appendChild(cb); lb.appendChild(el('span', null, ' ' + sh.name + ' (' + sh.res.counts.item + ')')); m.appendChild(lb);
+          lb.appendChild(cb); lb.appendChild(el('span', null, ' ' + sh.name + ' (' + (sh.res.counts.item + sh.res.counts.row) + ')')); m.appendChild(lb);
         });
         var nItems = 0, nTotal = 0;
         sheets.forEach(function (sh, i) { if (chosen[i]) sh.res.items.forEach(function (x) { if (x.type === 'item') { nItems++; nTotal += adj(x.item).qty * adj(x.item).rate; } }); });
@@ -2561,7 +2561,7 @@
     var p = L.sanitizeProject({ name: '', vat: 15, wht: 3, retention: 5, advancePct: 20, recoveryPct: 20, vatWhtPct: 50, sched: { prod: state.settings.prodDefault || undefined } }, state.projects.length + 1), made = null;
     p.name = '';
     window.CBTemplateWizard.open({
-      t: t, template: window.CBTemplates.building, templates: [window.CBTemplates.building, window.CBTemplates.hospital].concat(state.settings.userTemplates || []), toast: toast, docs: true,
+      t: t, template: window.CBTemplates.building, templates: [window.CBTemplates.building, window.CBTemplates.hospital, window.CBTemplates.office].concat(state.settings.userTemplates || []), toast: toast, docs: true,
       onDeleteTemplate: function (id) { state.settings.userTemplates = (state.settings.userTemplates || []).filter(function (x) { return x.id !== id; }); save(); },
       zone: (state.settings.priceLib && state.settings.priceLib.zone) || '',
       onCreate: function (r) {
