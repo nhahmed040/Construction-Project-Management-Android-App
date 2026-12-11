@@ -1483,7 +1483,7 @@
 
   var GROUPS = [
     { id: 'overview', icon: '📊', secs: ['overview', 'design'] },
-    { id: 'admin', icon: '🗂️', secs: ['boq', 'client', 'budget', 'bills', 'labour', 'diary'] },
+    { id: 'admin', icon: '🗂️', secs: ['boq', 'rates', 'client', 'budget', 'bills', 'labour', 'diary'] },
     { id: 'pm', icon: '🗓️', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }
   ];
   function groupOf(sec) {
@@ -1524,8 +1524,10 @@
     ui.lastSec = ui.lastSec || {}; ui.lastSec[grp.id] = ui.section;
     var gsecs = allow ? grp.secs.filter(function (s) { return allow.indexOf(s) >= 0; }) : grp.secs;
     gsecs = gsecs.filter(function (s) { return s !== 'design' || p.design; });
+    gsecs = gsecs.filter(function (s) { return s !== 'rates' || !p.design; });   // a contract with a design document keeps its analyses there
     if (isDocOnly(p)) gsecs = ['design'];
     if (ui.section === 'design' && !p.design) ui.section = 'overview';
+    if (ui.section === 'rates' && p.design) ui.section = 'boq';
     if (gsecs.length > 1) {
       var seg = el('div', 'seg subseg');
       gsecs.forEach(function (sec) {
@@ -1547,7 +1549,7 @@
     var body = el('div', 'stack');
     root.appendChild(body);
     if (SCHED_SECTIONS.indexOf(ui.section) >= 0) { window.CBSchedUI.render(ui.section, body, p, schedHelpers()); foldAllBar(body); return; }
-    ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, labour: secLabour, diary: secDiary, books: secBooks, design: secDesign })[ui.section](body, p);
+    ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, labour: secLabour, diary: secDiary, books: secBooks, design: secDesign, rates: secRates })[ui.section](body, p);
     foldAllBar(body);
   }
 
@@ -2642,6 +2644,7 @@
           }
         });
       },
+      exportAnalyses: function (p) { var r = p.real || p, wb = window.CBExcel.analysisWorkbook(r, state.settings.priceLib); if (!wb) { toast(t('dz_no_analyses')); return; } saveWorkbook('Rate-Analysis-' + safeName(r.name), wb); },
       exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p, state.settings.priceLib)); },
       useContract: function (p) {
         var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.dref = i.id; c.done = 0; delete c.hist; return c; });
@@ -2672,6 +2675,7 @@
     ['boq', 'takeoff', 'bars'].forEach(function (k) { Object.defineProperty(v, k, { get: function () { return d[k]; }, set: function (x) { d[k] = x; } }); });
     return v;
   }
+  function secRates(body, p) { window.CBDesignUI.contractRates(body, p, designHelpers()); }
   function secDesign(body, p) { window.CBDesignUI.render(body, p, designHelpers()); }
   function startDesign(p, copy) {
     p.design = L.newDesign(copy ? JSON.parse(JSON.stringify(p.boq)) : [], copy ? JSON.parse(JSON.stringify(p.blocks || [])) : []);
@@ -4359,7 +4363,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.78.0', APP_BUILD = 112;
+  var APP_VERSION = '2.79.0', APP_BUILD = 113;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

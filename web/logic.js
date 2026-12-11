@@ -958,9 +958,9 @@
     function ids(list, k) { var m = {}; (list || []).forEach(function (x) { m[x.id] = 1; }); return m; }
     var mi = ids(lib.materials), li = ids(lib.labour), ei = ids(lib.equipment);
     (projects || []).forEach(function (p) {
-      if (!p.design) return;
+      if (!p.design && !(p.analyses && p.analyses.length)) return;
       o.projects++;
-      var d = p.design, an = d.analyses || [];
+      var d = p.design || { boq: p.boq, analyses: p.analyses }, an = d.analyses || [];
       (d.boq || []).forEach(function (it) { if (isItemRow(it)) { o.items++; if (!an.some(function (z) { return z.itemId === it.id; })) o.noAnalysis++; } });
       an.forEach(function (a) {
         o.analyses++;
@@ -970,7 +970,7 @@
         a.labs.forEach(function (m) { o.lines++; if (m.ref && li[m.ref]) o.tied++; else o.loose++; if (m.pin) o.pinned++; });
         a.eqps.forEach(function (m) { o.lines++; if (m.ref && ei[m.ref]) o.tied++; else o.loose++; if (m.pin) o.pinned++; });
       });
-      if (findFor && p.boq) (p.boq || []).forEach(function (it) { if (isItemRow(it) && !findFor(p, it)) o.contractNoMatch++; });
+      if (p.design && findFor && p.boq) (p.boq || []).forEach(function (it) { if (isItemRow(it) && !findFor(p, it)) o.contractNoMatch++; });
     });
     var sp = stalePrices(lib, today); o.stalePrices = sp.stale.length; o.undated = sp.undated;
     return o;
@@ -1608,6 +1608,7 @@
       pend: sanitizePend(p.pend),
       edited: isFinite(Number(p.edited)) && Number(p.edited) > 0 ? Math.round(Number(p.edited)) : 0
     };
+    var cAn = mapList(p.analyses, sanitizeAnalysis, 3000); if (cAn.length) out.analyses = cAn;   // rate analyses of a contract made without a design document (item ids are the contract's)
     var dz = sanitizeDesign(p.design); if (dz) { out.design = dz; if (p.docOnly === true) out.docOnly = true; }
     stampLegacy(out);
     var psy = sanitizeProjSync(p.sync);
@@ -1770,7 +1771,7 @@
       return px - py || x.id - y.id;
     });
     ['certs', 'bills', 'workers', 'attendance', 'diary', 'takeoff', 'bars'].forEach(function (l) { lists[l].sort(function (x, y) { return x.id - y.id; }); });
-    var raw = Object.assign({}, merged.info || {}, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync, pend: pend, edited: p.edited });
+    var raw = Object.assign({}, merged.info || {}, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync, pend: pend, edited: p.edited, analyses: p.analyses });
     var clean = sanitizeProject(raw, 1);
     Object.keys(p).forEach(function (k) { delete p[k]; });
     Object.assign(p, clean);

@@ -510,3 +510,17 @@ console.log('v2.55 ok');
   assert.strictEqual(S.analysisFor(pr, { id: 200, no: '1', desc: 'Concrete edited' }), null);
   console.log('apu phase 2 ok');
 })();
+(function () {
+  var S = require('../web/schedule.js');
+  var base = L.sanitizeProject({ name: 'C', boq: [{ id: 11, no: '1', desc: 'Concrete', unit: 'M3', qty: 4, rate: 0 }], boqLines: 2 }, 1);
+  assert.strictEqual(base.analyses, undefined, 'no analyses key unless there are some');
+  base.analyses = [{ id: 3, itemId: 11, output: 2, overhead: 0.1, profit: 0.1, mats: [], labs: [{ id: 4, trade: 'Mason', no: 1, uf: 1, wage: 50 }], eqps: [] }];
+  var q = L.sanitizeProject(JSON.parse(JSON.stringify(base)), 1);
+  assert.ok(q.analyses && q.analyses.length === 1 && q.analyses[0].itemId === 11, 'contract analyses are kept');
+  assert.strictEqual(S.analysisFor(q, q.boq[0]).id, 3, 'the schedule finds a contract analysis');
+  var au = L.auditRates([q], { materials: [], labour: [], equipment: [] }, '2026-12-01');
+  assert.ok(au.analyses === 1 && au.items === 1 && au.noAnalysis === 0, 'audit counts contract analyses');
+  var rec = L.projectRecords(q), back = L.applyProjectRecords(JSON.parse(JSON.stringify(q)), rec);
+  assert.ok(back.analyses && back.analyses.length === 1, 'a sync rebuild keeps the local analyses');
+  console.log('apu phase 3 ok');
+})();
