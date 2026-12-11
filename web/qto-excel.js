@@ -215,8 +215,8 @@
     var wPts = 0; COLS.forEach(function (w) { wPts += (w * 7 + 5) * 0.75; });
     var scale = Math.min(1, ((PAGE_W_IN - MARGIN.l - MARGIN.r) * 72) / wPts);
     var headH = 0; for (var hh = 1; hh <= HEAD_ROWS; hh++) headH += heights[hh] || 12.75;
-    var SIGN_H = 16 + 6;                     // the authority / signature box at the foot of every page
-    var CAP = ((PAGE_H_IN - MARGIN.t - MARGIN.b) * 72) / scale * 0.95 - headH - 10 - SIGN_H;
+    /* the authority / signature line is in the printed page footer (def.sign), so the whole page height goes to measurements */
+    var CAP = ((PAGE_H_IN - MARGIN.t - MARGIN.b) * 72) / scale * 0.975 - headH - 10;
 
     function hOf(a, b) { var t = 0; for (var r = a; r <= b; r++) t += SH[r] || 12.75; return t; }
     chunks.forEach(function (c, i) { c.end = i + 1 < chunks.length ? chunks[i + 1].start - 1 : src.length; c.h = hOf(c.start, c.end); });
@@ -277,15 +277,6 @@
       var end = emptyRow();
       [1, 2, 3, 4, 5, 7, 8, 9, 10, 11].forEach(function (c) { end[c] = { v: null, s: { font: FONT, sz: 10, bd: { t: 'thin' } } }; });
       push(end, 6);
-      // free space down to the foot of the page, then the signature box (always at the bottom of the page)
-      var gap = Math.floor(CAP - tot);
-      if (gap > 4) { var sp = emptyRow(); push(sp, Math.min(gap, 400)); }
-      if (!(typeof window !== 'undefined' && window.CBSignOn === false)) {
-      var sr = emptyRow();
-      sr[1] = { v: 'Prepared By :- ____________   Signature :- __________   Date :- ______      Checked By :- ____________   Signature :- __________   Date :- ______      Approved By :- ____________   Signature :- __________   Date :- ______', s: { font: FONT, sz: 6.5, h: 'left', v: 'center' } };
-      var sn = push(sr, 16);
-      merges.push(colLetter(1) + sn + ':' + colLetter(11) + sn);
-      }
       if (i < chunks.length) breaks.push(rows.length);
     }
 
@@ -322,7 +313,7 @@
       totals[k] = m ? { row: m.row, cell: colLetter(3 + m.off) + m.row, value: t.value } : { row: null, value: t.value };
     });
     def.rows = rows; def.heights = heights; def.merges = merges; def.rowBreaks = breaks; def.totals = totals;
-    def.printTitles = [1, HEAD_ROWS]; def.freezeRows = HEAD_ROWS;
+    def.printTitles = [1, HEAD_ROWS]; def.freezeRows = HEAD_ROWS; def.sign = true;
     return def;
   }
 
