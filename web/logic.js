@@ -2599,8 +2599,10 @@
     function cellText(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
     for (r = 0; r < Math.min(rows.length, 60) && head < 0; r++) {
       var cur = { no: -1, desc: -1, unit: -1, qty: -1, rate: -1, cur: -1, todate: -1 };
-      (rows[r] || []).forEach(function (h, pos) {
+      var nextRow = rows[r + 1] || [], usedNext = false;
+      (rows[r] || []).concat(new Array(Math.max(0, nextRow.length - (rows[r] || []).length))).forEach(function (h, pos) {
         h = cellText(h);
+        if (!h && cellText((rows[r] || [])[1]) && !/^\d/.test(cellText(nextRow[pos]))) { h = cellText(nextRow[pos]); if (h) usedNext = true; }   // a header split over two rows ("Rate" above, "Contract quantity" below)
         if (!h) return;
         var QTY = '(qty|qnty|qu[a-z]{0,3}nti?ty)';   // also the typos seen in real sheets: Quntity, Quantty
         if (/^(d[ei]s[a-z]{0,3}ript[a-z]*|descr|particulars|work description|item description)/i.test(h)) { if (cur.desc < 0) cur.desc = pos; }
@@ -2611,7 +2613,7 @@
         else if (/^(unit |contract )?(rate|price)/i.test(h)) { if (cur.rate < 0) cur.rate = pos; }
         else if (/^(bill\s+|item\s+)?(item( no\.?)?|no\.?|ref\.?|code|s\/n|sn|#)$/i.test(h)) { if (cur.no < 0) cur.no = pos; }
       });
-      if (cur.desc >= 0 && cur.qty >= 0 && cur.rate >= 0) { head = r; idx = cur; }
+      if (cur.desc >= 0 && cur.qty >= 0 && (cur.rate >= 0 || cur.unit >= 0)) { head = r + (usedNext ? 1 : 0); idx = cur; }   // an unpriced BoQ has no rate column
     }
     if (head < 0) return null;
     if (idx.no < 0 && idx.desc > 0) idx.no = idx.desc - 1;

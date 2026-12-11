@@ -852,14 +852,14 @@
     // a size line under a gate ("Size - 400*250 cm"): the gate, not the steel it is made of
     if (head && u !== 'M²' && /\bgates?\b(?! valve)/i.test(String(head).slice(0, 80)) && !/gate/.test(d)) d = 'gate ' + d;
     // a door / window schedule line ("W1 = 150x200cm", "D2 = 90x210"): the letter says which, the heading says the material
-    var wd = /^\s*([wd])\s?-?\d{0,2}\s*[=:\-]\s*(?:size\s*[=:]?\s*)?\d+(?:[.,]\d+)?\s*(?:cm|mm|m)?\s*[x×*]\s*\d/.exec(d);
+    var wd = /^\s*([wd])\s?-?\d{0,2}\s*(?:[=:\-]|\bsize\b)\s*(?:size\s*[=:]?\s*)?\d+(?:[.,]\d+)?\s*(?:cm|mm|m)?\s*[x×*]\s*\d/.exec(d);
     if (wd) {
       var hw = String(head || '').toLowerCase(), mat = /alumin/.test(hw) ? 'aluminium ' : /metal|steel|ltz|iron/.test(hw) ? 'metal ' : /wood|timber|zigba|flush|panel/.test(hw) ? 'wooden ' : '';
       d = mat + (wd[1] === 'w' ? 'window ' : 'door ') + d;
     }
     // a) / b) lines under a formwork heading are formwork, even when their own words say "concrete bedding"
     // (not under a concrete heading that only mentions the formwork it is cast in)
-    if (head && u === 'M²' && /form\s?work|shuttering/i.test(head) && !/form\s?work|shuttering|concret/.test(d) && !/concret/.test(String(head).toLowerCase().slice(0, 60))) {
+    if (head && u === 'M²' && /form\s?work|shuttering|strong enough to resist|resist the (wet )?pressure/i.test(head) && !/form\s?work|shuttering|concret/.test(d) && !/concret/.test(String(head).toLowerCase().slice(0, 60))) {
       var mf = matchText('formwork ' + d, u, item);
       if (mf && (mf.trade || mf.id) === 'formwork') return mf;
     }
