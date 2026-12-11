@@ -426,6 +426,19 @@ console.log('v2.55 ok');
   assert.strictEqual(bl[0].labs.length, 2); assert.strictEqual(bl[0].labs[0].no, 2); assert.strictEqual(bl[0].mats[0].desc, 'Nail'); assert.strictEqual(bl[0].eqps[0].name, 'Tools');
 })();
 
+/* rate-analysis matching: rock is not soil, a deeper range is not a shallower analysis, spelling variants meet */
+(function () {
+  var assert2 = require('assert'), L2 = require('../web/logic.js');
+  var sim = L2.libSimilarity;
+  assert2.ok(sim('Bulk excavation in hard rock to a depth of 1500 mm', 'Bulk excavation in ordinary soil to a depth of 1500 mm') < 0.65, 'hard rock is not ordinary soil');
+  assert2.ok(sim('Pit excavation in soft rock over 1500 mm but not exceeding 3000 mm deep', 'Pit excavation in soft rock not exceeding 1.5m') < 0.65, 'a deeper range is another analysis');
+  assert2.ok(sim('Pit excavation in soft rock to a depth of 1500 mm', 'Pit excavation in soft rock not exceeding 1.5m') >= 0.7, 'same depth in m and mm');
+  assert2.ok(sim('Remove top soil', 'Site clearance and removal of top soil to a max. depth of 20 cm') > sim('Remove top soil', 'Bulk excavation in ordinary soil'), 'remove / removal, top soil');
+  assert2.ok(sim('Back fill, around retaining wall', 'Backfill around retaining wall') >= 0.9, 'back fill = backfill');
+  assert2.ok(sim('Cartaway surplus excavated material', 'Cart away surplus excavated material up to 1km') > 0.7, 'cartaway = cart away');
+  console.log('ok   rate analysis wording');
+})();
+
 (function () {   // signature line setting
   var Xl = require('../web/xlsx.js'), P = require('../web/print.js');
   var zipText = function (b) { return Buffer.from(b).toString('latin1'); };

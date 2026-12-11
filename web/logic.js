@@ -961,14 +961,15 @@
     'each every total number the and for with per all any not than from that this are its shall only work works item items as per ' +
     'cast casts fully ready required requirement additional extra wall walls').split(' ');
   var LSTOPS = {}; LSTOP.forEach(function (w) { LSTOPS[w] = 1; });
-  var LSYN = { masaonry: 'masonry', masonery: 'masonry', masonary: 'masonry', peripherial: 'peripheral', peripheral: 'peripheral', gung: 'gang', gungs: 'gang', trachytic: 'stone', basaltic: 'stone', trachyte: 'stone', basalt: 'stone',
+  var LSYN = { remove: 'remov', removal: 'remov', clearance: 'clear', cartaway: 'haul', topsoil: 'topsoil', hardcore: 'hardcore', masaonry: 'masonry', masonery: 'masonry', masonary: 'masonry', peripherial: 'peripheral', peripheral: 'peripheral', gung: 'gang', gungs: 'gang', trachytic: 'stone', basaltic: 'stone', trachyte: 'stone', basalt: 'stone',
     porcyline: 'porcelain', porcelane: 'porcelain', terazzo: 'terrazzo', galvanised: 'galvanized', plastering: 'plaster', plastered: 'plaster', painting: 'paint', excavating: 'excavation', excavate: 'excavation', backfill: 'fill', filling: 'fill', cart: 'haul', carting: 'haul', haulage: 'haul', deformed: 'def', ecualyptus: 'eucalyptus', bars: 'bar', terazzo: 'terrazzo', terrazo: 'terrazzo', terrazzo: 'terrazzo', porcelain: 'ceramic', porcyline: 'ceramic', porcelane: 'ceramic', tick: 'thick', wooden: 'wood', timber: 'wood', damping: 'dump', dumping: 'dump', jb: 'box' };
   function libTokens(s) {
     var txt = String(s || '').toLowerCase().replace(/[²]/g, '2').replace(/[³]/g, '3')
       .replace(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*(cm|mm)\b/g, '$1$3 $2$3')           // 10-12 cm = 10cm 12cm
       .replace(/(\d+(?:\.\d+)?)\s*(cm|mm|mtr|ml|m)\b/g, function (m, v, u) { return 'n' + Math.round(parseFloat(v) * (u === 'cm' ? 10 : u === 'mtr' || u === 'm' ? 1000 : 1) * 100) / 100 + 'mm'; })   // every size in mm (75ml = a typo for 75mm)
       .replace(/\b(one|two|three|four|1|2|3|4)\s+coats?\b/g, function (m, n) { return ' n' + ({ one: 1, two: 2, three: 3, four: 4 }[n] || n) + 'coat '; })   // two coats = 2 coats
-      .replace(/\bc[\s-]*(\d+)\b/g, 'cc$1');
+      .replace(/\bc[\s-]*(\d+)\b/g, 'cc$1')
+      .replace(/\bback\s+fill/g, 'backfill').replace(/\bhard\s+core/g, 'hardcore').replace(/\btop\s+soil/g, 'topsoil').replace(/\bcart\s*-?\s*away/g, 'cart');
     var seen = {}, out = [];
     txt.split(/[^a-z0-9.]+/).forEach(function (w) {
       w = w.replace(/^\.+|\.+$/g, '');
@@ -1002,8 +1003,11 @@
     if (na.length && nb.length) {
       var nc = na.filter(function (x) { return sb[x]; }).length;
       if (!nc) score *= 0.5; else if (nc < Math.min(na.length, nb.length)) score *= 0.85;
+      /* the largest size differs ("1500 to 3000 mm" against "not exceeding 1.5 m"): another depth, another analysis */
+      var mx = function (l) { var m = 0; l.forEach(function (x) { var q = /^n(\d+(?:\.\d+)?)mm$/.exec(x); if (q && +q[1] > m) m = +q[1]; }); return m; }, ma = mx(na), mb = mx(nb);
+      if (ma && mb && ma > mb && nc && sa.excavation && sb.excavation) score *= 0.75;
     }
-    [['above', 'below'], ['internal', 'external'], ['inner', 'outer'], ['upper', 'lower'], ['interior', 'exterior']].forEach(function (pr) {
+    [['above', 'below'], ['internal', 'external'], ['inner', 'outer'], ['upper', 'lower'], ['interior', 'exterior'], ['ordinary', 'rock'], ['soft', 'hard'], ['pit', 'bulk'], ['trench', 'bulk'], ['pit', 'trench'], ['hot', 'cold']].forEach(function (pr) {
       if ((sa[pr[0]] && !sa[pr[1]] && sb[pr[1]] && !sb[pr[0]]) || (sa[pr[1]] && !sa[pr[0]] && sb[pr[0]] && !sb[pr[1]])) score *= 0.6;
     });
     if (common < (minCommon || 2)) score *= 0.5;
