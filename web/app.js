@@ -74,8 +74,10 @@
     });
     projInit = true;
   }
+  var plSnap = null;   // the price library as it was before the current edit: the old value of a changed price goes into its history
   function save() {
     rev++;
+    if (state.settings.priceLib) { if (plSnap) L.recordPriceHistory(plSnap, state.settings.priceLib); plSnap = L.priceSnap(state.settings.priceLib); }
     state.projects.forEach(function (p) { L.trackHist(p, null, histSeen); });   // dated progress, used to measure the real output per day
     touchBooks();
     touchProjects();
@@ -2592,7 +2594,7 @@
   function canDesign(p) { return curRole(p) !== 'site' && canWrite(p, 'info'); }
   function designHelpers() {
     return {
-      t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
+      t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
       actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
@@ -3599,6 +3601,7 @@
   var lastScreenKey = '';
   function screenKey() { return [ui.view, ui.space, ui.spacePage, ui.dzTab, ui.projectId, ui.tab, ui.section, ui.listOpen].join('|'); }
   function renderAll() {
+    if (!plSnap && state.settings.priceLib) plSnap = L.priceSnap(state.settings.priceLib);
     window.CBSignOn = state.settings.signLine !== false;   // read by the Excel, PDF and print builders
     var keepY = window.pageYOffset, key0 = screenKey(), same = key0 === lastScreenKey;
     renderAllNow();
@@ -4356,7 +4359,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.76.0', APP_BUILD = 110;
+  var APP_VERSION = '2.77.0', APP_BUILD = 111;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
