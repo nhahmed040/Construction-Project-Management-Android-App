@@ -1155,6 +1155,41 @@
     });
   }
   /* the built-in library (no prices) as templates: user templates are kept apart and always win */
+  /* every analysis (design documents and contracts without one) linked to a library APU: key = saved template id or built-in key.
+     behind = the saved template has a newer revision than the one the analysis was linked at; locked = its BoQ is approved or the contract has a certificate */
+  function apuUsage(projects, tpls) {
+    var rev = {}, out = {};
+    (tpls || []).forEach(function (x) { rev[String(x.id)] = x.rev || 1; });
+    (projects || []).forEach(function (p) {
+      var d = p.design ? p.design : (p.analyses && p.analyses.length ? { boq: p.boq, analyses: p.analyses } : null);
+      if (!d) return;
+      var locked = p.design ? designLocked(p, 'boq') : !!(p.certs && p.certs.length);
+      (d.analyses || []).forEach(function (an) {
+        if (!an.apu) return;
+        var it = (d.boq || []).filter(function (i) { return i.id === an.itemId; })[0];
+        if (!it) return;
+        var k = String(an.apu);
+        (out[k] = out[k] || []).push({ p: p, an: an, item: it, locked: locked, behind: rev[k] != null && rev[k] > (an.apuRev || 1) });
+      });
+    });
+    return out;
+  }
+  /* the analysis as it would be after taking the library APU's current lines: id, item, applied, history, link and pinned prices stay */
+  function analysisUpdated(an, tpl, lib) {
+    var nu = analysisFromTemplate(tpl, an.itemId, lib), before = analysisCalc(an).total;
+    function same(a, b) { return String(a || '').toLowerCase().trim() === String(b || '').toLowerCase().trim(); }
+    [['mats', 'desc', 'price'], ['labs', 'trade', 'wage'], ['eqps', 'name', 'rental']].forEach(function (k) {
+      an[k[0]].forEach(function (old) {
+        if (!old.pin) return;
+        nu[k[0]].forEach(function (n) { if (same(n[k[1]], old[k[1]])) { n[k[2]] = old[k[2]]; n.pin = true; } });
+      });
+    });
+    nu.id = an.id; nu.applied = an.applied; nu.apu = String(tpl.id); nu.apuRev = tpl.rev || 1;
+    if (an.hist) nu.hist = JSON.parse(JSON.stringify(an.hist));
+    nu = sanitizeAnalysis(nu);
+    noteTotal(nu, before, 'apu');
+    return { an: nu, before: before, after: analysisCalc(nu).total };
+  }
   /* a stable key for a built-in analysis, worked out from its name and unit when read (nothing is stored on the template) */
   function builtinKey(name, unit) {
     var h = 5381, z = String(name || '').toLowerCase().replace(/\s+/g, ' ').trim() + '|' + normUnit(unit);
@@ -3053,7 +3088,7 @@
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
     priceSnap: priceSnap, recordPriceHistory: recordPriceHistory, pushPreview: pushPreview, auditRates: auditRates, noteTotal: noteTotal,
-    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, builtinKey: builtinKey, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });
