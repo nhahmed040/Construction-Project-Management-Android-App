@@ -15,9 +15,14 @@
   var CODES = ['materials', 'labour', 'equipment', 'subcontract', 'transport', 'fuel', 'permits', 'overhead', 'other'];
 
   var idCounter = 0;
+  var lastId = 0;
   function newId() {
+    /* never the same twice, however many are made in one millisecond (a big BoQ makes more than a thousand at once) */
+    var id = Date.now() * 1000 + (idCounter % 1000);
     idCounter += 1;
-    return Date.now() * 1000 + (idCounter % 1000);
+    if (id <= lastId) id = lastId + 1;
+    lastId = id;
+    return id;
   }
 
   function round2(n) { return Math.round(n * 100) / 100; }
@@ -785,6 +790,34 @@
           if (!(sup > 0) && tot > 0) sup = tot;
           else if (sup > 0 && ld > 0) tr = ld / sup * 100;
           var mm = sanitizeMat({ code: cN >= 0 ? rq[cN] : '', desc: nm, pUnit: rq[cU], price: sup, transport: tr, aUnit: '', conv: 1 }); if (mm) out.materials.push(mm);
+        }
+      }
+      /* a site price sheet (HIRNA "material"): materials on the left (name, unit, price, vat, transport, loading, total), then "Labour by Grade / Daily Cost" and "Type of equipment / Hourly Rental" side by side. The total is the price; hourly rent x 8 is the daily rent */
+      var hs = findHead(rows, function (r) { return r.indexOf('labour by grade') >= 0 && r.some(function (c) { return /^type of equipment/.test(c); }) && r.indexOf('unit') >= 0 && r.indexOf('total') >= 0; });
+      if (hs >= 0) {
+        var h2 = rows[hs].map(lcase), cu = h2.indexOf('unit'), ct = h2.indexOf('total'), cl = h2.indexOf('labour by grade'), cd = h2.indexOf('daily cost') >= 0 ? h2.indexOf('daily cost') : cl + 1,
+          ce = h2.findIndex(function (c) { return /^type of equipment/.test(c); }), cr = h2.findIndex(function (c) { return /hourly rental/.test(c); }), grp = String(rows[hs][0] || '').trim();
+        if (cr < 0) cr = ce + 1;
+        for (var z = hs + 1; z < rows.length; z++) {
+          var rz = rows[z] || [], mn = String(rz[0] == null ? '' : rz[0]).replace(/\s+/g, ' ').trim(), tot2 = cellNum(rz[ct]);
+          if (mn && tot2 > 0) { var m2 = sanitizeMat({ desc: mn, pUnit: rz[cu], price: tot2, group: grp, note: 'Total with transport and loading' }); if (m2) out.materials.push(m2); }
+          else if (mn && !(tot2 > 0)) grp = mn.slice(0, 30);
+          var ln = String(rz[cl] == null ? '' : rz[cl]).replace(/\s+/g, ' ').trim(), dw = cellNum(rz[cd]);
+          if (ln && dw > 0) { var l2 = sanitizeLab({ trade: ln, wage: dw }); if (l2) out.labour.push(l2); }
+          var en2 = String(rz[ce] == null ? '' : rz[ce]).replace(/\s+/g, ' ').trim(), hr = cellNum(rz[cr]);
+          if (en2 && hr > 0) { var e2 = sanitizeEqp({ name: en2, rental: Math.round(hr * 8 * 100) / 100, note: 'Hourly rent ' + hr + ' x 8 hours' }); if (e2) out.equipment.push(e2); }
+        }
+      }
+      /* a material list: "Item | Material list | Unit | U.price | load/unload | Transport | Total price"; the single-cell rows are groups */
+      var hq = findHead(rows, function (r) { return r.some(function (c) { return /^material list/.test(c); }) && r.some(function (c) { return /^total price/.test(c); }); });
+      if (hq >= 0) {
+        var h3 = rows[hq].map(lcase), cn = h3.findIndex(function (c) { return /^material list/.test(c); }), cu3 = h3.indexOf('unit'), ct3 = h3.findIndex(function (c) { return /^total price/.test(c); }), cp3 = h3.findIndex(function (c) { return /^u\.?\s?price/.test(c); }), g3 = '';
+        for (var y = hq + 1; y < rows.length; y++) {
+          var ry = rows[y] || [], nm3 = String(ry[cn] == null ? '' : ry[cn]).replace(/\s+/g, ' ').trim(), nonEmpty = ry.filter(function (c) { return c != null && String(c).trim() !== ''; }).length;
+          if (!nm3) { var gg = String(ry[0] == null ? '' : ry[0]).replace(/\s+/g, ' ').trim(); if (gg && nonEmpty === 1) g3 = gg.slice(0, 30); continue; }
+          var t3 = cellNum(ry[ct3]); if (!(t3 > 0) && cp3 >= 0) t3 = cellNum(ry[cp3]);
+          if (!(t3 > 0)) continue;
+          var m3 = sanitizeMat({ desc: nm3, pUnit: cu3 >= 0 ? ry[cu3] : '', price: t3, group: g3, note: 'Total with loading and transport' }); if (m3) out.materials.push(m3);
         }
       }
       var hw = findHead(rows, function (r) { return r.some(function (c) { return /^jobs? title/.test(c); }); });
