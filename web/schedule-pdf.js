@@ -99,9 +99,9 @@
   }
 
   /* authority and signature line in the bottom margin of every printed page (page margin boxes) */
-  function sbox(pos, text) { return '@bottom-' + pos + ' { content: "' + text + '"; width: 33.33%; white-space: pre; text-align: ' + pos + '; font: 8pt Calibri, Arial, sans-serif; vertical-align: top; margin-top: 2mm; } '; }
-  /* schedule sheets: only Prepared By, spread over the whole width: the name, the signature and the date each take a third of the line */
-  function signCss() { return (typeof window !== 'undefined' && window.CBSignOn === false) ? '' : sbox('left', 'Prepared By :- ' + '_'.repeat(52)) + sbox('center', 'Signature :- ' + '_'.repeat(52)) + sbox('right', 'Date :- ' + '_'.repeat(52)); }
+  function sbox(pos, text) { return '@bottom-' + pos + ' { content: "' + text + '"; width: 100%; white-space: pre; text-align: left; font: 8pt Calibri, Arial, sans-serif; vertical-align: top; margin-top: 2mm; } '; }
+  /* schedule sheets: only Prepared By, spread over the whole width; the name takes most of it so a full name fits */
+  function signCss() { return (typeof window !== 'undefined' && window.CBSignOn === false) ? '' : sbox('left', 'Prepared By :- ' + '_'.repeat(130) + '    Signature :- ' + '_'.repeat(65) + '    Date :- ' + '_'.repeat(48)); }
 
   function pageCss() { return '@page { size: A3 landscape; margin: 8mm 8mm 11mm 8mm; ' + signCss() + '}' +
     '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
