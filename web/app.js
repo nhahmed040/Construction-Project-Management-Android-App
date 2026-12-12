@@ -197,6 +197,21 @@
     row.appendChild(mb);
     return row;
   }
+  /* a button that opens a small list under it (closes on a tap elsewhere): items = [{ label, run }] */
+  function dropBtn(label, cls, items) {
+    var wrap = el('div', 'dropwrap'), menu = el('div', 'dropmenu'), b;
+    menu.hidden = true;
+    function close() { menu.hidden = true; b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', away, true); }
+    function away(e) { if (!wrap.contains(e.target)) close(); }
+    b = btn(label + ' ▾', cls, function () {
+      if (!menu.hidden) { close(); return; }
+      menu.hidden = false; b.setAttribute('aria-expanded', 'true'); document.addEventListener('click', away, true);
+    });
+    b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
+    items.forEach(function (it) { menu.appendChild(btn(it.label, 'dropitem', function () { close(); it.run(); })); });
+    wrap.appendChild(b); wrap.appendChild(menu);
+    return wrap;
+  }
   function moreBar(p) { var d = el('div', 'morebar'); d.appendChild(btn('⋯ ' + t('more_btn'), '', function () { rpMenu(p); })); return d; }
   /* generating the schedule saves a restore point first */
   (function () {
@@ -1102,14 +1117,14 @@
     if (ui.tab && ui.tab !== 'overview') list.appendChild(el('div', 'warn', t('choose_project')));
     var topRow = el('div', 'btnrow');
     var inDz = ui.space === 'design';
-    if (inDz) topRow.appendChild(btn('＋ ' + t('new_project_docs'), 'primary', newProjectWithDocs));
-    else {
-      topRow.appendChild(btn('＋ ' + t('new_project'), 'primary', newProject));
-      topRow.appendChild(btn('📥 ' + t('new_from_boq'), '', newProjectFromBoq));
-    }
-    topRow.appendChild(btn('🔑 ' + t('join_by_code'), '', function () { if (window.__joinByCode) window.__joinByCode(); }));
-    if (!inDz && state.projects.length && state.projects.every(seesCosts)) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
-    foldRow(topRow); list.appendChild(topRow);
+    var joinIt = { label: '🔑 ' + t('join_invite'), run: function () { if (window.__joinByCode) window.__joinByCode(); } };
+    if (inDz) topRow.appendChild(dropBtn('＋ ' + t('new_project'), 'primary', [
+      { label: '📄 ' + t('np_empty'), run: function () { newProjectWithDocs(true); } },
+      { label: '📋 ' + t('np_template'), run: function () { newProjectWithDocs(false); } }, joinIt]));
+    else topRow.appendChild(dropBtn('＋ ' + t('new_project'), 'primary', [
+      { label: '📄 ' + t('np_empty'), run: newProject },
+      { label: '📥 ' + t('np_from_boq'), run: newProjectFromBoq }, joinIt]));
+    list.appendChild(topRow);
     var plist = state.projects.filter(function (p) { return inDz ? !!p.design : !isDocOnly(p); });
     if (!plist.length) { list.appendChild(el('p', 'empty', t(inDz ? 'sp_no_design' : 'no_projects'))); return; }
     var hasDocs = false, lastKind = null;
@@ -2815,8 +2830,8 @@
     pn.appendChild(row);
     return pn;
   }
-  function newProjectWithDocs() {
-    if (window.CBTemplates && window.CBTemplateWizard) { docsWizard(); return; }
+  function newProjectWithDocs(empty) {
+    if (!empty && window.CBTemplates && window.CBTemplateWizard) { docsWizard(); return; }
     var p = L.sanitizeProject({ name: '', vat: 15, wht: 3, retention: 5, advancePct: 20, recoveryPct: 20, vatWhtPct: 50, sched: { prod: state.settings.prodDefault || undefined } }, state.projects.length + 1);
     p.name = '';
     openForm({
@@ -4289,6 +4304,10 @@
     var list = currentReminders(), ov = el('div', 'overlay open sheetov'), m = el('div', 'modal remmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
     m.appendChild(el('h2', null, t('reminders')));
+    if (state.projects.length && state.projects.every(seesCosts)) {
+      var fc = el('button', 'remrow'); fc.type = 'button'; fc.appendChild(el('span', 'stext', '💰 ' + t('forecast')));
+      fc.addEventListener('click', function () { close(); openForecast(); }); m.appendChild(fc);
+    }
     if (!list.length) m.appendChild(el('p', 'muted', t('rem_none')));
     reminderRows(list.slice(0, 30), close).forEach(function (r) { m.appendChild(r); });
     var cl = btn(t('close'), '', close); m.appendChild(cl);
@@ -4498,7 +4517,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.85.1', APP_BUILD = 124;
+  var APP_VERSION = '2.86.0', APP_BUILD = 125;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

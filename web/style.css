@@ -1144,3 +1144,9 @@ table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700;
 
 .morebar { display: flex; justify-content: flex-end; margin: 0 0 6px; }
 .morebar button { width: auto; min-width: 0; min-height: 0; padding: 4px 12px; font-size: .85rem; }
+
+.dropwrap { position: relative; flex: 1 1 auto; }
+.dropwrap > button { width: 100%; }
+.dropmenu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px; display: flex; flex-direction: column; gap: 2px; }
+.dropmenu[hidden] { display: none; }
+.dropmenu .dropitem { width: 100%; text-align: left; justify-content: flex-start; border: 0; background: transparent; box-shadow: none; }
