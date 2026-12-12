@@ -44,6 +44,7 @@
       pn.appendChild(row);
     });
     body.appendChild(pn);
+    if (A.canEdit(p)) body.insertBefore(A.moreBar(p), body.firstChild);
     startBanner(body, p, A);
   }
   function startBanner(body, p, A) {
@@ -398,6 +399,7 @@
       }));
       if (!locked && ch.length) br.appendChild(A.btn(t('dz_all_use', { n: ch.length }), 'primary', function () {
         if (!window.confirm(t('dz_all_confirm', { n: ch.length, a: A.money(o.before), b: A.money(o.after) }))) return;
+        A.checkpoint(p, t('rp_use_all'));
         ch.forEach(function (r) { r.item.rate = r.newRate; r.an.applied = r.newRate; });
         A.save(); A.renderAll(); A.toast(t('dz_all_done', { n: ch.length }));
       }));
@@ -636,7 +638,8 @@
     var ms = L.matchTemplates(s.items, tp, s.done, p.design.boq, bi);
     if (!ms.length) { A.toast(t('dz_apply_none')); return; }
     var left = s.items.filter(function (i) { return !s.done[i.id] && !ms.some(function (m) { return m.item === i; }); }).length;
-    function put(m) { p.design.analyses.push(L.analysisFromTemplate(m.tpl, m.item.id, lib)); }
+    var cpDone = false;
+    function put(m) { if (!cpDone) { cpDone = true; A.checkpoint(p, t('rp_apply_lib')); } p.design.analyses.push(L.analysisFromTemplate(m.tpl, m.item.id, lib)); }
     var conf = ms.filter(function (m) { return m.confident; }), rev = ms.filter(function (m) { return !m.confident; });
     var ov = A.el('div', 'overlay open sheetov'), md = A.el('div', 'modal importmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); A.save(); A.renderAll(); }
@@ -685,7 +688,7 @@
             if (b.layout === 'store' && b.boqDesc) nm = (b.parent && (/^[a-z]\s*[.)]/i.test(b.boqDesc) || b.boqDesc.length < 40) ? b.parent + ' - ' : '') + b.boqDesc;
             return L.sanitizeTemplate({ name: nm, unit: b.unit || (m.item && m.item.unit) || '', output: b.output, note: b.note, profit: b.profit, mats: b.mats, labs: b.labs, eqps: b.eqps });
           }
-          function toProject() { fit.forEach(function (m) { var tp = tplOf(m); if (tp) p.design.analyses.push(L.analysisFromTemplate(tp, m.item.id, lib)); }); }
+          function toProject() { A.checkpoint(p, t('rp_import_an')); fit.forEach(function (m) { var tp = tplOf(m); if (tp) p.design.analyses.push(L.analysisFromTemplate(tp, m.item.id, lib)); }); }
           function toLibrary() { addTemplates(A, ms.map(tplOf)); }
           function done(inProj, inLib) {
             A.save(); A.renderAll();
@@ -882,6 +885,7 @@
     var msg = t('dz_push_preview', { n: pv.lines, m: pv.items }) + (pv.skipped ? '\n' + t('dz_push_skipped', { n: pv.skipped }) : '') + '\n\n' + sample + (pv.rows.length > 5 ? '\n…' : '');
     if (!window.confirm(msg)) { A.toast(t('dz_push_later')); return; }
     var tot = { lines: 0, items: 0 };
+    A.projects().forEach(function (q) { if ((q.design && !L.designLocked(q, 'boq')) || (!q.design && q.analyses && q.analyses.length && !(q.certs && q.certs.length))) A.checkpoint(q, t('rp_push')); });
     live.forEach(function (list) { var r = { lines: 0, items: 0 }; changes.forEach(function (c) { var x = L.propagatePrice(list, c.kind, c.entry, why); r.lines += x.lines; }); tot.lines += r.lines; });
     A.toast(t('dz_price_pushed', { n: tot.lines, m: pv.items }));
   }

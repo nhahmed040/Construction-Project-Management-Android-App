@@ -1141,3 +1141,6 @@ table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700;
 /* price library: one Setup button at the right corner */
 .setupbar { position: absolute; top: 6px; right: 10px; margin: 0; }
 .setupbar button { width: auto; min-width: 0; min-height: 0; padding: 4px 12px; font-size: .85rem; }
+
+.morebar { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+.morebar button { width: auto; min-width: 0; min-height: 0; padding: 4px 12px; font-size: .85rem; }
