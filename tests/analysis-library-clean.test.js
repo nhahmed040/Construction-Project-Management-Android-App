@@ -57,14 +57,17 @@ console.log('analysis library clean ok');
 })();
 console.log('analysis library materials ok');
 
-/* sheet for gutters, copping, ridge and flashing is priced per developed length: sizes must not share one material name */
+/* gutters, copping, ridge and flashing: the sheet is 1 m wide, so a 33 cm item takes 1/3 m of sheet per m (plus the item's own laps) - one price per gauge serves every size */
 (function () {
-  var by = {};
+  var FR = { 25: 0.25, 33: 1 / 3, 40: 0.4, 50: 0.5, 67: 2 / 3, 100: 1 }, n = 0;
   LB.items.forEach(function (x) {
     var m = /(gutter|copping|roof ridge|flashing).*?(?:Development length|Deve\. Size)\s*(\d+)\s*cm/i.exec(x.n), g = /G-(28|30)/i.exec(x.n);
     if (!m || !g || x.s !== 'Specification BoQ') return;
-    var k = (x.m[0][3] || x.m[0][0]), want = m[2] + ' cm';
-    assert.ok(k.indexOf(want) >= 0 && k.indexOf('G-' + g[1]) >= 0, 'sheet name carries gauge and length: ' + x.n.slice(0, 50) + ' -> ' + k);
+    var a = x.m[0], laps = /flashing/i.test(m[1]) ? 1.05 : 1.02;
+    assert.strictEqual(a[0], 'G-' + g[1] + ' G.I.sheet', 'one sheet name per gauge: ' + x.n.slice(0, 50));
+    assert.ok(Math.abs(a[2] - FR[m[2]] * laps) < 0.0006, 'sheet per m scales with the width: ' + x.n.slice(0, 50) + ' ' + a[2]);
+    n++;
   });
+  assert.strictEqual(n, 25, 'gutter, copping, ridge and flashing items');
 })();
-console.log('analysis library sheet names ok');
+console.log('analysis library sheet quantities ok');
