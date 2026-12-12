@@ -181,6 +181,22 @@
       { label: '💾 ' + t('rp_save_now'), run: function () { rpSaveNow(p); } }
     ]);
   }
+  /* one ⋯ More menu for a row of buttons: buttons marked 'primary' or 'keep' stay, the rest go into the menu (a row of two or fewer is left alone) */
+  function foldRow(row) {
+    var bs = [].slice.call(row.children).filter(function (b) { return b.tagName === 'BUTTON'; });
+    if (bs.length <= 2) return row;
+    var stay = bs.filter(function (b) { return /(^|\s)(primary|keep)(\s|$)/.test(b.className); });
+    if (!stay.length) stay = [bs[0]];
+    var rest = bs.filter(function (b) { return stay.indexOf(b) < 0; });
+    if (rest.length < 2) return row;
+    rest.forEach(function (b) { row.removeChild(b); });
+    var mb = btn('⋯ ' + t('more_btn'), '', function () {
+      actionSheet(t('more_btn'), rest.filter(function (b) { return !b.hidden && !b.disabled; }).map(function (b) { return { label: b.textContent, danger: /danger/.test(b.className), run: function () { b.click(); } }; }));
+    });
+    if (rest.every(function (b) { return b.getAttribute('data-ro'); })) mb.setAttribute('data-ro', '1');
+    row.appendChild(mb);
+    return row;
+  }
   function moreBar(p) { var d = el('div', 'morebar'); d.appendChild(btn('⋯ ' + t('more_btn'), '', function () { rpMenu(p); })); return d; }
   /* generating the schedule saves a restore point first */
   (function () {
@@ -1093,7 +1109,7 @@
     }
     topRow.appendChild(btn('🔑 ' + t('join_by_code'), '', function () { if (window.__joinByCode) window.__joinByCode(); }));
     if (!inDz && state.projects.length && state.projects.every(seesCosts)) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
-    list.appendChild(topRow);
+    foldRow(topRow); list.appendChild(topRow);
     var plist = state.projects.filter(function (p) { return inDz ? !!p.design : !isDocOnly(p); });
     if (!plist.length) { list.appendChild(el('p', 'empty', t(inDz ? 'sp_no_design' : 'no_projects'))); return; }
     var hasDocs = false, lastKind = null;
@@ -1839,11 +1855,11 @@
 
     var row = el('div', 'btnrow');
     row.appendChild(btn(t('print_statement'), '', function () { printStatement(p); }));
-    row.appendChild(btn(t('edit_project'), '', function () { editProject(p); }));
+    row.appendChild(btn(t('edit_project'), 'keep', function () { editProject(p); }));
     row.appendChild(btn(t('export_report'), '', function () {
       saveFile('cashbook-project-' + safeName(p.name) + '-' + L.todayStr() + '.csv', 'text/csv', L.projectReportCsv(state, p.id));
     }));
-    body.appendChild(row);
+    foldRow(row); body.appendChild(row);
     if (window.__projectPendPanel) { var pendP = window.__projectPendPanel(p); if (pendP) body.appendChild(pendP); }
     if (window.__projectSharePanel) body.appendChild(window.__projectSharePanel(p));
     body.appendChild(btn(t('delete'), 'danger block', function () { deleteProject(p); }));
@@ -2703,7 +2719,7 @@
   function designHelpers() {
     return {
       t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
-      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, moreBar: moreBar,
+      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, moreBar: moreBar,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
       /* the takeoff and bar editors work on anything shaped like a project: this stand-in hands them the design data */
@@ -3015,7 +3031,7 @@
       row.appendChild(btn(t('variation_orders') + (cert.variations.length ? ' (' + cert.variations.length + ')' : ''), '', function () { variationList(p, cert); }));
       row.appendChild(btn(t('tax_receipts'), '', function () { editTaxReceipts(cert); }));
       row.appendChild(btn(t('edit_cert'), '', function () { editCert(p, cert); }));
-      card.appendChild(row);
+      foldRow(row); card.appendChild(row);
       body.appendChild(card);
     });
     if (p.advance > 0) advanceCard(body, p);       // the advance is the first payment, so it closes the list
@@ -3126,7 +3142,7 @@
         onSubmit: function (v) { p.retRecv.wht = v.wht.slice(0, 30); p.retRecv.vatWht = v.vatWht.slice(0, 30); save(); renderAll(); return null; }
       });
     }));
-    card.appendChild(row);
+    foldRow(row); card.appendChild(row);
     body.appendChild(card);
   }
   function receiveRetention(p) {
@@ -3207,7 +3223,7 @@
         onSubmit: function (v) { if (v.wht != null) p.advRecv.wht = v.wht.slice(0, 30); p.advRecv.vatWht = v.vatWht.slice(0, 30); save(); renderAll(); return null; }
       });
     }));
-    card.appendChild(row);
+    foldRow(row); card.appendChild(row);
     body.appendChild(card);
   }
   function receiveAdvance(p) {
@@ -4471,7 +4487,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.84.0', APP_BUILD = 122;
+  var APP_VERSION = '2.85.0', APP_BUILD = 123;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
