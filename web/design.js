@@ -253,7 +253,11 @@
         var n = 0; ['materials', 'labour', 'equipment'].forEach(function (k) { lib[k].forEach(function (x) { if (x.price > 0 || x.wage > 0 || x.rental > 0) { x.date = today; n++; } }); });
         A.save(); A.renderAll(); A.toast(t('dz_checked_done', { n: n }));
       }));
-      pn.appendChild(row);
+      /* all the setup actions sit behind one button at the right corner of the panel */
+      var bar = A.el('div', 'setupbar'), sb = A.btn('⚙ ' + t('dz_setup'), '', function () {
+        A.actionSheet(t('dz_setup'), [].slice.call(row.children).map(function (b) { return { label: b.textContent, run: function () { b.click(); } }; }));
+      });
+      bar.appendChild(sb); pn.style.position = 'relative'; pn.appendChild(bar);
     }
     body.appendChild(pn);
     var tabs = A.el('div', 'seg subseg');
