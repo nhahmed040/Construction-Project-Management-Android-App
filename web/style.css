@@ -1155,3 +1155,9 @@ table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700;
 .setupbar .dropwrap { flex: none; }
 .setupbar .dropwrap > button { width: auto; }
 .dropmenu .dropitem.danger { color: var(--out); }
+.boqsearch { display: flex; gap: 8px; align-items: stretch; margin: 8px 0; }
+.boqsearch .search { flex: 1 1 auto; min-width: 0; margin: 0; }
+.boqsearch .dropwrap { flex: 0 0 auto; }
+.boqsearch .dropwrap > button { width: auto; white-space: nowrap; }
+.boqsearchinfo { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; }
+.boqsearchinfo button { width: auto; min-width: 0; min-height: 0; padding: 4px 12px; font-size: .85rem; }
