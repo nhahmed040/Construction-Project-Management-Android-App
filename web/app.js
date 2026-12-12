@@ -190,16 +190,13 @@
     var rest = bs.filter(function (b) { return stay.indexOf(b) < 0; });
     if (rest.length < 2) return row;
     rest.forEach(function (b) { row.removeChild(b); });
-    var mb = btn('⋯ ' + t('more_btn'), '', function () {
-      actionSheet(t('more_btn'), rest.filter(function (b) { return !b.hidden && !b.disabled; }).map(function (b) { return { label: b.textContent, danger: /danger/.test(b.className), run: function () { b.click(); } }; }));
-    });
-    if (rest.every(function (b) { return b.getAttribute('data-ro'); })) mb.setAttribute('data-ro', '1');
+    var mb = dropBtn('⋯ ' + t('more_btn'), '', dropItems(rest), true);
     row.appendChild(mb);
     return row;
   }
   /* a button that opens a small list under it (closes on a tap elsewhere): items = [{ label, run }] */
-  function dropBtn(label, cls, items) {
-    var wrap = el('div', 'dropwrap'), menu = el('div', 'dropmenu'), b;
+  function dropBtn(label, cls, items, right) {
+    var wrap = el('div', 'dropwrap'), menu = el('div', 'dropmenu' + (right ? ' right' : '')), b;
     menu.hidden = true;
     function close() { menu.hidden = true; b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', away, true); }
     function away(e) { if (!wrap.contains(e.target)) close(); }
@@ -208,10 +205,13 @@
       menu.hidden = false; b.setAttribute('aria-expanded', 'true'); document.addEventListener('click', away, true);
     });
     b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
-    items.forEach(function (it) { menu.appendChild(btn(it.label, 'dropitem', function () { close(); it.run(); })); });
+    items.forEach(function (it) { var ib = btn(it.label, 'dropitem' + (it.danger ? ' danger' : ''), function () { close(); it.run(); }); if (it.ro) ib.setAttribute('data-ro', '1'); menu.appendChild(ib); });
+    if (items.some(function (it) { return it.ro; })) b.setAttribute('data-ro', '1');
     wrap.appendChild(b); wrap.appendChild(menu);
     return wrap;
   }
+  /* the buttons of a finished row, turned into the items of a drop-down (their handlers and read-only marks come along) */
+  function dropItems(buttons) { return buttons.map(function (b) { return { label: b.textContent, ro: !!b.getAttribute('data-ro'), danger: /danger/.test(b.className), run: function () { b.click(); } }; }); }
   function moreBar(p) { var d = el('div', 'morebar'); d.appendChild(btn('⋯ ' + t('more_btn'), '', function () { rpMenu(p); })); return d; }
   /* generating the schedule saves a restore point first */
   (function () {
@@ -1920,7 +1920,7 @@
       var bb0 = btn('🔩 Bars', '', function () { try { if (window.CPBARS) window.CPBARS.open(p); } catch (err) { toast('Bar schedule failed to open'); } });
       bb0.setAttribute('data-ro', '1');
       trio0.appendChild(bb0);
-      body.appendChild(trio0);
+      var rowS = el('div', 'btnrow'); rowS.appendChild(dropBtn('📏 ' + t('measure_btn'), '', dropItems([].slice.call(trio0.children)))); body.appendChild(rowS);
     }
     if (!p.boq.length) { body.appendChild(el('p', 'empty', t('no_items'))); return; }
     var list = panel(null);
@@ -1959,7 +1959,7 @@
     }
     trio.appendChild(btn('📐 Takeoff', '', function () { try { if (!window.CPQTO || typeof window.CPQTO.open !== 'function') { toast('QTO module did not load. Reload the app and try again.'); return; } window.CPQTO.open(p); } catch (err) { console.error('QTO open failed:', err); toast('QTO failed to open: ' + (err && err.message ? err.message : err)); } }));
     trio.appendChild(btn('🔩 Bars', '', function () { try { if (!window.CPBARS || typeof window.CPBARS.open !== 'function') { toast('Bar schedule module did not load. Reload the app and try again.'); return; } window.CPBARS.open(p); } catch (err) { console.error('Bar schedule open failed:', err); toast('Bar schedule failed to open: ' + (err && err.message ? err.message : err)); } }));
-    body.appendChild(trio);
+    var measure = dropBtn('📏 ' + t('measure_btn'), '', dropItems([].slice.call(trio.children)));
     body.appendChild(btn(t('cert_from_progress'), 'primary block', function () {
       var proposed = L.proposeCertGross(p);
       if (s.total <= 0 || proposed <= 0) { toast(t('nothing_to_certify')); return; }
@@ -1968,18 +1968,17 @@
       editCert(p, null, { gross: proposed });
     }));
     var row = el('div', 'btnrow');
-    row.appendChild(btn('＋ ' + t('add_boq'), '', function () {
-      actionSheet(t('add_boq_ask'), ['item', 'note', 'line', 'sum', 'group'].map(function (k) { return { label: t('rt_' + k), run: function () { editRow(p, null, null, k); } }; }));
-    }));
-    row.appendChild(btn('⋯ ' + t('more_btn'), '', function () {
+    if (trio.children.length) row.appendChild(measure);
+    row.appendChild(dropBtn('＋ ' + t('add_boq'), '', ['item', 'note', 'line', 'sum', 'group'].map(function (k) { return { label: t('rt_' + k), run: function () { editRow(p, null, null, k); } }; })));
+    {
       var acts = [{ label: t('import_boq'), run: function () { boqNew = null; boqTarget = p; $('boqFile').click(); } }, { label: t('block_add'), run: function () { addBlock(p); } }];
       if (p.boq.length && !p.boq.some(L.isSumRow)) acts.push({ label: t('make_lines'), run: function () {
         if (!window.confirm(t('make_lines_ask'))) return;
         p.boq = L.migrateBoq(p.boq); save(); renderAll();
       } });
       if (differs) acts.push({ label: t('set_contract_from_boq'), run: function () { p.contractSum = L.round2(s.total - suppV); save(); renderAll(); } });
-      actionSheet(t('more_btn'), acts);
-    }));
+      row.appendChild(dropBtn('⋯ ' + t('more_btn'), '', acts, true));
+    }
     body.appendChild(row);
 
     if (!p.boq.length) { body.appendChild(el('p', 'empty', t('no_items'))); return; }
@@ -2762,7 +2761,7 @@
   function designHelpers() {
     return {
       t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
-      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, lockPanel: designLockPanel, sharePanel: function (p) { return window.__projectSharePanel ? window.__projectSharePanel(p.real || p) : null; }, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, moreBar: moreBar,
+      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, lockPanel: designLockPanel, sharePanel: function (p) { return window.__projectSharePanel ? window.__projectSharePanel(p.real || p) : null; }, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, dropBtn: dropBtn, dropItems: dropItems, moreBar: moreBar,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
       /* the takeoff and bar editors work on anything shaped like a project: this stand-in hands them the design data */
@@ -4545,7 +4544,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.87.1', APP_BUILD = 127;
+  var APP_VERSION = '2.88.0', APP_BUILD = 128;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
