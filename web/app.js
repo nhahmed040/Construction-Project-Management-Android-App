@@ -79,7 +79,6 @@
     rev++;
     if (state.settings.priceLib) { if (plSnap) L.recordPriceHistory(plSnap, state.settings.priceLib); plSnap = L.priceSnap(state.settings.priceLib); }
     state.projects.forEach(function (p) { L.trackHist(p, null, histSeen); });   // dated progress, used to measure the real output per day
-    state.projects.forEach(function (p) { if (p.sync && p.design && p.design.lock && p.design.lock.u === myUid() && Date.now() - p.design.lock.at > 300000) p.design.lock.at = Date.now(); });   // still editing: keep the lock fresh
     touchBooks();
     touchProjects();
     saveRaw();
@@ -2731,11 +2730,10 @@
 
 
   /* --- design documents (own BoQ, takeoff and bars, apart from the contract ones) --- */
-  /* shared Documents projects: one editor at a time. The lock is kept in the design data and goes to the others with the sync. */
-  var LOCK_MS = 2 * 3600 * 1000;
+  /* shared Documents projects: one editor at a time. The lock stays until its holder taps Finish editing or the owner takes over. It is kept in the design data and goes to the others with the sync. */
   function myUid() { try { return (window.__cloudCfg && window.__cloudCfg().uid) || ''; } catch (e) { return ''; } }
   function myLabel() { try { var c = window.__cloudCfg(); return (c.profile && c.profile.name) || c.email || ''; } catch (e) { return ''; } }
-  function liveLock(p) { var k = p.design && p.design.lock; return k && k.u && Date.now() - k.at < LOCK_MS ? k : null; }
+  function liveLock(p) { var k = p.design && p.design.lock; return k && k.u ? k : null; }
   function holdsLock(p) { var k = liveLock(p); return !!k && k.u === myUid(); }
   function canDesign(p) {
     if (curRole(p) === 'site' || !canWrite(p, 'info')) return false;
@@ -4547,7 +4545,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.87.0', APP_BUILD = 126;
+  var APP_VERSION = '2.87.1', APP_BUILD = 127;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
