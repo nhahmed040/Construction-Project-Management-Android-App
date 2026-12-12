@@ -1543,11 +1543,18 @@
     var ans = mapList(d.analyses, sanitizeAnalysis, 3000);
     var take = mapList(d.takeoff, sanitizeTake, 20000), bars = mapList(d.bars, sanitizeBar, 20000);
     take.forEach(function (x) { delete x.cert; }); bars.forEach(function (x) { delete x.cert; });
-    return {
+    var out = {
       info: { projectNo: str(inf.projectNo, 40), consultant: str(inf.consultant, 80), contractor: str(inf.contractor, 80), description: str(inf.description, 300) },
       boq: boq, blocks: mapList(d.blocks, sanitizeBlock, 60), takeoff: take, bars: bars, docs: docs, analyses: ans,
       created: isDate(d.created) ? d.created : ''
     };
+    var lk = sanitizeDesignLock(d.lock); if (lk) out.lock = lk;
+    return out;
+  }
+  /* shared Documents project: the one person who is editing it now (u = account id, n = name, at = last activity) */
+  function sanitizeDesignLock(x) {
+    if (!x || typeof x !== 'object' || !x.u) return undefined;
+    return { u: str(x.u, 80), n: str(x.n, 60), at: typeof x.at === 'number' && isFinite(x.at) ? x.at : 0 };
   }
   function newDesign(copyBoq, copyBlocks) {
     var d = sanitizeDesign({ created: todayStr(), boq: copyBoq || [], blocks: copyBlocks || [] });

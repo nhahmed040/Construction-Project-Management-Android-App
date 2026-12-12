@@ -197,6 +197,21 @@
     row.appendChild(mb);
     return row;
   }
+  /* a button that opens a small list under it (closes on a tap elsewhere): items = [{ label, run }] */
+  function dropBtn(label, cls, items) {
+    var wrap = el('div', 'dropwrap'), menu = el('div', 'dropmenu'), b;
+    menu.hidden = true;
+    function close() { menu.hidden = true; b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', away, true); }
+    function away(e) { if (!wrap.contains(e.target)) close(); }
+    b = btn(label + ' ▾', cls, function () {
+      if (!menu.hidden) { close(); return; }
+      menu.hidden = false; b.setAttribute('aria-expanded', 'true'); document.addEventListener('click', away, true);
+    });
+    b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
+    items.forEach(function (it) { menu.appendChild(btn(it.label, 'dropitem', function () { close(); it.run(); })); });
+    wrap.appendChild(b); wrap.appendChild(menu);
+    return wrap;
+  }
   function moreBar(p) { var d = el('div', 'morebar'); d.appendChild(btn('⋯ ' + t('more_btn'), '', function () { rpMenu(p); })); return d; }
   /* generating the schedule saves a restore point first */
   (function () {
@@ -1102,14 +1117,14 @@
     if (ui.tab && ui.tab !== 'overview') list.appendChild(el('div', 'warn', t('choose_project')));
     var topRow = el('div', 'btnrow');
     var inDz = ui.space === 'design';
-    if (inDz) topRow.appendChild(btn('＋ ' + t('new_project_docs'), 'primary', newProjectWithDocs));
-    else {
-      topRow.appendChild(btn('＋ ' + t('new_project'), 'primary', newProject));
-      topRow.appendChild(btn('📥 ' + t('new_from_boq'), '', newProjectFromBoq));
-    }
-    topRow.appendChild(btn('🔑 ' + t('join_by_code'), '', function () { if (window.__joinByCode) window.__joinByCode(); }));
-    if (!inDz && state.projects.length && state.projects.every(seesCosts)) topRow.appendChild(btn('💰 ' + t('forecast'), '', openForecast));
-    foldRow(topRow); list.appendChild(topRow);
+    var joinIt = { label: '🔑 ' + t('join_invite'), run: function () { if (window.__joinByCode) window.__joinByCode(); } };
+    if (inDz) topRow.appendChild(dropBtn('＋ ' + t('new_project'), 'primary', [
+      { label: '📄 ' + t('np_empty'), run: function () { newProjectWithDocs(true); } },
+      { label: '📋 ' + t('np_template'), run: function () { newProjectWithDocs(false); } }, joinIt]));
+    else topRow.appendChild(dropBtn('＋ ' + t('new_project'), 'primary', [
+      { label: '📄 ' + t('np_empty'), run: newProject },
+      { label: '📥 ' + t('np_from_boq'), run: newProjectFromBoq }, joinIt]));
+    list.appendChild(topRow);
     var plist = state.projects.filter(function (p) { return inDz ? !!p.design : !isDocOnly(p); });
     if (!plist.length) { list.appendChild(el('p', 'empty', t(inDz ? 'sp_no_design' : 'no_projects'))); return; }
     var hasDocs = false, lastKind = null;
@@ -2715,11 +2730,39 @@
 
 
   /* --- design documents (own BoQ, takeoff and bars, apart from the contract ones) --- */
-  function canDesign(p) { return curRole(p) !== 'site' && canWrite(p, 'info'); }
+  /* shared Documents projects: one editor at a time. The lock stays until its holder taps Finish editing or the owner takes over. It is kept in the design data and goes to the others with the sync. */
+  function myUid() { try { return (window.__cloudCfg && window.__cloudCfg().uid) || ''; } catch (e) { return ''; } }
+  function myLabel() { try { var c = window.__cloudCfg(); return (c.profile && c.profile.name) || c.email || ''; } catch (e) { return ''; } }
+  function liveLock(p) { var k = p.design && p.design.lock; return k && k.u ? k : null; }
+  function holdsLock(p) { var k = liveLock(p); return !!k && k.u === myUid(); }
+  function canDesign(p) {
+    if (curRole(p) === 'site' || !canWrite(p, 'info')) return false;
+    var r = p && p.real || p;
+    return !r.sync || !r.design || holdsLock(r);
+  }
+  function designLockPanel(p) {
+    p = p.real || p;
+    if (!p.sync || !p.design || !(curRole(p) !== 'site' && canWrite(p, 'info'))) return null;
+    var pn = panel(t('lk_title')), k = liveLock(p), me = myUid();
+    function go(fn) { return function () { fn(); save(); renderAll(); if (window.__syncNow) window.__syncNow(); }; }
+    function mk(label, cls, fn) { var b = btn(label, cls, fn); b.setAttribute('data-ro', '1'); return b; }
+    if (k && k.u === me) {
+      pn.appendChild(el('p', 'muted small', t('lk_mine')));
+      pn.appendChild(mk(t('lk_finish'), 'block', go(function () { delete p.design.lock; })));
+    } else if (k) {
+      pn.appendChild(el('p', 'warn', t('lk_other', { n: k.n || '?', d: fmtDateTime(k.at) })));
+      if (curRole(p) === 'owner') pn.appendChild(mk(t('lk_take'), 'block', function () { if (window.confirm(t('lk_take_ask', { n: k.n || '?' }))) go(function () { p.design.lock = { u: me, n: myLabel(), at: Date.now() }; })(); }));
+    } else {
+      pn.appendChild(el('p', 'muted small', t('lk_free')));
+      pn.appendChild(mk(t('lk_start'), 'primary block', go(function () { p.design.lock = { u: me, n: myLabel(), at: Date.now() }; })));
+    }
+    return pn;
+  }
+
   function designHelpers() {
     return {
       t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
-      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, moreBar: moreBar,
+      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, lockPanel: designLockPanel, sharePanel: function (p) { return window.__projectSharePanel ? window.__projectSharePanel(p.real || p) : null; }, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, moreBar: moreBar,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
       /* the takeoff and bar editors work on anything shaped like a project: this stand-in hands them the design data */
@@ -2815,8 +2858,8 @@
     pn.appendChild(row);
     return pn;
   }
-  function newProjectWithDocs() {
-    if (window.CBTemplates && window.CBTemplateWizard) { docsWizard(); return; }
+  function newProjectWithDocs(empty) {
+    if (!empty && window.CBTemplates && window.CBTemplateWizard) { docsWizard(); return; }
     var p = L.sanitizeProject({ name: '', vat: 15, wht: 3, retention: 5, advancePct: 20, recoveryPct: 20, vatWhtPct: 50, sched: { prod: state.settings.prodDefault || undefined } }, state.projects.length + 1);
     p.name = '';
     openForm({
@@ -3702,6 +3745,17 @@
     card('📑', t('sp_design'), [t('sp_n_projects', { n: dps.length }), t('sp_docs_approved') + ': ' + approved + ' / ' + total], function () { enterSpace('design'); });
     card('🏗️', t('sp_contract'), [t('sp_n_projects', { n: cps.length })], function () { enterSpace('contract'); });
     card('📚', t('sp_libs'), lib ? [t('dz_lib_counts', { m: lib.materials.length, l: lib.labour.length, e: lib.equipment.length })] : [], function () { showSpacePage('libs'); });
+    var rpProjects = state.projects.filter(function (p) { return canEdit(p) && (curRole(p) === 'owner' || curRole(p) === 'edit'); });
+    if (rpProjects.length) {
+      var hb = el('div', 'morebar');
+      hb.appendChild(btn('⋯ ' + t('more_btn'), '', function () {
+        actionSheet(t('more_btn'), [{ label: '🕘 ' + t('rp_title'), run: function () {
+          if (rpProjects.length === 1) { rpMenu(rpProjects[0]); return; }
+          actionSheet(t('rp_pick'), rpProjects.map(function (p) { return { label: (isDocOnly(p) ? '📑 ' : '🏗️ ') + p.name, run: function () { rpMenu(p); } }; }));
+        } }]);
+      }));
+      box.insertBefore(hb, box.firstChild);
+    }
     box.appendChild(cards);
     var recent = state.projects.slice().sort(function (a, b) { return (b.edited || 0) - (a.edited || 0); }).slice(0, 4);
     if (recent.length) {
@@ -4278,6 +4332,10 @@
     var list = currentReminders(), ov = el('div', 'overlay open sheetov'), m = el('div', 'modal remmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
     m.appendChild(el('h2', null, t('reminders')));
+    if (state.projects.length && state.projects.every(seesCosts)) {
+      var fc = el('button', 'remrow'); fc.type = 'button'; fc.appendChild(el('span', 'stext', '💰 ' + t('forecast')));
+      fc.addEventListener('click', function () { close(); openForecast(); }); m.appendChild(fc);
+    }
     if (!list.length) m.appendChild(el('p', 'muted', t('rem_none')));
     reminderRows(list.slice(0, 30), close).forEach(function (r) { m.appendChild(r); });
     var cl = btn(t('close'), '', close); m.appendChild(cl);
@@ -4487,7 +4545,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.85.0', APP_BUILD = 123;
+  var APP_VERSION = '2.87.1', APP_BUILD = 127;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
