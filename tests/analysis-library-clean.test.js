@@ -31,3 +31,28 @@ function key(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, ''); }
   });
 })();
 console.log('analysis library clean ok');
+
+/* materials: one spelling and one unit per name, and the starter price list uses the same names */
+(function () {
+  var ST = require('../web/starter-lib.js'), names = {}, units = {};
+  function ak(s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  LB.items.forEach(function (x, i) {
+    (x.m || []).forEach(function (m) {
+      var k = m[3] || m[0];
+      assert.ok(m[0] && m[1], 'material with no name or unit in #' + i + ': ' + J(m));
+      (names[ak(k)] = names[ak(k)] || {})[k] = 1;
+      (units[k] = units[k] || {})[m[1]] = 1;
+    });
+  });
+  Object.keys(names).forEach(function (a) { assert.strictEqual(Object.keys(names[a]).length, 1, 'material spelled two ways: ' + Object.keys(names[a]).join(' | ')); });
+  Object.keys(units).forEach(function (k) { assert.strictEqual(Object.keys(units[k]).length, 1, 'material in two units: ' + k + ' ' + Object.keys(units[k])); });
+  assert.ok(names[ak('Cement - National PPC')] && !names[ak('Cement ppc')] && !names[ak('Cement(PPC)')], 'one cement PPC name');
+  var lab = {}, eq = {};
+  LB.items.forEach(function (x) { (x.c || []).forEach(function (a) { lab[a[0]] = 1; }); (x.e || []).forEach(function (a) { eq[a[0]] = 1; }); });
+  Object.keys(lab).forEach(function (n) { assert.ok(ST.labour.indexOf(n) >= 0, 'starter list has trade ' + n); });
+  Object.keys(eq).forEach(function (n) { assert.ok(ST.equipment.indexOf(n) >= 0, 'starter list has equipment ' + n); });
+  ['DL', 'Forman', 'Tiller', 'Bar bender Ass.', 'Mixer', 'Driller'].forEach(function (n) { assert.ok(ST.labour.indexOf(n) < 0 && ST.equipment.indexOf(n) < 0, 'old name gone from the starter list: ' + n); });
+  ST.materials.forEach(function (r) { if (names[ak(r[0])]) assert.ok(units[r[0]] && Object.keys(units[r[0]])[0] === r[2], 'starter unit matches the analysis unit: ' + r[0]); });
+  var seen = {}; ST.materials.forEach(function (r) { assert.ok(!seen[ak(r[0])], 'starter material twice: ' + r[0]); seen[ak(r[0])] = 1; });
+})();
+console.log('analysis library materials ok');
