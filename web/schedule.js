@@ -840,7 +840,17 @@
     var w = parseFloat(m[1].replace(',', '.')) * k(u1), h = parseFloat(m[3].replace(',', '.')) * k(u2);
     return w >= 0.1 && h >= 0.1 && w <= 20 && h <= 20 ? w * h : 0;
   }
-  function canon(u) { return u === 'PCS' || u === 'SET' || u === 'NO' || u === 'LS' ? 'Nº' : u; }
+  /* the unit as the norms write it: "KG.", "Kg", "kgs" -> KG; "m2", "1M2", "sq.m" -> M²; "m3", "cu.m" -> M³; "pcs", "nos", "no." -> Nº */
+  function normU(u) {
+    var k = String(u == null ? '' : u).trim().toUpperCase().replace(/[\s.]+/g, '');
+    if (!k) return u;
+    if (/^(1?M2|SQM|M²|SQUAREMETERS?)$/.test(k)) return 'M²';
+    if (/^(1?M3|CUM|M³|CUBICMETERS?)$/.test(k)) return 'M³';
+    if (/^(KGS?|KILOGRAMS?)$/.test(k)) return 'KG';
+    if (/^(PCS?|PCE|SETS?|NOS?|NR|N°|NUMBER|EACH|EA|UNITS?|LS)$/.test(k)) return 'Nº';
+    return k === 'M' || k === 'ML' || k === 'LM' || k === 'RM' ? 'M' : String(u).trim().toUpperCase().replace(/\.+$/, '');
+  }
+  function canon(u) { var k = normU(u); return k === 'PCS' || k === 'SET' || k === 'NO' || k === 'LS' ? 'Nº' : k; }
   function sameFamily(a, b) { var g = { 'M': 1, 'M²': 1, 'M³': 1 }; return a === b || (g[a] && g[b]); }
   function compatible(t, it) {
     var us = unitsOf(t.id), u = it && canon(it.unit);
@@ -851,7 +861,7 @@
     var first = null;
     for (var i = 0; i < TEMPLATES.length; i++) {
       var t = TEMPLATES[i];
-      if (t.units && t.units.indexOf(u) < 0) continue;
+      if (t.units && t.units.indexOf(normU(u)) < 0) continue;
       if (t.re.test(d)) { if (!first) first = t; if (!it || compatible(t, it)) return t; }
     }
     return first;
@@ -859,7 +869,7 @@
   // an item's own words first; a sub-item such as "a) To footing" also takes the words of the heading above it
   function accessoryOff(t) { return String(t || '').replace(/\b(price (shall )?includ\w*|including|inclusive of|complete with)\b[\s\S]*$/i, '').replace(/[\s,.;:]+$/, ''); }
   function templateOf(item, head) {
-    var d = String(item.desc || '').toLowerCase(), u = item.unit;
+    var d = String(item.desc || '').toLowerCase(), u = normU(item.unit);
     if (head) { var hc = String(head).split('\u00a6').map(accessoryOff).filter(function (z) { return z; }).join(' '); if (hc.length >= 12) head = hc; }
     // a section title in capitals ("4. CARPENTRY & JOINERY") must not give its words to the lines below it
     if (head) head = String(head).replace(/^\s*(?:\d+(?:\.\d+)*\.?|[A-Z]\.)\s*[A-Z][A-Z0-9 &,\-\/\.]{3,}?\s+(?=[A-Z][a-z])/, '');
