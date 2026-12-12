@@ -199,12 +199,18 @@
       r2.ff = Math.max(0, ff);
       r2.lateStart = fromDays(r2.ls); r2.lateFinish = fromDays(r2.lf);
     }
+    /* a block title: a heading row (no quantity, rate or unit) typed straight above a group or section, e.g. "FENCE WORK" above "1. Excavation".
+       It heads everything down to the next block title, and the groups above it stop there instead of running into it. */
+    rows.forEach(function (r, k) {
+      if (r.head && r.level === 2 && !r.sched && !r.children.length && rows[k + 1] && rows[k + 1].level < 2) { r.blockTitle = true; r.depth = 0; }
+    });
     // headings take the range, value and progress of what is under them
     rows.forEach(function (h, k) {
       if (h.level === 2) return;
       var amt = 0, earned = 0, lo = null, hi = null, crit = false, tf = null;
       for (var j = k + 1; j < rows.length && rows[j].level > h.level; j++) {
         var r = rows[j];
+        if (r.blockTitle) break;
         if (r.level !== 2) continue;
         if (!r.head) { amt += r.amount; earned += r.earned; }
         if (r.sd != null) {
@@ -223,6 +229,18 @@
         amt += r.amount; earned += r.earned;
         if (r.sd != null) { lo = lo == null ? r.sd : Math.min(lo, r.sd); hi = hi == null ? r.fd : Math.max(hi, r.fd); if (r.critical) crit = true; tf = tf == null ? r.tf : Math.min(tf, r.tf); }
       });
+      h.sumAmount = amt; h.sumEarned = earned; h.pct = amt > 0 ? Math.min(100, earned / amt * 100) : 0;
+      if (lo != null) { h.sd = lo; h.fd = hi; h.start = fromDays(lo); h.finish = fromDays(hi); h.dur = workCount(lo, hi, off); h.critical = crit; h.tf = tf; }
+    });
+    rows.forEach(function (h, k) {   // block titles: the range, value and progress of the whole block
+      if (!h.blockTitle) return;
+      var amt = 0, earned = 0, lo = null, hi = null, crit = false, tf = null;
+      for (var j = k + 1; j < rows.length && !rows[j].blockTitle; j++) {
+        var r = rows[j];
+        if (r.level !== 2 || r.head) continue;
+        amt += r.amount; earned += r.earned;
+        if (r.sd != null) { lo = lo == null ? r.sd : Math.min(lo, r.sd); hi = hi == null ? r.fd : Math.max(hi, r.fd); if (r.critical) crit = true; tf = tf == null ? r.tf : Math.min(tf, r.tf); }
+      }
       h.sumAmount = amt; h.sumEarned = earned; h.pct = amt > 0 ? Math.min(100, earned / amt * 100) : 0;
       if (lo != null) { h.sd = lo; h.fd = hi; h.start = fromDays(lo); h.finish = fromDays(hi); h.dur = workCount(lo, hi, off); h.critical = crit; h.tf = tf; }
     });
