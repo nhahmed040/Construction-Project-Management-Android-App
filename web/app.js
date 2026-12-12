@@ -84,6 +84,109 @@
     saveRaw();
     if (window.__scheduleSync) window.__scheduleSync();
   }
+
+  /* ---------- restore points: a saved copy of a project before each big action ---------- */
+  var RP_KEY = 'cashbook.restore.v1', RP_AUTO = 10;   // { projectId: [ { id, ts, label, kind: 'auto'|'manual'|'safety', json } ] }, newest first
+  function rpAll() { try { return JSON.parse(localStorage.getItem(RP_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function rpWrite(all) {
+    for (var tries = 0; tries < 30; tries++) {
+      try { localStorage.setItem(RP_KEY, JSON.stringify(all)); return true; } catch (e) {
+        var worst = null;   // storage full: drop the oldest copy that is not a manual one
+        Object.keys(all).forEach(function (k) { all[k].forEach(function (r, i) { if (r.kind !== 'manual' && (!worst || r.ts < worst.r.ts)) worst = { k: k, i: i, r: r }; }); });
+        if (!worst) return false;
+        all[worst.k].splice(worst.i, 1);
+      }
+    }
+    return false;
+  }
+  function rpList(p) { return (rpAll()[p.id] || []).slice(); }
+  function rpTake(p, label, kind) {
+    p = p && p.real || p;
+    if (!p || state.projects.indexOf(p) < 0) return false;
+    var all = rpAll(), list = all[p.id] || [];
+    list.unshift({ id: L.newId(), ts: Date.now(), label: String(label || '').slice(0, 80), kind: kind || 'auto', json: JSON.stringify(p) });
+    var seen = { auto: 0, safety: 0 };
+    list = list.filter(function (r) { if (r.kind === 'manual') return true; return ++seen[r.kind] <= RP_AUTO; });
+    all[p.id] = list;
+    return rpWrite(all);
+  }
+  /* put a saved copy back into the project (in place); the sharing details and the current open state stay */
+  function rpRestore(p, rec) {
+    if (!canEdit(p) || (curRole(p) !== 'owner' && curRole(p) !== 'edit')) { toast(t('rp_no_role')); return false; }
+    var np; try { np = JSON.parse(rec.json); } catch (e) { toast(t('restore_fail')); return false; }
+    if ((p.certs || []).length > (np.certs || []).length) { toast(t('rp_blocked')); return false; }
+    rpTake(p, t('rp_before_restore', { n: rec.label }), 'safety');
+    var keep = { sync: p.sync, pend: p.pend };
+    Object.keys(p).forEach(function (k) { delete p[k]; });
+    Object.keys(np).forEach(function (k) { p[k] = np[k]; });
+    if (keep.sync !== undefined) p.sync = keep.sync; else delete p.sync;
+    if (keep.pend !== undefined) p.pend = keep.pend; else delete p.pend;
+    save(); renderAll();
+    return true;
+  }
+  function rpUndoLast(p) {
+    var all = rpAll(), list = all[p.id] || [], i = -1;
+    list.some(function (r, k) { if (r.kind === 'auto') { i = k; return true; } return false; });
+    if (i < 0) { toast(t('rp_none')); return; }
+    var rec = list[i];
+    if (!window.confirm(t('rp_undo_ask', { n: rec.label, d: fmtDateTime(rec.ts) }))) return;
+    if (rpRestore(p, rec)) {
+      var a2 = rpAll(), l2 = (a2[p.id] || []).filter(function (r) { return r.id !== rec.id; });
+      a2[p.id] = l2; rpWrite(a2);
+      toast(t('rp_done', { n: rec.label }));
+    }
+  }
+  function fmtDateTime(ts) { var d = new Date(ts), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+  function rpSaveNow(p) {
+    openForm({ title: t('rp_save_now'), fields: [{ key: 'name', label: t('rp_name'), type: 'text', value: '' }], onSubmit: function (v) {
+      var nm = String(v.name || '').trim() || t('rp_manual');
+      if (!rpTake(p, nm, 'manual')) return t('rp_full');
+      toast(t('rp_saved', { n: nm })); return null;
+    } });
+  }
+  function rpListPage(p) {
+    var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal importmodal');
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    function draw() {
+      m.textContent = '';
+      m.appendChild(el('h2', null, t('rp_title')));
+      m.appendChild(el('p', 'muted small', t('rp_note')));
+      m.appendChild(btn('💾 ' + t('rp_save_now'), 'primary block', function () { close(); rpSaveNow(p); }));
+      var list = rpList(p);
+      if (!list.length) m.appendChild(el('p', 'muted', t('rp_none')));
+      list.forEach(function (rec) {
+        var r = el('div', 'improw col');
+        r.appendChild(el('div', 'title', rec.label));
+        r.appendChild(el('div', 'detail', fmtDateTime(rec.ts) + (rec.kind === 'manual' ? ' · ' + t('rp_kind_manual') : rec.kind === 'safety' ? ' · ' + t('rp_kind_safety') : '')));
+        var row = el('div', 'btnrow');
+        row.appendChild(btn(t('rp_restore'), 'primary', function () {
+          if (!window.confirm(t('rp_restore_ask', { n: rec.label, d: fmtDateTime(rec.ts) }))) return;
+          if (rpRestore(p, rec)) { close(); toast(t('rp_done', { n: rec.label })); }
+        }));
+        row.appendChild(btn(t('delete'), 'danger', function () {
+          var a = rpAll(); a[p.id] = (a[p.id] || []).filter(function (x) { return x.id !== rec.id; }); rpWrite(a); draw();
+        }));
+        r.appendChild(row); m.appendChild(r);
+      });
+      m.appendChild(btn(t('close'), 'block', close));
+    }
+    draw(); ov.appendChild(m); ov.addEventListener('click', function (e) { if (e.target === ov) close(); }); document.body.appendChild(ov);
+  }
+  /* the one ⋯ More menu for restore points */
+  function rpMenu(p) {
+    p = p.real || p;
+    actionSheet(t('rp_title'), [
+      { label: '↩ ' + t('rp_undo_last'), run: function () { rpUndoLast(p); } },
+      { label: '🕘 ' + t('rp_title'), run: function () { rpListPage(p); } },
+      { label: '💾 ' + t('rp_save_now'), run: function () { rpSaveNow(p); } }
+    ]);
+  }
+  function moreBar(p) { var d = el('div', 'morebar'); d.appendChild(btn('⋯ ' + t('more_btn'), '', function () { rpMenu(p); })); return d; }
+  /* generating the schedule saves a restore point first */
+  (function () {
+    var gen = window.CBSched && window.CBSched.generate;
+    if (gen) window.CBSched.generate = function (p, o) { if (p && state.projects.indexOf(p) >= 0) rpTake(p, t('rp_generate'), 'auto'); return gen.apply(this, arguments); };
+  })();
   function canEdit(b) { return !b.sync || b.sync.role !== 'view'; }
   /* role of the person in a shared project (the owner when it is not shared) */
   function curRole(p) { return p && p.sync ? p.sync.role : 'owner'; }
@@ -1664,6 +1767,7 @@
   }
   function secOverview(body, p) {
     var s = L.projectSummary(state, p.id);
+    if (canEdit(p) && (curRole(p) === 'owner' || curRole(p) === 'edit')) body.appendChild(moreBar(p));
     body.appendChild(keyFigures(p, s));
     body.appendChild(attentionPanel(p, s));
     body.appendChild(btn('📥 ' + t('new_from_boq'), 'primary', newProjectFromBoq));
@@ -2285,6 +2389,7 @@
       }
       m.appendChild(btn(t('import_do'), 'block primary', function () {
         if (mode === 'replace' && p.boq.length && !window.confirm(t('import_replace_confirm', { name: p.name, n: p.boq.length }))) return;
+        rpTake(p, t('rp_import'), 'auto');
         var before = p.boq.slice(), blocksBefore = (p.blocks || []).slice(), made = [];
         function conv(x) { var i = x.item; i.id = L.newId(); if (!withDone || dz) i.done = 0; if (dz) { var ad = adj(i); i.qty = ad.qty; i.rate = ad.rate; } return i; }
         var next;
@@ -2393,6 +2498,7 @@
             { key: 'qty', label: t('dz_imp_qty'), type: 'select', value: '1', options: yn }, { key: 'rate', label: t('dz_imp_rate'), type: 'select', value: '1', options: yn }],
           onSubmit: function (v) {
             if (v.qty !== '1' && v.rate !== '1') return t('dz_imp_one');
+            rpTake(p, t('rp_import'), 'auto');
             var before = p.boq.slice();
             res.items.forEach(function (i) { i.id = L.newId(); i.done = 0; if (v.qty !== '1') i.qty = 0; if (v.rate !== '1') i.rate = 0; p.boq.push(i); });
             p.boq = p.boq.slice(0, 3000);
@@ -2597,7 +2703,7 @@
   function designHelpers() {
     return {
       t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
-      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign,
+      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, moreBar: moreBar,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
       /* the takeoff and bar editors work on anything shaped like a project: this stand-in hands them the design data */
@@ -2637,6 +2743,7 @@
           title: t('dz_start_contract'),
           fields: [{ type: 'note', text: t('dz_start_contract_ask') }].concat(projectFields(p).filter(function (f) { return ['name', 'client', 'location', 'startDate', 'endDate', 'decimals'].indexOf(f.key) < 0; })),
           onSubmit: function (v) {
+            rpTake(p, t('dz_start_contract'), 'auto');
             applyProjectValues(p, Object.assign({ name: p.name, client: p.client, location: p.location, startDate: p.startDate, endDate: p.endDate, decimals: p.decimals }, v));
             p.boq = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.dref = i.id; c.done = 0; delete c.hist; return c; }); p.boqLines = 2;
             p.docOnly = false; ui.section = 'overview'; ui.tab = 'overview'; ui.listOpen = '';
@@ -2649,6 +2756,7 @@
       useContract: function (p) {
         var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.dref = i.id; c.done = 0; delete c.hist; return c; });
         function apply(replace) {
+          rpTake(p, t('rp_use_contract'), 'auto');
           var before = p.boq.slice(), blocksBefore = (p.blocks || []).slice();
           var rowsIn = src.map(function (i) { return Object.assign({}, i); });
           p.blocks = L.mergeBlocks(replace ? [] : p.blocks, JSON.parse(JSON.stringify(p.design.blocks || [])), rowsIn);
@@ -4363,7 +4471,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.83.0', APP_BUILD = 120;
+  var APP_VERSION = '2.84.0', APP_BUILD = 122;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
