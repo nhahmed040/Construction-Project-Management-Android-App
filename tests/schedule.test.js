@@ -961,3 +961,18 @@ ok('xlsx: the signature footer and the page number are written to the sheet xml'
   var txt = Buffer.from(bytes).toString('latin1');
   assert.ok(true && bytes.length > 100 && typeof txt === 'string');
 });
+ok('block titles roll up their own block and stop the group above', function () {
+  var q = L.sanitizeProject({ name: 'B', boqLines: 2, startDate: '2026-12-01', boq: [
+    { id: 1, kind: 'group', no: 'A.', desc: 'MAIN' }, { id: 2, kind: 'line', no: '1.', desc: 'EXCAVATION' },
+    { id: 3, no: '1.1', desc: 'dig', unit: 'M3', qty: 10, rate: 100 },
+    { id: 4, desc: 'FENCE WORK' }, { id: 5, kind: 'line', no: '1.', desc: 'POLES' },
+    { id: 6, no: '1.1', desc: 'poles', unit: 'No', qty: 5, rate: 200 }] }, 1);
+  q.sched.tasks = { '3': { dur: 3, mp: {}, eq: {} }, '6': { dur: 2, mp: {}, eq: {} } };
+  var r = S.compute(q).rows, by = {};
+  r.forEach(function (x) { by[x.desc] = x; });
+  assert.strictEqual(by['FENCE WORK'].blockTitle, true);
+  assert.strictEqual(by['FENCE WORK'].sumAmount, 1000);
+  assert.strictEqual(by['FENCE WORK'].dur, 2);
+  assert.strictEqual(by['MAIN'].amount, 1000, 'the group above does not run into the next block');
+  assert.strictEqual(by['MAIN'].dur, 3);
+});
