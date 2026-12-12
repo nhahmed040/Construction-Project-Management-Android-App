@@ -56,3 +56,15 @@ console.log('analysis library clean ok');
   var seen = {}; ST.materials.forEach(function (r) { assert.ok(!seen[ak(r[0])], 'starter material twice: ' + r[0]); seen[ak(r[0])] = 1; });
 })();
 console.log('analysis library materials ok');
+
+/* sheet for gutters, copping, ridge and flashing is priced per developed length: sizes must not share one material name */
+(function () {
+  var by = {};
+  LB.items.forEach(function (x) {
+    var m = /(gutter|copping|roof ridge|flashing).*?(?:Development length|Deve\. Size)\s*(\d+)\s*cm/i.exec(x.n), g = /G-(28|30)/i.exec(x.n);
+    if (!m || !g || x.s !== 'Specification BoQ') return;
+    var k = (x.m[0][3] || x.m[0][0]), want = m[2] + ' cm';
+    assert.ok(k.indexOf(want) >= 0 && k.indexOf('G-' + g[1]) >= 0, 'sheet name carries gauge and length: ' + x.n.slice(0, 50) + ' -> ' + k);
+  });
+})();
+console.log('analysis library sheet names ok');
