@@ -345,6 +345,9 @@
   Object.assign(om, {"dz_norm_btn": "Gatii safartuu irraa", "dz_norm_found": "Wantoonni xiinxala hin qabne {n} safartuu hojii qabu. Safartuu irraa xiinxala hojjetamu?", "dz_norm_make": "Xiinxala {n} hojjedhu (humna namaa fi meeshaa)", "dz_norm_none": "Wanti xiinxala hin qabne safartuu fayyadamu hin qabu.", "dz_norm_done": "Xiinxalli {n} safartuu irraa hojjetame. Meeshaalee dabali. Sararri {w} galmee gatii keessatti gatii hin qaban."});
   Object.assign(am, {"dz_norm_btn": "ዋጋ ከመደበኛ ምርታማነት", "dz_norm_found": "ትንተና የሌላቸው {n} ዕቃዎች የምርታማነት መደበኛ አላቸው። ከመደበኛው ትንተና ይፍጠሩ?", "dz_norm_make": "{n} ትንተናዎችን ፍጠር (ጉልበት እና መሣሪያ)", "dz_norm_none": "ትንተና የሌለው እና የሚሠራ መደበኛ ያለው ዕቃ የለም።", "dz_norm_done": "{n} ትንተናዎች ከመደበኛ ተፈጠሩ። ቁሳቁሶችን ይጨምሩ። {w} መስመሮች በዋጋ ዝርዝር ውስጥ ዋጋ የላቸውም።"});
   var d = window.CB_I18N || (window.CB_I18N = {});
+  Object.assign(en, {"dz_q_last": "Last price list", "dz_q_moved": "{n} prices read: {u} went up, {d} went down, {a} new. Average change {p} %.", "dz_q_due": "The authority issues new prices every 3 months. The last list ({l}) is {m} months old: load the new quarter.", "dz_why_quarter": "quarterly prices"});
+  Object.assign(om, {"dz_q_last": "Tarree gatii dhumaa", "dz_q_moved": "Gatiin {n} dubbifame: {u} ol-ba'e, {d} gadi-bu'e, {a} haaraa. Giddugaleessa jijjiirama {p} %.", "dz_q_due": "Aboon gatii ji'a 3 hundaatti haaraa baasa. Tarreen dhumaa ({l}) ji'a {m} ture: kutaa haaraa fe'i.", "dz_why_quarter": "gatii kutaa waggaa"});
+  Object.assign(am, {"dz_q_last": "የመጨረሻ የዋጋ ዝርዝር", "dz_q_moved": "{n} ዋጋዎች ተነበቡ፡ {u} ጨመሩ፣ {d} ቀነሱ፣ {a} አዲስ። አማካይ ለውጥ {p} %።", "dz_q_due": "ባለሥልጣኑ በየ3 ወሩ አዲስ ዋጋ ይለቃል። የመጨረሻው ዝርዝር ({l}) {m} ወር ሆኖታል፡ አዲሱን ሩብ ዓመት ይጫኑ።", "dz_why_quarter": "የሩብ ዓመት ዋጋ"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });
