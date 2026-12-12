@@ -853,6 +853,8 @@
       { key: 'conv', label: t('dz_f_conversion'), type: 'number', min: 0, value: x.conv || 1 },
       { key: 'vatIn', label: t('dz_f_vat'), type: 'select', value: x.vat > 0 ? 'yes' : 'no', options: [{ value: 'no', label: t('dz_vat_no') }, { value: 'yes', label: t('dz_vat_yes') }] },
       { key: 'transport', label: t('dz_f_transport'), type: 'number', min: 0, max: 100, value: x.transport || '' },
+      { key: 'alias', label: t('dz_f_alias'), type: 'text', value: x.alias, max: 160 },
+      { key: 'prefIn', label: t('dz_f_pref'), type: 'select', value: x.pref ? 'yes' : 'no', options: [{ value: 'no', label: t('dz_vat_no') }, { value: 'yes', label: t('dz_vat_yes') }] },
       { key: 'group', label: t('dz_f_group'), type: 'text', value: x.group, max: 30 },
       { key: 'date', label: t('dz_f_date'), type: 'date', value: x.date || '' },
       { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 200 }]; },
@@ -888,9 +890,10 @@
       title: t('dz_lib_' + kind),
       fields: LIB_FIELDS[kind](t, it || {}),
       onSubmit: function (v) {
-        if (kind === 'materials') v = Object.assign({}, v, { vat: v.vatIn === 'yes' ? lib.vatRate : 0 });
+        if (kind === 'materials') v = Object.assign({}, v, { vat: v.vatIn === 'yes' ? lib.vatRate : 0, pref: v.prefIn === 'yes' });
         var ni = L[LIB_SAN[kind]](Object.assign({}, it || {}, v, { id: it ? it.id : 0 }));
         if (!ni) return t('required');
+        if (kind === 'materials' && ni.pref) lib.materials.forEach(function (o) { if (o !== it && o.pref && L.genericNames(o.desc).concat(String(o.alias || '').split(/\s*;\s*/)).some(function (a) { return a && L.genericNames(ni.desc).concat(String(ni.alias || '').split(/\s*;\s*/)).indexOf(a) >= 0; })) o.pref = false; });   // one preferred brand per generic name
         if (it) lib[kind][lib[kind].indexOf(it)] = ni; else lib[kind].push(ni);
         var pf = kind === 'materials' ? 'price' : kind === 'labour' ? 'wage' : 'rental';
         if ((!it || ni[pf] !== it[pf]) && ni[pf] > 0 && (!ni.date || (it && ni.date === it.date))) ni.date = L.todayStr();   // a new or changed price gets today's date unless you set another
