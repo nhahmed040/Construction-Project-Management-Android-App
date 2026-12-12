@@ -45,7 +45,9 @@
     });
     body.appendChild(pn);
     if (A.canEdit(p)) body.insertBefore(A.moreBar(p), body.firstChild);
+    var lkp = A.lockPanel(p); if (lkp) body.insertBefore(lkp, body.firstChild.nextSibling || null);
     startBanner(body, p, A);
+    var shp = A.sharePanel(p); if (shp) body.appendChild(shp);
   }
   function startBanner(body, p, A) {
     if (!A.docOnly(p)) return;

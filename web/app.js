@@ -79,6 +79,7 @@
     rev++;
     if (state.settings.priceLib) { if (plSnap) L.recordPriceHistory(plSnap, state.settings.priceLib); plSnap = L.priceSnap(state.settings.priceLib); }
     state.projects.forEach(function (p) { L.trackHist(p, null, histSeen); });   // dated progress, used to measure the real output per day
+    state.projects.forEach(function (p) { if (p.sync && p.design && p.design.lock && p.design.lock.u === myUid() && Date.now() - p.design.lock.at > 300000) p.design.lock.at = Date.now(); });   // still editing: keep the lock fresh
     touchBooks();
     touchProjects();
     saveRaw();
@@ -2730,11 +2731,40 @@
 
 
   /* --- design documents (own BoQ, takeoff and bars, apart from the contract ones) --- */
-  function canDesign(p) { return curRole(p) !== 'site' && canWrite(p, 'info'); }
+  /* shared Documents projects: one editor at a time. The lock is kept in the design data and goes to the others with the sync. */
+  var LOCK_MS = 2 * 3600 * 1000;
+  function myUid() { try { return (window.__cloudCfg && window.__cloudCfg().uid) || ''; } catch (e) { return ''; } }
+  function myLabel() { try { var c = window.__cloudCfg(); return (c.profile && c.profile.name) || c.email || ''; } catch (e) { return ''; } }
+  function liveLock(p) { var k = p.design && p.design.lock; return k && k.u && Date.now() - k.at < LOCK_MS ? k : null; }
+  function holdsLock(p) { var k = liveLock(p); return !!k && k.u === myUid(); }
+  function canDesign(p) {
+    if (curRole(p) === 'site' || !canWrite(p, 'info')) return false;
+    var r = p && p.real || p;
+    return !r.sync || !r.design || holdsLock(r);
+  }
+  function designLockPanel(p) {
+    p = p.real || p;
+    if (!p.sync || !p.design || !(curRole(p) !== 'site' && canWrite(p, 'info'))) return null;
+    var pn = panel(t('lk_title')), k = liveLock(p), me = myUid();
+    function go(fn) { return function () { fn(); save(); renderAll(); if (window.__syncNow) window.__syncNow(); }; }
+    function mk(label, cls, fn) { var b = btn(label, cls, fn); b.setAttribute('data-ro', '1'); return b; }
+    if (k && k.u === me) {
+      pn.appendChild(el('p', 'muted small', t('lk_mine')));
+      pn.appendChild(mk(t('lk_finish'), 'block', go(function () { delete p.design.lock; })));
+    } else if (k) {
+      pn.appendChild(el('p', 'warn', t('lk_other', { n: k.n || '?', d: fmtDateTime(k.at) })));
+      if (curRole(p) === 'owner') pn.appendChild(mk(t('lk_take'), 'block', function () { if (window.confirm(t('lk_take_ask', { n: k.n || '?' }))) go(function () { p.design.lock = { u: me, n: myLabel(), at: Date.now() }; })(); }));
+    } else {
+      pn.appendChild(el('p', 'muted small', t('lk_free')));
+      pn.appendChild(mk(t('lk_start'), 'primary block', go(function () { p.design.lock = { u: me, n: myLabel(), at: Date.now() }; })));
+    }
+    return pn;
+  }
+
   function designHelpers() {
     return {
       t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
-      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, moreBar: moreBar,
+      actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, lockPanel: designLockPanel, sharePanel: function (p) { return window.__projectSharePanel ? window.__projectSharePanel(p.real || p) : null; }, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, moreBar: moreBar,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
       /* the takeoff and bar editors work on anything shaped like a project: this stand-in hands them the design data */
@@ -4517,7 +4547,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.86.0', APP_BUILD = 125;
+  var APP_VERSION = '2.87.0', APP_BUILD = 126;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
