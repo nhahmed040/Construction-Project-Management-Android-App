@@ -3702,6 +3702,17 @@
     card('📑', t('sp_design'), [t('sp_n_projects', { n: dps.length }), t('sp_docs_approved') + ': ' + approved + ' / ' + total], function () { enterSpace('design'); });
     card('🏗️', t('sp_contract'), [t('sp_n_projects', { n: cps.length })], function () { enterSpace('contract'); });
     card('📚', t('sp_libs'), lib ? [t('dz_lib_counts', { m: lib.materials.length, l: lib.labour.length, e: lib.equipment.length })] : [], function () { showSpacePage('libs'); });
+    var rpProjects = state.projects.filter(function (p) { return canEdit(p) && (curRole(p) === 'owner' || curRole(p) === 'edit'); });
+    if (rpProjects.length) {
+      var hb = el('div', 'morebar');
+      hb.appendChild(btn('⋯ ' + t('more_btn'), '', function () {
+        actionSheet(t('more_btn'), [{ label: '🕘 ' + t('rp_title'), run: function () {
+          if (rpProjects.length === 1) { rpMenu(rpProjects[0]); return; }
+          actionSheet(t('rp_pick'), rpProjects.map(function (p) { return { label: (isDocOnly(p) ? '📑 ' : '🏗️ ') + p.name, run: function () { rpMenu(p); } }; }));
+        } }]);
+      }));
+      box.insertBefore(hb, box.firstChild);
+    }
     box.appendChild(cards);
     var recent = state.projects.slice().sort(function (a, b) { return (b.edited || 0) - (a.edited || 0); }).slice(0, 4);
     if (recent.length) {
@@ -4487,7 +4498,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.85.0', APP_BUILD = 123;
+  var APP_VERSION = '2.85.1', APP_BUILD = 124;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
