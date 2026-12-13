@@ -1796,9 +1796,36 @@
     }
     return g;
   }
+  /* the one next thing to do in this project, as a card at the top of the overview */
+  function nextStepCard(p) {
+    if (isDocOnly(p) || !seesCosts(p) || !canWrite(p, 'info')) return null;
+    function go(tab, sec, f) {
+      return function () {
+        if (f) { boqView.pid = p.id; boqView.q = ''; boqView.f = f; }
+        ui.tab = tab; ui.section = sec; ui.lastSec = ui.lastSec || {}; ui.lastSec[tab] = sec; renderProjects(); window.scrollTo(0, 0);
+      };
+    }
+    var items = p.boq.filter(function (i) { return L.isItemRow(i); }), step = null, bs = L.boqSummary(p);
+    if (!items.length) step = { text: t('nx_boq'), btn: t('nx_boq_b'), run: function () { boqNew = null; boqTarget = p; $('boqFile').click(); } };
+    else {
+      var noRate = items.filter(function (i) { return !(i.rate > 0); }).length, planned = 0;
+      try { planned = window.CBSched ? window.CBSched.compute(p).count : 1; } catch (e) { planned = 1; }
+      if (noRate) step = { text: t('nx_rate', { n: noRate }), btn: t('nx_rate_b'), run: go('admin', 'boq', 'norate') };
+      else if (!planned) step = { text: t('nx_sched'), btn: t('nx_sched_b'), run: go('pm', 'schedule') };
+      else if (!(bs.pct > 0)) step = { text: t('nx_prog'), btn: t('nx_prog_b'), run: go('admin', 'boq') };
+      else if (L.proposeCertGross(p) > 0) step = { text: t('nx_cert', { v: money(L.proposeCertGross(p)) }), btn: t('nx_cert_b'), run: function () { ui.tab = 'admin'; ui.section = 'client'; renderProjects(); editCert(p, null, { gross: L.proposeCertGross(p) }); } };
+    }
+    if (!step) return null;
+    var c = el('div', 'nextcard');
+    c.appendChild(el('div', 'nxh', '➜ ' + t('nx_title')));
+    c.appendChild(el('div', 'nxt', step.text));
+    var b = btn(step.btn, 'primary block', step.run); b.setAttribute('data-ro', '1'); c.appendChild(b);
+    return c;
+  }
   function secOverview(body, p) {
     var s = L.projectSummary(state, p.id);
     if (canEdit(p) && (curRole(p) === 'owner' || curRole(p) === 'edit')) body.appendChild(moreBar(p));
+    var nxc = nextStepCard(p); if (nxc) body.appendChild(nxc);
     body.appendChild(keyFigures(p, s));
     body.appendChild(attentionPanel(p, s));
     body.appendChild(btn('📥 ' + t('new_from_boq'), 'primary', newProjectFromBoq));
@@ -4592,7 +4619,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.89.0', APP_BUILD = 129;
+  var APP_VERSION = '2.90.0', APP_BUILD = 130;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
