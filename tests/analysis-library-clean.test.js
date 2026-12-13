@@ -98,7 +98,7 @@ console.log('analysis library categories ok');
 /* the same work item is not in the library twice under different words: two analyses with the same unit, output, crew, equipment and materials need names that differ in more than numbers/sizes */
 (function () {
   function words(n) { return n.toLowerCase().replace(/[0-9]+([.,][0-9]+)?/g, ' ').replace(/\b(mm|cm|m|x|kg|no|deg|dia|type|class)\b/g, ' ').replace(/[^a-z]+/g, ' ').replace(/\s+/g, ' ').trim(); }
-  var allowed = [/aluminium window & window door with/i, /marble (riser|treads)/i];   /* the source gives the same recipe for glazing 6 or 8 mm, riser or tread: kept as separate items, listed in the review sheet */
+  var allowed = [];   /* the source gives the same recipe for glazing 6 or 8 mm, riser or tread: kept as separate items, listed in the review sheet */
   var by = {};
   LB.items.forEach(function (x) { var k = J([x.u.toLowerCase(), x.o, x.c, x.e, (x.m || []).map(function (m) { return m.slice(0, 3); })]); (by[k] = by[k] || []).push(x); });
   Object.keys(by).forEach(function (k) {
