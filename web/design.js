@@ -257,9 +257,7 @@
         A.save(); A.renderAll(); A.toast(t('dz_checked_done', { n: n }));
       }));
       /* all the setup actions sit behind one button at the right corner of the panel */
-      var bar = A.el('div', 'setupbar'), sb = A.btn('⚙ ' + t('dz_setup'), '', function () {
-        A.actionSheet(t('dz_setup'), [].slice.call(row.children).map(function (b) { return { label: b.textContent, run: function () { b.click(); } }; }));
-      });
+      var bar = A.el('div', 'setupbar'), sb = A.dropBtn('⚙ ' + t('dz_setup'), '', A.dropItems([].slice.call(row.children)), true);
       bar.appendChild(sb); pn.style.position = 'relative'; pn.appendChild(bar);
     }
     body.appendChild(pn);

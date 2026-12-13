@@ -1150,3 +1150,18 @@ table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700;
 .dropmenu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px; display: flex; flex-direction: column; gap: 2px; }
 .dropmenu[hidden] { display: none; }
 .dropmenu .dropitem { width: 100%; text-align: left; justify-content: flex-start; border: 0; background: transparent; box-shadow: none; }
+.dropmenu { min-width: 210px; }
+.dropmenu.right { left: auto; right: 0; }
+.setupbar .dropwrap { flex: none; }
+.setupbar .dropwrap > button { width: auto; }
+.dropmenu .dropitem.danger { color: var(--out); }
+.boqsearch { display: flex; gap: 8px; align-items: stretch; margin: 8px 0; }
+.boqsearch .search { flex: 1 1 auto; min-width: 0; margin: 0; }
+.boqsearch .dropwrap { flex: 0 0 auto; }
+.boqsearch .dropwrap > button { width: auto; white-space: nowrap; }
+.boqsearchinfo { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; }
+.boqsearchinfo button { width: auto; min-width: 0; min-height: 0; padding: 4px 12px; font-size: .85rem; }
+.nextcard { border: 1px solid var(--accent, #1f5fbf); border-left-width: 5px; border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: var(--surface); }
+.nextcard .nxh { font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--accent, #1f5fbf); }
+.nextcard .nxt { margin: 4px 0 8px; }
+.fold-src { display: none !important; }
