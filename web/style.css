@@ -1164,3 +1164,4 @@ table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700;
 .nextcard { border: 1px solid var(--accent, #1f5fbf); border-left-width: 5px; border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: var(--surface); }
 .nextcard .nxh { font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--accent, #1f5fbf); }
 .nextcard .nxt { margin: 4px 0 8px; }
+.fold-src { display: none !important; }

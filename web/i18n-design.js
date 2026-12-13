@@ -299,6 +299,7 @@
   Object.assign(en, {"dz_setup": "Setup"});
   Object.assign(om, {"dz_setup": "Qindaa'ina"});
   Object.assign(am, {"dz_setup": "ማዋቀር"});
+  Object.assign(en, {"about_new_d47": "Takeoff and Bar Schedule windows: Export Excel and Add to progress are now in one ⋯ More list next to the Add button."});
   Object.assign(en, {"about_new_d46": "Next step card at the top of the project overview: it shows the one thing to do next (import the BoQ, fill missing rates, generate the schedule, enter progress, create the certificate) with a button that takes you there."});
   Object.assign(en, {"about_new_d45": "BoQ search and filter: type a number or words to list only the matching items, or use Filter (no rate, no quantity, no analysis, has progress, not started, over 100% done). Totals do not change."});
   Object.assign(en, {"about_new_d44": "Drop-down menus everywhere: BoQ page has Measure (Progress, Takeoff, Bars), Add and More; every ⋯ More and the Price library Setup button now open a list under the button instead of a bottom sheet."});

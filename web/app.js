@@ -200,18 +200,32 @@
     menu.hidden = true;
     function close() { menu.hidden = true; b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', away, true); }
     function away(e) { if (!wrap.contains(e.target)) close(); }
+    function fill() {
+      menu.textContent = '';
+      (typeof items === 'function' ? items() : items).forEach(function (it) { var ib = btn(it.label, 'dropitem' + (it.danger ? ' danger' : ''), function () { close(); it.run(); }); if (it.ro) ib.setAttribute('data-ro', '1'); if (it.disabled) ib.disabled = true; menu.appendChild(ib); });
+    }
     b = btn(label + ' ▾', cls, function () {
       if (!menu.hidden) { close(); return; }
-      menu.hidden = false; b.setAttribute('aria-expanded', 'true'); document.addEventListener('click', away, true);
+      fill(); menu.hidden = false; b.setAttribute('aria-expanded', 'true'); document.addEventListener('click', away, true);
     });
     b.setAttribute('aria-haspopup', 'true'); b.setAttribute('aria-expanded', 'false');
-    items.forEach(function (it) { var ib = btn(it.label, 'dropitem' + (it.danger ? ' danger' : ''), function () { close(); it.run(); }); if (it.ro) ib.setAttribute('data-ro', '1'); menu.appendChild(ib); });
-    if (items.some(function (it) { return it.ro; })) b.setAttribute('data-ro', '1');
+    if (typeof items !== 'function' && items.some(function (it) { return it.ro; })) b.setAttribute('data-ro', '1');
     wrap.appendChild(b); wrap.appendChild(menu);
     return wrap;
   }
   /* the buttons of a finished row, turned into the items of a drop-down (their handlers and read-only marks come along) */
-  function dropItems(buttons) { return buttons.map(function (b) { return { label: b.textContent, ro: !!b.getAttribute('data-ro'), danger: /danger/.test(b.className), run: function () { b.click(); } }; }); }
+  function dropItems(buttons) { return buttons.map(function (b) { return { label: b.textContent, ro: !!b.getAttribute('data-ro'), danger: /danger/.test(b.className), disabled: b.disabled, run: function () { b.click(); } }; }); }
+  /* Takeoff and Bar Schedule windows: the primary button stays, every other button of the listed rows goes into one ⋯ More list (the buttons stay in place, hidden, so their code keeps working) */
+  function mergeButtons(modal, topSel, otherSels) {
+    var top = modal.querySelector(topSel); if (!top) return;
+    var rows = [top].concat((otherSels || []).map(function (q) { return modal.querySelector(q); }).filter(Boolean)), all = [];
+    rows.forEach(function (r) { [].slice.call(r.querySelectorAll('button')).forEach(function (b) { if (!/(^|\s)primary(\s|$)/.test(b.className)) { all.push(b); b.classList.add('fold-src'); } }); });
+    if (all.length < 2) { all.forEach(function (b) { b.classList.remove('fold-src'); }); return; }
+    function shown(b) { for (var n = b; n && n !== modal; n = n.parentNode) if (n.hidden) return false; return true; }
+    top.appendChild(dropBtn('⋯ ' + t('more_btn'), '', function () { return dropItems(all.filter(shown)); }, true));
+    rows.slice(1).forEach(function (r) { if (!r.querySelector('button:not(.fold-src)') && !r.querySelector('select,input,label')) r.classList.add('fold-src'); });
+  }
+  window.CPDrop = { merge: mergeButtons };
   function moreBar(p) { var d = el('div', 'morebar'); d.appendChild(btn('⋯ ' + t('more_btn'), '', function () { rpMenu(p); })); return d; }
   /* generating the schedule saves a restore point first */
   (function () {
@@ -4619,7 +4633,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.90.0', APP_BUILD = 130;
+  var APP_VERSION = '2.91.0', APP_BUILD = 131;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
