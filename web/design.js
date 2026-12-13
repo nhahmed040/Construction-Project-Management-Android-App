@@ -442,6 +442,14 @@
     var bk = A.btn('← ' + t('dz_an_tab'), 'backlink', function () { v.tab = 'an'; A.renderAll(); }); bk.setAttribute('data-ro', '1'); body.appendChild(bk);
     var pn = A.panel(t('dz_miss_title', { n: ms.length }));
     pn.appendChild(A.el('p', 'muted small', t('dz_miss_note')));
+    var bulk = edit ? L.bulkLinks(ms, lib, 0.8) : [];
+    if (bulk.length) pn.appendChild(A.btn(t('dz_miss_bulk', { n: bulk.length }), 'keep', function () {
+      var sample = bulk.slice(0, 6).map(function (b) { return b.name + '  →  ' + (b.kind === 'materials' ? b.entry.desc : b.kind === 'labour' ? b.entry.trade : b.entry.name); }).join('\n');
+      if (!window.confirm(t('dz_miss_bulk_ask', { n: bulk.length }) + '\n\n' + sample + (bulk.length > 6 ? '\n…' : ''))) return;
+      A.checkpoint(p, t('dz_miss_bulk', { n: bulk.length }));
+      var n = 0; bulk.forEach(function (b) { n += L.linkLines(d.analyses, b.kind, b.name, b.entry, lib); });
+      A.save(); A.renderAll(); A.toast(t('dz_miss_linked', { n: n }));
+    }));
     body.appendChild(pn);
     var list = A.panel(null);
     if (!ms.length) list.appendChild(A.el('p', 'empty', t('dz_miss_none')));
@@ -461,10 +469,11 @@
         });
       }
       if (edit && !m.entry) {
-        L.suggestLib(m.kind, m.name, lib, 3).forEach(function (sg) {
-          var nm = m.kind === 'materials' ? sg.entry.desc : m.kind === 'labour' ? sg.entry.trade : sg.entry.name;
-          var b = A.btn(t('dz_miss_use') + ': ' + nm, 'sm', function (ev) {
+        L.suggestLib(m.kind, m.name, lib, 3, m.unit).forEach(function (sg) {
+          var nm = m.kind === 'materials' ? sg.entry.desc : m.kind === 'labour' ? sg.entry.trade : sg.entry.name, bad = sg.unitOk === false;
+          var b = A.btn((bad ? '⚠ ' : '') + t('dz_miss_use') + ': ' + nm + (bad ? ' (' + (sg.entry.aUnit || sg.entry.pUnit) + ' ≠ ' + m.unit + ')' : ''), 'sm', function (ev) {
             ev.stopPropagation();
+            if (bad && !window.confirm(t('dz_miss_unit_ask', { a: m.unit, b: sg.entry.aUnit || sg.entry.pUnit }))) return;
             var n = L.linkLines(d.analyses, m.kind, m.name, sg.entry, lib); A.save(); A.renderAll(); A.toast(t('dz_miss_linked', { n: n }));
           });
           row.appendChild(b);
@@ -888,16 +897,19 @@
       { key: 'conv', label: t('dz_f_conversion'), type: 'number', min: 0, value: x.conv || 1 },
       { key: 'vatIn', label: t('dz_f_vat'), type: 'select', value: x.vat > 0 ? 'yes' : 'no', options: [{ value: 'no', label: t('dz_vat_no') }, { value: 'yes', label: t('dz_vat_yes') }] },
       { key: 'transport', label: t('dz_f_transport'), type: 'number', min: 0, max: 100, value: x.transport || '' },
+      { key: 'alias', label: t('dz_f_alias'), type: 'text', value: x.alias || '', max: 160 },
       { key: 'group', label: t('dz_f_group'), type: 'text', value: x.group, max: 30 },
       { key: 'date', label: t('dz_f_date'), type: 'date', value: x.date || '' },
       { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 200 }]; },
     labour: function (t, x) { return [
       { key: 'trade', label: t('dz_f_trade'), type: 'text', value: x.trade, max: 60, required: true },
       { key: 'wage', label: t('dz_f_wage'), type: 'number', min: 0, value: x.wage || '' },
+      { key: 'alias', label: t('dz_f_alias'), type: 'text', value: x.alias || '', max: 160 },
       { key: 'date', label: t('dz_f_date'), type: 'date', value: x.date || '' }]; },
     equipment: function (t, x) { return [
       { key: 'name', label: t('dz_f_equipment'), type: 'text', value: x.name, max: 80, required: true },
       { key: 'rental', label: t('dz_f_rental'), type: 'number', min: 0, value: x.rental || '' },
+      { key: 'alias', label: t('dz_f_alias'), type: 'text', value: x.alias || '', max: 160 },
       { key: 'date', label: t('dz_f_date'), type: 'date', value: x.date || '' },
       { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 200 }]; }
   };
@@ -967,7 +979,7 @@
           function merge(key, kind) {
             got[kind].forEach(function (x) {
               var at = -1; lib[kind].forEach(function (y, i) { if (at < 0 && String(y[key]).toLowerCase() === String(x[key]).toLowerCase()) at = i; });
-              if (at >= 0) { x.id = lib[kind][at].id; lib[kind][at] = x; } else lib[kind].push(x);
+              if (at >= 0) { x.id = lib[kind][at].id; if (lib[kind][at].alias && !x.alias) x.alias = lib[kind][at].alias; lib[kind][at] = x; } else lib[kind].push(x);   // names tied to the entry earlier survive a new price list
             });
           }
           function apply(replace) {
@@ -977,6 +989,8 @@
             if (got.markup) { lib.overhead = got.markup.overhead; lib.profit = got.markup.profit; }
             if (got.info) lib.lastImport = L.sanitizeLastImport({ label: got.info.label, date: got.info.date || L.todayStr(), count: pc.count, added: pc.added, up: pc.up, down: pc.down, same: pc.same, avg: pc.avg, top: pc.top });
             A.save(); A.renderAll(); A.toast(t('dz_lib_imported', { n: n }));
+            var un = 0, uc = 0; A.projects().forEach(function (q) { if (q.design) { var mm = L.missingPrices(q.design.boq, q.design.analyses, lib); un += mm.length; uc += L.bulkLinks(mm, lib, 0.8).length; } });
+            if (un) setTimeout(function () { A.toast(t('dz_import_unmatched', { n: un, m: uc })); }, 2500);
             if (got.info && pc.changes.length) {
               var changed = [];
               pc.changes.forEach(function (c) { var e = lib[c.kind].filter(function (y) { return String(y[{ materials: 'desc', labour: 'trade', equipment: 'name' }[c.kind]]).toLowerCase().trim() === String(c.name).toLowerCase().trim(); })[0]; if (e) changed.push({ kind: c.kind, entry: e }); });
