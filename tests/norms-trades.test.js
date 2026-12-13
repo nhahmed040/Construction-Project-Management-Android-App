@@ -12,3 +12,8 @@ console.log('norms trades ok');
   const s = fs.readFileSync(__dirname + '/../' + f, 'utf8');
   ['Cutter', 'Compressor', 'Block Chains'].forEach(b => assert(!s.includes('"' + b + '":'), f + ' still uses equipment ' + b));
 });
+/* 1:1 assistant per skilled worker (taken out of the Daily Labour of the same crew) */
+const NN = fs.readFileSync(__dirname + '/../web/norms-national.js', 'utf8');
+['Mason', 'Plasterer', 'Painter', 'Plumber', 'Tiler', 'Carpenter', 'Welder'].forEach(t => assert(NN.includes('"Assistant ' + t + '"'), 'national norms lack Assistant ' + t));
+assert(fs.readFileSync(__dirname + '/../web/norms.js', 'utf8').includes('"Assistant Mason"'));
+console.log('norms assistants ok');
