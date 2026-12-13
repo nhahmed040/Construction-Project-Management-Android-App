@@ -236,6 +236,7 @@
           onSubmit: function (v) { lib.zone = v.zone.trim(); A.save(); A.renderAll(); return null; } });
       }));
       row.appendChild(A.btn(t('dz_starter'), '', function () { addStarter(A); }));
+      row.appendChild(A.btn(t('dz_clean'), '', function () { cleanLibrary(A); }));
       row.appendChild(A.btn(t('dz_stale_edit'), '', function () {
         A.openForm({ title: t('dz_stale_after'), fields: [{ key: 'm', label: t('dz_stale_after') + ' (' + t('dz_months') + ', 0 = ' + t('dz_off') + ')', type: 'number', min: 0, max: 60, value: lib.staleMonths }],
           onSubmit: function (v) { lib.staleMonths = Math.min(60, Math.max(0, Math.round(v.m) || 0)); A.save(); A.renderAll(); return null; } });
@@ -909,6 +910,22 @@
     S.labour.forEach(function (m) { if (has(lib.labour, 'trade', m)) return; var x = L.sanitizeLab({ trade: m }); if (x) { lib.labour.push(x); n++; } });
     S.equipment.forEach(function (m) { if (has(lib.equipment, 'name', m)) return; var x = L.sanitizeEqp({ name: m }); if (x) { lib.equipment.push(x); n++; } });
     A.save(); A.renderAll(); A.toast(t('dz_starter_done', { n: n }));
+  }
+  /* one tap: remove price-library lines that no built-in analysis and none of your own templates uses (same name, or at least 80% alike, as the analyses look them up) */
+  function cleanLibrary(A) {
+    var t = A.t, lib = A.lib(), S = window.CBStarter; if (!S) return;
+    var tp = A.tpls(), keep = { materials: S.materials.map(function (m) { return m[0]; }), labour: S.labour.slice(), equipment: S.equipment.slice() };
+    tp.forEach(function (x) {
+      x.mats.forEach(function (m) { keep.materials.push(m.lib || m.desc); }); x.labs.forEach(function (m) { keep.labour.push(m.lib || m.trade); }); x.eqps.forEach(function (m) { keep.equipment.push(m.lib || m.name); });
+    });
+    function used(list, name) { var n = String(name).toLowerCase().trim(); return list.some(function (k) { var q = String(k).toLowerCase().trim(); return q === n || L.descSimilarity(q, n) >= 0.8; }); }
+    var gone = { materials: lib.materials.filter(function (x) { return !used(keep.materials, x.desc); }), labour: lib.labour.filter(function (x) { return !used(keep.labour, x.trade); }), equipment: lib.equipment.filter(function (x) { return !used(keep.equipment, x.name); }) };
+    var n = gone.materials.length + gone.labour.length + gone.equipment.length;
+    if (!n) { A.toast(t('dz_clean_none')); return; }
+    var withPrice = gone.materials.filter(function (x) { return x.price; }).length + gone.labour.filter(function (x) { return x.wage; }).length + gone.equipment.filter(function (x) { return x.rental; }).length;
+    if (!window.confirm(t('dz_clean_ask', { n: n, p: withPrice }))) return;
+    ['materials', 'labour', 'equipment'].forEach(function (k) { lib[k] = lib[k].filter(function (x) { return gone[k].indexOf(x) < 0; }); });
+    A.save(); A.renderAll(); A.toast(t('dz_clean_done', { n: n }));
   }
   function importLib(A) {
     var t = A.t, inp = document.createElement('input');
