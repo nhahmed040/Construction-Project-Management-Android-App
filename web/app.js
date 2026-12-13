@@ -2849,7 +2849,7 @@
 
   function designHelpers() {
     return {
-      t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
+      print: printDoc, lang: function () { return state.settings.lang; }, t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
       actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, lockPanel: designLockPanel, sharePanel: function (p) { return window.__projectSharePanel ? window.__projectSharePanel(p.real || p) : null; }, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, dropBtn: dropBtn, dropItems: dropItems, moreBar: moreBar,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
@@ -4633,7 +4633,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.91.0', APP_BUILD = 131;
+  var APP_VERSION = '2.92.0', APP_BUILD = 132;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
