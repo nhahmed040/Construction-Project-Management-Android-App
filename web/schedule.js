@@ -199,12 +199,18 @@
       r2.ff = Math.max(0, ff);
       r2.lateStart = fromDays(r2.ls); r2.lateFinish = fromDays(r2.lf);
     }
+    /* a block title: a heading row (no quantity, rate or unit) typed straight above a group or section, e.g. "FENCE WORK" above "1. Excavation".
+       It heads everything down to the next block title, and the groups above it stop there instead of running into it. */
+    rows.forEach(function (r, k) {
+      if (r.head && r.level === 2 && !r.sched && !r.children.length && rows[k + 1] && rows[k + 1].level < 2) { r.blockTitle = true; r.depth = 0; }
+    });
     // headings take the range, value and progress of what is under them
     rows.forEach(function (h, k) {
       if (h.level === 2) return;
       var amt = 0, earned = 0, lo = null, hi = null, crit = false, tf = null;
       for (var j = k + 1; j < rows.length && rows[j].level > h.level; j++) {
         var r = rows[j];
+        if (r.blockTitle) break;
         if (r.level !== 2) continue;
         if (!r.head) { amt += r.amount; earned += r.earned; }
         if (r.sd != null) {
@@ -223,6 +229,18 @@
         amt += r.amount; earned += r.earned;
         if (r.sd != null) { lo = lo == null ? r.sd : Math.min(lo, r.sd); hi = hi == null ? r.fd : Math.max(hi, r.fd); if (r.critical) crit = true; tf = tf == null ? r.tf : Math.min(tf, r.tf); }
       });
+      h.sumAmount = amt; h.sumEarned = earned; h.pct = amt > 0 ? Math.min(100, earned / amt * 100) : 0;
+      if (lo != null) { h.sd = lo; h.fd = hi; h.start = fromDays(lo); h.finish = fromDays(hi); h.dur = workCount(lo, hi, off); h.critical = crit; h.tf = tf; }
+    });
+    rows.forEach(function (h, k) {   // block titles: the range, value and progress of the whole block
+      if (!h.blockTitle) return;
+      var amt = 0, earned = 0, lo = null, hi = null, crit = false, tf = null;
+      for (var j = k + 1; j < rows.length && !rows[j].blockTitle; j++) {
+        var r = rows[j];
+        if (r.level !== 2 || r.head) continue;
+        amt += r.amount; earned += r.earned;
+        if (r.sd != null) { lo = lo == null ? r.sd : Math.min(lo, r.sd); hi = hi == null ? r.fd : Math.max(hi, r.fd); if (r.critical) crit = true; tf = tf == null ? r.tf : Math.min(tf, r.tf); }
+      }
       h.sumAmount = amt; h.sumEarned = earned; h.pct = amt > 0 ? Math.min(100, earned / amt * 100) : 0;
       if (lo != null) { h.sd = lo; h.fd = hi; h.start = fromDays(lo); h.finish = fromDays(hi); h.dur = workCount(lo, hi, off); h.critical = crit; h.tf = tf; }
     });
@@ -822,7 +840,17 @@
     var w = parseFloat(m[1].replace(',', '.')) * k(u1), h = parseFloat(m[3].replace(',', '.')) * k(u2);
     return w >= 0.1 && h >= 0.1 && w <= 20 && h <= 20 ? w * h : 0;
   }
-  function canon(u) { return u === 'PCS' || u === 'SET' || u === 'NO' || u === 'LS' ? 'Nº' : u; }
+  /* the unit as the norms write it: "KG.", "Kg", "kgs" -> KG; "m2", "1M2", "sq.m" -> M²; "m3", "cu.m" -> M³; "pcs", "nos", "no." -> Nº */
+  function normU(u) {
+    var k = String(u == null ? '' : u).trim().toUpperCase().replace(/[\s.]+/g, '');
+    if (!k) return u;
+    if (/^(1?M2|SQM|M²|SQUAREMETERS?)$/.test(k)) return 'M²';
+    if (/^(1?M3|CUM|M³|CUBICMETERS?)$/.test(k)) return 'M³';
+    if (/^(KGS?|KILOGRAMS?)$/.test(k)) return 'KG';
+    if (/^(PCS?|PCE|SETS?|NOS?|NR|N°|NUMBER|EACH|EA|UNITS?|LS)$/.test(k)) return 'Nº';
+    return k === 'M' || k === 'ML' || k === 'LM' || k === 'RM' ? 'M' : String(u).trim().toUpperCase().replace(/\.+$/, '');
+  }
+  function canon(u) { var k = normU(u); return k === 'PCS' || k === 'SET' || k === 'NO' || k === 'LS' ? 'Nº' : k; }
   function sameFamily(a, b) { var g = { 'M': 1, 'M²': 1, 'M³': 1 }; return a === b || (g[a] && g[b]); }
   function compatible(t, it) {
     var us = unitsOf(t.id), u = it && canon(it.unit);
@@ -833,7 +861,7 @@
     var first = null;
     for (var i = 0; i < TEMPLATES.length; i++) {
       var t = TEMPLATES[i];
-      if (t.units && t.units.indexOf(u) < 0) continue;
+      if (t.units && t.units.indexOf(normU(u)) < 0) continue;
       if (t.re.test(d)) { if (!first) first = t; if (!it || compatible(t, it)) return t; }
     }
     return first;
@@ -841,7 +869,7 @@
   // an item's own words first; a sub-item such as "a) To footing" also takes the words of the heading above it
   function accessoryOff(t) { return String(t || '').replace(/\b(price (shall )?includ\w*|including|inclusive of|complete with)\b[\s\S]*$/i, '').replace(/[\s,.;:]+$/, ''); }
   function templateOf(item, head) {
-    var d = String(item.desc || '').toLowerCase(), u = item.unit;
+    var d = String(item.desc || '').toLowerCase(), u = normU(item.unit);
     if (head) { var hc = String(head).split('\u00a6').map(accessoryOff).filter(function (z) { return z; }).join(' '); if (hc.length >= 12) head = hc; }
     // a section title in capitals ("4. CARPENTRY & JOINERY") must not give its words to the lines below it
     if (head) head = String(head).replace(/^\s*(?:\d+(?:\.\d+)*\.?|[A-Z]\.)\s*[A-Z][A-Z0-9 &,\-\/\.]{3,}?\s+(?=[A-Z][a-z])/, '');

@@ -26,13 +26,14 @@
     modal.innerHTML =
       '<div class="qtobar"><div><h2>Bar schedule</h2><small>' + esc(p.name) + '</small></div><button class="bar-close">Close</button></div>' +
       '<div class="btnrow qto-top"><button class="primary bar-add">+ Add bar line</button><button class="bar-export">Export Excel</button></div>' +
-      '<div class="btnrow"><button class="bar-toprog">Add new bars to progress</button></div><p class="qto-foot bar-progmsg"></p>' +
+      '<div class="btnrow bar-progrow"><button class="bar-toprog">Add new bars to progress</button></div><p class="qto-foot bar-progmsg"></p>' +
       '<label class="bar-payrow">Show payment <select class="bar-pay"></select></label>' +
       '<div class="qtoregister"><div class="qtoregisterhead"><h3>Bar schedule register</h3><small>Weights by diameter use the standard kg per metre</small></div>' +
       '<div class="bar-sum"></div><div class="qtotablewrap"><table class="qtotable qtocompact bartable"><thead><tr><th>Location</th><th>B.No</th><th>Shape</th><th>ø</th><th>Length</th><th>Each</th><th><span class="bar-full">Members</span><span class="bar-short">Mem.</span></th><th>Bars</th><th><span class="bar-full">Total Length</span><span class="bar-short">T.Len</span></th><th>kg</th><th></th></tr></thead><tbody></tbody></table></div></div>' +
       '<p class="qto-foot">Weights are calculated from these lines. The BoQ quantities are not overwritten.</p>';
     ov.appendChild(modal); document.body.appendChild(ov);
     function q(c) { return modal.querySelector(c); }
+    if (window.CPDrop) window.CPDrop.merge(modal, '.qto-top', ['.bar-progrow']);
     if (p.isDesign) { var pr = q('.bar-toprog'); if (pr && pr.parentNode) pr.parentNode.hidden = true; ['.bar-progmsg', '.bar-payrow'].forEach(function (c) { var e = q(c); if (e) e.hidden = true; }); var sm = q('.qtobar small'); if (sm) sm.textContent = p.name + ' \u00b7 Design documents'; }
     var tbody = q('tbody');
     var only = selectedKey != null && ix.byKey[String(selectedKey)] ? String(selectedKey) : '';

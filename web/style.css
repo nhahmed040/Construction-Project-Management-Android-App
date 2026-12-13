@@ -546,7 +546,7 @@ body.view-entries.books-home #bookBtn, body.view-entries.books-home .fab { displ
 
 /* BoQ import preview */
 .importmodal { max-height: 90vh; overflow: auto; }
-.importlist { max-height: 42vh; overflow: auto; border: 1px solid rgba(128,128,128,.3); border-radius: 10px; margin: 8px 0; }
+.importlist { max-height: 50vh; overflow: auto; border: 1px solid rgba(128,128,128,.3); border-radius: 10px; margin: 8px 0; }
 .improw { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-bottom: 1px solid rgba(128,128,128,.18); font-size: .88rem; }
 .improw .stext { display: flex; flex-direction: column; min-width: 0; }
 .improw .stext b { font-weight: 500; overflow-wrap: anywhere; }
@@ -1132,3 +1132,36 @@ table.grid tr.blockrow .boqmenu { color: #fff; }
 table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700; }
 .blockcard { padding: 8px 0; border-top: 1px solid var(--line, #e3e6ee); }
 .blockcard:first-of-type { border-top: 0; }
+/* rows with a title, a detail line and buttons: stacked, so the description gets the full width */
+.improw.col { flex-direction: column; align-items: stretch; gap: 4px; }
+.improw.col .title { font-weight: 600; overflow-wrap: anywhere; }
+.improw.col .detail { overflow-wrap: anywhere; }
+.improw.col .btnrow { display: flex; gap: 8px; }
+.improw.col .btnrow .btn, .improw.col .btnrow button { flex: 1; }
+/* price library: one Setup button at the right corner */
+.setupbar { position: absolute; top: 6px; right: 10px; margin: 0; }
+.setupbar button { width: auto; min-width: 0; min-height: 0; padding: 4px 12px; font-size: .85rem; }
+
+.morebar { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+.morebar button { width: auto; min-width: 0; min-height: 0; padding: 4px 12px; font-size: .85rem; }
+
+.dropwrap { position: relative; flex: 1 1 auto; }
+.dropwrap > button { width: 100%; }
+.dropmenu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px; display: flex; flex-direction: column; gap: 2px; }
+.dropmenu[hidden] { display: none; }
+.dropmenu .dropitem { width: 100%; text-align: left; justify-content: flex-start; border: 0; background: transparent; box-shadow: none; }
+.dropmenu { min-width: 210px; }
+.dropmenu.right { left: auto; right: 0; }
+.setupbar .dropwrap { flex: none; }
+.setupbar .dropwrap > button { width: auto; }
+.dropmenu .dropitem.danger { color: var(--out); }
+.boqsearch { display: flex; gap: 8px; align-items: stretch; margin: 8px 0; }
+.boqsearch .search { flex: 1 1 auto; min-width: 0; margin: 0; }
+.boqsearch .dropwrap { flex: 0 0 auto; }
+.boqsearch .dropwrap > button { width: auto; white-space: nowrap; }
+.boqsearchinfo { display: flex; justify-content: space-between; align-items: center; margin: 0 0 6px; }
+.boqsearchinfo button { width: auto; min-width: 0; min-height: 0; padding: 4px 12px; font-size: .85rem; }
+.nextcard { border: 1px solid var(--accent, #1f5fbf); border-left-width: 5px; border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: var(--surface); }
+.nextcard .nxh { font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--accent, #1f5fbf); }
+.nextcard .nxt { margin: 4px 0 8px; }
+.fold-src { display: none !important; }
