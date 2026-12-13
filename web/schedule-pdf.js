@@ -38,7 +38,7 @@
 
   /* the blue title band of the Gantt pages: title, contractor, then the project information */
   function bannerHtml(b) {
-    return '<div class="ban"><div class="bt"><span>' + esc(b.title) + '</span><span class="bc">' + esc(b.contractor) + '</span></div><div class="bi">' +
+    return '<div class="ban"><div class="bt">' + esc(b.title) + '</div>' + (b.dates ? '<div class="bd">' + esc(b.dates) + '</div>' : '') + '<div class="bi">' +
       (b.info || []).filter(function (x) { return x && x[1]; }).map(function (x) { return '<div>' + esc(x[0]) + ' ' + esc(x[1]) + '</div>'; }).join('') + '</div></div>';
   }
 
@@ -85,7 +85,7 @@
     sh.rows.forEach(function (row, i) {
       var r = i + 1;
       if (!row) { if (pt && r >= head0) body += '<tr class="gap"><td colspan="' + ncol + '"></td></tr>'; else if (!pt) top += '<tr class="gap"><td colspan="' + ncol + '"></td></tr>'; return; }
-      if (sh.banner && r <= 4) return;   // the title block is drawn as the blue banner
+      if (sh.banner && r <= 6) return;   // the title block is drawn as the blue banner
       if (pt && r < head0) top += rowHtml(row, r, false);
       else if (pt && r <= head1) head += rowHtml(row, r, true);
       else body += rowHtml(row, r, false);
@@ -101,7 +101,7 @@
   /* authority and signature line in the bottom margin of every printed page (page margin boxes) */
   function sbox(pos, text) { return '@bottom-' + pos + ' { content: "' + text + '"; width: 100%; white-space: pre; text-align: left; font: 8pt Calibri, Arial, sans-serif; vertical-align: top; margin-top: 2mm; } '; }
   /* schedule sheets: only Prepared By, spread over the whole width; the name takes most of it so a full name fits */
-  function signCss() { return (typeof window !== 'undefined' && window.CBSignOn === false) ? '' : sbox('left', 'Prepared By :- ' + '_'.repeat(130) + '    Signature :- ' + '_'.repeat(65) + '    Date :- ' + '_'.repeat(48)); }
+  function signCss() { return (typeof window !== 'undefined' && window.CBSignOn === false) ? '' : sbox('left', 'Prepared By :- ' + '_'.repeat(120) + '          Signature :- ' + '_'.repeat(42) + '          Date :- ' + '_'.repeat(30)); }
 
   function pageCss() { return '@page { size: A3 landscape; margin: 8mm 8mm 11mm 8mm; ' + signCss() + '}' +
     '* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
@@ -113,7 +113,7 @@
     'tr.gap td { height: 6pt; } .top td { white-space: nowrap; overflow: visible; } .pb { page-break-before: always; }' +
     '.grid tbody td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; } .grid tbody td > .c { height: 1.25em !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .grid thead th > .c { height: auto !important; }' +
     '.vt { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; margin: 0 auto; max-height: 120pt; text-align: left; } th.vh { padding: 2pt 0; vertical-align: bottom; }' +
-    '.ban { margin: 0 0 4pt; } .ban .bt { background: #1f3864; color: #fff; font: 700 11pt Calibri, Arial, sans-serif; padding: 3pt 5pt; display: flex; justify-content: space-between; }' +
+    '.ban { margin: 0 0 4pt; } .ban .bt { background: #1f3864; color: #fff; font: 700 12pt Calibri, Arial, sans-serif; padding: 3pt 5pt; text-align: center; } .ban .bd { font: 700 9.5pt Calibri, Arial, sans-serif; text-align: center; padding: 3pt 0 2pt; }' +
     '.ban .bc { font-weight: 400; font-size: 9pt; } .ban .bi { font: 700 9pt Calibri, Arial, sans-serif; padding: 2pt 5pt; background: #d9e1f2; } .ban .bi span { margin-right: 16px; }' +
     '.sheet:not(.gantt) .grid th { background: #1f3864 !important; color: #fff !important; }' +
     '.gantt td, .gantt th { padding: 0 1pt; } .gpage { page-break-inside: avoid; break-inside: avoid; }'; }
@@ -131,7 +131,8 @@
     (g.cols || [{ k: 'days', h: lb.days || 'Days' }, { k: 'start', h: lb.start || 'Start' }, { k: 'finish', h: lb.finish || 'Finish' }, { k: 'pred', h: lb.pred || 'Pred.' }]).forEach(function (x) { cols.push({ k: x.k, w: CW[x.k] || 44, h: x.h }); });
     var LABEL = cols.reduce(function (t, c) { return t + c.w; }, 0), a = sc.sd - ((S.dow(sc.sd) + 6) % 7), b = sc.fd, n = b - a + 1;
     var dw = Math.min(16, (PW - LABEL - 2) / n), TW = n * dw, W = LABEL + TW;
-    var infoLines = (g.info || []).filter(function (x) { return x && x[1]; }).map(function (x) { return x[0] + ' ' + x[1]; }), IH = infoLines.length ? infoLines.length * 9.4 + 4 : 0;
+    var H0 = g.header || { title: '', dates: '', info: g.info || [] };
+    var infoLines = (H0.info || []).filter(function (x) { return x && x[1]; }).map(function (x) { return x[0] + ' ' + x[1]; }), IH = (H0.title || infoLines.length) ? (H0.title ? 14 : 0) + (H0.dates ? 10 : 0) + infoLines.length * 9.4 + 4 : 0;
     var perPage = Math.max(8, Math.floor((PH - IH - HEAD - FOOT) / RH)), pages = Math.max(1, Math.ceil(rows.length / perPage));
     var today = S.toDays(g.asOf || ''), by = (g.prog && g.prog.by) || {}, FS = 6.2;
     var rowIdx = {}; rows.forEach(function (r, i) { rowIdx[String(r.id)] = i; });
@@ -139,7 +140,9 @@
     function X(d) { return LABEL + (d - a) * dw; }
     var out = '';
     /* project information above every page: contractor, project, client, location, dates */
-    var infoSvg = infoLines.map(function (t, k) { return '<text x="1" y="' + (8 + k * 9.4).toFixed(1) + '" font-size="7.4" font-weight="700">' + esc(t) + '</text>'; }).join('');
+    var infoSvg = (H0.title ? '<text x="' + (W / 2).toFixed(1) + '" y="10.5" font-size="10" font-weight="700" text-anchor="middle">' + esc(H0.title) + '</text>' : '') +
+      (H0.dates ? '<text x="' + (W / 2).toFixed(1) + '" y="' + (H0.title ? 22 : 9) + '" font-size="7.6" font-weight="700" text-anchor="middle">' + esc(H0.dates) + '</text>' : '') +
+      infoLines.map(function (t, k) { return '<text x="1" y="' + ((H0.title ? 14 : 0) + (H0.dates ? 10 : 0) + 8 + k * 9.4).toFixed(1) + '" font-size="7.4" font-weight="700">' + esc(t) + '</text>'; }).join('');
     for (var pg = 0; pg < pages; pg++) {
       var r0 = pg * perPage, part = rows.slice(r0, r0 + perPage), H = HEAD + part.length * RH + 2, s = '';
       // header: months band, then days (or weeks when they are too narrow)
@@ -155,7 +158,9 @@
       for (var d2 = a; d2 <= b; d2++) {
         var off = S.isOff(sc.off, d2), x = X(d2);
         s += '<rect x="' + x.toFixed(2) + '" y="27" width="' + dw.toFixed(2) + '" height="12" fill="' + (off ? '#e7e6e6' : '#f2f2f2') + '" stroke="#fff" stroke-width=".3"/>';
-        if (showDay || (showWk && S.dow(d2) === 1)) s += '<text x="' + (x + dw / 2).toFixed(2) + '" y="35.6" font-size="' + (showDay ? 5.4 : 5.6) + '" text-anchor="' + (showDay ? 'middle' : 'start') + '" fill="#333">' + esc(g.day ? g.day(S.fromDays(d2)) : S.fromDays(d2).slice(8)) + '</text>';
+      }
+      for (var d2b = a; d2b <= b; d2b++) {   // the numbers after every box, so a later box never covers an earlier number
+        if (showDay || (showWk && S.dow(d2b) === 1)) s += '<text x="' + (X(d2b) + (showDay ? dw / 2 : 0.6)).toFixed(2) + '" y="35.6" font-size="' + (showDay ? 5.4 : 5.6) + '" text-anchor="' + (showDay ? 'middle' : 'start') + '" fill="#333">' + esc(g.day ? g.day(S.fromDays(d2b)) : S.fromDays(d2b).slice(8)) + '</text>';
       }
       // rest-day stripes behind the rows, month lines, row lines
       var body = '';

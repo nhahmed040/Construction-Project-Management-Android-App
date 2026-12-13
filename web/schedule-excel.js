@@ -30,15 +30,25 @@
     sh.put = function (r, c, v) { while (sh.rows.length < r) sh.rows.push(null); if (!sh.rows[r - 1]) sh.rows[r - 1] = []; sh.rows[r - 1][c] = v; };
     return sh;
   }
+  /* the heading every schedule export carries (PDF and Excel alike): the sheet title, the start and finish on one line, then the project details */
+  var HDR = { dates: null, t: null, fmt: null };
+  function hl(k, en) { var v = HDR.t && HDR.t(k); return v && v !== k ? v : en; }
+  function header(p, title, dates, o) {
+    o = o || {}; var T = o.t || HDR.t, fmt = o.fmt || HDR.fmt || d2, dd = dates || HDR.dates || {};
+    function lab(k, en) { var v = T && T(k); return (v && v !== k ? v : en) + ' :-'; }
+    var line = dd.start ? lab('hdr_start', 'Start') + ' ' + fmt(dd.start) + '\u00a0\u00a0\u00a0\u00a0\u00a0' + lab('hdr_finish', 'Finish') + ' ' + fmt(dd.finish) : '';
+    return { title: String(title || '').toLocaleUpperCase(), dates: line,
+      info: [[lab('hdr_contractor', 'Contractor'), p.contractor], [lab('hdr_project', 'Project'), p.name], [lab('hdr_client', 'Client'), p.client], [lab('hdr_location', 'Location'), p.location]].filter(function (x) { return x[1]; }) };
+  }
+  var HDR_ROWS = 6;   // title, start and finish, then up to four project lines: the table starts below these
   function titleBlock(sh, p, title, ncols) {
-    var b = { b: true, sz: 12, font: F };
-    sh.banner = { contractor: p.contractor || '', title: title, info: [['Project :-', p.name], ['Client :-', p.client], ['Location :-', p.location]] };
-    sh.put(1, 0, { v: p.contractor || '', s: st({ sz: 13 }, b) });
-    sh.put(1, 3, { v: title, s: b });
-    sh.put(2, 0, { v: 'Project :- ' + p.name, s: b });
-    sh.put(3, 0, { v: 'Client :- ' + p.client, s: b });
-    sh.put(4, 0, { v: 'Location :- ' + p.location, s: b });
-    return 6;
+    var b = { b: true, sz: 12, font: F }, h = header(p, title), last = Math.max(1, ncols || (sh.cols || []).length) - 1, cc = st({ h: 'center' }, b);
+    sh.banner = h;
+    sh.put(1, 0, { v: h.title, s: st({ sz: 14 }, cc) });
+    sh.put(2, 0, { v: h.dates, s: cc });
+    for (var k = 0; k < 4; k++) if (h.info[k]) sh.put(3 + k, 0, { v: h.info[k][0] + ' ' + h.info[k][1], s: b });
+    if (last > 0) { sh.merges = sh.merges || []; sh.merges.push('A1:' + require_col(last) + '1', 'A2:' + require_col(last) + '2'); }
+    return HDR_ROWS + 2;
   }
   function labelCell(row, lvl) {
     var b = lvl === 0 ? GROUP : lvl === 1 ? LINE : row.head ? HEADROW : (row.kind === 'plain' ? PLAIN : TXT);
@@ -310,6 +320,7 @@
     var keyFn = opts.keyFn, label = opts.monthLabel || function (k) { return k; };
     var sc = S.compute(p), cfw = S.cashflow(p), pay = S.payments(p, sc);
     var mp = S.manpower(p, sc, keyFn), eq = S.equipment(p, sc, keyFn);
+    HDR.t = opts.t || null; HDR.fmt = opts.fmtDate || null; HDR.dates = sc.sd == null ? null : { start: S.fromDays(sc.sd), finish: S.fromDays(sc.fd) };
     var wb = { sheets: [] };
     /* manpower and equipment types that no task uses are left out (unless opts.includeUnused) */
     function usedOnly(list, field) {
@@ -330,5 +341,5 @@
     return wb;
   }
 
-  return { workbook: workbook, budgetWorkbook: budgetWorkbook };
+  return { workbook: workbook, budgetWorkbook: budgetWorkbook, header: header };
 });
