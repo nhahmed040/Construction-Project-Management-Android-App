@@ -1966,6 +1966,7 @@
     s.settings.presets = sanitizePresetList(rs.presets);
     s.settings.priceLib = sanitizePriceLib(rs.priceLib);
     s.settings.analysisLib = mapList(rs.analysisLib, sanitizeTemplate, 3000);
+    if (rs.libSync && typeof rs.libSync === 'object' && isFinite(Number(rs.libSync.at)) && Number(rs.libSync.at) > 0) s.settings.libSync = { at: Math.floor(Number(rs.libSync.at)), h: str(rs.libSync.h, 40) };   // the online copy of the price and analysis libraries this device last matched
     s.settings.userTemplates = mapList(rs.userTemplates, sanitizeUserTemplate, 20);
     s.settings.hiddenTypes = (Array.isArray(rs.hiddenTypes) ? rs.hiddenTypes : []).filter(function (x) { return typeof x === 'string' && /^[a-z0-9_]{1,24}$/.test(x); }).slice(0, 200);
     s.settings.hiddenPresets = (Array.isArray(rs.hiddenPresets) ? rs.hiddenPresets : []).filter(function (x) { return typeof x === 'string' && x.length < 41; }).slice(0, 30);

@@ -303,6 +303,9 @@
     function profileGet() {
       return db('GET', 'users/' + cfg().uid + '/profile').then(function (p) { if (p) patchCfg({ profile: p }); return p; });
     }
+    /* the price library and the analysis library, kept in the signed-in user's own space (no change to the database rules) */
+    function libPut(o) { return db('PUT', 'users/' + cfg().uid + '/libs', o); }
+    function libGet() { return db('GET', 'users/' + cfg().uid + '/libs'); }
     function indexPut(id, name, role) { return db('PUT', 'users/' + cfg().uid + '/books/' + id, { name: String(name).slice(0, 40), role: role }); }
     function indexGet() { return db('GET', 'users/' + cfg().uid + '/books'); }
     function indexDelete(id) { return db('DELETE', 'users/' + cfg().uid + '/books/' + id); }
@@ -433,7 +436,7 @@
       pIndexPut: pIndexPut, pIndexGet: pIndexGet, pIndexDelete: pIndexDelete, addLog: addLog, getLog: getLog, pruneLog: pruneLog, createPInvite: createPInvite, revokePInvites: revokePInvites, revokePInvite: revokePInvite, listPInvites: listPInvites, getPInvite: getPInvite, setPMember: setPMember, setPApprove: setPApprove,
       joinProject: joinProject, setPRole: setPRole, removePMember: removePMember, deleteProject: deleteProject,
       cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, signedIn: signedIn,
-      backupPut: backupPut, backupGet: backupGet, backupHistory: backupHistory,
+      libPut: libPut, libGet: libGet, backupPut: backupPut, backupGet: backupGet, backupHistory: backupHistory,
       createBook: createBook, setBookName: setBookName, profilePut: profilePut, profileGet: profileGet,
       indexPut: indexPut, indexGet: indexGet, indexDelete: indexDelete, getBook: getBook, pushEntries: pushEntries,
       createInvite: createInvite, revokeInvites: revokeInvites, join: join,

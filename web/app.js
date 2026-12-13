@@ -4633,7 +4633,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.92.0', APP_BUILD = 132;
+  var APP_VERSION = '2.93.0', APP_BUILD = 133;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -5270,6 +5270,44 @@
         });
       });
     }
+    /* ----- price library and analysis library: the same on every device of this account ----- */
+    var libAsked = false;
+    function libPack() { return { price: JSON.stringify(state.settings.priceLib || null), tpls: JSON.stringify(state.settings.analysisLib || []) }; }
+    function libHasData() { var pl = state.settings.priceLib; return !!((pl && (pl.materials.length || pl.labour.length || pl.equipment.length)) || (state.settings.analysisLib || []).length); }
+    function libUp(pk) {
+      var at = Date.now();
+      return cloud.libPut({ price: pk.price, tpls: pk.tpls, at: at, by: String(navigator.userAgent || '').slice(0, 60) }).then(function () {
+        state.settings.libSync = { at: at, h: CS.rsig(pk) }; saveRaw(); return false;
+      });
+    }
+    function libDown(c) {
+      try {
+        var pl = L.sanitizePriceLib(JSON.parse(c.price)), tp = JSON.parse(c.tpls || '[]');
+        state.settings.priceLib = pl;
+        state.settings.analysisLib = (Array.isArray(tp) ? tp : []).map(L.sanitizeTemplate).filter(Boolean);
+        plSnap = L.priceSnap(pl);   // the new prices are not a change made on this device
+        state.settings.libSync = { at: c.at, h: CS.rsig(libPack()) }; saveRaw();
+        toast(t('lib_down'));
+        return true;
+      } catch (e) { return false; }
+    }
+    function libSyncRun(manual) {
+      var ls = state.settings.libSync || { at: 0, h: '' }, pk = libPack(), changedHere = ls.at ? CS.rsig(pk) !== ls.h : libHasData();
+      return cloud.libGet().then(function (c) {
+        if (!c || !c.price) return libHasData() ? libUp(pk) : false;
+        if (!(c.at > ls.at)) return changedHere ? libUp(pk) : false;
+        if (!changedHere) return libDown(c);
+        if (libAsked && !manual) return false;
+        libAsked = true;
+        return new Promise(function (res) {
+          actionSheet(t('lib_conflict'), [
+            { label: t('lib_use_online'), run: function () { res(libDown(c)); } },
+            { label: t('lib_keep_mine'), run: function () { libUp(libPack()).then(function () { toast(t('lib_up')); res(false); }, function () { res(false); }); } },
+            { label: t('lib_later'), run: function () { res(false); } }
+          ]);
+        });
+      });
+    }
     function syncAll(manual) {
       if (!ready()) { if (manual) toast(t('need_signin')); return Promise.resolve(); }
       if (busy) { again = true; return Promise.resolve(); }
@@ -5305,6 +5343,8 @@
           }, function (e) { if (e && e.code === 'network') throw e; projFail = errText(e); });
         });
         return chain;
+      }).then(function () {
+        return libSyncRun(manual).then(function (ch) { if (ch) changed = true; }, function (e) { if (e && e.code === 'network') throw e; /* the libraries are tried again next time */ });
       }).then(function () {
         busy = false; status = projFail || t('synced'); dot(projFail ? 'err' : 'ok');
         saveRaw();
