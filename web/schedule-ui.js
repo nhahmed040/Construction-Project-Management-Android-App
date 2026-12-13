@@ -101,7 +101,7 @@
   function exportExcel(c) {
     var p = c.p;
     if (NOCOST) { c.A.toast(c.A.t('role_no_access')); return; }
-    c.A.saveWorkbook('Schedule-' + c.A.safeName(p.name), window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused() }));
+    c.A.saveWorkbook('Schedule-' + c.A.safeName(p.name), window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused(), t: c.t, fmtDate: function (iso) { return c.A.fmtDate(iso); } }));
   }
 
   /* PDF (print): every sheet of the Excel export, A3 landscape */
@@ -174,11 +174,11 @@
     var sel = mode === 'gantt' ? { gantt: true } : (mode && typeof mode === 'object' ? mode : pdfParts());
     if (NOCOST) sel = { gantt: !!sel.gantt };
     var wantNames = {}; PARTS.forEach(function (x) { if (sel[x[0]] && x[0] !== 'gantt') x[1].split('|').forEach(function (n) { wantNames[n] = true; }); });
-    var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused() }), t = c.t, sc = c.sc, asOf = asOfDate();
+    var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused(), t: c.t, fmtDate: function (iso) { return c.A.fmtDate(iso); } }), t = c.t, sc = c.sc, asOf = asOfDate();
     /* the Gantt pages are drawn as vector graphics, the same chart as on screen (folded sections stay folded) */
     var sucMap = sc.sd == null ? {} : S.successors(sc), pr2 = projectRow(c);
-    var gg = sc.sd == null ? null : { summary: pr2, S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title') + ' - ' + (p.name || ''),
-      info: [[t('proj_name') + ' :-', p.name], [t('client_name') + ' :-', p.client], [t('location') + ' :-', p.location], ['', p.contractor], [t('sch_start_col') + ' :-', A.fmtDate(S.fromDays(sc.sd))], [t('sch_finish_col') + ' :-', A.fmtDate(S.fromDays(sc.fd))]],
+    var gg = sc.sd == null ? null : { summary: pr2, S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title'),
+      header: window.CBSchedExcel.header(p, t('hdr_gantt_doc'), { start: S.fromDays(sc.sd), finish: S.fromDays(sc.fd) }, { t: t, fmt: function (iso) { return A.fmtDate(iso); } }),
       fmtDate: function (iso) { return A.fmtDate(iso); }, monthLabel: c.monthLabel, keyFn: c.keyFn, day: function (iso) { return String(A.cal().parts(iso).d); },
       cols: GCOLS.filter(function (x) { return pdfCols()[x.k] && !(NOCOST && x.money); }).map(function (x) { return { k: x.k, h: t(x.h) }; }),
       cell: function (r, k) { var task = r.level === 2 && !r.head; if (r.summary) return k === 'amount' ? money2(r.amount) : ''; if (k === 'qty') return qtyText(r); if (k === 'rate') return task ? money2(r.rate) : ''; if (k === 'amount') return task ? money2(r.amount) : r.level < 2 ? money2(r.amount) : r.head ? money2(r.sumAmount || 0) : ''; return k === 'succ' && task ? S.formatLinks(sucMap[String(r.id)] || [], sc) : ''; },
