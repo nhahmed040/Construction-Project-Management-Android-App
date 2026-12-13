@@ -362,6 +362,9 @@
   Object.assign(en, {"dz_q_last": "Last price list", "dz_q_moved": "{n} prices read: {u} went up, {d} went down, {a} new. Average change {p} %.", "dz_q_due": "The authority issues new prices every 3 months. The last list ({l}) is {m} months old: load the new quarter.", "dz_why_quarter": "quarterly prices"});
   Object.assign(om, {"dz_q_last": "Tarree gatii dhumaa", "dz_q_moved": "Gatiin {n} dubbifame: {u} ol-ba'e, {d} gadi-bu'e, {a} haaraa. Giddugaleessa jijjiirama {p} %.", "dz_q_due": "Aboon gatii ji'a 3 hundaatti haaraa baasa. Tarreen dhumaa ({l}) ji'a {m} ture: kutaa haaraa fe'i.", "dz_why_quarter": "gatii kutaa waggaa"});
   Object.assign(am, {"dz_q_last": "የመጨረሻ የዋጋ ዝርዝር", "dz_q_moved": "{n} ዋጋዎች ተነበቡ፡ {u} ጨመሩ፣ {d} ቀነሱ፣ {a} አዲስ። አማካይ ለውጥ {p} %።", "dz_q_due": "ባለሥልጣኑ በየ3 ወሩ አዲስ ዋጋ ይለቃል። የመጨረሻው ዝርዝር ({l}) {m} ወር ሆኖታል፡ አዲሱን ሩብ ዓመት ይጫኑ።", "dz_why_quarter": "የሩብ ዓመት ዋጋ"});
+  Object.assign(en, {"dz_miss_use": "Use", "dz_miss_linked": "{n} lines tied to the library"});
+  Object.assign(om, {"dz_miss_use": "Fayyadami", "dz_miss_linked": "Sarara {n} laayibrarii waliin hidhame"});
+  Object.assign(am, {"dz_miss_use": "ተጠቀም", "dz_miss_linked": "{n} መስመሮች ከቤተ-መዝገብ ጋር ተገናኙ"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });

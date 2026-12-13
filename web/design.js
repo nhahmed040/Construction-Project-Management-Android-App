@@ -460,6 +460,16 @@
           editLib(A, m.kind, e);
         });
       }
+      if (edit && !m.entry) {
+        L.suggestLib(m.kind, m.name, lib, 3).forEach(function (sg) {
+          var nm = m.kind === 'materials' ? sg.entry.desc : m.kind === 'labour' ? sg.entry.trade : sg.entry.name;
+          var b = A.btn(t('dz_miss_use') + ': ' + nm, 'sm', function (ev) {
+            ev.stopPropagation();
+            var n = L.linkLines(d.analyses, m.kind, m.name, sg.entry, lib); A.save(); A.renderAll(); A.toast(t('dz_miss_linked', { n: n }));
+          });
+          row.appendChild(b);
+        });
+      }
       list.appendChild(row);
     });
     body.appendChild(list);
