@@ -1243,6 +1243,7 @@
       ],
       onSubmit: function (v) {
         s.start = L.isDate(v.start) ? v.start : '';
+        if (s.start) p.startDate = s.start;   // one start date for the project and its schedule
         s.off = v.rest === 'none' ? [] : v.rest === 'satsun' ? [0, 6] : [0];
         c.A.save(); c.A.rerender(); undoToast(c, snap, t('sch_saved'));
         return null;

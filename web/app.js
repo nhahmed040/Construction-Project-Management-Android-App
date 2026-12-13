@@ -2438,6 +2438,7 @@
   function applyDesignValues(p, v) {
     p.name = v.name.slice(0, 60); p.client = v.client.slice(0, 60); p.location = v.location.slice(0, 60);
     p.startDate = L.isDate(v.startDate) ? v.startDate : ''; p.endDate = L.isDate(v.endDate) ? v.endDate : '';
+    if (p.startDate && p.sched) p.sched.start = p.startDate;
     p.decimals = Math.min(4, Math.max(0, Math.round(v.decimals))); if (!isFinite(p.decimals)) p.decimals = 2;
   }
   function applyProjectValues(p, v) {
@@ -2457,6 +2458,7 @@
     p.retention = Math.min(100, Math.max(0, L.round2(v.retention)));
     p.contractor = v.contractor.slice(0, 60); p.variation = Math.max(0, L.round2(v.variation)); p.supplementary = Math.max(0, L.round2(v.supplementary)); p.rebate = Math.min(100, Math.max(0, L.round2(v.rebate)));
     p.startDate = L.isDate(v.startDate) ? v.startDate : '';
+    if (p.startDate && p.sched) p.sched.start = p.startDate;   // the schedule follows the project start date
     p.endDate = L.isDate(v.endDate) ? v.endDate : '';
     p.decimals = Math.min(4, Math.max(0, Math.round(v.decimals))); if (!isFinite(p.decimals)) p.decimals = 2;
     p.approveDays = Math.min(365, Math.max(1, Math.round(v.approveDays) || 14));
@@ -3756,7 +3758,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.95.0', APP_BUILD = 135;
+  var APP_VERSION = '2.95.1', APP_BUILD = 136;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
