@@ -9,9 +9,6 @@
   var CURRENCIES = ['ETB', 'USD', 'EUR', 'GBP', 'KES', 'SAR', 'AED', 'none'];
   var THEMES = ['system', 'light', 'dark'];
   var CALENDARS = ['gregorian', 'ethiopian'];
-  var MODES = ['cash', 'bank', 'mobile', 'cheque', 'other'];
-  var KINDS = ['customer', 'supplier', 'other'];
-  var STAFF_ROLES = ['manager', 'accountant', 'cashier', 'viewer'];
   var CODES = ['materials', 'labour', 'equipment', 'subcontract', 'transport', 'fuel', 'permits', 'overhead', 'other'];
 
   var idCounter = 0;
@@ -95,58 +92,7 @@
     return out;
   }
 
-  /* ---------- entries ---------- */
-  function sanitizeEntry(e) {
-    if (!e || typeof e !== 'object') return null;
-    var amt = Number(e.amount);
-    if (!isFinite(amt) || amt <= 0) return null;
-    return {
-      id: validId(e.id) ? e.id : newId(),
-      type: e.type === 'out' ? 'out' : 'in',
-      amount: round2(amt),
-      date: isDate(e.date) ? e.date : todayStr(),
-      category: str(e.category, 40),
-      note: str(e.note, 80),
-      code: CODES.indexOf(e.code) >= 0 ? e.code : '',
-      party: str(e.party, 60),
-      billId: validId(e.billId) ? e.billId : 0,
-      certId: validId(e.certId) ? e.certId : 0,
-      sec: validId(e.sec) ? e.sec : 0,
-      photos: photoIds(e.photos),
-      mode: MODES.indexOf(e.mode) >= 0 ? e.mode : '',
-      by: str(e.by, 40),
-      contactId: validId(e.contactId) ? e.contactId : 0
-    };
-  }
-  function uniqueEntries(list) { return mapList(list, sanitizeEntry); }
 
-  /* ---------- contacts and businesses ---------- */
-  function sanitizeContact(c) {
-    if (!c || typeof c !== 'object') return null;
-    var name = str(c.name, 60);
-    if (!name) return null;
-    return {
-      id: validId(c.id) ? c.id : newId(),
-      name: name,
-      phone: str(c.phone, 30),
-      email: str(c.email, 60),
-      address: str(c.address, 80),
-      kind: KINDS.indexOf(c.kind) >= 0 ? c.kind : 'other',
-      note: str(c.note, 80)
-    };
-  }
-  function sanitizeStaff(m) {
-    if (!m || typeof m !== 'object') return null;
-    var name = str(m.name, 60);
-    if (!name) return null;
-    return { id: validId(m.id) ? m.id : newId(), name: name, phone: str(m.phone, 30), role: STAFF_ROLES.indexOf(m.role) >= 0 ? m.role : 'cashier' };
-  }
-  function sanitizeBusiness(b) {
-    if (!b || typeof b !== 'object') return null;
-    var name = str(b.name, 40);
-    if (!name) return null;
-    return { id: str(b.id, 40) || ('biz' + newId()), name: name, staff: mapList(b.staff, sanitizeStaff, 200) };
-  }
 
   /* ---------- project parts ---------- */
   function sanitizePayment(p) {
@@ -156,9 +102,7 @@
     return {
       id: validId(p.id) ? p.id : newId(),
       date: isDate(p.date) ? p.date : todayStr(),
-      amount: round2(a),
-      entryId: validId(p.entryId) ? p.entryId : 0,
-      bookId: str(p.bookId, 40)
+      amount: round2(a)
     };
   }
 
@@ -1924,20 +1868,15 @@
   function defaultState() {
     return {
       v: 3,
-      current: 'main',
       settings: { lang: 'en', currency: 'ETB', theme: 'system', calendar: 'gregorian', pinHash: '', pinSalt: '', prodDefault: null, presets: [], hiddenPresets: [], hiddenTypes: [], newType: '', signLine: true },
-      books: [{ id: 'main', name: 'Main', projectId: '', businessId: '', entries: [] }],
       projects: [],
-      contacts: [],
-      businesses: [],
-      business: '',
       trash: []
     };
   }
 
   /* ---------- Recently deleted: removed items stay recoverable for 30 days ---------- */
   var TRASH_DAYS = 30, TRASH_MAX = 200;
-  var TRASH_KINDS = ['entry', 'boqrow', 'bill', 'cert', 'contact', 'project', 'book'];
+  var TRASH_KINDS = ['boqrow', 'bill', 'cert', 'project'];
   function sanitizeTrash(list, now) {
     var out = [], seen = {};
     now = now || Date.now();
@@ -1968,40 +1907,16 @@
   function trashRestoreItem(rec) {
     var x = rec.payload;
     switch (rec.kind) {
-      case 'entry': return sanitizeEntry(x);
       case 'boqrow': return sanitizeBoqItem(x);
       case 'bill': return sanitizeBill(x);
       case 'cert': return sanitizeCert(x);
-      case 'contact': return sanitizeContact(x);
       case 'project': return sanitizeProject(x, 1);
-      case 'book':
-        var b = sanitizeState({ books: [x], projects: [], contacts: [] }, {}).books[0];
-        if (b && !(x && Array.isArray(x.entries) && x.entries.length) && b.entries.length === 0) b.name = str(x && x.name, 40) || b.name;
-        return b;
     }
     return null;
   }
 
   /* opts.keepPin: carry pinHash/pinSalt from raw (true for local storage, false for imports) */
   /* Link between a local book and its shared online copy. */
-  function sanitizeSync(x) {
-    if (!x || typeof x !== 'object' || !/^[a-z0-9]{6,20}$/.test(String(x.id || ''))) return null;
-    function map(m, isNum) {
-      var out = {}, n = 0;
-      if (m && typeof m === 'object') Object.keys(m).forEach(function (k) {
-        if (n < 20000 && /^\d{1,20}$/.test(k) && (isNum ? typeof m[k] === 'number' && isFinite(m[k]) : typeof m[k] === 'string' && m[k].length < 20)) { out[k] = m[k]; n++; }
-      });
-      return out;
-    }
-    return {
-      id: x.id,
-      role: x.role === 'owner' || x.role === 'edit' ? x.role : 'view',
-      S: map(x.S, false), U: map(x.U, true),
-      last: typeof x.last === 'number' && isFinite(x.last) ? x.last : 0,
-      ix: x.ix === true,
-      nm: typeof x.nm === 'string' ? x.nm.slice(0, 40) : ''
-    };
-  }
 
   function sanitizeState(raw, opts) {
     var keepPin = !!(opts && opts.keepPin);
@@ -2036,52 +1951,7 @@
       projects.push(p);
     });
     s.projects = projects;
-    s.contacts = mapList(raw.contacts, sanitizeContact, 2000);
-    var biz = [], bSeen = {};
-    (Array.isArray(raw.businesses) ? raw.businesses : []).slice(0, 20).forEach(function (rb) {
-      var b = sanitizeBusiness(rb);
-      if (!b) return;
-      while (bSeen[b.id]) b.id = b.id + '_';
-      bSeen[b.id] = true; biz.push(b);
-    });
-    s.businesses = biz;
-    s.business = typeof raw.business === 'string' && bSeen[raw.business] ? raw.business : '';
-    var cIds = {};
-    s.contacts.forEach(function (c) { cIds[c.id] = true; });
-
-    if (Array.isArray(raw.books)) {
-      var books = [], seenIds = {};
-      raw.books.slice(0, 50).forEach(function (b, i) {
-        if (!b || typeof b !== 'object') return;
-        var id = str(b.id, 40) || ('b' + (i + 1));
-        while (seenIds[id]) id = id + '_';
-        seenIds[id] = true;
-        var nb = {
-          id: id,
-          name: str(b.name, 40) || ('Book ' + (books.length + 1)),
-          projectId: pIds[b.projectId] ? b.projectId : '',
-          businessId: bSeen[b.businessId] ? b.businessId : '',
-          updated: isDate(b.updated) ? b.updated : '',
-          entries: uniqueEntries(b.entries).map(function (e) { if (e.contactId && !cIds[e.contactId]) e.contactId = 0; return e; })
-        };
-        var sy = sanitizeSync(b.sync);
-        if (sy) nb.sync = sy;
-        else if (b.nolink === true) nb.nolink = true;
-        books.push(nb);
-      });
-      if (books.length) {
-        s.books = books;
-        s.current = typeof raw.current === 'string' && seenIds[raw.current] ? raw.current : books[0].id;
-      }
-    }
     s.trash = sanitizeTrash(raw.trash);
-    return s;
-  }
-
-  /* Data saved by the first version: a bare array of entries. */
-  function migrateOld(arr) {
-    var s = defaultState();
-    s.books[0].entries = uniqueEntries(arr);
     return s;
   }
 
@@ -2116,23 +1986,11 @@
     return '"' + s.replace(/"/g, '""') + '"';
   }
 
-  function sortedForExport(entries) {
-    return entries.slice().sort(function (a, b) {
-      return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id;
-    });
-  }
 
   function rowsToCsv(rows) {
     return '﻿' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
   }
 
-  function buildCsv(entries) {
-    var rows = [['Date', 'Type', 'Amount', 'Category', 'Remark', 'Cost code', 'Payee']];
-    sortedForExport(entries).forEach(function (e) {
-      rows.push([e.date, e.type === 'in' ? 'Cash in' : 'Cash out', e.amount.toFixed(2), e.category, e.note, e.code, e.party]);
-    });
-    return rowsToCsv(rows);
-  }
 
   function parseCsv(text) {
     text = String(text || '').replace(/^﻿/, '');
@@ -2160,91 +2018,10 @@
     return /^'[=+\-@\t\r]/.test(s) ? s.slice(1) : s;
   }
 
-  /* Returns { entries: [...], skipped: n } */
-  function entriesFromCsv(text) {
-    var rows = parseCsv(text);
-    var idx = { date: 0, type: 1, amount: 2, category: 3, remark: 4, code: 5, payee: 6 };
-    if (rows.length && /^date$/i.test(rows[0][0].trim())) {
-      var head = rows.shift().map(function (h) { return h.trim().toLowerCase(); });
-      var names = { date: 'date', type: 'type', amount: 'amount', category: 'category', remark: 'remark', code: 'cost code', payee: 'payee' };
-      Object.keys(names).forEach(function (k) {
-        var p = head.indexOf(names[k]);
-        idx[k] = p; // -1 when the column is absent
-      });
-    }
-    var out = [], skipped = 0;
-    function cellAt(r, k) { return idx[k] >= 0 && r[idx[k]] != null ? r[idx[k]] : ''; }
-    rows.forEach(function (r) {
-      var e = sanitizeEntry({
-        type: /out/i.test(cellAt(r, 'type')) ? 'out' : 'in',
-        amount: parseFloat(String(cellAt(r, 'amount')).replace(/,/g, '')),
-        date: cellAt(r, 'date').trim(),
-        category: unquoteFormula(cellAt(r, 'category')),
-        note: unquoteFormula(cellAt(r, 'remark')),
-        code: cellAt(r, 'code').trim().toLowerCase(),
-        party: unquoteFormula(cellAt(r, 'payee'))
-      });
-      if (e) out.push(e); else skipped++;
-    });
-    return { entries: uniqueEntries(out), skipped: skipped };
-  }
 
-  /* ---------- totals, filters, reports ---------- */
-  function totals(entries) {
-    var i = 0, o = 0;
-    entries.forEach(function (e) { if (e.type === 'in') i += e.amount; else o += e.amount; });
-    i = round2(i); o = round2(o);
-    return { cashIn: i, cashOut: o, balance: round2(i - o) };
-  }
 
-  function filterEntries(entries, f) {
-    var q = String((f && f.q) || '').trim().toLowerCase();
-    return entries.filter(function (e) {
-      if (f && f.type && f.type !== 'all' && e.type !== f.type) return false;
-      if (f && f.from && e.date < f.from) return false;
-      if (f && f.to && e.date > f.to) return false;
-      if (f && f.mode && e.mode !== f.mode) return false;
-      if (f && f.by && e.by !== f.by) return false;
-      if (f && f.category && e.category !== f.category) return false;
-      if (f && f.contactId && e.contactId !== f.contactId) return false;
-      if (q) {
-        var hay = (e.category + ' ' + e.note + ' ' + e.party + ' ' + e.by + ' ' + (e.mode || '')).toLowerCase();
-        if (f && f.contactText) hay += ' ' + f.contactText(e);
-        if (hay.indexOf(q) < 0) return false;
-      }
-      return true;
-    });
-  }
 
-  /* Running totals per contact over every book: money received from / paid to them. */
-  function contactBalances(state) {
-    var map = {};
-    state.contacts.forEach(function (c) { map[c.id] = { cashIn: 0, cashOut: 0, net: 0, count: 0, last: '' }; });
-    state.books.forEach(function (b) {
-      b.entries.forEach(function (e) {
-        var m = e.contactId && map[e.contactId];
-        if (!m) return;
-        if (e.type === 'in') m.cashIn = round2(m.cashIn + e.amount); else m.cashOut = round2(m.cashOut + e.amount);
-        m.net = round2(m.cashIn - m.cashOut);
-        m.count++;
-        if (e.date > m.last) m.last = e.date;
-      });
-    });
-    return map;
-  }
 
-  /* All entries of the given books (or all books) inside a date range, newest last, with the book name. */
-  function rangeEntries(state, from, to, bookIds) {
-    var out = [];
-    state.books.forEach(function (b) {
-      if (bookIds && bookIds.indexOf(b.id) < 0) return;
-      filterEntries(b.entries, { from: from, to: to }).forEach(function (e) {
-        var c = {}; Object.keys(e).forEach(function (k) { c[k] = e[k]; });
-        c.bookId = b.id; c.book = b.name; out.push(c);
-      });
-    });
-    return out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; });
-  }
 
   /* Unpaid supplier bills and unpaid certificates, most urgent first.
      due: bill.due when set. level: overdue | soon (within `days`) | later | none. */
@@ -2291,45 +2068,6 @@
     return out.sort(function (a, b) {
       return rank[a.level] - rank[b.level] || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || b.amount - a.amount;
     });
-  }
-
-  function monthOf(date) { return date.slice(0, 7); }
-
-  /* The month functions take an optional calendar (see calendar.js); months are keys like "2026-11". */
-  function keyFn(cal) { return cal ? cal.monthKey : monthOf; }
-
-  function monthTotals(entries, month, cal) {
-    var key = keyFn(cal);
-    return totals(entries.filter(function (e) { return key(e.date) === month; }));
-  }
-
-  function categoryTotals(entries, month, type, cal) {
-    var map = {};
-    var key = keyFn(cal);
-    entries.forEach(function (e) {
-      if (e.type !== type || key(e.date) !== month) return;
-      map[e.category] = round2((map[e.category] || 0) + e.amount);
-    });
-    return Object.keys(map).map(function (k) { return { name: k, total: map[k] }; })
-      .sort(function (a, b) { return b.total - a.total; });
-  }
-
-  function shiftMonth(month, delta) {
-    var y = parseInt(month.slice(0, 4), 10), m = parseInt(month.slice(5, 7), 10) - 1 + delta;
-    y += Math.floor(m / 12);
-    m = ((m % 12) + 12) % 12;
-    return y + '-' + String(m + 1).padStart(2, '0');
-  }
-
-  function lastMonths(entries, endMonth, n, cal) {
-    var out = [];
-    var shift = cal ? cal.shiftMonth : shiftMonth;
-    for (var k = n - 1; k >= 0; k--) {
-      var m = shift(endMonth, -k);
-      var t = monthTotals(entries, m, cal);
-      out.push({ month: m, cashIn: t.cashIn, cashOut: t.cashOut });
-    }
-    return out;
   }
 
   /* ---------- construction projects ---------- */
@@ -2399,11 +2137,8 @@
     return Math.min(left, want);
   }
 
-  function projectBooks(state, projectId) {
-    return state.books.filter(function (b) { return b.projectId === projectId; });
-  }
 
-  /* Cost = all supplier bills + cash-out entries in linked books that do not pay a bill. */
+  /* Cost = all supplier bills. */
   function projectSummary(state, projectId) {
     var p = null;
     state.projects.forEach(function (x) { if (x.id === projectId) p = x; });
@@ -2412,13 +2147,6 @@
     var costByCode = {};
     CODES.forEach(function (c) { costByCode[c] = 0; });
     p.bills.forEach(function (b) { costByCode[b.code] = round2(costByCode[b.code] + b.amount); });
-    projectBooks(state, projectId).forEach(function (b) {
-      b.entries.forEach(function (e) {
-        if (e.type !== 'out' || e.billId) return;
-        var c = e.code || 'other';
-        costByCode[c] = round2(costByCode[c] + e.amount);
-      });
-    });
 
     var costTotal = sum(CODES, function (c) { return costByCode[c]; });
     var budgetTotal = sum(CODES, function (c) { return p.budgets[c] || 0; });
@@ -3025,7 +2753,7 @@
     });
     return out;
   }
-  /* Cost booked against each section (bills, plus cash-out entries not already counted through a bill). */
+  /* Cost booked against each section (supplier bills). */
   function costBySection(state, projectId) {
     var p = null;
     state.projects.forEach(function (x) { if (x.id === projectId) p = x; });
@@ -3034,9 +2762,6 @@
     secs.forEach(function (s) { s.cost = 0; map[s.id] = s; });
     function add(sec, amount) { if (map[sec]) map[sec].cost = round2(map[sec].cost + amount); else untagged = round2(untagged + amount); }
     p.bills.forEach(function (b) { add(b.sec, b.amount); });
-    projectBooks(state, projectId).forEach(function (bk) {
-      bk.entries.forEach(function (e) { if (e.type === 'out' && !e.billId) add(e.sec, e.amount); });
-    });
     secs.forEach(function (s) { s.pct = s.budget > 0 ? round2(s.cost / s.budget * 100) : 0; s.over = s.budget > 0 && s.cost > s.budget; });
     return { sections: secs.filter(function (s) { return s.cost > 0 || s.budget > 0; }), untagged: untagged };
   }
@@ -3105,22 +2830,15 @@
 
   /* ---------- search ---------- */
   function searchAll(state, query, limit) {
-    var q = String(query || '').trim().toLowerCase(), max = limit || 8, out = { entries: [], bills: [], certs: [], contacts: [], boq: [], diary: [] };
+    var q = String(query || '').trim().toLowerCase(), max = limit || 8, out = { bills: [], certs: [], boq: [], diary: [] };
     if (q.length < 2) return out;
     function has() { for (var i = 0; i < arguments.length; i++) if (String(arguments[i] == null ? '' : arguments[i]).toLowerCase().indexOf(q) >= 0) return true; return false; }
-    state.books.forEach(function (b) {
-      b.entries.forEach(function (e) {
-        if (out.entries.length < max * 3 && has(e.note, e.category, e.party, e.amount, e.date)) out.entries.push({ bookId: b.id, book: b.name, entry: e });
-      });
-    });
     state.projects.forEach(function (p) {
       p.bills.forEach(function (b) { if (out.bills.length < max && has(b.supplier, b.desc, b.amount)) out.bills.push({ projectId: p.id, project: p.name, bill: b }); });
       p.certs.forEach(function (c) { if (out.certs.length < max && has(c.no, c.title, c.date, c.gross)) out.certs.push({ projectId: p.id, project: p.name, cert: c }); });
       p.boq.forEach(function (i) { if (out.boq.length < max && has(i.no, i.desc)) out.boq.push({ projectId: p.id, project: p.name, item: i }); });
       (p.diary || []).forEach(function (d) { if (out.diary.length < max && has(d.work, d.problems, d.visitors, d.date)) out.diary.push({ projectId: p.id, project: p.name, entry: d }); });
     });
-    state.contacts.forEach(function (c) { if (out.contacts.length < max && has(c.name, c.phone, c.email, c.company, c.note)) out.contacts.push(c); });
-    out.entries = out.entries.slice(0, max * 3);
     return out;
   }
 
@@ -3177,21 +2895,17 @@
     addDaysStr: addDaysStr, addMonthsStr: addMonthsStr, reminderKey: reminderKey, reminderHidden: reminderHidden, notifyPlan: notifyPlan, costSections: costSections, costBySection: costBySection, rowsToCsv: rowsToCsv, supplierStatement: supplierStatement, supplierNames: supplierNames, workerStatement: workerStatement, diaryRange: diaryRange, searchAll: searchAll, sanitizeDiary: sanitizeDiary, sanitizeTake: sanitizeTake, sanitizeBar: sanitizeBar, WEATHER: WEATHER,
     cashForecast: cashForecast, profitOutlook: profitOutlook, splitMarkup: splitMarkup, markupOf: markupOf,
     calcEval: calcEval,
-    MODES: MODES, KINDS: KINDS, STAFF_ROLES: STAFF_ROLES,
-    sanitizeContact: sanitizeContact, sanitizeBusiness: sanitizeBusiness, contactBalances: contactBalances,
-    rangeEntries: rangeEntries, reminders: reminders,
+    reminders: reminders,
     LANGS: LANGS, CURRENCIES: CURRENCIES, THEMES: THEMES, CALENDARS: CALENDARS, CODES: CODES,
     cleanHist: cleanHist, trackHist: trackHist, histToWire: histToWire, histFromWire: histFromWire,
     newId: newId, todayStr: todayStr, isDate: isDate, round2: round2,
-    sanitizeEntry: sanitizeEntry, sanitizeState: sanitizeState, defaultState: defaultState, migrateOld: migrateOld,
+    sanitizeState: sanitizeState, defaultState: defaultState,
     sanitizeSched: sanitizeSched, sanitizeProd: sanitizeProd, sanitizePreset: sanitizePreset, sanitizePresetList: sanitizePresetList, SCHED_OFF: SCHED_OFF, sanitizeProject: sanitizeProject, sanitizeBill: sanitizeBill, sanitizeCert: sanitizeCert,
     sanitizeWorker: sanitizeWorker, sanitizeAttendance: sanitizeAttendance, sanitizePayment: sanitizePayment,
     hashPin: hashPin, newSalt: newSalt, validPin: validPin,
-    buildCsv: buildCsv, parseCsv: parseCsv, entriesFromCsv: entriesFromCsv,
-    totals: totals, filterEntries: filterEntries, monthOf: monthOf,
-    monthTotals: monthTotals, categoryTotals: categoryTotals, shiftMonth: shiftMonth, lastMonths: lastMonths,
+    parseCsv: parseCsv,
     billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
-    projectBooks: projectBooks, projectSummary: projectSummary, supplierBalances: supplierBalances,
+    projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
