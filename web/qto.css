@@ -58,3 +58,4 @@
 @media(prefers-color-scheme:dark){.qto-differs{color:#fbbf24}}
 .qto-only{align-items:center;gap:8px;margin:6px 0}
 .qto-only[hidden]{display:none}
+.qto-rule{margin:6px 0 0;padding:8px 10px;border-left:3px solid var(--accent,#2f6f4e);background:rgba(47,111,78,.08);font-size:.82rem;line-height:1.35;border-radius:4px}
