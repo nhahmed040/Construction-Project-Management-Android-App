@@ -365,6 +365,9 @@
   Object.assign(en, {"dz_miss_use": "Use", "dz_miss_linked": "{n} lines tied to the library"});
   Object.assign(om, {"dz_miss_use": "Fayyadami", "dz_miss_linked": "Sarara {n} laayibrarii waliin hidhame"});
   Object.assign(am, {"dz_miss_use": "ተጠቀም", "dz_miss_linked": "{n} መስመሮች ከቤተ-መዝገብ ጋር ተገናኙ"});
+  Object.assign(en, {"dz_f_alias": "Other names used in analyses (separate with ;)", "dz_miss_unit_ask": "This entry is priced per {b}, the analysis line is per {a}. Tie it anyway?", "dz_miss_bulk": "Tie {n} close matches", "dz_miss_bulk_ask": "Tie {n} names to the library entries below? Only close matches in the same unit are included.", "dz_import_unmatched": "{n} names in your analyses are still not in the library ({m} have a close match). Open Analysis, then the ⚠ missing prices button."});
+  Object.assign(om, {"dz_f_alias": "Maqaawwan biroo xiinxala keessatti fayyadaman (; tiin addaan baasi)", "dz_miss_unit_ask": "Galmeen kun {b} tiin gatii qaba, sararri xiinxalaa {a} dha. Ta'us hidhaa?", "dz_miss_bulk": "Wal-fakkaatiinsa dhihoo {n} hidhi", "dz_miss_bulk_ask": "Maqaawwan {n} galmeewwan laayibrarii armaan gadii waliin hidhaa? Wal-fakkaatiinsa dhihoo kan yuunitii tokko qabu qofa.", "dz_import_unmatched": "Maqaawwan {n} xiinxala keessan keessa laayibrarii keessa hin jiran ({m} wal-fakkaatiinsa dhihoo qabu). Xiinxala, ergasii ⚠ gatii hin jirre cuqaasi."});
+  Object.assign(am, {"dz_f_alias": "በትንተናዎች ውስጥ የሚጠቀሙ ሌሎች ስሞች (በ ; ይለዩ)", "dz_miss_unit_ask": "ይህ ግቤት በ{b} ዋጋ የተሰጠው ነው፣ የትንተናው መስመር በ{a} ነው። ቢሆንም ይገናኝ?", "dz_miss_bulk": "{n} የሚቀራረቡ ያገናኙ", "dz_miss_bulk_ask": "{n} ስሞችን ከታች ካሉት የቤተ-መዝገብ ግቤቶች ጋር ያገናኙ? በተመሳሳይ መለኪያ የሚቀራረቡ ብቻ ናቸው።", "dz_import_unmatched": "{n} በትንተናዎ ያሉ ስሞች አሁንም በቤተ-መዝገብ የሉም ({m} የሚቀራረብ አላቸው)። ትንተናን ከዚያ ⚠ የጎደሉ ዋጋዎችን ይክፈቱ።"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });
