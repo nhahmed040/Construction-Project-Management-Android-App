@@ -64,7 +64,7 @@ console.log('analysis library materials ok');
     var m = /(gutter|copping|roof ridge|flashing).*?(?:Development length|Deve\. Size)\s*(\d+)\s*cm/i.exec(x.n), g = /G-(28|30)/i.exec(x.n);
     if (!m || !g || x.s !== 'Specification BoQ') return;
     var a = x.m[0], laps = /flashing/i.test(m[1]) ? 1.05 : 1.02;
-    assert.strictEqual(a[0], 'G-' + g[1] + ' G.I.sheet', 'one sheet name per gauge: ' + x.n.slice(0, 50));
+    assert.strictEqual(a[0], 'G-' + g[1] + ' G.I. sheet', 'one sheet name per gauge: ' + x.n.slice(0, 50));
     assert.ok(Math.abs(a[2] - FR[m[2]] * laps) < 0.0006, 'sheet per m scales with the width: ' + x.n.slice(0, 50) + ' ' + a[2]);
     n++;
   });
