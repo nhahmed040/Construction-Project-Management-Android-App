@@ -175,7 +175,7 @@
   }
 
   function paymentSheet(wb, p, pay) {
-    var sh = sheet('Cash Flow Summary', wb, [6, 22, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16]);
+    var sh = sheet('Cash Flow Summary', wb, [6, 42, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16]);
     var r = titleBlock(sh, p, 'Payment schedule');
     ['No', 'Payments', 'Date', 'Amount', 'Material Cost', 'Labor Cost', 'Equipment and tools Cost', 'Miscellaneous Expenses', 'Over head cost', 'Profit', 'Withholding Tax (deducted)', 'VAT', 'Total with VAT', 'Net after withholding']
       .forEach(function (x, i) { sh.put(r, i, { v: x, s: st({ sz: 10 }, HEAD) }); });
@@ -200,10 +200,16 @@
     r += 2;
     sh.put(r, 1, { v: 'Summary', s: { b: true, font: F } });
     var tt = pay.totals, direct = tt.mat + tt.lab + tt.eq, indirect = tt.misc + tt.oh;
-    [['Direct Cost', direct], ['Indirect Cost', indirect], ['Direct Cost + Indirect Cost', direct + indirect],
+    /* Total Amount - (Direct + Indirect) is shown above Profit: the two are the same figure, and the tick says so */
+    var raw = tt.amount - (direct + indirect), same = Math.abs(raw - tt.profit) < 0.005, gap = same ? tt.profit : raw;   // the same number, so it rounds the same way as the Profit row
+    [['Direct Cost', direct], ['Indirect Cost', indirect], ['Direct Cost + Indirect Cost', direct + indirect], ['Total Amount - (Direct Cost + Indirect Cost)', gap],
       ['Profit', tt.profit], ['Total Amount', tt.amount], ['VAT', tt.vat], ['Total with VAT', tt.total], ['Withholding Tax (deducted)', tt.wht], ['Net after withholding', tt.net]]
-      .forEach(function (x, i) { sh.put(r + 1 + i, 1, { v: x[0], s: i === 4 || i === 6 ? TOTAL : CELL }); sh.put(r + 1 + i, 2, { v: '', s: i === 4 || i === 6 ? TOTAL : CELL }); sh.put(r + 1 + i, 3, { v: L.round2(x[1]), s: i === 4 || i === 6 ? st({ fmt: MONEY, h: 'right' }, TOTAL) : NUM }); });
-    r += 11;
+      .forEach(function (x, i) {
+        var tot = i === 5 || i === 7, rr = r + 1 + i, cell = { v: L.round2(x[1]), s: tot ? st({ fmt: MONEY, h: 'right' }, TOTAL) : NUM };
+        sh.put(rr, 1, { v: x[0], s: tot ? TOTAL : CELL }); sh.put(rr, 2, { v: '', s: tot ? TOTAL : CELL }); sh.put(rr, 3, cell);
+        if (i === 3) sh.put(rr, 4, { v: same ? '✓' : '≠', s: st({ h: 'center', b: true, color: same ? '2E7D32' : 'C00000' }, CELL) });
+      });
+    r += 12;
     sh.put(r, 1, { v: 'Cost shares', s: { b: true, font: F } });
     [['Material', pay.shares.mat], ['Labor', pay.shares.lab], ['Equipment and tools', pay.shares.eq], ['Miscellaneous', pay.shares.misc], ['Over head', pay.shares.oh], ['Profit', pay.shares.profit]]
       .forEach(function (x, i) { sh.put(r + 1 + i, 1, { v: x[0], s: CELL }); sh.put(r + 1 + i, 2, { v: x[1], s: st({ fmt: '0.00%', h: 'right' }, CELL) }); });

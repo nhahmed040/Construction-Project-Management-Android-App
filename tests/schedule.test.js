@@ -667,6 +667,19 @@ ok('units: norm unit follows the line unit', function () {
   assert.ok(w.matched && w.unitWarn && w.normUnit === 'M³', 'same kind of unit without a thickness: kept and flagged');
 });
 
+ok('payment schedule: Total Amount - (Direct + Indirect) sits above Profit, equal to it, with a tick', function () {
+  var X = require('../web/schedule-excel.js');
+  var rows = []; for (var k = 0; k < 6; k++) rows.push({ id: k + 1, no: String(k + 1), desc: 'Item ' + (k + 1), unit: 'M³', qty: 50, rate: 1234.57 });
+  var q = L.sanitizeProject({ name: 'P', startDate: '2027-01-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
+  var wb = X.workbook(q, {}), sh = wb.sheets.filter(function (x) { return x.rows.some(function (r) { return r && r[1] && r[1].v === 'Summary'; }); })[0];
+  assert.ok(sh, 'summary block found');
+  function at(label) { for (var i = 0; i < sh.rows.length; i++) { var r = sh.rows[i]; if (r && r[1] && r[1].v === label) return i; } return -1; }
+  var g = at('Total Amount - (Direct Cost + Indirect Cost)'), pr = at('Profit'), dp = at('Direct Cost + Indirect Cost'), ta = at('Total Amount');
+  assert.ok(g > 0 && pr === g + 1 && dp === g - 1, 'the new row is directly above Profit');
+  assert.strictEqual(sh.rows[g][3].v, sh.rows[pr][3].v, 'equal to the Profit row');
+  assert.ok(Math.abs((sh.rows[ta][3].v - sh.rows[dp][3].v) - sh.rows[g][3].v) < 0.0101, 'it is Total Amount minus Direct + Indirect (to the cent the figures are rounded to)');
+  assert.strictEqual(sh.rows[g][4].v, '✓', 'the tick');
+});
 ok('pdf: one heading on every schedule export: centered title, start and finish, then contractor, project, client, location', function () {
   var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
   var rows = []; for (var k = 0; k < 6; k++) rows.push({ id: k + 1, no: String(k + 1), desc: 'Item ' + (k + 1), unit: 'M³', qty: 50, rate: 100 });
