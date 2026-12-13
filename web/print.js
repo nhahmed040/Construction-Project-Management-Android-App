@@ -296,7 +296,36 @@
     return page(d.title, d.lang, h);
   }
 
+
+  /* unit rate analysis sheets: one block per BoQ item (materials, labour, equipment, direct cost, overhead, profit, total) */
+  function analysisHtml(d) {
+    var L = d.labels, m = d.money, h = '<h1>' + esc(d.title) + '</h1>';
+    if (d.sub) h += '<p class="sub">' + esc(d.sub) + '</p>';
+    if (d.meta) h += metaRows(d.meta);
+    function tbl(head, rows, foot) {
+      var s = '<table class="anl"><thead><tr>' + head.map(function (c) { return '<th' + (c.n ? ' class="n"' : '') + '>' + esc(c.h) + '</th>'; }).join('') + '</tr></thead><tbody>';
+      rows.forEach(function (r) { s += '<tr>' + r.map(function (v, i) { return '<td' + (head[i] && head[i].n ? ' class="n"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>'; });
+      if (foot) s += '<tr class="ft"><td colspan="' + (head.length - 1) + '">' + esc(foot[0]) + '</td><td class="n">' + esc(foot[1]) + '</td></tr>';
+      return s + '</tbody></table>';
+    }
+    function q(x) { return String(Math.round(x * 1e4) / 1e4); }
+    d.items.forEach(function (x) {
+      var an = x.an, c = x.calc;
+      h += '<div class="an"><h2>' + esc((x.no ? x.no + '  ' : '') + x.desc) + '</h2>';
+      h += '<p class="sub">' + esc(L.unit + ': ' + x.unit + ' · ' + L.output + ': ' + q(an.output) + ' ' + x.unit + ' · ' + L.rate + ': ' + m(x.rate)) + '</p>';
+      if (an.mats.length) h += tbl([{ h: 'a) ' + L.mat }, { h: L.unit }, { h: L.qty, n: 1 }, { h: L.price, n: 1 }, { h: L.amount, n: 1 }], an.mats.map(function (r) { return [r.desc, r.unit, q(r.qty), m(r.price), m(r.qty * r.price)]; }), [L.sub_a, m(c.a)]);
+      if (an.labs.length) h += tbl([{ h: 'b) ' + L.lab }, { h: L.no, n: 1 }, { h: 'UF', n: 1 }, { h: L.wage, n: 1 }, { h: L.daily, n: 1 }], an.labs.map(function (r) { return [r.trade, q(r.no), q(r.uf), m(r.wage), m(r.no * r.uf * r.wage)]; }), [L.sub_b + ' (' + m(c.labDaily) + ' / ' + q(an.output) + ')', m(c.b)]);
+      if (an.eqps.length) h += tbl([{ h: 'c) ' + L.eqp }, { h: L.no, n: 1 }, { h: 'UF', n: 1 }, { h: L.rental, n: 1 }, { h: L.daily, n: 1 }], an.eqps.map(function (r) { return [r.name, q(r.no), q(r.uf), m(r.rental), m(r.no * r.uf * r.rental)]; }), [L.sub_c + ' (' + m(c.eqpDaily) + ' / ' + q(an.output) + ')', m(c.c)]);
+      h += '<table class="anl sum"><tbody>' + row(L.direct, m(c.direct), '') + row(L.oh + ' ' + (an.overhead * 100) + '%', m(c.oh), '') + row(L.pf + ' ' + (an.profit * 100) + '%', m(c.pf), '') + row(L.total, m(c.total), 'b') + '</tbody></table></div>';
+    });
+    if (d.sign && !(typeof window !== 'undefined' && window.CBSignOn === false)) {
+      var g = ['Prepared', 'Checked', 'Approved'].map(function (z) { return '<span>' + z + ' By :- _____________ Signature :- ______ Date :- ___</span>'; }).join('');
+      h = '<table class="wrap"><tbody><tr><td>' + h + '</td></tr></tbody><tfoot><tr><td class="wf"></td></tr></tfoot></table><div class="sigfix">' + g + '</div>';
+    }
+    return pageHtml(d.title, d.lang, h, '.an{page-break-inside:avoid;margin:0 0 14px}.anl{width:100%;border-collapse:collapse;margin:4px 0}.anl th,.anl td{font-size:10px;padding:2px 4px;border-bottom:1px solid #ddd}.anl .ft td{font-weight:700;border-top:1px solid #999}.anl.sum{width:60%;margin-left:40%}');
+  }
+
   function pageHtml(title, lang, body, css) { return page(title, lang, body).replace('</style>', (css || '') + '</style>'); }
 
-  return { esc: esc, pageHtml: pageHtml, certificateHtml: certificateHtml, advanceHtml: advanceHtml, retentionHtml: retentionHtml, statementHtml: statementHtml, reportHtml: reportHtml, tableHtml: tableHtml };
+  return { esc: esc, analysisHtml: analysisHtml, pageHtml: pageHtml, certificateHtml: certificateHtml, advanceHtml: advanceHtml, retentionHtml: retentionHtml, statementHtml: statementHtml, reportHtml: reportHtml, tableHtml: tableHtml };
 });

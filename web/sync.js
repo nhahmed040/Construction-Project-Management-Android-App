@@ -303,6 +303,9 @@
     function profileGet() {
       return db('GET', 'users/' + cfg().uid + '/profile').then(function (p) { if (p) patchCfg({ profile: p }); return p; });
     }
+    /* the price library and the analysis library, kept in the signed-in user's own space (no change to the database rules) */
+    function libPut(o) { return db('PUT', 'users/' + cfg().uid + '/libs', o); }
+    function libGet() { return db('GET', 'users/' + cfg().uid + '/libs'); }
     function indexPut(id, name, role) { return db('PUT', 'users/' + cfg().uid + '/books/' + id, { name: String(name).slice(0, 40), role: role }); }
     function indexGet() { return db('GET', 'users/' + cfg().uid + '/books'); }
     function indexDelete(id) { return db('DELETE', 'users/' + cfg().uid + '/books/' + id); }
@@ -333,7 +336,18 @@
       return db('PUT', 'projects/' + id + '/meta', { owner: me.uid, ownerEmail: me.email || '', ownerName: pr.name || '', name: name, created: now() });
     }
     function getProjectStamp(id) { return db('GET', 'projects/' + id + '/stamp'); }
-    function getProject(id) { return db('GET', 'projects/' + id); }
+    /* the project's own parts only: the shared library sits beside them and is read on request (it can be large) */
+    function getProject(id) {
+      return Promise.all(['meta', 'members', 'rec', 'stamp'].map(function (k) { return db('GET', 'projects/' + id + '/' + k); })).then(function (r) {
+        if (r[0] == null && r[1] == null && r[2] == null) return null;
+        var o = {}; ['meta', 'members', 'rec', 'stamp'].forEach(function (k, i) { if (r[i] != null) o[k] = r[i]; });
+        return o;
+      });
+    }
+    /* a library the owner publishes for the team of one project (the owner writes it, members read it) */
+    function plibPut(id, o) { return db('PUT', 'projects/' + id + '/lib', o); }
+    function plibAt(id) { return db('GET', 'projects/' + id + '/lib/at'); }
+    function plibGet(id) { return db('GET', 'projects/' + id + '/lib'); }
     function pushRecs(id, map) {
       var keys = Object.keys(map), chain = Promise.resolve(false), i;
       if (!keys.length) return Promise.resolve(false);
@@ -433,7 +447,7 @@
       pIndexPut: pIndexPut, pIndexGet: pIndexGet, pIndexDelete: pIndexDelete, addLog: addLog, getLog: getLog, pruneLog: pruneLog, createPInvite: createPInvite, revokePInvites: revokePInvites, revokePInvite: revokePInvite, listPInvites: listPInvites, getPInvite: getPInvite, setPMember: setPMember, setPApprove: setPApprove,
       joinProject: joinProject, setPRole: setPRole, removePMember: removePMember, deleteProject: deleteProject,
       cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, signedIn: signedIn,
-      backupPut: backupPut, backupGet: backupGet, backupHistory: backupHistory,
+      libPut: libPut, libGet: libGet, plibPut: plibPut, plibAt: plibAt, plibGet: plibGet, backupPut: backupPut, backupGet: backupGet, backupHistory: backupHistory,
       createBook: createBook, setBookName: setBookName, profilePut: profilePut, profileGet: profileGet,
       indexPut: indexPut, indexGet: indexGet, indexDelete: indexDelete, getBook: getBook, pushEntries: pushEntries,
       createInvite: createInvite, revokeInvites: revokeInvites, join: join,

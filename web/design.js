@@ -335,6 +335,7 @@
     br2.appendChild(A.btn('💰 ' + t('dz_all_title'), 'keep', function () { v.tab = 'all'; A.renderAll(); window.scrollTo(0, 0); }));
     if (nm) br2.appendChild(A.btn('⚠ ' + t('dz_miss_title', { n: nm }), 'keep', function () { v.tab = 'miss'; A.renderAll(); window.scrollTo(0, 0); }));
     br2.appendChild(A.btn('📋 ' + t('dz_audit_title'), '', function () { v.tab = 'audit'; A.renderAll(); window.scrollTo(0, 0); }));
+    if (d.analyses.length) { var bpr = A.btn('🖨 ' + t('pa_print'), '', function () { printAnalyses(p, A); }); bpr.setAttribute('data-ro', '1'); br2.appendChild(bpr); }
     if (p.contractRates && d.analyses.length) { var bx = A.btn('📊 ' + t('dz_export_an'), '', function () { A.exportAnalyses(p); }); bx.setAttribute('data-ro', '1'); br2.appendChild(bx); }
     br2.firstChild.setAttribute('data-ro', '1'); if (br2.children[1]) br2.children[1].setAttribute('data-ro', '1'); br2.lastChild.setAttribute('data-ro', '1');
     if (br) { [].slice.call(br2.children).forEach(function (x) { br.appendChild(x); }); br2 = br; }   // one row: the buttons that go together share one ⋯ More menu
@@ -375,6 +376,21 @@
     ].forEach(function (r) { pn.appendChild(A.kv(t(r[0]), String(r[1]))); });
     body.appendChild(pn);
   }
+  /* print or save as PDF: the unit rate analysis sheets (all, or one item) */
+  function printAnalyses(p, A, onlyId) {
+    var t = A.t, d = p.design, items = [];
+    d.boq.forEach(function (it) {
+      if (!L.isItemRow(it) || (onlyId != null && it.id !== onlyId)) return;
+      var an = d.analyses.filter(function (z) { return z.itemId === it.id; })[0];
+      if (an) items.push({ no: it.no, desc: it.desc, unit: it.unit, rate: it.rate, an: an, calc: L.analysisCalc(an) });
+    });
+    if (!items.length) { A.toast(t('pa_none')); return; }
+    var ttl = t('pa_title') + ' – ' + (p.real || p).name;
+    A.print(ttl, window.CBPrint.analysisHtml({ title: ttl, lang: A.lang(), sub: [d.info && d.info.projectNo, (p.real || p).client, (p.real || p).location].filter(Boolean).join(' · '), money: A.money, sign: true, items: items,
+      labels: { unit: t('unit'), output: t('pa_output'), rate: t('rate'), mat: t('pa_mat'), lab: t('pa_lab'), eqp: t('pa_eqp'), qty: t('qty'), price: t('pa_price'), amount: t('dz_amount'), no: t('pa_no'), wage: t('pa_wage'), rental: t('pa_rental'), daily: t('pa_daily'),
+        sub_a: t('pa_sub_a'), sub_b: t('pa_sub_b'), sub_c: t('pa_sub_c'), direct: t('pa_direct'), oh: t('pa_oh'), pf: t('pa_pf'), total: t('pa_total') } }));
+  }
+
   function allRatesPage(body, p, A, v) {
     var t = A.t, d = p.design, edit = A.canEdit(p), locked = L.designLocked(p, 'boq'), o = L.ratesOverview(d.boq, d.analyses);
     var bk = A.btn('← ' + t('dz_an_tab'), 'backlink', function () { v.tab = 'an'; A.renderAll(); }); bk.setAttribute('data-ro', '1'); body.appendChild(bk);
@@ -716,6 +732,7 @@
     hd.appendChild(A.kv(t('unit'), it.unit)); hd.appendChild(A.kv(t('dz_an_boq_qty'), String(it.qty)));
     hd.appendChild(A.kv(t('dz_an_output'), an.output ? an.output + ' ' + it.unit + ' / ' + t('dz_an_day') : '⚠ –'));
     if (an.note) hd.appendChild(A.el('p', 'muted small', an.note));
+    var bp1 = A.btn('🖨 ' + t('pa_print_one'), '', function () { printAnalyses(p, A, it.id); }); bp1.setAttribute('data-ro', '1'); hd.appendChild(bp1);
     if (edit) {
       var r0 = A.el('div', 'btnrow');
       r0.appendChild(A.btn(t('edit'), '', function () {

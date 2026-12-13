@@ -1912,6 +1912,7 @@
     var row = el('div', 'btnrow');
     row.appendChild(btn(t('print_statement'), '', function () { printStatement(p); }));
     row.appendChild(btn(t('edit_project'), 'keep', function () { editProject(p); }));
+    if (p.boq.some(function (i) { return i.unit; })) row.appendChild(btn('📋 ' + t('tpl_save'), '', function () { saveAsTemplate(p); }));
     row.appendChild(btn(t('export_report'), '', function () {
       saveFile('cashbook-project-' + safeName(p.name) + '-' + L.todayStr() + '.csv', 'text/csv', L.projectReportCsv(state, p.id));
     }));
@@ -2764,13 +2765,14 @@
   }
   /* keep the structure of a Documents project's BoQ as your own template for new Documents projects */
   function saveAsTemplate(p) {
-    var items = p.design && p.design.boq ? p.design.boq.filter(function (i) { return i.unit; }).length : 0;
+    var src = isDocOnly(p) ? (p.design && p.design.boq) : p.boq;
+    var items = src ? src.filter(function (i) { return i.unit; }).length : 0;
     if (!items) { toast(t('tpl_save_empty')); return; }
     openForm({
       title: t('tpl_save'),
       fields: [{ type: 'note', text: t('tpl_save_note', { n: items }) }, { key: 'name', label: t('tp_name'), type: 'text', value: p.name, max: 80, required: true }],
       onSubmit: function (v) {
-        var tpl = L.userTemplateFromBoq(p.design.boq, v.name.trim(), t('tpl_general'), p.name);
+        var tpl = L.userTemplateFromBoq(src, v.name.trim(), t('tpl_general'), p.name);
         if (!tpl) return t('tpl_save_empty');
         var list = state.settings.userTemplates || (state.settings.userTemplates = []);
         var same = list.filter(function (x) { return x.name.toLowerCase() === tpl.name.toLowerCase(); })[0];
@@ -2849,7 +2851,7 @@
 
   function designHelpers() {
     return {
-      t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
+      print: printDoc, lang: function () { return state.settings.lang; }, t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
       actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, lockPanel: designLockPanel, sharePanel: function (p) { return window.__projectSharePanel ? window.__projectSharePanel(p.real || p) : null; }, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, dropBtn: dropBtn, dropItems: dropItems, moreBar: moreBar,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
@@ -4633,7 +4635,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.91.0', APP_BUILD = 131;
+  var APP_VERSION = '2.94.0', APP_BUILD = 134;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -5270,6 +5272,78 @@
         });
       });
     }
+    /* ----- price library and analysis library: the same on every device of this account ----- */
+    var libAsked = false;
+    function libPack() { return { price: JSON.stringify(state.settings.priceLib || null), tpls: JSON.stringify(state.settings.analysisLib || []) }; }
+    function libHasData() { var pl = state.settings.priceLib; return !!((pl && (pl.materials.length || pl.labour.length || pl.equipment.length)) || (state.settings.analysisLib || []).length); }
+    function libUp(pk) {
+      var at = Date.now();
+      return cloud.libPut({ price: pk.price, tpls: pk.tpls, at: at, by: String(navigator.userAgent || '').slice(0, 60) }).then(function () {
+        state.settings.libSync = { at: at, h: CS.rsig(pk) }; saveRaw(); return false;
+      });
+    }
+    function libDown(c) {
+      try {
+        var pl = L.sanitizePriceLib(JSON.parse(c.price)), tp = JSON.parse(c.tpls || '[]');
+        state.settings.priceLib = pl;
+        state.settings.analysisLib = (Array.isArray(tp) ? tp : []).map(L.sanitizeTemplate).filter(Boolean);
+        plSnap = L.priceSnap(pl);   // the new prices are not a change made on this device
+        state.settings.libSync = { at: c.at, h: CS.rsig(libPack()) }; saveRaw();
+        toast(t('lib_down'));
+        return true;
+      } catch (e) { return false; }
+    }
+    /* the library an owner published for a shared project */
+    var plibInfo = {};   // online project id -> time it was published
+    function plibSeen() { try { return JSON.parse(localStorage.getItem('cashbook.plibseen.v1') || '{}') || {}; } catch (e) { return {}; } }
+    function plibMark(id, at) { try { var o = plibSeen(); o[id] = at; localStorage.setItem('cashbook.plibseen.v1', JSON.stringify(o)); } catch (e) { /* ignore */ } }
+    function plibCheck() {
+      var chain = Promise.resolve(), seen = plibSeen();
+      linkedProjects().forEach(function (p) {
+        chain = chain.then(function () { return cloud.plibAt(p.sync.id); }).then(function (at) {
+          if (at > 0) { plibInfo[p.sync.id] = at; if (p.sync.role !== 'owner' && at > (seen[p.sync.id] || 0)) toast(t('plib_new', { n: p.name })); }
+        }, function () { /* no library published, or no access */ });
+      });
+      return chain;
+    }
+    function plibUse(p) {
+      if (!window.confirm(t('plib_use_ask'))) return;
+      cloud.plibGet(p.sync.id).then(function (c) {
+        if (!c || !c.price) { toast(t('plib_none')); return; }
+        try {
+          var pl = L.sanitizePriceLib(JSON.parse(c.price)), tp = JSON.parse(c.tpls || '[]');
+          state.settings.priceLib = pl;
+          state.settings.analysisLib = (Array.isArray(tp) ? tp : []).map(L.sanitizeTemplate).filter(Boolean);
+          plSnap = L.priceSnap(pl);
+          var ls = state.settings.libSync; if (ls) state.settings.libSync = { at: ls.at, h: '' };   // this device's copy now differs from your own online copy: it is uploaded at the next sync
+          plibMark(p.sync.id, c.at); save(); renderAll(); toast(t('plib_used'));
+        } catch (e) { toast(t('plib_none')); }
+      }, fail);
+    }
+    function plibPublish(p) {
+      if (!window.confirm(t('plib_pub_ask'))) return;
+      var pk = libPack(), at = Date.now();
+      cloud.plibPut(p.sync.id, { price: pk.price, tpls: pk.tpls, at: at, by: (cloud.cfg().profile && cloud.cfg().profile.name) || cloud.cfg().email || '' }).then(function () {
+        plibInfo[p.sync.id] = at; toast(t('plib_published')); renderAll();
+      }, fail);
+    }
+    function libSyncRun(manual) {
+      var ls = state.settings.libSync || { at: 0, h: '' }, pk = libPack(), changedHere = ls.at ? CS.rsig(pk) !== ls.h : libHasData();
+      return cloud.libGet().then(function (c) {
+        if (!c || !c.price) return libHasData() ? libUp(pk) : false;
+        if (!(c.at > ls.at)) return changedHere ? libUp(pk) : false;
+        if (!changedHere) return libDown(c);
+        if (libAsked && !manual) return false;
+        libAsked = true;
+        return new Promise(function (res) {
+          actionSheet(t('lib_conflict'), [
+            { label: t('lib_use_online'), run: function () { res(libDown(c)); } },
+            { label: t('lib_keep_mine'), run: function () { libUp(libPack()).then(function () { toast(t('lib_up')); res(false); }, function () { res(false); }); } },
+            { label: t('lib_later'), run: function () { res(false); } }
+          ]);
+        });
+      });
+    }
     function syncAll(manual) {
       if (!ready()) { if (manual) toast(t('need_signin')); return Promise.resolve(); }
       if (busy) { again = true; return Promise.resolve(); }
@@ -5305,6 +5379,8 @@
           }, function (e) { if (e && e.code === 'network') throw e; projFail = errText(e); });
         });
         return chain;
+      }).then(function () {
+        return libSyncRun(manual).then(function (ch) { if (ch) changed = true; }, function (e) { if (e && e.code === 'network') throw e; /* the libraries are tried again next time */ }).then(plibCheck);
       }).then(function () {
         busy = false; status = projFail || t('synced'); dot(projFail ? 'err' : 'ok');
         saveRaw();
@@ -5664,6 +5740,14 @@
       var sy = p.sync, inf = pinfo[sy.id];
       P.appendChild(el('p', 'muted small', t('sharing_on', { r: roleName(sy.role) }) + ' · ' + t('last_sync', { t: stamp(sy.last) })));
       P.appendChild(btn(t('sync_now'), 'block', function () { syncAll(true); }));
+      var pat = plibInfo[sy.id];
+      if (sy.role === 'owner') {
+        P.appendChild(el('p', 'muted small', pat ? t('plib_pub_at', { d: fmtDateTime(pat) }) : t('plib_pub_none')));
+        P.appendChild(btn('📚 ' + t('plib_pub_btn'), 'block', function () { plibPublish(p); }));
+      } else if (pat) {
+        P.appendChild(el('p', 'muted small', t('plib_pub_at', { d: fmtDateTime(pat) })));
+        P.appendChild(btn('📚 ' + t('plib_use_btn'), 'block', function () { plibUse(p); }));
+      }
       if (sy.role === 'view') {
         P.appendChild(el('p', 'muted small', t('proj_view_only')));
         P.appendChild(btn(t('leave_proj'), 'block danger', function () { leaveProject(p); }));
