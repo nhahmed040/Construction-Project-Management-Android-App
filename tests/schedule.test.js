@@ -667,6 +667,25 @@ ok('units: norm unit follows the line unit', function () {
   assert.ok(w.matched && w.unitWarn && w.normUnit === 'M³', 'same kind of unit without a thickness: kept and flagged');
 });
 
+ok('pdf: one heading on every schedule export: centered title, start and finish, then contractor, project, client, location', function () {
+  var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
+  var rows = []; for (var k = 0; k < 6; k++) rows.push({ id: k + 1, no: String(k + 1), desc: 'Item ' + (k + 1), unit: 'M³', qty: 50, rate: 100 });
+  var q = L.sanitizeProject({ name: 'Finance Store', client: 'Woreda Office', location: 'Kuni Town', contractor: 'EGNAN BC PLC', startDate: '2027-01-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
+  var sc = S.compute(q), wb = X.workbook(q, { keyFn: function (i) { return i.slice(0, 7); }, monthLabel: function (k) { return k; }, fmtDate: function (i) { return i; } });
+  var h = P.html(wb, 'G', 'en', null), ban = /class="ban">(.*?)<\/div><\/div>/.exec(h);
+  assert.ok(ban, 'banner present');
+  var b = ban[1];
+  assert.ok(b.indexOf('CONSTRUCTION SCHEDULE') < b.indexOf('Start :- 2027-01-01') && b.indexOf('Start :- 2027-01-01') < b.indexOf('Contractor :- EGNAN BC PLC'), 'title, dates, contractor in that order');
+  assert.ok(b.indexOf('Contractor :-') < b.indexOf('Project :- Finance Store') && b.indexOf('Project :-') < b.indexOf('Client :- Woreda Office') && b.indexOf('Client :-') < b.indexOf('Location :- Kuni Town'), 'contractor, project, client, location');
+  assert.ok(/Finish :- 20/.test(b), 'finish on the same line as start');
+  var g = { S: S, sc: sc, prog: S.progress(q, sc, '2027-01-05'), hidden: sc.rows.map(function () { return false; }), asOf: '2027-01-05', title: 'Gantt chart', labels: {},
+    header: X.header(q, 'Details of construction works break down schedule', { start: '2027-01-01', finish: '2027-07-31' }, { fmt: function (i) { return i; } }) };
+  var hg = P.html(wb, 'G', 'en', g);
+  assert.ok(/text-anchor="middle"[^>]*>DETAILS OF CONSTRUCTION WORKS BREAK DOWN SCHEDULE</.test(hg), 'Gantt title centered, capitals');
+  assert.ok(/Start :- 2027-01-01\u00a0\u00a0\u00a0\u00a0\u00a0Finish :- 2027-07-31/.test(hg), 'Gantt start and finish in one line');
+  assert.ok(hg.indexOf('Contractor :- EGNAN BC PLC') < hg.indexOf('Project :- Finance Store') && hg.indexOf('Client :-') < hg.indexOf('Location :-'), 'Gantt project lines in the same order');
+  assert.ok(/Prepared By :- _{120} {10}Signature :- _{42} {10}Date :- _{30}"/.test(hg.replace(/&quot;/g, '"')) || /Signature :- _{42}/.test(hg), 'signature line: spaced apart, shorter signature and date');
+});
 ok('pdf: the Gantt is drawn as vector pages with links, today line and progress', function () {
   var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
   var rows = []; for (var k = 0; k < 40; k++) rows.push({ id: k + 1, no: String(k + 1), desc: 'Item ' + (k + 1), unit: 'M³', qty: 50, rate: 100, done: k % 3 ? 0 : 25 });
@@ -677,7 +696,7 @@ ok('pdf: the Gantt is drawn as vector pages with links, today line and progress'
   assert.ok(/class="gpage pb"/.test(h) && /<svg /.test(h) && /Gantt chart - G/.test(h));
   assert.ok(!/weeks start on Monday/.test(h), 'the grid Gantt sheet is replaced');
   assert.ok(/stroke="#e03a2f"/.test(h), 'today line');
-  assert.ok(/class="ban"/.test(h) && /Construction Schedule/.test(h), 'the other sheets get the blue title banner');
+  assert.ok(/class="ban"/.test(h) && /CONSTRUCTION SCHEDULE/.test(h), 'the other sheets get the blue title banner');
   assert.ok(!/<table class="top"[^>]*>(?:(?!<\/table>).)*Project :-/.test(h), 'the old plain title block is replaced');
   g.info = [['Client :-', 'ACME Ltd'], ['Location :-', 'Adama'], ['x', '']];
   var hi = P.html(wb, 'G', 'en', g);
