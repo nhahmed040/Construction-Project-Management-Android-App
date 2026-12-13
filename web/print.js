@@ -8,6 +8,10 @@
 
   function certLabelP(c) { return c && c.final ? 'IPC - Final' : (c && c.no) || ''; }
 
+  /* quantities as the project's decimals (0-4, default 2) say; trailing zeros are kept so columns line up */
+  var QD = 2;
+  function setDec(project) { var d = Number(project && project.decimals); QD = isFinite(d) ? Math.min(4, Math.max(0, Math.round(d))) : 2; }
+  function qf(n) { var x = Number(n); return isFinite(x) ? x.toLocaleString('en-US', { minimumFractionDigits: QD, maximumFractionDigits: QD }) : String(n == null ? '' : n); }
   function esc(v) {
     return String(v == null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -72,7 +76,7 @@
 
   /* d: { t, money, lang, project, cert, calc, seq:{previous,cumulative}, boq:[items]|null, date, itemAmount, itemEarned, isHeading } */
   function certificateHtml(d) {
-    var p = d.project, c = d.cert, k = d.calc, t = d.t, m = d.money;
+    var p = d.project, c = d.cert, k = d.calc, t = d.t, m = d.money; setDec(d.project);
     var fd = d.fmt || function (x) { return x; };
     var title = t('cert_title') + ' ' + (certLabelP(c) || '');
     var h = '<h1>' + esc(title) + '</h1><p class="sub">' + esc(p.name) + '</p>';
@@ -107,7 +111,7 @@
           '</td><td class="n">' + esc(r.exceed) + '</td><td class="n">' + esc(d.rateStr ? d.rateStr(r.rate) : m(r.rate)) + '</td><td class="n">' + esc(m(r.amount)) + '</td></tr>';
       });
       (c.variations || []).forEach(function (v) {
-        h += '<tr><td>' + esc(v.desc) + '</td><td>' + esc(v.unit) + '</td><td class="n">0</td><td class="n">' + esc(v.qty) + '</td><td class="n">' + esc(v.qty) +
+        h += '<tr><td>' + esc(v.desc) + '</td><td>' + esc(v.unit) + '</td><td class="n">0</td><td class="n">' + esc(qf(v.qty)) + '</td><td class="n">' + esc(qf(v.qty)) +
           '</td><td class="n">' + esc(d.rateStr ? d.rateStr(v.rate) : m(v.rate)) + '</td><td class="n">' + esc(m(d.itemAmount(v))) + '</td></tr>';
       });
       h += '<tr class="total"><td colspan="6">' + esc(vh) + '</td><td class="n">' + esc(m(k.variationOrder)) + '</td></tr></tbody></table>';
@@ -148,8 +152,8 @@
         total += i.qty * i.rate;
         earned += i.done * i.rate;
         runA += i.qty * i.rate; runE += i.done * i.rate;
-        h += '<tr><td>' + esc(i.no) + '</td><td>' + esc(i.desc) + '</td><td>' + esc(i.unit) + '</td><td class="n">' + esc(i.qty) +
-          '</td><td class="n">' + esc(d.rateStr ? d.rateStr(i.rate) : m(i.rate)) + '</td><td class="n">' + esc(i.done) + '</td><td class="n">' + esc(m(d.itemEarned(i))) + '</td></tr>';
+        h += '<tr><td>' + esc(i.no) + '</td><td>' + esc(i.desc) + '</td><td>' + esc(i.unit) + '</td><td class="n">' + esc(qf(i.qty)) +
+          '</td><td class="n">' + esc(d.rateStr ? d.rateStr(i.rate) : m(i.rate)) + '</td><td class="n">' + esc(qf(i.done)) + '</td><td class="n">' + esc(m(d.itemEarned(i))) + '</td></tr>';
       });
       h += '<tr class="total"><td colspan="6">' + esc(t('work_value')) + ' / ' + esc(t('boq_total')) + ': ' + esc(m(total)) + '</td><td class="n">' + esc(m(earned)) + '</td></tr></tbody></table>';
     }
@@ -159,7 +163,7 @@
 
   /* Advance payment certificate: d = { t, money, lang, project, calc (L.advanceCalc), date, fmt } */
   function advanceHtml(d) {
-    var p = d.project, k = d.calc, t = d.t, m = d.money, fd = d.fmt || function (x) { return x; };
+    var p = d.project, k = d.calc, t = d.t, m = d.money, fd = d.fmt || function (x) { return x; setDec(d.project); };
     var h = '<h1>' + esc(t('adv_cert_title')) + '</h1><p class="sub">' + esc(p.name) + '</p>';
     h += metaRows([[t('client_name'), p.client], [t('contractor_name'), p.contractor], [t('location'), p.location], [t('contract_sum'), m(p.contractSum)], [t('prepared'), fd(d.date)]]);
     h += '<table>';
@@ -177,7 +181,7 @@
 
   /* Retention release certificate: d = { t, money, lang, project, calc (L.retentionCalc), date, fmt } */
   function retentionHtml(d) {
-    var p = d.project, k = d.calc, t = d.t, m = d.money, fd = d.fmt || function (x) { return x; };
+    var p = d.project, k = d.calc, t = d.t, m = d.money, fd = d.fmt || function (x) { return x; setDec(d.project); };
     var h = '<h1>' + esc(t('ret_cert_title')) + '</h1><p class="sub">' + esc(p.name) + '</p>';
     h += metaRows([[t('client_name'), p.client], [t('contractor_name'), p.contractor], [t('location'), p.location], [t('practical_completion'), p.completionDate ? fd(p.completionDate) : '-'], [t('defects_end'), p.defectsEnd ? fd(p.defectsEnd) : '-'], [t('prepared'), fd(d.date)]]);
     h += '<table>';
@@ -195,7 +199,7 @@
 
   /* d: { t, money, lang, project, summary, codes:[...], codeLabel(c), suppliers:[{supplier,balance}], date, certCalcs:[{cert,calc}], wages } */
   function statementHtml(d) {
-    var p = d.project, s = d.summary, t = d.t, m = d.money;
+    var p = d.project, s = d.summary, t = d.t, m = d.money; setDec(d.project);
     var fd = d.fmt || function (x) { return x; };
     var title = t('statement_title') + ' – ' + p.name;
     var h = '<h1>' + esc(t('statement_title')) + '</h1><p class="sub">' + esc(p.name) + '</p>';
