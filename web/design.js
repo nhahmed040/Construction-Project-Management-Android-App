@@ -247,6 +247,7 @@
           onSubmit: function (v) { lib.zone = v.zone.trim(); A.save(); A.renderAll(); return null; } });
       }));
       row.appendChild(A.btn(t('dz_starter'), '', function () { addStarter(A); }));
+      row.appendChild(A.btn(t('dz_clean'), '', function () { cleanLibrary(A); }));
       row.appendChild(A.btn(t('dz_stale_edit'), '', function () {
         A.openForm({ title: t('dz_stale_after'), fields: [{ key: 'm', label: t('dz_stale_after') + ' (' + t('dz_months') + ', 0 = ' + t('dz_off') + ')', type: 'number', min: 0, max: 60, value: lib.staleMonths }],
           onSubmit: function (v) { lib.staleMonths = Math.min(60, Math.max(0, Math.round(v.m) || 0)); A.save(); A.renderAll(); return null; } });
@@ -549,7 +550,8 @@
     /* search and category */
     var fp = A.panel(null), q = A.el('input', 'search'); q.type = 'search'; q.placeholder = t('dz_tpl_search'); q.value = tq.q; q.setAttribute('data-ro', '1');
     fp.appendChild(q);
-    var cats = []; tp.forEach(function (x) { if (x.cat && cats.indexOf(x.cat) < 0) cats.push(x.cat); }); cats.sort();
+    /* the categories of your own analyses and of the built-in library (A1 Site Clearing, B2 Roof Cover ...) */
+    var bl = builtinLib(), cats = []; tp.concat(bl).forEach(function (x) { if (x.cat && cats.indexOf(x.cat) < 0) cats.push(x.cat); }); cats.sort();
     var cs = null;
     if (cats.length) {
       cs = A.el('select'); cs.setAttribute('data-ro', '1');
@@ -563,8 +565,9 @@
       var qs = tq.q.trim().toLowerCase(), words = qs ? qs.split(/\s+/) : [];
       function hit(x) { var h = ((x.code || '') + ' ' + x.name + ' ' + (x.cat || '')).toLowerCase(); return words.every(function (w) { return h.indexOf(w) >= 0; }); }
       var mine = tp.filter(function (x) { return (!tq.cat || x.cat === tq.cat) && hit(x); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-      var built = qs && !tq.cat ? builtinLib().filter(hit).slice(0, 40) : [];
-      if (!tp.length && !qs) { box.appendChild(A.el('p', 'empty', t('dz_tpl_none'))); return; }
+      /* built-in analyses: found by a search word, or listed in full when a category is chosen */
+      var built = qs || tq.cat ? bl.filter(function (x) { return (!tq.cat || x.cat === tq.cat) && hit(x); }).slice(0, qs ? 40 : 120) : [];
+      if (!tp.length && !qs && !tq.cat) { box.appendChild(A.el('p', 'empty', t('dz_tpl_none'))); return; }
       if (!mine.length && !built.length) { box.appendChild(A.el('p', 'empty', t('dz_tpl_nohit'))); return; }
       var list = A.panel(null);
       mine.forEach(function (x) { list.appendChild(tplRow(p, A, x, lib, use[String(x.id)] || [], edit)); });
@@ -579,7 +582,7 @@
   function tplRow(p, A, x, lib, uses, edit) {
     var t = A.t, c = L.analysisCalc(L.analysisFromTemplate(x, 1, lib)), r2 = A.el('div', 'boqrow'), behind = uses.filter(function (u) { return u.behind; }).length;
     r2.appendChild(A.el('div', 'title', (x.code ? x.code + '  ' : '') + (x.name.length > 140 ? x.name.slice(0, 140) + '…' : x.name)));
-    r2.appendChild(A.el('div', 'detail', x.unit + ' · ' + t('dz_an_unit_cost') + ' ' + A.money(c.total) + (c.ok ? '' : '  ⚠ ' + t('dz_an_incomplete')) + (x.builtin ? '' : ' · ' + t('dz_rev') + ' ' + (x.rev || 1) + (x.updated ? ' · ' + A.fmtDate(x.updated) : '') + (x.cat ? ' · ' + x.cat : '')) +
+    r2.appendChild(A.el('div', 'detail', x.unit + ' · ' + t('dz_an_unit_cost') + ' ' + A.money(c.total) + (c.ok ? '' : '  ⚠ ' + t('dz_an_incomplete')) + (x.builtin ? '' : ' · ' + t('dz_rev') + ' ' + (x.rev || 1) + (x.updated ? ' · ' + A.fmtDate(x.updated) : '')) + (x.cat ? ' · ' + x.cat : '') +
       (uses.length ? ' · ' + t('dz_used_in', { n: uses.length }) : '') + (behind ? ' · ⚠ ' + t('dz_behind', { n: behind }) : '')));
     r2.tabIndex = 0; r2.setAttribute('role', 'button');
     r2.addEventListener('click', function () {
@@ -963,6 +966,22 @@
     S.labour.forEach(function (m) { if (has(lib.labour, 'trade', m)) return; var x = L.sanitizeLab({ trade: m }); if (x) { lib.labour.push(x); n++; } });
     S.equipment.forEach(function (m) { if (has(lib.equipment, 'name', m)) return; var x = L.sanitizeEqp({ name: m }); if (x) { lib.equipment.push(x); n++; } });
     A.save(); A.renderAll(); A.toast(t('dz_starter_done', { n: n }));
+  }
+  /* one tap: remove price-library lines that no built-in analysis and none of your own templates uses (same name, or at least 80% alike, as the analyses look them up) */
+  function cleanLibrary(A) {
+    var t = A.t, lib = A.lib(), S = window.CBStarter; if (!S) return;
+    var tp = A.tpls(), keep = { materials: S.materials.map(function (m) { return m[0]; }), labour: S.labour.slice(), equipment: S.equipment.slice() };
+    tp.forEach(function (x) {
+      x.mats.forEach(function (m) { keep.materials.push(m.lib || m.desc); }); x.labs.forEach(function (m) { keep.labour.push(m.lib || m.trade); }); x.eqps.forEach(function (m) { keep.equipment.push(m.lib || m.name); });
+    });
+    function used(list, name) { var n = String(name).toLowerCase().trim(); return list.some(function (k) { var q = String(k).toLowerCase().trim(); return q === n || L.descSimilarity(q, n) >= 0.8; }); }
+    var gone = { materials: lib.materials.filter(function (x) { return !used(keep.materials, x.desc); }), labour: lib.labour.filter(function (x) { return !used(keep.labour, x.trade); }), equipment: lib.equipment.filter(function (x) { return !used(keep.equipment, x.name); }) };
+    var n = gone.materials.length + gone.labour.length + gone.equipment.length;
+    if (!n) { A.toast(t('dz_clean_none')); return; }
+    var withPrice = gone.materials.filter(function (x) { return x.price; }).length + gone.labour.filter(function (x) { return x.wage; }).length + gone.equipment.filter(function (x) { return x.rental; }).length;
+    if (!window.confirm(t('dz_clean_ask', { n: n, p: withPrice }))) return;
+    ['materials', 'labour', 'equipment'].forEach(function (k) { lib[k] = lib[k].filter(function (x) { return gone[k].indexOf(x) < 0; }); });
+    A.save(); A.renderAll(); A.toast(t('dz_clean_done', { n: n }));
   }
   function importLib(A) {
     var t = A.t, inp = document.createElement('input');

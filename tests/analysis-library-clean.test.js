@@ -1,4 +1,4 @@
-/* The built-in analysis library: one spelling per labour trade and equipment, no exact duplicate analyses, no repeated line inside an analysis */
+/* The built-in analysis library: one spelling per labour trade, equipment and material, every analysis in a work category, no look-alike analyses, no repeated line inside an analysis */
 var assert = require('assert');
 var LB = require('../web/analysis-library.js');
 var J = JSON.stringify;
@@ -64,10 +64,72 @@ console.log('analysis library materials ok');
     var m = /(gutter|copping|roof ridge|flashing).*?(?:Development length|Deve\. Size)\s*(\d+)\s*cm/i.exec(x.n), g = /G-(28|30)/i.exec(x.n);
     if (!m || !g || x.s !== 'Specification BoQ') return;
     var a = x.m[0], laps = /flashing/i.test(m[1]) ? 1.05 : 1.02;
-    assert.strictEqual(a[0], 'G-' + g[1] + ' G.I.sheet', 'one sheet name per gauge: ' + x.n.slice(0, 50));
+    assert.strictEqual(a[0], 'G-' + g[1] + ' G.I. sheet', 'one sheet name per gauge: ' + x.n.slice(0, 50));
     assert.ok(Math.abs(a[2] - FR[m[2]] * laps) < 0.0006, 'sheet per m scales with the width: ' + x.n.slice(0, 50) + ' ' + a[2]);
     n++;
   });
   assert.strictEqual(n, 25, 'gutter, copping, ridge and flashing items');
 })();
 console.log('analysis library sheet quantities ok');
+
+/* work categories: every analysis has one, the names are short and the dropdown order follows the chapters */
+(function () {
+  var cats = {};
+  LB.items.forEach(function (x, i) {
+    assert.ok(/^[A-F]\d (\S.*)$/.test(x.k || ''), 'category in #' + i + ': ' + x.n.slice(0, 50));
+    assert.ok(x.k.length <= 40, 'category fits the template category field: ' + x.k);
+    cats[x.k] = (cats[x.k] || 0) + 1;
+  });
+  var names = Object.keys(cats);
+  assert.ok(names.length >= 15 && names.length <= 30, 'number of categories: ' + names.length);
+  names.forEach(function (k) { if (!/^F/.test(k)) assert.ok(cats[k] >= 5, 'category with very few analyses: ' + k + ' ' + cats[k]); });
+  /* spot checks: items that used to sit in the wrong category [wording, not this wording, category] */
+  var want = [[/fire extinguisher/i, null, /^D1 /], [/switch|socket outlet/i, null, /^E1 /], [/down ?pipe/i, null, /^B3 /], [/gutter/i, null, /^B3 /], [/skirting/i, null, /^C4 /],
+    [/\bgate valve/i, null, /^D1 /], [/\bwc\b|water closet/i, null, /^D1 /], [/hand wash basin/i, null, /^D1 /], [/\btreads?\b/i, null, /^C4 /], [/\bmanhole/i, null, /^D2 /],
+    [/formwork/i, /casts into/i, /^A3 /], [/plastic (emulsion )?paint/i, /pipe/i, /^C5 /], [/ceiling/i, /paint/i, /^B4 /], [/excavat/i, /pavement/i, /^A1 /], [/^(fixing \d|supply and fix \d+ ?mm thick clear)/i, null, /^B6 /]];
+  want.forEach(function (w) {
+    var hit = LB.items.filter(function (x) { return w[0].test(x.n) && !(w[1] && w[1].test(x.n)); });
+    assert.ok(hit.length, 'spot check has items: ' + w[0]);
+    hit.forEach(function (x) { assert.ok(w[2].test(x.k), 'category of "' + x.n.slice(0, 60) + '" is ' + x.k + ', expected ' + w[2]); });
+  });
+})();
+console.log('analysis library categories ok');
+
+/* the same work item is not in the library twice under different words: two analyses with the same unit, output, crew, equipment and materials need names that differ in more than numbers/sizes */
+(function () {
+  function words(n) { return n.toLowerCase().replace(/[0-9]+([.,][0-9]+)?/g, ' ').replace(/\b(mm|cm|m|x|kg|no|deg|dia|type|class)\b/g, ' ').replace(/[^a-z]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  var allowed = [];   /* the source gives the same recipe for glazing 6 or 8 mm, riser or tread: kept as separate items, listed in the review sheet */
+  var by = {};
+  LB.items.forEach(function (x) { var k = J([x.u.toLowerCase(), x.o, x.c, x.e, (x.m || []).map(function (m) { return m.slice(0, 3); })]); (by[k] = by[k] || []).push(x); });
+  Object.keys(by).forEach(function (k) {
+    var a = by[k];
+    for (var i = 0; i < a.length; i++) for (var j = i + 1; j < a.length; j++) {
+      if (!a[i].x && !a[j].x) continue;   /* two template items are two lines of the BoQ */
+      if (words(a[i].n) === words(a[j].n)) continue;
+      if (allowed.some(function (re) { return re.test(a[i].n) && re.test(a[j].n); })) continue;
+      assert.ok(false, 'same recipe, different words: "' + a[i].n.slice(0, 50) + '" and "' + a[j].n.slice(0, 50) + '"');
+    }
+  });
+  LB.items.forEach(function (x, i) {
+    var seen = {};
+    (x.m || []).forEach(function (m) { var kk = m[0] + '|' + m[1]; assert.ok(!seen[kk], 'material line repeated in #' + i + ': ' + m[0]); seen[kk] = 1; });
+  });
+})();
+console.log('analysis library look-alikes ok');
+
+/* the starter price list is exactly the names the analyses use, in clean groups */
+(function () {
+  var ST = require('../web/starter-lib.js'), used = {}, lab = {}, eq = {};
+  var GROUPS = ['Cement, sand and aggregate', 'Masonry and blocks', 'Steel and metal', 'Timber and boards', 'Roofing and rainwater', 'Doors, windows and ironmongery', 'Glass and aluminium', 'Paint and coatings', 'Finishing materials', 'Plumbing and sanitary', 'Electrical', 'Other'];
+  LB.items.forEach(function (x) { (x.m || []).forEach(function (m) { used[m[0]] = m[1]; }); (x.c || []).forEach(function (a) { lab[a[0]] = 1; }); (x.e || []).forEach(function (a) { eq[a[0]] = 1; }); });
+  var inList = {}; ST.materials.forEach(function (r) { inList[r[0]] = r; });
+  Object.keys(used).forEach(function (n) { assert.ok(inList[n], 'every material used by an analysis is in the starter list: ' + n); });
+  ST.materials.forEach(function (r) { assert.ok(used[r[0]], 'starter material no analysis uses: ' + r[0]); assert.ok(GROUPS.indexOf(r[5]) >= 0, 'starter group of ' + r[0] + ': ' + r[5]); assert.ok(r[3] > 0, 'conversion of ' + r[0]); });
+  ST.labour.forEach(function (n) { assert.ok(lab[n], 'starter trade no analysis uses: ' + n); });
+  ST.equipment.forEach(function (n) { assert.ok(eq[n], 'starter equipment no analysis uses: ' + n); });
+  assert.strictEqual(ST.labour.length, Object.keys(lab).length); assert.strictEqual(ST.equipment.length, Object.keys(eq).length);
+  ['Plumber Helper', 'Electrician Helper', 'Painter I', 'Chiseler I', 'Cutter'].forEach(function (n) { assert.ok(!lab[n] && !eq[n], 'old name gone: ' + n); });
+  /* one name per kind of material: no name with a different spelling of the same size, class or species */
+  var low = {}; Object.keys(used).forEach(function (n) { var k = n.toLowerCase().replace(/[^a-z0-9]+/g, ''); assert.ok(!low[k], 'two spellings: ' + n + ' / ' + low[k]); low[k] = n; });
+})();
+console.log('analysis library starter list ok');

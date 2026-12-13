@@ -1260,7 +1260,7 @@
   }
   function builtinTemplates(data) {
     return ((data && data.items) || []).map(function (e) {
-      var t = sanitizeTemplate({ name: e.n, unit: e.u, output: e.o, note: (e.t || '') + (e.f ? (e.t ? '\n' : '') + 'Review flags: ' + e.f : ''),
+      var t = sanitizeTemplate({ name: e.n, unit: e.u, output: e.o, cat: e.k, note: (e.t || '') + (e.f ? (e.t ? '\n' : '') + 'Review flags: ' + e.f : ''),
         mats: (e.m || []).map(function (m) { return { desc: m[0], unit: m[1], qty: m[2], lib: m[3], note: m[4] || '' }; }),
         labs: (e.c || []).map(function (m) { return { trade: m[0], no: m[1], uf: m[2] }; }),
         eqps: (e.e || []).map(function (m) { return { name: m[0], no: m[1], uf: m[2] }; }) });
