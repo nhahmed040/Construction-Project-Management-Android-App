@@ -995,3 +995,23 @@ ok('block titles roll up their own block and stop the group above', function () 
   assert.strictEqual(by['MAIN'].amount, 1000, 'the group above does not run into the next block');
   assert.strictEqual(by['MAIN'].dur, 3);
 });
+
+/* work order of a small building: the order the building is finished in */
+ok('trade order: walls, roof, first fix, plaster, screed, paint, devices, outside work', function () {
+  var rows = [['Excavation for footing', 'M³', 50, 300], ['Reinforced concrete C-25 in footing', 'M³', 4, 9000], ['Reinforced concrete C-25 in elevation columns', 'M³', 3, 9000],
+    ['20cm thick hollow block wall bedded in cement mortar', 'M²', 170, 700], ['Roof Cover in G-30 fixed to eucalyptus truss and zigba purlin', 'M²', 140, 600],
+    ['Ø12-15cm eucalyptus top and lower chord of roof truss', 'M', 400, 150], ['Supply and fix 250x25mm Zigba Wooden Fascia Board', 'M', 32, 200],
+    ['Metal window W1=150x200cm made of steel pipe', 'Nº', 4, 6000], ['Apply three coats of plastering to internal walls', 'M²', 200, 250],
+    ['Apply final coat rendering in cement mortar 1:3 to external walls', 'M²', 170, 250], ['3cm thick cement screed in cement mortar 1:3 all floors', 'M²', 100, 200],
+    ['Apply three coats of emulsion paint to internal walls', 'M²', 200, 120], ['Light points fed by PVC sheathed copper conductor in conduit', 'Nº', 11, 500],
+    ['Single-pole switch (774001)', 'Nº', 11, 300], ['Rigid pvc cable way pipe dia.40mm', 'M', 80, 150], ['Apply 6cm thick and 27cm wide edge Concrete Window Sill', 'M', 6, 400],
+    ['Supply and fix Pavement around the building', 'M', 44, 500]];
+  var q = L.sanitizeProject({ name: 'W', startDate: '2026-03-02', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: r[3] }; }) }, 1);
+  S.generate(q, { only: 'all', strategy: 'trade' });
+  var rs = S.compute(q).rows, by = {};
+  rs.forEach(function (r) { by[r.n] = r; });
+  function after(a, b, why) { assert.ok(by[a].start >= by[b].finish, why + ': ' + by[a].desc + ' ' + by[a].start + ' vs ' + by[b].desc + ' ' + by[b].finish); }
+  after(5, 4, 'roof after walls'); after(7, 6, 'fascia after trusses'); after(9, 8, 'plaster after metal frames'); after(9, 13, 'plaster after wiring');
+  after(9, 15, 'plaster after cable way'); after(9, 5, 'plaster after roof cover'); after(10, 9, 'rendering after plaster'); after(11, 5, 'screed after roof');
+  after(12, 9, 'paint after plaster'); after(14, 12, 'switches after paint'); after(16, 12, 'sill after paint'); after(17, 12, 'pavement after paint');
+});

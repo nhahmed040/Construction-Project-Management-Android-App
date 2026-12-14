@@ -1118,7 +1118,13 @@
     carp: [{ t: ['hcb', 'concrete'], type: 'FS' }],
     joiner: [{ t: ['plaster', 'hcb'], type: 'FS' }],
     rooftruss: [{ t: ['hcb', 'concrete', 'masonry'], type: 'FS' }],
-    plaster: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.5 }, { t: ['hcb', 'masonry', 'concrete'], type: 'FF', lag: 1 }, { t: ['elec'], type: 'FS' }, { t: ['plumb'], type: 'FS' }],
+    plaster: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.5 }, { t: ['hcb', 'masonry', 'concrete'], type: 'FF', lag: 1 }, { t: ['elec'], type: 'FS', all: true }, { t: ['plumb'], type: 'FS', all: true }, { t: ['metal'], type: 'FS' }, { t: ['roof'], type: 'FS', all: true }],
+    /* rendering follows the plaster; fascia boards go on the finished trusses and purlins; the screed goes in once the slab and the roof are on */
+    render: [{ t: ['plaster'], type: 'FS' }, { t: ['hcb', 'masonry'], type: 'FS' }],
+    fascia: [{ t: ['rooftruss'], type: 'FS', all: true }, { t: ['hcb', 'concrete'], type: 'FS' }],
+    screed: [{ t: ['concrete'], type: 'FS', all: true }, { t: ['roof'], type: 'FS', all: true }, { t: ['plaster'], type: 'FS' }, { t: ['hardcore', 'backfill'], type: 'FS' }],
+    /* window sills, pavement around the building and the half-ditch are the last outside work */
+    extwork: [{ t: ['paint'], type: 'FS', all: true }, { t: ['roof'], type: 'FS', all: true }, { t: ['render', 'plaster'], type: 'FS', all: true }, { t: ['hcb', 'concrete'], type: 'FS' }],
     pointing: [{ t: ['masonry', 'hcb'], type: 'FS' }],
     plumb: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.4 }],
     elec: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.4 }],
@@ -1129,21 +1135,30 @@
     lightning: [{ t: ['roof', 'concrete', 'hcb'], type: 'FS' }],
     /* fixtures, devices and fittings go in after the finishes */
     plumbfit: [{ t: ['tile', 'paint', 'plaster'], type: 'FS' }],
-    elecfit: [{ t: ['tile', 'paint', 'plaster'], type: 'FS' }],
+    elecfit: [{ t: ['tile', 'paint', 'plaster'], type: 'FS', all: true }],
     steel: [{ t: ['concrete', 'masonry'], type: 'FS' }],
     road: [{ t: ['hardcore', 'backfill', 'excav', 'clear'], type: 'FS' }],
     landsc: [{ t: ['fence', 'asphalt', 'cobble', 'kerb', 'paint', 'plaster'], type: 'FS' }],
-    cleanup: [{ t: ['paint'], type: 'FS' }, { t: ['tile'], type: 'FS' }, { t: ['elecfit'], type: 'FS' }, { t: ['plumbfit'], type: 'FS' }, { t: ['landsc'], type: 'FS' }, { t: ['asphalt', 'cobble'], type: 'FS' }],
-    metal: [{ t: ['plaster', 'hcb'], type: 'FS' }],
-    glaze: [{ t: ['metal', 'plaster', 'hcb'], type: 'FS' }],
+    cleanup: [{ t: ['extwork'], type: 'FS' }, { t: ['paint'], type: 'FS' }, { t: ['tile'], type: 'FS' }, { t: ['elecfit'], type: 'FS' }, { t: ['plumbfit'], type: 'FS' }, { t: ['landsc'], type: 'FS' }, { t: ['asphalt', 'cobble'], type: 'FS' }],
+    metal: [{ t: ['hcb', 'concrete'], type: 'FS' }],   // frames are fixed before the plaster
+    glaze: [{ t: ['metal'], type: 'FS' }, { t: ['plaster', 'hcb'], type: 'FS', all: true }],
     tile: [{ t: ['plaster', 'hcb', 'concrete'], type: 'FS' }, { t: ['waterproof'], type: 'FS' }],
-    paint: [{ t: ['plaster', 'carp', 'joiner', 'roof', 'hcb'], type: 'FS' }, { t: ['ceiling'], type: 'FS' }]
+    paint: [{ t: ['plaster', 'carp', 'joiner', 'roof', 'hcb'], type: 'FS' }, { t: ['render'], type: 'FS' }, { t: ['ceiling'], type: 'FS' }, { t: ['glaze'], type: 'FS' }]
   };
 
   var SEQ_OF = { et034: 'rooftruss', et035: 'rooftruss', et036: 'rooftruss', et068: 'plumbfit', et069: 'plumbfit', et072: 'elecfit', et073: 'elecfit', et074: 'elecfit', et070: 'elecfit',
     et078: 'elecfit', et079: 'hvac', et081: 'elecfit', et083: 'elecfit', et086: 'elecfit', et087: 'elecfit', et088: 'elecfit' };
   function seqOf(bt, it) {
-    if (bt.id === 'et085' && /extinguish/i.test(String((it && it.desc) || ''))) return 'plumbfit';   // extinguishers are hung at the end
+    var dsc = String((it && it.desc) || '');
+    if (bt.id === 'et085' && /extinguish/i.test(dsc)) return 'plumbfit';   // extinguishers are hung at the end
+    // work in the order a building is finished: rendering after plaster, screed after slab and roof, fascia after the trusses
+    if (bt.id === 'et045' && /render|rough\s?cast/i.test(dsc)) return 'render';
+    if (bt.id === 'et046') return 'screed';
+    if (bt.id === 'et037') return 'fascia';
+    if ((bt.id === 'et021' || bt.id === 'et100' || bt.id === 'et104') && /sill|cill|around the (building|house)|half\s?-?ditch|apron/i.test(dsc)) return 'extwork';
+    // first fix: wires in the conduits and the earth system go in before the plaster, the devices after the paint
+    if ((bt.id === 'et074' || bt.id === 'et073' || bt.id === 'et072') && /points?\b.{0,40}(fed|wired|wiring|cabling)|terminal points|wiring/i.test(dsc)) return 'elec';
+    if (bt.id === 'et093' && /earth/i.test(dsc)) return 'elec';
     return SEQ_OF[bt.id] || bt.trade || bt.id;
   }
 
