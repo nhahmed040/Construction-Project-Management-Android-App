@@ -1400,14 +1400,6 @@
       out.push(stack.some(function (h) { return hfold[String(h.id)]; }));
       if (isContainer(r)) stack.push(r);
     });
-    if (gantt.critOnly) {   // only critical tasks, with the headings above them
-      var keep = rows.map(function (r) { return !!r.summary || (isTask(r) && !!r.critical); });
-      for (var i = rows.length - 1; i >= 0; i--) {
-        if (!keep[i]) continue;
-        for (var j = i - 1; j >= 0; j--) if (rows[j].depth < rows[i].depth) { keep[j] = true; if (rows[j].depth === 0) break; }
-      }
-      rows.forEach(function (r, k) { if (!keep[k]) out[k] = true; });
-    }
     return out;
   }
   function foldBtn(c, r) {
@@ -2071,7 +2063,7 @@
       if (sf === st) { var vx = sf > 0 ? Math.max(ex, tx) : Math.min(ex, tx); d = 'M' + x1 + ' ' + y1 + 'H' + vx + 'V' + y2 + 'H' + x2; }
       else if ((sf > 0 && ex <= tx) || (sf < 0 && ex >= tx)) d = 'M' + x1 + ' ' + y1 + 'H' + tx + 'V' + y2 + 'H' + x2;
       else d = 'M' + x1 + ' ' + y1 + 'H' + ex + 'V' + ym + 'H' + tx + 'V' + y2 + 'H' + x2;
-      var cls = 'gl' + (it.Q.conflict ? ' bad' : it.P.critical && it.Q.critical ? ' crit' : '');
+      var cls = 'gl' + (it.Q.conflict ? ' bad' : gantt.critOnly && it.P.critical && it.Q.critical ? ' crit' : '');
       var path = document.createElementNS(SVGNS, 'path');
       path.setAttribute('d', d); path.setAttribute('class', cls);
       var dir = st > 0 ? -1 : 1;   // arrow points back along the approach
@@ -2241,7 +2233,7 @@
         bx.style.left = (LABEL + (r.sd - a) * gw) + 'px';
         bx.style.width = Math.max(gw - 2, (r.fd - r.sd + 1) * gw - 2) + 'px';
         bx.title = r.desc + '\n' + A.fmtDate(r.start) + ' → ' + A.fmtDate(r.finish) + ' · ' + days(r.dur);
-        if (r.critical && isTask(r)) { bx.classList.add('crit'); bx.title += '\n' + t('sch_critical'); }
+        if (r.critical && isTask(r)) { if (gantt.critOnly) bx.classList.add('crit'); bx.title += '\n' + t('sch_critical'); }   // red only when "Show critical tasks" is ticked
         var gi = g.by[r.id];
         if (gi) {
           if (gi.planned > 0) { var pl = c.el('i', 'gb-plan'); pl.style.width = Math.min(100, Math.round(gi.planned * 100)) + '%'; bx.appendChild(pl); }
