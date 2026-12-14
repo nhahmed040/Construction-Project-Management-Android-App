@@ -384,6 +384,9 @@
   Object.assign(om, {"sch_export_title": "Ergaa baasi", "sch_export_go": "Ergaa baasi", "sch_part_budget": "Baajata qabeenyaa"});
   Object.assign(am, {"sch_export_title": "ላክ (Export)", "sch_export_go": "ላክ", "sch_part_budget": "የሀብት በጀት"});
   Object.assign(en, {"sch_pdf_parts": "Include", "sch_pdf_parts_note": "Pick what to include. Site staff without cost access get the Gantt only."});
+  Object.assign(en, {"about_new_d53": "Schedule: one Export sheet for everything. Choose Excel or PDF and tick what goes in (schedule, Gantt, manpower, equipment, cash flow, resource budget). It replaces the separate export buttons."});
+  Object.assign(om, {"about_new_d53": "Sagantaa: fuula Ergaa baasuu tokko hundaaf. Excel yookaan PDF filadhu, wantoota galan mallattoo kaa'i (sagantaa, Gantt, humna namaa, meeshaa, Cash flow, baajata qabeenyaa). Qabduuwwan ergaa baasuu adda addaa bakka bu'a."});
+  Object.assign(am, {"about_new_d53": "የጊዜ ሰሌዳ፦ ለሁሉም አንድ የመላኪያ ገጽ። Excel ወይም PDF ይምረጡ እና የሚካተተውን ያመልክቱ (ሰሌዳ፣ ጋንት፣ የሰው ኃይል፣ መሣሪያ፣ የገንዘብ ፍሰት፣ የሀብት በጀት)። የተለያዩ የመላኪያ አዝራሮችን ይተካል።"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });
