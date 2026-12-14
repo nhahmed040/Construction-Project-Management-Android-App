@@ -1417,6 +1417,29 @@
   }
 
   /* ---------- quick edit sheet: days, delay, links as chips ---------- */
+  /* choose the productivity norm of one item: the same list as in the generator preview, plus the national norms */
+  function chooseNorm(c, itm, curType, onPick) {
+    var t = c.t, p = c.p;
+    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal');
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    m.appendChild(c.el('h2', null, t('sch_norm_pick')));
+    m.appendChild(c.el('p', 'muted small', (itm.no ? itm.no + ' ' : '') + itm.desc.slice(0, 90)));
+    var sl = c.el('select', 'tsel');
+    function opt(parent, tp) { var o = c.el('option', null, (tp.code ? tp.code + ' ' : '') + tp.label); o.value = tp.id; if (tp.id === curType) o.selected = true; parent.appendChild(o); }
+    opt(sl, { id: 'general', label: t('sch_gen_general_type') });
+    if (curType === 'ra' || S.raUsable(S.analysisFor(p, itm))) opt(sl, { id: 'ra', label: '📊 ' + t('ra_opt') });
+    S.NORM_CATS.concat(['My norms']).forEach(function (cat) { var lst = S.NORM_TEMPLATES.filter(function (tp) { return tp.cat === cat; }); if (!lst.length) return; var g = c.el('optgroup'); g.label = cat; lst.forEach(function (tp) { opt(g, tp); }); sl.appendChild(g); });
+    if (curType && S.templateById(curType) && S.templateById(curType).nat) opt(sl, S.templateById(curType));
+    var go = c.el('optgroup'); go.label = t('sch_cat_other'); S.OTHER_TEMPLATES.forEach(function (tp) { opt(go, tp); }); sl.appendChild(go);
+    m.appendChild(sl);
+    var br = c.el('div', 'btnrow');
+    br.appendChild(c.btn('🇪🇹 ' + t('nn_pick'), '', function () {
+      pickNational(c, { unit: itm.unit, own: S.templateById(curType) && !S.templateById(curType).nat ? curType : '', cur: curType, query: '', onPick: function (id) { close(); onPick(id); } });
+    }));
+    br.appendChild(c.btn(t('cancel'), '', close));
+    br.appendChild(c.btn(t('sch_norm_apply'), 'primary', function () { close(); onPick(sl.value); }));
+    m.appendChild(br); ov.appendChild(m); document.body.appendChild(ov);
+  }
   function quickEdit(c0, r0) {
     var p = c0.p, t = c0.t, A = c0.A, id = String(r0.id), snap = snapOf(c0), touched = false;
     var task = p.sched.tasks[id] || (p.sched.tasks[id] = { dur: 0, start: '', par: false, mp: {}, eq: {} });
@@ -1446,6 +1469,20 @@
         }
         m.appendChild(stepper(t('sch_gangs'), S.fmtNum(task.gangs), function () { regang(task.gangs - 0.5); }, function () { regang(task.gangs + 0.5); }));
       }
+      (function () {
+        var itm = p.boq.filter(function (z) { return String(z.id) === id; })[0];
+        if (!itm || !L.isItemRow(itm) || L.isHeading(itm)) return;
+        var tp = task.tpl ? S.templateById(task.tpl) : null, nr = c0.el('div', 'stepper');
+        nr.appendChild(c0.el('span', 'muted', t('sch_norm')));
+        var nb = c0.el('span', 'stepbox');
+        nb.appendChild(c0.el('b', null, task.tpl === 'ra' ? '📊 ' + t('ra_opt') : tp ? (tp.code ? tp.code + ' ' : '') + tp.label : t('sch_norm_none')));
+        nb.appendChild(c0.btn(t('sch_norm_change'), '', function () { chooseNorm(c0, itm, task.tpl || 'general', function (typeId) {
+          if (task.tpl && !S.crewIsAuto(p, id) && !window.confirm(t('sch_gangs_overwrite'))) return;
+          if (task.start && !window.confirm(t('sch_norm_keepdate'))) return;
+          S.setNorm(p, id, typeId); touched = true; draw();
+        }); }));
+        nr.appendChild(nb); m.appendChild(nr);
+      })();
       if (!task.start) m.appendChild(stepper(t('sch_delay'), String(task.delay || 0), function () { var d = Math.max(0, (task.delay || 0) - 1); if (d) task.delay = d; else delete task.delay; },
         function () { task.delay = Math.min(999, (task.delay || 0) + 1); }, t('sch_days_short')));
       else {

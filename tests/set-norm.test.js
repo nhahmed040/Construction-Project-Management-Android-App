@@ -1,0 +1,18 @@
+/* Run: node tests/set-norm.test.js - changing the productivity norm of one task after the schedule is generated */
+var assert = require('assert');
+var L = require('../web/logic.js'), S = require('../web/schedule.js');
+var q = L.sanitizeProject({ name: 'T', startDate: '2026-12-01', boqLines: 2, boq: [
+  { id: 1, desc: 'Hollow concrete block wall 20 cm', unit: 'M²', qty: 300, rate: 10 },
+  { id: 2, desc: 'Plastering to walls', unit: 'M²', qty: 400, rate: 10 }] }, 1);
+S.generate(q, {});
+var t1 = q.sched.tasks['1'], t2 = q.sched.tasks['2'], d2 = t2.dur, tpl1 = t1.tpl, d1 = t1.dur;
+var other = S.NORM_TEMPLATES.filter(function (x) { return x.id !== tpl1 && x.unit === 'M²'; })[0];
+assert.ok(other, 'another M² norm exists');
+assert.ok(S.setNorm(q, 1, other.id));
+assert.strictEqual(q.sched.tasks['1'].tpl, S.templateById(other.id).id, 'norm stored on the task');
+assert.ok(q.sched.tasks['1'].dur > 0 && Object.keys(q.sched.tasks['1'].mp).length > 0, 'duration and crew recalculated');
+assert.strictEqual(q.sched.tasks['2'].dur, d2, 'other tasks untouched');
+S.setNorm(q, 1, tpl1);
+assert.strictEqual(q.sched.tasks['1'].dur, d1, 'going back gives the first duration');
+assert.ok(S.compute(q).fd, 'schedule still computes');
+console.log('set norm ok');
