@@ -1868,7 +1868,7 @@
   function defaultState() {
     return {
       v: 3,
-      settings: { lang: 'en', currency: 'ETB', theme: 'system', calendar: 'gregorian', pinHash: '', pinSalt: '', prodDefault: null, presets: [], hiddenPresets: [], hiddenTypes: [], newType: '', signLine: true },
+      settings: { lang: 'en', currency: 'ETB', theme: 'system', calendar: 'gregorian', pinHash: '', pinSalt: '', prodDefault: null, presets: [], hiddenPresets: [], hiddenTypes: [], newType: '', signLine: true, xlsxStyle: { id: 'classic', color: '#2f75b5' } },
       projects: [],
       trash: []
     };
@@ -1930,6 +1930,8 @@
     if (CALENDARS.indexOf(rs.calendar) >= 0) s.settings.calendar = rs.calendar;
     if (rs.prodDefault && typeof rs.prodDefault === 'object') s.settings.prodDefault = sanitizeProd(rs.prodDefault);
     s.settings.signLine = rs.signLine !== false;
+    var xs = rs.xlsxStyle && typeof rs.xlsxStyle === 'object' ? rs.xlsxStyle : {};
+    s.settings.xlsxStyle = { id: ['classic', 'formal', 'earth', 'green', 'mono', 'large', 'custom'].indexOf(xs.id) >= 0 ? xs.id : 'classic', color: /^#[0-9a-fA-F]{6}$/.test(xs.color || '') ? xs.color : '#2f75b5' };
     s.settings.newType = typeof rs.newType === 'string' ? rs.newType.slice(0, 40) : '';
     s.settings.presets = sanitizePresetList(rs.presets);
     s.settings.priceLib = sanitizePriceLib(rs.priceLib);

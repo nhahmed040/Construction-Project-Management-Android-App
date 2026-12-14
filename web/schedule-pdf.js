@@ -23,15 +23,21 @@
 
   function cellStyle(s, fs) {
     s = s || {};
+    var TH = typeof CBXlsxTheme !== 'undefined' ? CBXlsxTheme : (typeof module === 'object' && module.exports ? (function () { try { return require('./xlsx-theme.js'); } catch (e) { return null; } })() : null);
+    if (TH) s = TH.style(s) || s;   // the chosen look
     var css = [];
-    if (s.fill) css.push('background:#' + s.fill);
+    if (s.fill && s.pat) css.push('background:repeating-linear-gradient(' + (s.pat === 'lightHorizontal' ? '0deg' : '135deg') + ',#' + (s.fg || '808080') + ' 0,#' + (s.fg || '808080') + ' 0.6pt,#' + s.fill + ' 0.6pt,#' + s.fill + ' 2.4pt)');
+    else if (s.fill) css.push('background:#' + s.fill);
     css.push('color:#' + (s.color || '000'));
+    if (s.font) css.push('font-family:' + s.font + ',Calibri,Arial,sans-serif');
     if (s.b) css.push('font-weight:700');
     if (s.i) css.push('font-style:italic');
     if (s.sz) css.push('font-size:' + (s.sz / 11 * fs).toFixed(2) + 'pt');
     css.push('text-align:' + (s.h === 'center' ? 'center' : s.h === 'right' ? 'right' : 'left'));
     css.push('vertical-align:' + (s.v === 'top' ? 'top' : s.v === 'bottom' ? 'bottom' : 'middle'));
-    if (s.border) css.push('border:0.5pt solid #777');
+    if (s.bd) { var W = { thin: '0.5pt solid #000', medium: '1.4pt solid #000', thick: '2pt solid #000', double: '2.2pt double #000' }; css.push('border-left:' + (W[s.bd.l] || 'none'), 'border-right:' + (W[s.bd.r] || 'none'), 'border-top:' + (W[s.bd.t] || 'none'), 'border-bottom:' + (W[s.bd.b] || 'none')); }
+    else if (s.border === 'medium' || s.border === 'thick') css.push('border:1.2pt solid #555');
+    else if (s.border) css.push('border:0.5pt solid #777');
     if (s.ind) css.push('padding-left:' + (2 + s.ind * 6) + 'pt');
     return css.join(';');
   }
@@ -50,7 +56,7 @@
     if (/^(Man Power|Equipment)$/.test(sh.name)) sh.rows.forEach(function (row) { if (!row || vrow) return; for (var q = 0; q < row.length; q++) if (row[q] && row[q].v === 'Finish') { vfin = q; vrow = row; } });
     for (var c = 0; c < ncol; c++) {
       widths[c] = cols[c] || 8.43;
-      if (vrow && c > vfin && vrow[c] && typeof vrow[c].v === 'string' && !/^daily|^total/i.test(vrow[c].v)) widths[c] = Math.min(widths[c], 4.6);   // vertical type headers need little width
+      if (vrow && c > vfin && vrow[c] && typeof vrow[c].v === 'string') widths[c] = Math.min(widths[c], 4.6);   // vertical type headers need little width
       total += widths[c];
     }
     var fs = Math.max(4.2, Math.min(9, 1000 / (total * 0.62)));   // all columns across an A3 page
@@ -75,7 +81,7 @@
         var txt = typeof v === 'number' ? fmtNum(v, cell.s && cell.s.fmt) : v;
         var s = cell && cell.s ? cell.s : (row ? {} : {});
         var attrs = (sp && sp.cs > 1 ? ' colspan="' + sp.cs + '"' : '') + (sp && sp.rs > 1 ? ' rowspan="' + sp.rs + '"' : '');
-        if (inHead && /^(Man Power|Equipment)$/.test(sh.name) && typeof txt === 'string' && txt && c > finIdx && finIdx >= 0 && !/^daily|^total/i.test(txt) && !(sp && sp.cs > 1)) { out += '<th class="vh" style="' + cellStyle(s, fs) + '"><div class="vt">' + esc(txt) + '</div></th>'; continue; }
+        if (inHead && /^(Man Power|Equipment)$/.test(sh.name) && typeof txt === 'string' && txt && c > finIdx && finIdx >= 0  && !(sp && sp.cs > 1)) { out += '<th class="vh" style="' + cellStyle(s, fs) + '"><div class="vt">' + esc(txt) + '</div></th>'; continue; }
         var inner = h ? '<div class="c" style="height:' + h.toFixed(1) + 'pt">' + esc(txt) + '</div>' : esc(txt);
         out += '<' + tag + attrs + ' style="' + cellStyle(s, fs) + '">' + inner + '</' + tag + '>';
       }
@@ -236,7 +242,9 @@
   function html(wb, title, lang, g) {
     var sheets = wb.sheets.filter(function (sh) { return !(g && sh.name === 'Gantt'); });
     var body = sheets.map(function (sh, i) { return sheetHtml(sh, i === 0); }).join('') + (g ? ganttHtml(g) : '');
-    return '<!doctype html><html lang="' + esc(lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + pageCss() + '</style></head><body>' + body + '</body></html>';
+    var out = '<!doctype html><html lang="' + esc(lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + pageCss() + '</style></head><body>' + body + '</body></html>';
+    var TH = typeof CBXlsxTheme !== 'undefined' ? CBXlsxTheme : (typeof module === 'object' && module.exports ? (function () { try { return require('./xlsx-theme.js'); } catch (e) { return null; } })() : null);
+    return TH && TH.tint ? TH.tint(out) : out;   // banner, header band and Gantt bars follow the chosen style
   }
 
   return { html: html, fmtNum: fmtNum, ganttHtml: ganttHtml };

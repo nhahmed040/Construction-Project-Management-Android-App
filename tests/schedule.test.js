@@ -1028,3 +1028,20 @@ ok('trade order: walls, roof, first fix, plaster, screed, paint, devices, outsid
   after(9, 15, 'plaster after cable way'); after(9, 5, 'plaster after roof cover'); after(10, 9, 'rendering after plaster'); after(11, 5, 'screed after roof');
   after(12, 9, 'paint after plaster'); after(14, 12, 'switches after paint'); after(16, 12, 'sill after paint'); after(17, 12, 'pavement after paint');
 });
+
+ok('pdf: Daily Labour is a vertical header like the other manpower types', function () {
+  var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
+  var wb = X.workbook(p, { t: function (k) { return k; }, fmtDate: function (d) { return d; } });
+  var h = P.html(wb, 'T', 'en', null);
+  assert.ok(/class="vt">Daily Labour</.test(h));
+});
+
+ok('excel: manpower and equipment type headers are rotated', function () {
+  var X = require('../web/schedule-excel.js');
+  var wb = X.workbook(p, { t: function (k) { return k; }, fmtDate: function (d) { return d; } });
+  ['Man Power', 'Equipment'].forEach(function (nm) {
+    var sh = wb.sheets.filter(function (s) { return s.name === nm; })[0], hit = 0;
+    sh.rows.forEach(function (row) { (row || []).forEach(function (c) { if (c && c.s && c.s.rot === 90) hit++; }); });
+    assert.ok(hit > 0, nm);
+  });
+});

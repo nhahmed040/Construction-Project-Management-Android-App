@@ -90,12 +90,13 @@
   };
   Styles.prototype.get = function (s) {
     if (!s) return 0;
+    if (this.theme) s = this.theme.style(s);   // CBXlsxTheme: the chosen look
     var key = JSON.stringify(s);
     if (this.keys[key] != null) return this.keys[key];
     var font = '<font>' + (s.b ? '<b/>' : '') + (s.i ? '<i/>' : '') + '<sz val="' + (s.sz || 11) + '"/>' +
       (s.color ? '<color rgb="FF' + s.color + '"/>' : '') + '<name val="' + esc(s.font || 'Calibri') + '"/></font>';
     var fontId = this.idx(this.fonts, font);
-    var fillId = s.fill ? this.idx(this.fills, '<fill><patternFill patternType="solid"><fgColor rgb="FF' + s.fill + '"/><bgColor indexed="64"/></patternFill></fill>') : 0;
+    var fillId = s.fill ? this.idx(this.fills, s.pat ? '<fill><patternFill patternType="' + s.pat + '"><fgColor rgb="FF' + (s.fg || '808080') + '"/><bgColor rgb="FF' + s.fill + '"/></patternFill></fill>' : '<fill><patternFill patternType="solid"><fgColor rgb="FF' + s.fill + '"/><bgColor indexed="64"/></patternFill></fill>') : 0;
     /* border: one style for all four sides, or bd: { l, r, t, b } with a style (thin, medium, double ...) per side */
     var bdm = s.bd || (s.border ? { l: s.border, r: s.border, t: s.border, b: s.border } : null);
     var side = function (n) { var st = bdm && bdm[{ left: 'l', right: 'r', top: 't', bottom: 'b' }[n]]; return st ? '<' + n + ' style="' + st + '"><color auto="1"/></' + n + '>' : '<' + n + '/>'; };
@@ -106,7 +107,7 @@
       if (f < 0) { this.fmts.push(s.fmt); f = this.fmts.length - 1; }
       fmtId = 164 + f;
     }
-    var align = (s.h || s.v || s.wrap || s.ind || s.shrink) ? '<alignment' + (s.h || s.ind ? ' horizontal="' + (s.h || 'left') + '"' : '') + (s.ind ? ' indent="' + s.ind + '"' : '') + ' vertical="' + (s.v || 'center') + '"' + (s.wrap ? ' wrapText="1"' : '') + (s.shrink ? ' shrinkToFit="1"' : '') + '/>' : '';
+    var align = (s.h || s.v || s.wrap || s.ind || s.shrink || s.rot) ? '<alignment' + (s.h || s.ind ? ' horizontal="' + (s.h || 'left') + '"' : '') + (s.ind ? ' indent="' + s.ind + '"' : '') + ' vertical="' + (s.v || 'center') + '"' + (s.wrap ? ' wrapText="1"' : '') + (s.shrink ? ' shrinkToFit="1"' : '') + (s.rot ? ' textRotation="' + s.rot + '"' : '') + '/>' : '';
     this.xfs.push('<xf numFmtId="' + fmtId + '" fontId="' + fontId + '" fillId="' + fillId + '" borderId="' + borderId + '" xfId="0"' +
       (fmtId ? ' applyNumberFormat="1"' : '') + ' applyFont="1"' + (fillId ? ' applyFill="1"' : '') + (borderId ? ' applyBorder="1"' : '') +
       (align ? ' applyAlignment="1">' + align + '</xf>' : '/>'));
@@ -148,10 +149,13 @@
           cells += '<c r="' + ref + '"' + sa + ' t="inlineStr"><is><t xml:space="preserve">' + esc(o.v) + '</t></is></c>';
         }
       });
-      var h = sh.heights && sh.heights[r + 1];
+      var h = sh.heights && sh.heights[r + 1], sc = styles.theme && styles.theme.scale ? styles.theme.scale() : null;
+      if (h && sc && sc.rows !== 1) h = Math.round(h * sc.rows * 10) / 10;
+      else if (!h && sc && sc.rows !== 1) h = Math.round(15 * sc.rows * 10) / 10;
       rows += '<row r="' + (r + 1) + '"' + (h ? ' ht="' + h + '" customHeight="1"' : '') + '>' + cells + '</row>';
     });
     var cols = (sh.cols || []).map(function (w, i) {
+      var sc2 = styles.theme && styles.theme.scale ? styles.theme.scale() : null; if (w && sc2 && sc2.cols !== 1) w = Math.round(w * sc2.cols * 100) / 100;
       return w ? '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>' : '';
     }).join('');
     var merges = (sh.merges || []).length
@@ -180,8 +184,15 @@
     return out ? '<definedNames>' + out + '</definedNames>' : '';
   }
 
+  /* the chosen look (xlsx-theme.js); the classic one when that file is not loaded */
+  function themeNow() {
+    try { if (typeof module === 'object' && module.exports) return require('./xlsx-theme.js'); } catch (e) { /* none */ }
+    return typeof self !== 'undefined' && self.CBXlsxTheme ? self.CBXlsxTheme : null;
+  }
   function build(wb) {
     var styles = new Styles();
+    var T = wb.theme || themeNow();
+    if (T) styles.theme = T.current ? { style: function (x) { return T.style(x); }, scale: T.scale } : T;
     var sheets = wb.sheets;
     var sheetFiles = sheets.map(function (sh) { return sheetXml(sh, styles); });
     var files = [
