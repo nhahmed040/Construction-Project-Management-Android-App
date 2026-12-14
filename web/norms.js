@@ -1,19 +1,19 @@
 /* Productivity norms: one gang per active work area (output per day, crew min/typical/max per role, equipment).
    Source: the user's own productivity-norms workbook (Productivity-norms-Gamachisa_Woreda_Finance_Store, 2026-12-01).
-   Output per gang-day is the figure of that workbook; low / high are -30% / +30% of it and the crew range is -25% / +25% of the typical crew. */
+   Output per gang-day is the figure of that workbook (ET-004 loader, ET-010 32 m³, ET-100/104/123 no equipment, ET-122 cutter, grinder, driller: the owner's own choices, 2026-12-14); low / high are -30% / +30% of it and the crew range is -25% / +25% of the typical crew. */
 (function (root) {
   var CATS = ["Earthworks", "Concrete", "Formwork", "Reinforcement", "Wall", "Masonry", "Carpentry and Joinery", "Ceilings", "Plastering", "Flooring", "Roofing", "Doors & Windows", "Painting", "Plumbing", "Electrical", "MEP and Special Systems", "Structural Steel", "External Works", "Roadworks", "Landscaping and Other Works"];
   var NORMS = [
     ["et001", "ET-001", "Earthworks", "Site clearing (machine)", "M²", 840, 1200, 1560, "C", {"Loader Operator": [1, 1, 1], "Daily Labour": [3, 4, 5]}, {"Loader": 1}],
     ["et002", "ET-002", "Earthworks", "Site clearing (manual)", "M²", 70, 100, 130, "C", {"Daily Labour": [4, 5, 7]}, {}],
     ["et003", "ET-003", "Earthworks", "Bulk / strip excavation (manual)", "M³", 7, 10, 13, "C", {"Daily Labour": [4, 6, 8]}, {}],
-    ["et004", "ET-004", "Earthworks", "Bulk / strip excavation (machine)", "M³", 168, 240, 312, "C", {"Excavator Operator": [1, 1, 1], "Banksman / Spotter": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {"Excavator": 1}],
+    ["et004", "ET-004", "Earthworks", "Bulk / strip excavation (machine)", "M³", 168, 240, 312, "C", {"Loader Operator": [1, 1, 1], "Banksman / Spotter": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {"Loader": 1}],
     ["et005", "ET-005", "Earthworks", "Pit / trench excavation (manual)", "M³", 4.2, 6, 7.8, "C", {"Daily Labour": [4, 6, 8]}, {}],
     ["et006", "ET-006", "Earthworks", "Pit / trench excavation (machine)", "M³", 84, 120, 156, "C", {"Excavator Operator": [1, 1, 1], "Banksman / Spotter": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {"Excavator": 1}],
     ["et007", "ET-007", "Earthworks", "Backfilling (manual)", "M³", 8.05, 11.5, 14.95, "C", {"Daily Labour": [4, 5, 7]}, {}],
     ["et008", "ET-008", "Earthworks", "Backfilling (machine)", "M³", 9.8, 14, 18.2, "C", {"Compactor Operator": [1, 1, 1], "Daily Labour": [4, 6, 8]}, {"Plate Compactor": 1}],
     ["et009", "ET-009", "Earthworks", "Hardcore, hand laid, rolled and blinded (25 cm thick)", "M²", 14, 20, 26, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [3, 5, 7]}, {}],
-    ["et010", "ET-010", "Earthworks", "Load and cart away excavated material (manual loading)", "M³", 8.4, 12, 15.6, "C", {"Truck Driver": [1, 1, 1], "Daily Labour": [4, 5, 7]}, {"Dump Truck": 1}],
+    ["et010", "ET-010", "Earthworks", "Load and cart away excavated material (manual loading)", "M³", 22.4, 32, 41.6, "C", {"Truck Driver": [1, 1, 1], "Daily Labour": [4, 5, 7]}, {"Dump Truck": 1}],
     ["et011", "ET-011", "Earthworks", "Load and cart away excavated material (machine loading)", "M³", 224, 320, 416, "C", {"Loader Operator": [1, 1, 1], "Truck Driver": [2, 3, 4], "Daily Labour": [3, 4, 5]}, {"Loader": 1, "Dump Truck": 3}],
     ["et012", "ET-012", "Concrete", "Lean concrete (manual)", "M²", 14, 20, 26, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [3, 5, 7]}, {}],
     ["et013", "ET-013", "Concrete", "Lean concrete (machine)", "M²", 154, 220, 286, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [3, 5, 7], "Mixer Operator": [1, 1, 1]}, {"Concrete Mixer": 1}],
@@ -104,11 +104,11 @@
     ["et097", "ET-097", "Structural Steel", "Welding (site)", "M", 10.5, 15, 19.5, "C", {"Welder": [1, 1, 1], "Assistant Welder": [1, 1, 1]}, {}],
     ["et098", "ET-098", "Structural Steel", "Steel primer application", "M²", 22.75, 32.5, 42.25, "C", {"Painter": [1, 1, 1], "Assistant Painter": [1, 1, 1]}, {}],
     ["et099", "ET-099", "Structural Steel", "Steel painting", "M²", 17.5, 25, 32.5, "C", {"Painter": [1, 1, 1], "Assistant Painter": [1, 1, 1]}, {}],
-    ["et100", "ET-100", "External Works", "Concrete walkway", "M²", 17.5, 25, 32.5, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {"Concrete Mixer": 1, "Vibrator": 1}],
+    ["et100", "ET-100", "External Works", "Concrete walkway", "M²", 17.5, 25, 32.5, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {}],
     ["et101", "ET-101", "External Works", "Interlocking paving", "M²", 14, 20, 26, "C", {"Paving Installer": [2, 2, 3], "Daily Labour": [2, 3, 4]}, {}],
     ["et102", "ET-102", "External Works", "Kerbstone installation", "M", 14, 20, 26, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 1, 2]}, {}],
     ["et103", "ET-103", "External Works", "Drain excavation", "M³", 8.05, 11.5, 14.95, "C", {"Excavation Worker": [3, 4, 5], "Daily Labour": [2, 2, 3]}, {"Backhoe Loader": 1, "Pick Up Vehicle": 1}],
-    ["et104", "ET-104", "External Works", "Concrete drain construction", "M", 5.25, 7.5, 9.75, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {"Concrete Mixer": 1, "Vibrator": 1}],
+    ["et104", "ET-104", "External Works", "Concrete drain construction", "M", 5.25, 7.5, 9.75, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {}],
     ["et105", "ET-105", "External Works", "Manhole construction", "Nº", 1.05, 1.5, 1.95, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 1, 2]}, {}],
     ["et106", "ET-106", "External Works", "Sewer pipe installation", "M", 10.5, 15, 19.5, "C", {"Plumber": [2, 2, 3], "Assistant Plumber": [2, 2, 3]}, {}],
     ["et107", "ET-107", "External Works", "Water pipe trench excavation", "M³", 8.05, 11.5, 14.95, "C", {"Excavation Worker": [3, 4, 5], "Daily Labour": [2, 2, 3]}, {"Backhoe Loader": 1, "Pick Up Vehicle": 1}],
@@ -126,8 +126,8 @@
     ["et119", "ET-119", "Landscaping and Other Works", "Grass installation", "M²", 52.5, 75, 97.5, "C", {"Landscape Worker": [2, 2, 3], "Daily Labour": [2, 2, 3]}, {}],
     ["et120", "ET-120", "Landscaping and Other Works", "Tree planting", "Nº", 10.5, 15, 19.5, "C", {"Landscape Worker": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {}],
     ["et121", "ET-121", "Landscaping and Other Works", "Shrub planting", "Nº", 21, 30, 39, "C", {"Landscape Worker": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {}],
-    ["et122", "ET-122", "Landscaping and Other Works", "Fence construction (chain link)", "M", 14, 20, 26, "C", {"Fence Installer": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {"Welding Machine": 1}],
-    ["et123", "ET-123", "Landscaping and Other Works", "Concrete fence posts installation", "Nº", 10.5, 15, 19.5, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {"Welding Machine": 1}],
+    ["et122", "ET-122", "Landscaping and Other Works", "Fence construction (chain link)", "M", 14, 20, 26, "C", {"Fence Installer": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {"Cutting Machine": 1, "Grinder": 1, "Driller": 1}],
+    ["et123", "ET-123", "Landscaping and Other Works", "Concrete fence posts installation", "Nº", 10.5, 15, 19.5, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {}],
     ["et124", "ET-124", "Landscaping and Other Works", "Site cleaning", "M²", 210, 300, 390, "C", {"Daily Labour": [3, 4, 5]}, {}],
     ["et125", "ET-125", "Landscaping and Other Works", "Construction debris removal (manual)", "M³", 5.25, 7.5, 9.75, "C", {"Daily Labour": [3, 4, 5], "Truck Driver": [1, 1, 1]}, {}],
     ["et126", "ET-126", "Landscaping and Other Works", "Demolition of block wall", "M²", 10.5, 15, 19.5, "C", {"Demolition Worker": [2, 2, 3], "Daily Labour": [2, 2, 3]}, {}],
