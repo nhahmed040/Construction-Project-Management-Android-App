@@ -374,6 +374,9 @@
   Object.assign(en, {"about_new_d52": "Built-in rate analysis library updated (Library 4): 576 analyses (duplicates merged), cleaner material, trade and equipment names, corrected quantities, and a new starter price list. Existing price libraries may need materials renamed to match."});
   Object.assign(om, {"about_new_d52": "Laayibraariin xiinxala safartuu ijaarame haaromfameera (Library 4): xiinxalli 576 (kan walfakkaatan walitti makamaniiru), maqaan meeshaa, hojjettootaa fi meeshaalee sirraa'eera. Laayibraariin gatii moofaa maqaa meeshaa haaraa wajjin walsimsiisuu barbaachisuu danda'a."});
   Object.assign(am, {"about_new_d52": "አብሮ የተሰራው የዋጋ ትንተና ቤተ-መጽሐፍት ተዘምኗል (Library 4)፡ 576 ትንታኔዎች (ተመሳሳዮች ተዋህደዋል)፣ የተስተካከሉ የቁሳቁስ፣ የሙያና የመሣሪያ ስሞች እና አዲስ የመነሻ የዋጋ ዝርዝር። የድሮ የዋጋ ቤተ-መጽሐፍት የቁሳቁስ ስሞች መስተካከል ሊያስፈልጋቸው ይችላል።"});
+  Object.assign(en, {"sch_norm": "Norm", "sch_norm_none": "General (no norm)", "sch_norm_change": "Change", "sch_norm_pick": "Productivity norm of this item", "sch_norm_apply": "Use this norm", "sch_norm_keepdate": "This task has a fixed start date. Change its norm and recalculate the duration and crew? The date stays."});
+  Object.assign(om, {"sch_norm": "Safartuu", "sch_norm_none": "Waliigalaa (safartuu hin qabu)", "sch_norm_change": "Jijjiiri", "sch_norm_pick": "Safartuu oomishaa wanta kanaa", "sch_norm_apply": "Safartuu kana fayyadami", "sch_norm_keepdate": "Hojiin kun guyyaa jalqabaa murtaa'e qaba. Safartuu isaa jijjiiruun yeroo fi garee hojjetaa irra deebi'ee herregamu? Guyyaan ni hafa."});
+  Object.assign(am, {"sch_norm": "መለኪያ", "sch_norm_none": "አጠቃላይ (መለኪያ የለውም)", "sch_norm_change": "ቀይር", "sch_norm_pick": "የዚህ ንጥል የምርታማነት መለኪያ", "sch_norm_apply": "ይህን መለኪያ ተጠቀም", "sch_norm_keepdate": "ይህ ተግባር የተወሰነ መጀመሪያ ቀን አለው። መለኪያውን ቀይሮ ቆይታውንና ሠራተኞቹን እንደገና ማስላት? ቀኑ ይቆያል።"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });
