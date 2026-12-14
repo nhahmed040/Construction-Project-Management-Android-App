@@ -105,7 +105,7 @@
     ["et098", "ET-098", "Structural Steel", "Steel primer application", "M²", 22.75, 32.5, 42.25, "C", {"Painter": [1, 1, 1], "Assistant Painter": [1, 1, 1]}, {}],
     ["et099", "ET-099", "Structural Steel", "Steel painting", "M²", 17.5, 25, 32.5, "C", {"Painter": [1, 1, 1], "Assistant Painter": [1, 1, 1]}, {}],
     ["et100", "ET-100", "External Works", "Concrete walkway", "M²", 17.5, 25, 32.5, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {}],
-    ["et101", "ET-101", "External Works", "Interlocking paving", "M²", 14, 20, 26, "C", {"Tiler": [2, 2, 3], "Assistant Tiler": [2, 2, 3], "Daily Labour": [0, 1, 1]}, {}],
+    ["et101", "ET-101", "External Works", "Interlocking paving", "M²", 14, 20, 26, "C", {"Tiler": [1, 1, 1], "Assistant Tiler": [1, 1, 1], "Daily Labour": [2, 3, 4]}, {}],
     ["et102", "ET-102", "External Works", "Kerbstone installation", "M", 14, 20, 26, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 1, 2]}, {}],
     ["et103", "ET-103", "External Works", "Drain excavation", "M³", 8.05, 11.5, 14.95, "C", {"Excavation Worker": [3, 4, 5], "Daily Labour": [2, 2, 3]}, {"Backhoe Loader": 1, "Pick Up Vehicle": 1}],
     ["et104", "ET-104", "External Works", "Concrete drain construction", "M", 5.25, 7.5, 9.75, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [1, 2, 3]}, {}],
