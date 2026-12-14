@@ -1035,3 +1035,13 @@ ok('pdf: Daily Labour is a vertical header like the other manpower types', funct
   var h = P.html(wb, 'T', 'en', null);
   assert.ok(/class="vt">Daily Labour</.test(h));
 });
+
+ok('excel: manpower and equipment type headers are rotated', function () {
+  var X = require('../web/schedule-excel.js');
+  var wb = X.workbook(p, { t: function (k) { return k; }, fmtDate: function (d) { return d; } });
+  ['Man Power', 'Equipment'].forEach(function (nm) {
+    var sh = wb.sheets.filter(function (s) { return s.name === nm; })[0], hit = 0;
+    sh.rows.forEach(function (row) { (row || []).forEach(function (c) { if (c && c.s && c.s.rot === 90) hit++; }); });
+    assert.ok(hit > 0, nm);
+  });
+});
