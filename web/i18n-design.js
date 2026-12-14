@@ -381,6 +381,13 @@
   Object.assign(en, {"xs_label": "Excel and PDF style", "xs_color": "Main colour", "xs_hint": "Changes colours, fonts and borders of every Excel export and the schedule PDF. Each style also looks different in black and white print.", "xs_col": "Colour", "xs_bw": "Black and white print", "xs_classic": "Classic (grey headers, navy groups)", "xs_formal": "Formal blue (dark headers)", "xs_earth": "Earth (serif, hatched headers)", "xs_green": "Green (stripes, bold borders)", "xs_mono": "Black and white (no fills, ruled)", "xs_large": "Large print (bigger text and cells)", "xs_custom": "Custom colour"});
   Object.assign(om, {"sch_norm": "Safartuu", "sch_norm_none": "Waliigalaa (safartuu hin qabu)", "sch_norm_change": "Jijjiiri", "sch_norm_pick": "Safartuu oomishaa wanta kanaa", "sch_norm_apply": "Safartuu kana fayyadami", "sch_norm_keepdate": "Hojiin kun guyyaa jalqabaa murtaa'e qaba. Safartuu isaa jijjiiruun yeroo fi garee hojjetaa irra deebi'ee herregamu? Guyyaan ni hafa."});
   Object.assign(am, {"sch_norm": "መለኪያ", "sch_norm_none": "አጠቃላይ (መለኪያ የለውም)", "sch_norm_change": "ቀይር", "sch_norm_pick": "የዚህ ንጥል የምርታማነት መለኪያ", "sch_norm_apply": "ይህን መለኪያ ተጠቀም", "sch_norm_keepdate": "ይህ ተግባር የተወሰነ መጀመሪያ ቀን አለው። መለኪያውን ቀይሮ ቆይታውንና ሠራተኞቹን እንደገና ማስላት? ቀኑ ይቆያል።"});
+  Object.assign(en, {"sch_export_title": "Export", "sch_export_go": "Export", "sch_part_budget": "Resource budget"});
+  Object.assign(om, {"sch_export_title": "Ergaa baasi", "sch_export_go": "Ergaa baasi", "sch_part_budget": "Baajata qabeenyaa"});
+  Object.assign(am, {"sch_export_title": "ላክ (Export)", "sch_export_go": "ላክ", "sch_part_budget": "የሀብት በጀት"});
+  Object.assign(en, {"sch_pdf_parts": "Include", "sch_pdf_parts_note": "Pick what to include. Site staff without cost access get the Gantt only."});
+  Object.assign(en, {"about_new_d53": "Schedule: one Export sheet for everything. Choose Excel or PDF and tick what goes in (schedule, Gantt, manpower, equipment, cash flow, resource budget). It replaces the separate export buttons."});
+  Object.assign(om, {"about_new_d53": "Sagantaa: fuula Ergaa baasuu tokko hundaaf. Excel yookaan PDF filadhu, wantoota galan mallattoo kaa'i (sagantaa, Gantt, humna namaa, meeshaa, Cash flow, baajata qabeenyaa). Qabduuwwan ergaa baasuu adda addaa bakka bu'a."});
+  Object.assign(am, {"about_new_d53": "የጊዜ ሰሌዳ፦ ለሁሉም አንድ የመላኪያ ገጽ። Excel ወይም PDF ይምረጡ እና የሚካተተውን ያመልክቱ (ሰሌዳ፣ ጋንት፣ የሰው ኃይል፣ መሣሪያ፣ የገንዘብ ፍሰት፣ የሀብት በጀት)። የተለያዩ የመላኪያ አዝራሮችን ይተካል።"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });
