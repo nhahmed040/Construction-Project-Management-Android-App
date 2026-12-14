@@ -380,6 +380,10 @@
   Object.assign(en, {"sch_norm": "Norm", "sch_norm_none": "General (no norm)", "sch_norm_change": "Change", "sch_norm_pick": "Productivity norm of this item", "sch_norm_apply": "Use this norm", "sch_norm_keepdate": "This task has a fixed start date. Change its norm and recalculate the duration and crew? The date stays."});
   Object.assign(om, {"sch_norm": "Safartuu", "sch_norm_none": "Waliigalaa (safartuu hin qabu)", "sch_norm_change": "Jijjiiri", "sch_norm_pick": "Safartuu oomishaa wanta kanaa", "sch_norm_apply": "Safartuu kana fayyadami", "sch_norm_keepdate": "Hojiin kun guyyaa jalqabaa murtaa'e qaba. Safartuu isaa jijjiiruun yeroo fi garee hojjetaa irra deebi'ee herregamu? Guyyaan ni hafa."});
   Object.assign(am, {"sch_norm": "መለኪያ", "sch_norm_none": "አጠቃላይ (መለኪያ የለውም)", "sch_norm_change": "ቀይር", "sch_norm_pick": "የዚህ ንጥል የምርታማነት መለኪያ", "sch_norm_apply": "ይህን መለኪያ ተጠቀም", "sch_norm_keepdate": "ይህ ተግባር የተወሰነ መጀመሪያ ቀን አለው። መለኪያውን ቀይሮ ቆይታውንና ሠራተኞቹን እንደገና ማስላት? ቀኑ ይቆያል።"});
+  Object.assign(en, {"sch_export_title": "Export", "sch_export_go": "Export", "sch_part_budget": "Resource budget"});
+  Object.assign(om, {"sch_export_title": "Ergaa baasi", "sch_export_go": "Ergaa baasi", "sch_part_budget": "Baajata qabeenyaa"});
+  Object.assign(am, {"sch_export_title": "ላክ (Export)", "sch_export_go": "ላክ", "sch_part_budget": "የሀብት በጀት"});
+  Object.assign(en, {"sch_pdf_parts": "Include", "sch_pdf_parts_note": "Pick what to include. Site staff without cost access get the Gantt only."});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });
