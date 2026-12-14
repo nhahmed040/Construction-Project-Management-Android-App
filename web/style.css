@@ -1165,3 +1165,10 @@ table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700;
 .nextcard .nxh { font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--accent, #1f5fbf); }
 .nextcard .nxt { margin: 4px 0 8px; }
 .fold-src { display: none !important; }
+
+/* Excel / PDF style preview (settings) */
+.xs-prev { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 10px; }
+.xs-box { flex: 1 1 160px; max-width: 240px; font-size: 12px; }
+.xs-box.xs-bw { filter: grayscale(1); }
+.xs-cap { font-size: 11px; opacity: .7; margin-bottom: 2px; }
+.xs-row { padding: 3px 6px; }

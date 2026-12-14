@@ -66,6 +66,10 @@
         </label>
         <label class="field"><span data-i18n="currency">Currency</span><select id="curSel"></select></label>
         <label class="field check"><input type="checkbox" id="signSel"> <span data-i18n="set_signline">Print the signature line (Prepared, Checked, Approved) on exports and prints</span></label>
+        <label class="field"><span data-i18n="xs_label">Excel and PDF style</span><select id="xsSel"></select></label>
+        <label class="field" id="xsColorRow" hidden><span data-i18n="xs_color">Main colour</span><input type="color" id="xsColor" value="#2f75b5"></label>
+        <div class="xs-prev" id="xsPrev" aria-hidden="true"></div>
+        <p class="muted small" data-i18n="xs_hint">Changes colours, fonts and borders of every Excel export and the schedule PDF. Each style also looks different in black and white print.</p>
         <label class="field"><span data-i18n="calendar">Calendar</span>
           <select id="calSel">
             <option value="gregorian" data-i18n="cal_gregorian">Gregorian</option>
@@ -283,6 +287,7 @@
   <script src="i18n-am.js"></script>
   <script src="i18n-design.js"></script>
   <script src="print.js"></script>
+  <script src="xlsx-theme.js"></script>
   <script src="xlsx.js"></script>
   <script src="xlsxread.js"></script>
   <script src="qto-excel.js"></script>
