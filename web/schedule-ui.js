@@ -7,6 +7,7 @@
   var GCOLS = [{ k: 'qty', w: 62, h: 'sch_qty' }, { k: 'rate', w: 62, h: 'sch_rate_col', money: true }, { k: 'amount', w: 76, h: 'sch_amount_col', money: true }, { k: 'days', w: 44, h: 'sch_days_col' }, { k: 'start', w: 66, h: 'sch_start_col' }, { k: 'finish', w: 66, h: 'sch_finish_col' }, { k: 'pred', w: 78, h: 'sch_pred_col' }, { k: 'succ', w: 78, h: 'sch_succ_col' }];
   var gantt = { gw: 16, nw: 150, asOf: '', links: true, colset: { qty: false, days: true, start: false, finish: false, pred: true, succ: false } };
   try { var sv = JSON.parse(localStorage.getItem('cbs.gantt.cols') || 'null'); if (sv && typeof sv === 'object') GCOLS.forEach(function (x) { if (typeof sv[x.k] === 'boolean') gantt.colset[x.k] = sv[x.k]; }); } catch (e) {}
+  try { gantt.critOnly = localStorage.getItem('cbs.gantt.crit') === '1'; } catch (e) { gantt.critOnly = false; }
   function shownCols() { return GCOLS.filter(function (x) { return gantt.colset[x.k] && !(NOCOST && x.money); }); }
   /* one line for the whole project: its start, finish, working days and value (not part of sc.rows, so nothing else sees it) */
   function projectRow(c) {
@@ -1399,6 +1400,14 @@
       out.push(stack.some(function (h) { return hfold[String(h.id)]; }));
       if (isContainer(r)) stack.push(r);
     });
+    if (gantt.critOnly) {   // only critical tasks, with the headings above them
+      var keep = rows.map(function (r) { return !!r.summary || (isTask(r) && !!r.critical); });
+      for (var i = rows.length - 1; i >= 0; i--) {
+        if (!keep[i]) continue;
+        for (var j = i - 1; j >= 0; j--) if (rows[j].depth < rows[i].depth) { keep[j] = true; if (rows[j].depth === 0) break; }
+      }
+      rows.forEach(function (r, k) { if (!keep[k]) out[k] = true; });
+    }
     return out;
   }
   function foldBtn(c, r) {
@@ -2128,6 +2137,7 @@
     zr.appendChild(c.el('span', 'zoomlbl', t('sch_zoom')));
     zr.appendChild(c.btn('＋', '', function () { gantt.gw = sizes[Math.min(sizes.length - 1, sizeIdx() + 1)]; A.rerender(); }));
     zr.appendChild(c.btn((gantt.links ? '☑ ' : '☐ ') + t('sch_show_links'), '', function () { gantt.links = !gantt.links; A.rerender(); }));
+    zr.appendChild(c.btn((gantt.critOnly ? '☑ ' : '☐ ') + t('sch_crit_only'), '', function () { gantt.critOnly = !gantt.critOnly; try { localStorage.setItem('cbs.gantt.crit', gantt.critOnly ? '1' : '0'); } catch (e) {} A.rerender(); }));
     zr.appendChild(c.btn(t('sch_columns') + ' (' + shownCols().length + ') ▾', '', function () { columnsMenu(c); }));
     zr.appendChild(c.btn('▾ ' + t('sch_expand_all'), '', function () { foldAll(c, false); }));
     zr.appendChild(c.btn('▸ ' + t('sch_collapse_all'), '', function () { foldAll(c, true); }));
