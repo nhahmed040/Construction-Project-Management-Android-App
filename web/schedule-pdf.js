@@ -50,7 +50,7 @@
     if (/^(Man Power|Equipment)$/.test(sh.name)) sh.rows.forEach(function (row) { if (!row || vrow) return; for (var q = 0; q < row.length; q++) if (row[q] && row[q].v === 'Finish') { vfin = q; vrow = row; } });
     for (var c = 0; c < ncol; c++) {
       widths[c] = cols[c] || 8.43;
-      if (vrow && c > vfin && vrow[c] && typeof vrow[c].v === 'string' && !/^daily|^total/i.test(vrow[c].v)) widths[c] = Math.min(widths[c], 4.6);   // vertical type headers need little width
+      if (vrow && c > vfin && vrow[c] && typeof vrow[c].v === 'string') widths[c] = Math.min(widths[c], 4.6);   // vertical type headers need little width
       total += widths[c];
     }
     var fs = Math.max(4.2, Math.min(9, 1000 / (total * 0.62)));   // all columns across an A3 page
@@ -75,7 +75,7 @@
         var txt = typeof v === 'number' ? fmtNum(v, cell.s && cell.s.fmt) : v;
         var s = cell && cell.s ? cell.s : (row ? {} : {});
         var attrs = (sp && sp.cs > 1 ? ' colspan="' + sp.cs + '"' : '') + (sp && sp.rs > 1 ? ' rowspan="' + sp.rs + '"' : '');
-        if (inHead && /^(Man Power|Equipment)$/.test(sh.name) && typeof txt === 'string' && txt && c > finIdx && finIdx >= 0 && !/^daily|^total/i.test(txt) && !(sp && sp.cs > 1)) { out += '<th class="vh" style="' + cellStyle(s, fs) + '"><div class="vt">' + esc(txt) + '</div></th>'; continue; }
+        if (inHead && /^(Man Power|Equipment)$/.test(sh.name) && typeof txt === 'string' && txt && c > finIdx && finIdx >= 0  && !(sp && sp.cs > 1)) { out += '<th class="vh" style="' + cellStyle(s, fs) + '"><div class="vt">' + esc(txt) + '</div></th>'; continue; }
         var inner = h ? '<div class="c" style="height:' + h.toFixed(1) + 'pt">' + esc(txt) + '</div>' : esc(txt);
         out += '<' + tag + attrs + ' style="' + cellStyle(s, fs) + '">' + inner + '</' + tag + '>';
       }
