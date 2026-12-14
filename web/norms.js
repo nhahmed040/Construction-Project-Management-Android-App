@@ -61,7 +61,7 @@
     ["et054", "ET-054", "Roofing", "Gutter installation", "M", 14, 20, 26, "C", {"Plumber": [1, 1, 1], "Assistant Plumber": [1, 1, 1]}, {}],
     ["et055", "ET-055", "Roofing", "Downpipe installation", "M", 10.5, 15, 19.5, "C", {"Plumber": [1, 1, 1], "Assistant Plumber": [1, 1, 1]}, {}],
     ["et056", "ET-056", "Roofing", "Ridge cap, flashing and eaves trim", "M", 21, 30, 39, "C", {"Carpenter": [1, 1, 1], "Assistant Carpenter": [1, 1, 1], "Daily Labour": [1, 1, 1]}, {}],
-    ["et057", "ET-057", "Doors & Windows", "Metal door installation", "Nº", 2.8, 4, 5.2, "C", {"Metal Door Installer": [2, 2, 3], "Daily Labour": [1, 1, 1]}, {"Cutting Machine": 1, "Grinder": 1, "Driller": 1}],
+    ["et057", "ET-057", "Doors & Windows", "Metal door installation", "Nº", 2.8, 4, 5.2, "C", {"Welder": [2, 2, 3], "Assistant Welder": [1, 1, 1]}, {"Cutting Machine": 1, "Grinder": 1, "Driller": 1}],
     ["et058", "ET-058", "Doors & Windows", "Aluminium frame installation", "M²", 7, 10, 13, "C", {"Aluminium Worker": [1, 1, 1], "Daily Labour": [1, 1, 1]}, {"Cutting Machine": 1, "Grinder": 1, "Driller": 3}],
     ["et059", "ET-059", "Doors & Windows", "Window glass installation", "M²", 8.75, 12.5, 16.25, "C", {"Glazier": [1, 1, 1], "Daily Labour": [1, 1, 1]}, {}],
     ["et060", "ET-060", "Painting", "Interior wall painting (one coat)", "M²", 35, 50, 65, "C", {"Painter": [1, 1, 1], "Assistant Painter": [1, 1, 1], "Daily Labour": [1, 1, 2]}, {}],
