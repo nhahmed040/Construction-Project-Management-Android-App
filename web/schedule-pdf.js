@@ -133,8 +133,8 @@
     if (sc.sd == null) return '';
     var rows = [];
     if (g.summary) rows.push(g.summary);
-    sc.rows.forEach(function (r, i) { if (!(g.hidden && g.hidden[i])) rows.push(r); });
-    rows = g.S.withBlocks ? g.S.withBlocks(sc, rows) : rows;
+    var ri0 = 0;
+    (g.S.withBlocks ? g.S.withBlocks(sc, sc.rows) : sc.rows).forEach(function (r) { if (r.block) { rows.push(r); return; } if (!(g.hidden && g.hidden[ri0])) rows.push(r); ri0 += 1; });
     var CW = { unit: 24, qty: 40, rate: 44, amount: 58, days: 40, start: 54, finish: 54, pred: 56, succ: 56 };
     var sel = {}; (g.cols || []).forEach(function (x) { sel[x.k] = x.h; });
     var cols = [{ k: 'n', w: 20, h: 'ID' }, { k: 'no', w: 26, h: lb.no || 'No' }, { k: 'desc', w: 196, h: lb.task || 'Task Name' }];
@@ -268,8 +268,8 @@
     if (sc.sd == null) return '';
     var rows = [];
     if (g.summary) rows.push(g.summary);           // the whole project, first line of the first page
-    sc.rows.forEach(function (r, i) { if (!(g.hidden && g.hidden[i])) rows.push(r); });
-    rows = g.S.withBlocks ? g.S.withBlocks(sc, rows) : rows;
+    var ri0 = 0;
+    (g.S.withBlocks ? g.S.withBlocks(sc, sc.rows) : sc.rows).forEach(function (r) { if (r.block) { rows.push(r); return; } if (!(g.hidden && g.hidden[ri0])) rows.push(r); ri0 += 1; });
     var CW = { qty: 44, rate: 44, amount: 56, days: 28, start: 44, finish: 44, pred: 58, succ: 58 };
     var cols = [{ k: 'n', w: 24, h: '#' }, { k: 'desc', w: 214, h: lb.task || 'Task' }];
     (g.cols || [{ k: 'days', h: lb.days || 'Days' }, { k: 'start', h: lb.start || 'Start' }, { k: 'finish', h: lb.finish || 'Finish' }, { k: 'pred', h: lb.pred || 'Pred.' }]).forEach(function (x) { cols.push({ k: x.k, w: CW[x.k] || 44, h: x.h }); });

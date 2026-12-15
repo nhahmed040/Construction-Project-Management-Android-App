@@ -409,17 +409,17 @@
     }
     var lastB = null;
     sc.rows.forEach(function (r, ri) {
-      if (hid[ri]) return;
       if (sc.blocks && sc.blocks.length && r.blk && r.blk !== lastB) {
         var bb = sc.blocks.filter(function (x) { return x.id === r.blk; })[0];
         if (bb) {
           var bl = c.el('div', 'srow lv0 d0 head blockhead'), bt = c.el('div', 'stitle');
-          bt.appendChild(c.el('span', 'sid', '▣')); bt.appendChild(document.createTextNode(bb.name)); bl.appendChild(bt);
-          if (bb.sd != null) bl.appendChild(c.el('div', 'smeta', A.fmtDate(bb.start) + ' → ' + A.fmtDate(bb.finish)));
+          bt.appendChild(foldBtn(c, { id: 'blk:' + bb.id })); bt.appendChild(c.el('span', 'sid', '▣')); bt.appendChild(document.createTextNode(bb.name)); bl.appendChild(bt);
+          if (bb.sd != null || (!NOCOST && bb.total > 0)) bl.appendChild(c.el('div', 'smeta', (bb.sd != null ? A.fmtDate(bb.start) + ' → ' + A.fmtDate(bb.finish) : '') + (!NOCOST && bb.total > 0 ? (bb.sd != null ? ' · ' : '') + A.money(L.round2(bb.total)) : '')));
           list.appendChild(bl);
         }
       }
       lastB = r.blk || '';
+      if (hid[ri]) return;
       var line = c.el('div', 'srow lv' + r.level + ' d' + r.depth + (r.head ? ' head' : '') + (r.level === 2 && r.kind === 'plain' ? ' plain' : ''));
       line.style.setProperty('--d', r.depth);
       var title = c.el('div', 'stitle');
@@ -486,18 +486,18 @@
     }
     var lastB2 = null;
     sc.rows.forEach(function (r, ri) {
-      if (hid[ri]) return;
       if (sc.blocks && sc.blocks.length && r.blk && r.blk !== lastB2) {
         var bb = sc.blocks.filter(function (x) { return x.id === r.blk; })[0];
         if (bb) {
           var btr = document.createElement('tr'); btr.className = 'blockhead';
-          cell(btr, '▣'); cell(btr, bb.name); cell(btr, ''); cell(btr, ''); cell(btr, bb.sd != null ? A.fmtDate(bb.start) : ''); cell(btr, bb.sd != null ? A.fmtDate(bb.finish) : ''); cell(btr, ''); cell(btr, '', 'num');
+          cell(btr, '▣'); var bnm = c.el('span'); bnm.appendChild(foldBtn(c, { id: 'blk:' + bb.id })); bnm.appendChild(document.createTextNode(bb.name)); cell(btr, bnm); cell(btr, ''); cell(btr, ''); cell(btr, bb.sd != null ? A.fmtDate(bb.start) : ''); cell(btr, bb.sd != null ? A.fmtDate(bb.finish) : ''); cell(btr, ''); cell(btr, '', 'num');
           if (!NOCOST) cell(btr, A.money(L.round2(bb.total)), 'num');
           cell(btr, (Math.round(bb.pct * 10) / 10) + '%', 'num');
           tbd.appendChild(btr);
         }
       }
       lastB2 = r.blk || '';
+      if (hid[ri]) return;
       var tr = document.createElement('tr');
       tr.className = r.level === 0 ? 'g' : (r.head ? 'l' : '');
       if (r.critical) tr.className += ' crit';
@@ -678,9 +678,10 @@
       pv.rows.forEach(function (r) {
         if (pv.blocks && pv.blocks.length && r.blk && r.blk !== lastPb) {
           var pb = pv.blocks.filter(function (x) { return x.id === r.blk; })[0];
-          if (pb) { var bh = c.el('div', 'improw prow blockhead'); bh.appendChild(c.el('b', null, '▣ ' + pb.name + (pb.sd != null ? '  ·  ' + A.fmtDate(pb.start) + ' → ' + A.fmtDate(pb.finish) : ''))); list.appendChild(bh); }
+          if (pb) { var bh = c.el('div', 'improw prow blockhead'); bh.appendChild(foldBtn(c, { id: 'blk:' + pb.id }, function () { draw(true); })); bh.appendChild(c.el('b', null, '▣ ' + pb.name + (pb.sd != null ? '  ·  ' + A.fmtDate(pb.start) + ' → ' + A.fmtDate(pb.finish) : ''))); list.appendChild(bh); }
         }
         lastPb = r.blk || '';
+        if (r.blk && hfGet('blk:' + r.blk)) return;
         (r.before || []).forEach(function (h) {
           var hd = c.el('div', 'improw prow ' + (h.level === 0 ? 'grouphead' : 'linehead'));
           hd.style.paddingLeft = (8 + (h.depth || 0) * 10) + 'px';
@@ -1428,18 +1429,18 @@
     var stack = [], out = [];
     rows.forEach(function (r) {
       while (stack.length && stack[stack.length - 1].depth >= r.depth) stack.pop();
-      out.push(stack.some(function (h) { return hfGet(h.id); }));
+      out.push((!!r.blk && hfGet('blk:' + r.blk)) || stack.some(function (h) { return hfGet(h.id); }));
       if (isContainer(r)) stack.push(r);
     });
     return out;
   }
-  function foldBtn(c, r) {
+  function foldBtn(c, r, after) {
     var b = c.el('span', 'foldbtn', hfGet(r.id) ? '▸' : '▾');
     b.setAttribute('role', 'button'); b.setAttribute('aria-label', hfGet(r.id) ? c.t('unfold_all') : c.t('fold_all'));
-    b.addEventListener('click', function (e) { e.stopPropagation(); hfSet(r.id, !hfGet(r.id)); c.A.rerender(); });
+    b.addEventListener('click', function (e) { e.stopPropagation(); hfSet(r.id, !hfGet(r.id)); if (after) after(); else c.A.rerender(); });
     return b;
   }
-  function foldAll(c, on) { c.sc.rows.forEach(function (r) { if (isContainer(r)) hfSet(r.id, on); }); c.A.rerender(); }
+  function foldAll(c, on) { c.sc.rows.forEach(function (r) { if (isContainer(r)) hfSet(r.id, on); }); (c.sc.blocks || []).forEach(function (b) { hfSet('blk:' + b.id, on); }); c.A.rerender(); }
   /* one toolbar row: expand, collapse, and (for people who may change the plan) a three-dots menu holding setup, import and export */
   function foldBar(c, body) {
     var p = c.p, row = c.el('div', 'btnrow foldrow');
@@ -2249,7 +2250,7 @@
           if (r.summary) cell = c.el('div', 'gc cq', x.k === 'days' ? String(r.dur) : x.k === 'start' ? shortDate(c, r.start) : x.k === 'finish' ? shortDate(c, r.finish) : x.k === 'amount' ? money2(r.amount) : '');
           else if (x.k === 'qty') cell = c.el('div', 'gc cq', qtyText(r));
           else if (x.k === 'rate') cell = c.el('div', 'gc cq', isTask(r) ? money2(r.rate) : '');
-          else if (x.k === 'amount') cell = c.el('div', 'gc cq', isTask(r) ? money2(r.amount) : '');
+          else if (x.k === 'amount') cell = c.el('div', 'gc cq', r.block ? (NOCOST ? '' : money2(r.amount)) : isTask(r) ? money2(r.amount) : '');
           else if (x.k === 'days') cell = durCell(c, r, 'gc cd');
           else if (x.k === 'start') cell = c.el('div', 'gc cs', r.sd != null ? shortDate(c, r.start) + (r.manual ? ' 📌' : '') : '');
           else if (x.k === 'finish') cell = c.el('div', 'gc cf', r.sd != null ? shortDate(c, r.finish) : '');
@@ -2283,7 +2284,8 @@
     };
     var pr1 = projectRow(c);
     if (pr1) addRow(pr1, -1);
-    sc.rows.forEach(addRow);
+    var gi0 = 0;
+    S.withBlocks(sc, sc.rows).forEach(function (r) { if (r.block) { addRow(r, -1); return; } addRow(r, gi0); gi0 += 1; });
     inner.appendChild(rowsBox);
     pinch(wrap, function (dir) { var i = sizeIdx(); var j = Math.max(0, Math.min(sizes.length - 1, i + dir)); if (j !== i) { gantt.gw = sizes[j]; A.rerender(); } });
     if (gantt.links && gw >= 9) setTimeout(function () { if (rowsBox.isConnected) drawLinks(c, rowsBox, rowEls, a, gw, LABEL, width); }, 0);
