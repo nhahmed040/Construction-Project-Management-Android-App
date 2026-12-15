@@ -11,6 +11,8 @@
   var r2 = L.round2;
   var MONEY = '#,##0.00';
   var QTY = '#,##0.00#';
+  /* quantity number format: the project's decimals (0-4, default 2); the stored value is never rounded */
+  function qtyFmt(p) { var d = Number(p && p.decimals); d = isFinite(d) ? Math.min(4, Math.max(0, Math.round(d))) : 2; return d ? '#,##0.' + new Array(d + 1).join('0') : '#,##0'; }
 
   /* ---------- styles ---------- */
   var T = 'Times New Roman', C = 'Cambria';
@@ -22,6 +24,7 @@
 
   /* ---------- BOQ sheet ---------- */
   function boqSheet(p, progress, sheetName, take) {
+    var QTY = qtyFmt(p);
     var rows = [], merges = [], heights = {};
     function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
     var info = { sz: 12, b: true, font: T };
@@ -128,6 +131,7 @@
 
   /* ---------- Variation Order sheet (follows the user's "Variation order format" workbook) ---------- */
   function variationOrderSheet(p, cert, orderNo) {
+    var QTY = qtyFmt(p);
     var rows = [], merges = [], heights = {};
     function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
     function col(i) { return String.fromCharCode(65 + i); }

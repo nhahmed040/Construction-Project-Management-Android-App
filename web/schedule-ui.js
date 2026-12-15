@@ -7,6 +7,7 @@
   var GCOLS = [{ k: 'qty', w: 62, h: 'sch_qty' }, { k: 'rate', w: 62, h: 'sch_rate_col', money: true }, { k: 'amount', w: 76, h: 'sch_amount_col', money: true }, { k: 'days', w: 44, h: 'sch_days_col' }, { k: 'start', w: 66, h: 'sch_start_col' }, { k: 'finish', w: 66, h: 'sch_finish_col' }, { k: 'pred', w: 78, h: 'sch_pred_col' }, { k: 'succ', w: 78, h: 'sch_succ_col' }];
   var gantt = { gw: 16, nw: 150, asOf: '', links: true, colset: { qty: false, days: true, start: false, finish: false, pred: true, succ: false } };
   try { var sv = JSON.parse(localStorage.getItem('cbs.gantt.cols') || 'null'); if (sv && typeof sv === 'object') GCOLS.forEach(function (x) { if (typeof sv[x.k] === 'boolean') gantt.colset[x.k] = sv[x.k]; }); } catch (e) {}
+  try { gantt.critOnly = localStorage.getItem('cbs.gantt.crit') === '1'; } catch (e) { gantt.critOnly = false; }
   function shownCols() { return GCOLS.filter(function (x) { return gantt.colset[x.k] && !(NOCOST && x.money); }); }
   /* one line for the whole project: its start, finish, working days and value (not part of sc.rows, so nothing else sees it) */
   function projectRow(c) {
@@ -2068,7 +2069,7 @@
       if (sf === st) { var vx = sf > 0 ? Math.max(ex, tx) : Math.min(ex, tx); d = 'M' + x1 + ' ' + y1 + 'H' + vx + 'V' + y2 + 'H' + x2; }
       else if ((sf > 0 && ex <= tx) || (sf < 0 && ex >= tx)) d = 'M' + x1 + ' ' + y1 + 'H' + tx + 'V' + y2 + 'H' + x2;
       else d = 'M' + x1 + ' ' + y1 + 'H' + ex + 'V' + ym + 'H' + tx + 'V' + y2 + 'H' + x2;
-      var cls = 'gl' + (it.Q.conflict ? ' bad' : it.P.critical && it.Q.critical ? ' crit' : '');
+      var cls = 'gl' + (it.Q.conflict ? ' bad' : gantt.critOnly && it.P.critical && it.Q.critical ? ' crit' : '');
       var path = document.createElementNS(SVGNS, 'path');
       path.setAttribute('d', d); path.setAttribute('class', cls);
       var dir = st > 0 ? -1 : 1;   // arrow points back along the approach
@@ -2134,6 +2135,7 @@
     zr.appendChild(c.el('span', 'zoomlbl', t('sch_zoom')));
     zr.appendChild(c.btn('＋', '', function () { gantt.gw = sizes[Math.min(sizes.length - 1, sizeIdx() + 1)]; A.rerender(); }));
     zr.appendChild(c.btn((gantt.links ? '☑ ' : '☐ ') + t('sch_show_links'), '', function () { gantt.links = !gantt.links; A.rerender(); }));
+    zr.appendChild(c.btn((gantt.critOnly ? '☑ ' : '☐ ') + t('sch_crit_only'), '', function () { gantt.critOnly = !gantt.critOnly; try { localStorage.setItem('cbs.gantt.crit', gantt.critOnly ? '1' : '0'); } catch (e) {} A.rerender(); }));
     zr.appendChild(c.btn(t('sch_columns') + ' (' + shownCols().length + ') ▾', '', function () { columnsMenu(c); }));
     zr.appendChild(c.btn('▾ ' + t('sch_expand_all'), '', function () { foldAll(c, false); }));
     zr.appendChild(c.btn('▸ ' + t('sch_collapse_all'), '', function () { foldAll(c, true); }));
@@ -2237,7 +2239,7 @@
         bx.style.left = (LABEL + (r.sd - a) * gw) + 'px';
         bx.style.width = Math.max(gw - 2, (r.fd - r.sd + 1) * gw - 2) + 'px';
         bx.title = r.desc + '\n' + A.fmtDate(r.start) + ' → ' + A.fmtDate(r.finish) + ' · ' + days(r.dur);
-        if (r.critical && isTask(r)) { bx.classList.add('crit'); bx.title += '\n' + t('sch_critical'); }
+        if (r.critical && isTask(r)) { if (gantt.critOnly) bx.classList.add('crit'); bx.title += '\n' + t('sch_critical'); }   // red only when "Show critical tasks" is ticked
         var gi = g.by[r.id];
         if (gi) {
           if (gi.planned > 0) { var pl = c.el('i', 'gb-plan'); pl.style.width = Math.min(100, Math.round(gi.planned * 100)) + '%'; bx.appendChild(pl); }

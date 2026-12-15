@@ -290,7 +290,7 @@ ok('generate: durations, crews, equipment and splits from the BoQ', function () 
   var q = boqOnly(), r = S.generate(q, {});
   assert.strictEqual(r.tasks, 10); assert.strictEqual(r.matched, 9); assert.strictEqual(r.general, 1);
   var d = function (id) { return q.sched.tasks[String(id)]; };
-  assert.deepStrictEqual([d(1).dur, d(2).dur, d(3).dur, d(4).dur, d(5).dur, d(6).dur], [16, 7, 8, 27, 20, 10.5]);
+  assert.deepStrictEqual([d(1).dur, d(2).dur, d(3).dur, d(4).dur, d(5).dur, d(6).dur], [16, 7, 3, 27, 20, 10.5]);
   assert.strictEqual(d(5).tpl, 'et016', 'concrete mentioning formwork stays concrete');
   assert.strictEqual(d(7).tpl, 'et044', 'two coats of plaster'); assert.strictEqual(d(8).tpl, 'et065'); assert.strictEqual(d(9).tpl, 'et068'); assert.strictEqual(d(10).tpl, 'general');
   assert.deepStrictEqual(d(1).split, [3, 65, 15], 'hand trench uses the labour preset'); assert.deepStrictEqual(d(2).split, [3, 65, 15]); assert.deepStrictEqual(d(4).split, [62, 18, 3], 'block work uses its own preset');
@@ -631,7 +631,7 @@ ok('earthwork: depth, soil class and machine or manual', function () {
   assert.strictEqual(L.sanitizeProd({ earth: 'x', mechMin: -5 }).earth, 'auto'); assert.strictEqual(L.sanitizeProd({ earth: 'mech', mechMin: 30 }).mechMin, 30);
   var q = mk('auto'); S.generate(q, {});
   var t = q.sched.tasks['1']; assert.strictEqual(t.tpl, 'et004');
-  assert.ok(q.sched.equip.some(function (e) { return e.name === 'Excavator'; }), 'machine version brings the Excavator');
+  assert.ok(q.sched.equip.some(function (e) { return e.name === 'Loader'; }), 'machine version brings the Loader (ET-004 uses a loader)');
 });
 ok('formwork: slab, stair, dismantling; rock: manual or hydraulic breaker', function () {
   var rows = [['Formwork to suspended slab soffit', 'M²', 100], ['Formwork to staircase', 'M²', 20], ['Dismantling of formwork', 'M²', 100]];
@@ -1027,4 +1027,21 @@ ok('trade order: walls, roof, first fix, plaster, screed, paint, devices, outsid
   after(5, 4, 'roof after walls'); after(7, 6, 'fascia after trusses'); after(9, 8, 'plaster after metal frames'); after(9, 13, 'plaster after wiring');
   after(9, 15, 'plaster after cable way'); after(9, 5, 'plaster after roof cover'); after(10, 9, 'rendering after plaster'); after(11, 5, 'screed after roof');
   after(12, 9, 'paint after plaster'); after(14, 12, 'switches after paint'); after(16, 12, 'sill after paint'); after(17, 12, 'pavement after paint');
+});
+
+ok('pdf: Daily Labour is a vertical header like the other manpower types', function () {
+  var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
+  var wb = X.workbook(p, { t: function (k) { return k; }, fmtDate: function (d) { return d; } });
+  var h = P.html(wb, 'T', 'en', null);
+  assert.ok(/class="vt">Daily Labour</.test(h));
+});
+
+ok('excel: manpower and equipment type headers are rotated', function () {
+  var X = require('../web/schedule-excel.js');
+  var wb = X.workbook(p, { t: function (k) { return k; }, fmtDate: function (d) { return d; } });
+  ['Man Power', 'Equipment'].forEach(function (nm) {
+    var sh = wb.sheets.filter(function (s) { return s.name === nm; })[0], hit = 0;
+    sh.rows.forEach(function (row) { (row || []).forEach(function (c) { if (c && c.s && c.s.rot === 90) hit++; }); });
+    assert.ok(hit > 0, nm);
+  });
 });

@@ -1385,6 +1385,15 @@
     var crew = x.tpl.crew || {}, names = Object.keys(crew).filter(function (n) { return x.tpl.id === 'mobil' || !isPermanentRole(n); });
     var raw = x.qty / (x.per * g), f = Math.min(1, raw / MIN_DUR), full = 0, cnt = {}, got = 0;
     names.forEach(function (n) { full += crew[n] * g; cnt[n] = crew[n] > 0 ? Math.max(f < 1 ? 0 : 1, Math.round(crew[n] * g * f)) : 0; got += cnt[n]; });
+    if (f >= 1 && names.length > 1) {
+      /* whole people per role, but the total stays at the gang's size: the roles with the largest fractions round up (3 roles that all round up would otherwise add a worker and shorten the task) */
+      var tgt = Math.round(full), fl = {}, left;
+      names.forEach(function (n) { fl[n] = Math.floor(crew[n] * g + 1e-9); });
+      got = names.reduce(function (a, n) { return a + fl[n]; }, 0); left = tgt - got;
+      names.slice().sort(function (a, b) { return (crew[b] * g - fl[b]) - (crew[a] * g - fl[a]); }).forEach(function (n) { if (left > 0 && crew[n] * g - fl[n] > 1e-9) { fl[n] += 1; left -= 1; } });
+      names.forEach(function (n) { cnt[n] = crew[n] > 0 ? Math.max(1, fl[n]) : 0; });
+      got = names.reduce(function (a, n) { return a + cnt[n]; }, 0);
+    }
     if (f < 1 && full > 0) {
       var order = names.slice().sort(function (a, b) { return crew[b] - crew[a]; }), want = Math.min(Math.max(2, Math.round(x.tpl.minCrew || 0)), Math.round(full));
       for (var k = 0; got < want && k < 12; k++) { cnt[order[k % order.length]] += 1; got += 1; }
