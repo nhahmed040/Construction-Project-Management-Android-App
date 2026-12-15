@@ -122,7 +122,7 @@
     '.ban { margin: 0 0 4pt; } .ban .bt { background: #1f3864; color: #fff; font: 700 12pt Calibri, Arial, sans-serif; padding: 3pt 5pt; text-align: center; } .ban .bd { font: 700 9.5pt Calibri, Arial, sans-serif; text-align: center; padding: 3pt 0 2pt; }' +
     '.ban .bc { font-weight: 400; font-size: 9pt; } .ban .bi { font: 700 9pt Calibri, Arial, sans-serif; padding: 2pt 5pt; background: #d9e1f2; } .ban .bi span { margin-right: 16px; }' +
     '.sheet:not(.gantt) .grid th { background: #1f3864 !important; color: #fff !important; }' +
-    '.gantt td, .gantt th { padding: 0 1pt; } .gpage { page-break-inside: avoid; break-inside: avoid; } @page gclassic { size: A3 landscape; margin: 8mm; } .gclassic { page: gclassic; }'; }
+    '.gantt td, .gantt th { padding: 0 1pt; } .gpage { page-break-inside: avoid; break-inside: avoid; } @page gclassic { size: A3 landscape; margin: 8mm; @bottom-left { content: none; } } .gclassic { page: gclassic; }'; }
 
   /* ---------- Classic Gantt print: plain black-and-white table and chart, like a Microsoft Project print-out ----------
      header block (project, client, location, contractor) + underlined title, ruled table, week scale, black bars,

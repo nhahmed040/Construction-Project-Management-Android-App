@@ -1104,3 +1104,9 @@ ok('pdf: compact Gantt layout fits more rows on a page', function () {
   var a = pages(P.ganttHtml(Object.assign({}, g, { layout: 'classic' }))), b = pages(P.ganttHtml(Object.assign({}, g, { layout: 'compact' })));
   assert.ok(a >= 2 && b < a, 'classic ' + a + ' pages, compact ' + b);
 });
+
+ok('pdf: the classic Gantt page switches off the page-margin signature line (it draws its own)', function () {
+  var P = require('../web/schedule-pdf.js');
+  var h = P.html({ sheets: [] }, 'T', 'en', null);
+  assert.ok(/@page gclassic \{[^}]*@bottom-left \{ content: none; \}/.test(h));
+});
