@@ -109,6 +109,13 @@
     var out = String(htmlText).replace(/#(1f3864|2f75b5|8ea9db|d9e1f2)\b/g, function (x) { var r = th.roles[m[x]]; return '#' + ((r && r.fill) || 'ffffff'); });
     return th.font ? out.replace(/Calibri/g, th.font) : out;
   }
-  function scale() { return { cols: cur.colScale || 1, rows: cur.rowScale || 1 }; }
-  return { LIST: LIST, THEMES: THEMES, set: set, current: current, resolve: resolve, style: style, tint: tint, scale: scale };
+  function scale(th) { th = th || cur; return { cols: th.colScale || 1, rows: th.rowScale || 1 }; }
+  /* colours the black-and-white Gantt takes from a style: bars and summaries in the dark colour, a light header band */
+  function roleColors(th) {
+    if (!th || !th.roles || th.id === 'classic') return null;
+    var d = th.roles.dark && th.roles.dark.fill, h = th.roles.head && th.roles.head.fill;
+    if (!h || lum(h) < 0.6) h = (th.roles.light && th.roles.light.fill) || 'FFFFFF';
+    return d ? { bar: d, head: h } : null;
+  }
+  return { LIST: LIST, THEMES: THEMES, set: set, current: current, resolve: resolve, style: style, tint: tint, scale: scale, roleColors: roleColors };
 });

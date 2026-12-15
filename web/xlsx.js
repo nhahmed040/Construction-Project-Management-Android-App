@@ -191,8 +191,8 @@
   }
   function build(wb) {
     var styles = new Styles();
-    var T = wb.theme || themeNow();
-    if (T) styles.theme = T.current ? { style: function (x) { return T.style(x); }, scale: T.scale } : T;
+    var TM = wb.theme ? themeNow() : null;   // a style applies only to the workbooks that ask for it (the schedule), never to the others
+    if (TM) styles.theme = { style: function (x) { return TM.style(x, wb.theme); }, scale: function () { return TM.scale(wb.theme); } };
     var sheets = wb.sheets;
     var sheetFiles = sheets.map(function (sh) { return sheetXml(sh, styles); });
     var files = [
