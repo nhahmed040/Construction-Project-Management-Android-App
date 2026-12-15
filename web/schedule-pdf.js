@@ -21,10 +21,12 @@
     return s;
   }
 
+  var curTh = null;   // the style of the workbook being drawn (set by html())
+  function themeMod() { return typeof CBXlsxTheme !== 'undefined' ? CBXlsxTheme : (typeof module === 'object' && module.exports ? (function () { try { return require('./xlsx-theme.js'); } catch (e) { return null; } })() : null); }
   function cellStyle(s, fs) {
     s = s || {};
-    var TH = typeof CBXlsxTheme !== 'undefined' ? CBXlsxTheme : (typeof module === 'object' && module.exports ? (function () { try { return require('./xlsx-theme.js'); } catch (e) { return null; } })() : null);
-    if (TH) s = TH.style(s) || s;   // the chosen look
+    var TH = themeMod();
+    if (TH && curTh) s = TH.style(s, curTh) || s;   // the chosen look
     var css = [];
     if (s.fill && s.pat) css.push('background:repeating-linear-gradient(' + (s.pat === 'lightHorizontal' ? '0deg' : '135deg') + ',#' + (s.fg || '808080') + ' 0,#' + (s.fg || '808080') + ' 0.6pt,#' + s.fill + ' 0.6pt,#' + s.fill + ' 2.4pt)');
     else if (s.fill) css.push('background:#' + s.fill);
@@ -129,7 +131,9 @@
      bracket summary bars, diamonds for milestones, legend and Prepared By / Sign / Date at the foot of every page */
   function ganttClassic(g) {
     var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 790, RH = 19, HEAD = 26, FS = 6.4, MAXL = 2;
-    if (g.layout === 'compact') { RH = 12.5; FS = 5.4; MAXL = 1; }   // compact: one line per task, more rows on a page
+    var RCm = themeMod(), RC = RCm && curTh && RCm.roleColors ? RCm.roleColors(curTh) : null;   // the chosen style's colours (null = plain black and white)
+    var CBAR = RC ? '#' + RC.bar : '#404040', CSUM = RC ? '#' + RC.bar : '#000', CHEAD = RC ? '#' + RC.head : '#fff';
+    if (g.compact || g.layout === 'compact') { RH = 12.5; FS = 5.4; MAXL = 1; }   // compact: one line per task, more rows on a page
     if (sc.sd == null) return '';
     var rows = [];
     if (g.summary) rows.push(g.summary);
@@ -163,7 +167,7 @@
     for (var pg = 0; pg < pages; pg++) {
       var r0 = pg * perPage, part = rows.slice(r0, r0 + perPage), BH = part.length * RH, y0 = HEAD, s = '', body = '';
       // table header + week scale
-      s += '<rect x="0" y="0" width="' + W.toFixed(1) + '" height="' + HEAD + '" fill="#fff" stroke="#000" stroke-width=".5"/>';
+      s += '<rect x="0" y="0" width="' + W.toFixed(1) + '" height="' + HEAD + '" fill="' + CHEAD + '" stroke="#000" stroke-width=".5"/>';
       var cx = 0;
       cols.forEach(function (c) { s += '<text x="' + (cx + 2) + '" y="' + (HEAD / 2 + 2.4) + '" font-size="' + FS + '">' + esc(c.h) + '</text><line x1="' + (cx + c.w) + '" y1="0" x2="' + (cx + c.w) + '" y2="' + (HEAD + BH) + '" stroke="#000" stroke-width=".4"/>'; cx += c.w; });
       var curK = null, segA = a;
@@ -205,15 +209,15 @@
         if (r.sd != null) {
           var x1 = X(r.sd), w = Math.max(dw * 0.8, (r.fd - r.sd + 1) * dw - 0.4), cy = y + RH / 2;
           if (isT && !(r.dur === 0)) {
-            body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="6.8" fill="' + (g.crit && r.critical ? '#c0392b' : '#404040') + '" stroke="#000" stroke-width=".3"/>';
+            body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="6.8" fill="' + (g.crit && r.critical ? '#c0392b' : CBAR) + '" stroke="#000" stroke-width=".3"/>';
             if (gi && gi.status === 'late') body += '<rect x="' + (x1 - 0.6).toFixed(2) + '" y="' + (cy - 4).toFixed(1) + '" width="' + (w + 1.2).toFixed(2) + '" height="8" fill="none" stroke="#e67e22" stroke-width="1.1"/>';
             if (gi && gi.actual > 0) body += '<line x1="' + x1.toFixed(2) + '" y1="' + cy.toFixed(1) + '" x2="' + (x1 + w * Math.min(1, gi.actual)).toFixed(2) + '" y2="' + cy.toFixed(1) + '" stroke="#fff" stroke-width="1.5"/>';
           } else if (isT) {
             body += '<path d="M' + x1.toFixed(2) + ' ' + (cy - 4) + 'l4 4l-4 4l-4 -4z" fill="#000"/>';
           } else {   // group and section rows: a black summary bar with a short tick down at both ends
             var bh = r.level === 0 || r.summary ? 3.4 : 2.6;
-            body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" fill="#000"/>' +
-              '<path d="M' + x1.toFixed(2) + ' ' + (cy - 3.4).toFixed(1) + 'v7.4h2.6v-3.6z M' + (x1 + w).toFixed(2) + ' ' + (cy - 3.4).toFixed(1) + 'v7.4h-2.6v-3.6z" fill="#000"/>';
+            body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" fill="' + CSUM + '"/>' +
+              '<path d="M' + x1.toFixed(2) + ' ' + (cy - 3.4).toFixed(1) + 'v7.4h2.6v-3.6z M' + (x1 + w).toFixed(2) + ' ' + (cy - 3.4).toFixed(1) + 'v7.4h-2.6v-3.6z" fill="' + CSUM + '"/>';
           }
         }
       });
@@ -242,10 +246,10 @@
       var lg = [[lb.legTask || 'Task', 'bar'], [lb.legSummary || 'Summary', 'sum'], [lb.legMilestone || 'Milestone', 'dia'], [lb.legProgress || 'Progress', 'prog'], [lb.legLink || 'Link', 'link']].concat(g.crit ? [[lb.critical || 'Critical', 'crit']] : [], [['\u26A0 ' + (lb.late || 'Late'), 'late']]), lx = LABEL * 0.55 + 12;
       lg.forEach(function (q) {
         var yy = fy + 10;
-        if (q[1] === 'bar') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="#404040" stroke="#000" stroke-width=".3"/>';
-        else if (q[1] === 'sum') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="3" fill="#000"/><path d="M' + lx + ' ' + (yy - 3.4) + 'v7h2.4v-3.4z M' + (lx + 30) + ' ' + (yy - 3.4) + 'v7h-2.4v-3.4z" fill="#000"/>';
+        if (q[1] === 'bar') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="' + CBAR + '" stroke="#000" stroke-width=".3"/>';
+        else if (q[1] === 'sum') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="3" fill="' + CSUM + '"/><path d="M' + lx + ' ' + (yy - 3.4) + 'v7h2.4v-3.4z M' + (lx + 30) + ' ' + (yy - 3.4) + 'v7h-2.4v-3.4z" fill="' + CSUM + '"/>';
         else if (q[1] === 'dia') foot += '<path d="M' + (lx + 15) + ' ' + (yy - 4) + 'l4 4l-4 4l-4 -4z" fill="#000"/>';
-        else if (q[1] === 'prog') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="#404040" stroke="#000" stroke-width=".3"/><line x1="' + lx + '" y1="' + yy + '" x2="' + (lx + 18) + '" y2="' + yy + '" stroke="#fff" stroke-width="1.5"/>';
+        else if (q[1] === 'prog') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="' + CBAR + '" stroke="#000" stroke-width=".3"/><line x1="' + lx + '" y1="' + yy + '" x2="' + (lx + 18) + '" y2="' + yy + '" stroke="#fff" stroke-width="1.5"/>';
         else if (q[1] === 'crit') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="#c0392b" stroke="#000" stroke-width=".3"/>';
         else if (q[1] === 'late') foot += '<rect x="' + lx + '" y="' + (yy - 4) + '" width="30" height="8" fill="none" stroke="#e67e22" stroke-width="1.1"/>';
         else foot += '<path d="M' + lx + ' ' + yy + 'h24v4" fill="none" stroke="#000" stroke-width=".4"/><path d="M' + (lx + 24) + ' ' + (yy + 6) + 'l-1.6 -2.8h3.2z" fill="#000"/>';
@@ -264,6 +268,7 @@
   function ganttHtml(g) {
     if (g.classic) return ganttClassic(g);
     var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 770, RH = 13.5, HEAD = 40, FOOT = 18;
+    if (g.compact) RH = 10;   // compact: smaller rows, more of them on a page
     if (sc.sd == null) return '';
     var rows = [];
     if (g.summary) rows.push(g.summary);           // the whole project, first line of the first page
@@ -276,7 +281,7 @@
     var H0 = g.header || { title: '', dates: '', info: g.info || [] };
     var infoLines = (H0.info || []).filter(function (x) { return x && x[1]; }).map(function (x) { return x[0] + ' ' + x[1]; }), IH = (H0.title || infoLines.length) ? (H0.title ? 14 : 0) + (H0.dates ? 10 : 0) + infoLines.length * 9.4 + 4 : 0;
     var perPage = Math.max(8, Math.floor((PH - IH - HEAD - FOOT) / RH)), pages = Math.max(1, Math.ceil(rows.length / perPage));
-    var today = S.toDays(g.asOf || ''), by = (g.prog && g.prog.by) || {}, FS = 6.2;
+    var today = S.toDays(g.asOf || ''), by = (g.prog && g.prog.by) || {}, FS = g.compact ? 5.4 : 6.2;
     var rowIdx = {}; rows.forEach(function (r, i) { rowIdx[String(r.id)] = i; });
     function cut(txt, w, bold) { var m = Math.max(2, Math.floor(w / (FS * (bold ? 0.56 : 0.5)))); txt = String(txt == null ? '' : txt); return txt.length > m ? txt.slice(0, m - 1) + '…' : txt; }
     function X(d) { return LABEL + (d - a) * dw; }
@@ -376,11 +381,15 @@
   /* wb: the workbook from CBSchedExcel.workbook(); g (optional): what ganttHtml needs, to replace the grid Gantt sheet by vector pages;
      returns a full HTML document */
   function html(wb, title, lang, g) {
+    curTh = wb.theme || (g && g.theme) || null;
+    try { return html2(wb, title, lang, g); } finally { curTh = null; }
+  }
+  function html2(wb, title, lang, g) {
     var sheets = wb.sheets.filter(function (sh) { return !(g && sh.name === 'Gantt'); });
     var body = sheets.map(function (sh, i) { return sheetHtml(sh, i === 0); }).join('') + (g ? ganttHtml(g) : '');
     var out = '<!doctype html><html lang="' + esc(lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + pageCss() + '</style></head><body>' + body + '</body></html>';
-    var TH = typeof CBXlsxTheme !== 'undefined' ? CBXlsxTheme : (typeof module === 'object' && module.exports ? (function () { try { return require('./xlsx-theme.js'); } catch (e) { return null; } })() : null);
-    return TH && TH.tint ? TH.tint(out) : out;   // banner, header band and Gantt bars follow the chosen style
+    var TH = themeMod();
+    return TH && TH.tint && curTh ? TH.tint(out, curTh) : out;   // banner, header band and Gantt bars follow the chosen style
   }
 
   return { html: html, fmtNum: fmtNum, ganttHtml: ganttHtml };

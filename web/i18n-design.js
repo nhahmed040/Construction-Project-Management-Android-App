@@ -399,6 +399,7 @@
   Object.assign(am, {"sch_gantt_classic": "ክላሲክ ጥቁር-ነጭ ጋንት (እንደ Microsoft Project ህትመት)", "sch_gantt_title2": "(Karoora Hojii Bifaa Caccabeen)", "sch_no_col": "ቁ.", "sch_unit_col": "ክፍል", "sch_legend_summary": "ማጠቃለያ", "sch_legend_milestone": "ምዕራፍ", "sch_legend_progress": "እድገት", "sch_legend_link": "ግንኙነት", "sch_prepared_by": "ያዘጋጀው", "sch_sign": "ፊርማ", "sch_date_word": "ቀን"});
   Object.assign(en, {"about_new_d55": "Gantt PDF: new classic black-and-white print like a Microsoft Project print-out (ruled table with ID, No, Task, Unit, Qty, Rate, Amount, Duration, Start, Finish, week scale, black bars and summary brackets, legend and Prepared By / Sign / Date). Untick \"Classic\" in Export to get the coloured chart."});
   Object.assign(en, {"sch_layout": "Gantt print layout", "sch_layout_classic": "Classic (black and white)", "sch_layout_colour": "Colour bars", "sch_layout_compact": "Compact (more rows per page)"});
+  Object.assign(en, {"sch_compact": "Compact rows (more rows per page)"});
   Object.assign(om, {"about_new_d55": "Gantt PDF: maxxansa gurraachaa fi adii aadaa haaraa (maxxansa Microsoft Project fakkaatu): gabatee sararaa, sadarkaa torbanii, bar gurraacha, cuunfaa, mallattoo fi Prepared By / Sign / Date. Gantt bifaa argachuuf Export keessatti \"Classic\" balleessi."});
   Object.assign(am, {"about_new_d55": "ጋንት PDF፦ እንደ Microsoft Project ህትመት አዲስ ክላሲክ ጥቁር-ነጭ ህትመት (ሰንጠረዥ፣ የሳምንት ሚዛን፣ ጥቁር አሞሌዎች፣ ማጠቃለያ፣ አመልካች እና ያዘጋጀው / ፊርማ / ቀን)። ባለቀለም ለማግኘት በ Export ውስጥ \"Classic\"ን ያጥፉ።"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
