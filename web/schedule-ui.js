@@ -209,13 +209,13 @@
     if (sel.budget) { var B0 = S.budget(p); if (B0.tasks) wb.sheets = wb.sheets.concat(window.CBSchedExcel.budgetWorkbook(p, B0).sheets); }
     /* the Gantt pages are drawn as vector graphics, the same chart as on screen (folded sections stay folded) */
     var sucMap = sc.sd == null ? {} : S.successors(sc), pr2 = projectRow(c);
-    var gg = sc.sd == null ? null : { summary: pr2, S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title'),
+    var gg = sc.sd == null ? null : { summary: pr2, S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title'), crit: !!gantt.critOnly,   // red critical bars only when ticked on the Gantt screen
       header: window.CBSchedExcel.header(p, t('hdr_gantt_doc'), { start: S.fromDays(sc.sd), finish: S.fromDays(sc.fd) }, { t: t, fmt: function (iso) { return A.fmtDate(iso); } }),
       fmtDate: function (iso) { return A.fmtDate(iso); }, monthLabel: c.monthLabel, keyFn: c.keyFn, day: function (iso) { return String(A.cal().parts(iso).d); },
       cols: GCOLS.filter(function (x) { return pdfCols()[x.k] && !(NOCOST && x.money); }).map(function (x) { return { k: x.k, h: t(x.h) }; }),
       cell: function (r, k) { var task = r.level === 2 && !r.head; if (r.summary) return k === 'amount' ? money2(r.amount) : ''; if (k === 'qty') return qtyText(r); if (k === 'rate') return task ? money2(r.rate) : ''; if (k === 'amount') return task ? money2(r.amount) : r.level < 2 ? money2(r.amount) : r.head ? money2(r.sumAmount || 0) : ''; return k === 'succ' && task ? S.formatLinks(sucMap[String(r.id)] || [], sc) : ''; },
       labels: { task: t('sch_task'), days: t('sch_days_col'), start: t('sch_start_col'), finish: t('sch_finish_col'), pred: t('sch_pred_col'), page: t('sch_page'), d: t('sch_d_short'), today: t('sch_today'),
-        group: t('sch_legend_group'), section: t('sch_legend_section'), taskL: t('sch_legend_task'), critical: t('sch_critical'), plan: t('sch_legend_plan'), done: t('sch_legend_done') } };
+        group: t('sch_legend_group'), section: t('sch_legend_section'), taskL: t('sch_legend_task'), critical: t('sch_critical'), plan: t('sch_legend_plan'), done: t('sch_legend_done'), late: t('sch_legend_late') } };
     var title = 'Schedule - ' + (p.name || ''), P = window.CBSchedPdf;
     function build(keep) { return P.html({ sheets: wb.sheets.filter(keep) }, title, A.lang(), sel.gantt ? gg : null); }
     if (sel.gantt && !gg && !Object.keys(wantNames).length) { A.toast(t('sch_no_schedule')); return; }

@@ -716,6 +716,10 @@ ok('pdf: the Gantt is drawn as vector pages with links, today line and progress'
   assert.ok(/ACME Ltd/.test(hi) && /Location :- Adama/.test(hi) && !/>x </.test(hi) && !/<div[^>]*>\s*(Client|Location)/.test(hi), 'project information is printed above the Gantt pages');
   assert.ok(!/ACME Ltd/.test(h), 'no info block when none is given');
   assert.ok(P.html(wb, 'G', 'en').indexOf('<section class="gpage') < 0, 'without g the workbook sheets are used as before');
+  assert.ok(!/fill="#c0392b"/.test(h), 'critical tasks are not red unless "Show critical tasks" is ticked');
+  g.crit = true;
+  assert.ok(/fill="#c0392b"/.test(P.ganttHtml(g)), 'ticked: critical bars are red');
+  g.crit = false;
   g.hidden = sc.rows.map(function (r, i) { return i > 5; });
   assert.ok(P.ganttHtml(g).length < h.length, 'folded rows are left out');
 });

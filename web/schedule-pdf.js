@@ -188,17 +188,17 @@
           else if (c.k === 'pred') v = isT && r.sched ? S.formatLinks(r.preds, sc) : '';
           else v = g.cell ? g.cell(r, c.k) : '';
           var ind = c.k === 'desc' ? (r.depth || 0) * 4 : 0;
-          body += '<text x="' + (cx + 2 + ind) + '" y="' + (y + RH - 3.8).toFixed(1) + '" font-size="' + FS + '"' + (bold ? ' font-weight="700"' : '') + (gi && gi.status === 'late' && c.k === 'desc' ? ' fill="#c0392b"' : '') + '>' + esc(cut(v, c.w - 3 - ind, bold)) + '</text>';
+          body += '<text x="' + (cx + 2 + ind) + '" y="' + (y + RH - 3.8).toFixed(1) + '" font-size="' + FS + '"' + (bold ? ' font-weight="700"' : '') + (gi && gi.status === 'late' && c.k === 'desc' ? ' fill="#c25e00" font-weight="700"' : '') + '>' + (gi && gi.status === 'late' && c.k === 'desc' ? '\u26A0 ' : '') + esc(cut(v, c.w - 3 - ind - (gi && gi.status === 'late' && c.k === 'desc' ? 5 : 0), bold)) + '</text>';
           cx += c.w;
         });
         if (r.sd != null) {
           var x1 = X(r.sd), w = Math.max(dw - 0.6, (r.fd - r.sd + 1) * dw - 0.6), by0 = y + 3.2, bh = isT ? 7.2 : 4.2;
-          var crit = isT && r.critical, col = r.level === 0 ? '#1f3864' : bold ? '#8ea9db' : crit ? '#c0392b' : '#2f75b5';
+          var crit = isT && r.critical && !!g.crit, col = r.level === 0 ? '#1f3864' : bold ? '#8ea9db' : crit ? '#c0392b' : '#2f75b5';
           if (isT) {
             body += '<rect x="' + x1.toFixed(2) + '" y="' + by0.toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" rx="1" fill="' + col + '"/>';
             if (gi && gi.actual > 0) body += '<rect x="' + x1.toFixed(2) + '" y="' + by0.toFixed(1) + '" width="' + (w * Math.min(1, gi.actual)).toFixed(2) + '" height="' + bh + '" rx="1" fill="#000" fill-opacity=".38"/>';
             if (gi && gi.planned > 0) body += '<rect x="' + x1.toFixed(2) + '" y="' + (by0 + bh + 0.6).toFixed(1) + '" width="' + (w * Math.min(1, gi.planned)).toFixed(2) + '" height="1.4" fill="#e0a526"/>';
-            if (gi && gi.status === 'late') body += '<rect x="' + x1.toFixed(2) + '" y="' + by0.toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" rx="1" fill="none" stroke="#c0392b" stroke-width=".9"/>';
+            if (gi && gi.status === 'late') body += '<rect x="' + x1.toFixed(2) + '" y="' + by0.toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" rx="1" fill="none" stroke="#e67e22" stroke-width="1.1"/>';
             if (w >= 24) body += '<text x="' + (x1 + 2).toFixed(2) + '" y="' + (by0 + 5.6).toFixed(1) + '" font-size="5.2" fill="#fff">' + esc(gi && gi.actual > 0 ? Math.round(gi.actual * 100) + '%' : (S.fmtNum ? S.fmtNum(r.dur) : r.dur) + (lb.d || 'd')) + '</text>';
           } else {   // section and group rows: a bracket, like a summary bar
             // thin summary bar with short end ticks
@@ -221,7 +221,7 @@
           if (sf === st) { var vx = sf > 0 ? Math.max(ex, tx) : Math.min(ex, tx); dd = 'M' + x1.toFixed(2) + ' ' + y1 + 'H' + vx.toFixed(2) + 'V' + y2 + 'H' + x2.toFixed(2); }
           else if ((sf > 0 && ex <= tx) || (sf < 0 && ex >= tx)) dd = 'M' + x1.toFixed(2) + ' ' + y1 + 'H' + tx.toFixed(2) + 'V' + y2 + 'H' + x2.toFixed(2);
           else dd = 'M' + x1.toFixed(2) + ' ' + y1 + 'H' + ex.toFixed(2) + 'V' + ym + 'H' + tx.toFixed(2) + 'V' + y2 + 'H' + x2.toFixed(2);
-          var cc = Q.conflict ? '#e67e22' : Pr.critical && Q.critical ? '#c0392b' : '#555', dir = st > 0 ? -1 : 1;
+          var cc = Q.conflict ? '#e67e22' : g.crit && Pr.critical && Q.critical ? '#c0392b' : '#555', dir = st > 0 ? -1 : 1;
           links += '<path d="' + dd + '" fill="none" stroke="' + cc + '" stroke-width=".55"/><path d="M' + x2.toFixed(2) + ' ' + y2 + 'l' + (-dir * 2.6) + ' -1.6v3.2z" fill="' + cc + '"/>';
         });
       });
@@ -229,7 +229,7 @@
       if (today >= a && today <= b) tl = '<line x1="' + (X(today) + dw / 2).toFixed(2) + '" y1="' + (HEAD - 2) + '" x2="' + (X(today) + dw / 2).toFixed(2) + '" y2="' + (HEAD + part.length * RH) + '" stroke="#e03a2f" stroke-width="1"/><text x="' + (X(today) + dw / 2 + 2).toFixed(2) + '" y="' + (HEAD - 3) + '" font-size="5.4" fill="#e03a2f">' + esc(lb.today || 'Today') + '</text>';
       // legend
       var lx = 4, ly = H + 9, leg = '';
-      [['#1f3864', lb.group || 'Group'], ['#8ea9db', lb.section || 'Section'], ['#2f75b5', lb.taskL || 'Task'], ['#c0392b', lb.critical || 'Critical'], ['#e0a526', lb.plan || 'Planned'], ['#555', lb.done || 'Actual (dark part of the bar)'], ['#e03a2f', lb.today || 'Today']].forEach(function (q) {
+      [['#1f3864', lb.group || 'Group'], ['#8ea9db', lb.section || 'Section'], ['#2f75b5', lb.taskL || 'Task'], ].concat(g.crit ? [['#c0392b', lb.critical || 'Critical']] : [], [['#e67e22', '\u26A0 ' + (lb.late || 'Late')], ['#e0a526', lb.plan || 'Planned'], ['#555', lb.done || 'Actual (dark part of the bar)'], ['#e03a2f', lb.today || 'Today']]).forEach(function (q) {
         leg += '<rect x="' + lx + '" y="' + (ly - 5) + '" width="9" height="5" fill="' + q[0] + '"/><text x="' + (lx + 12) + '" y="' + ly + '" font-size="5.8">' + esc(q[1]) + '</text>'; lx += 24 + String(q[1]).length * 3.1;
       });
       out += '<section class="gpage pb"><svg xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto" viewBox="0 0 ' + W.toFixed(1) + ' ' + (H + FOOT + IH).toFixed(1) + '" preserveAspectRatio="xMinYMin meet" font-family="Calibri, Arial, sans-serif">' + infoSvg + '<g transform="translate(0,' + IH.toFixed(1) + ')">' + s + body + links + tl + leg + '</g></svg></section>';
