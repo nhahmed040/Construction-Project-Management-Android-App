@@ -128,7 +128,8 @@
      header block (project, client, location, contractor) + underlined title, ruled table, week scale, black bars,
      bracket summary bars, diamonds for milestones, legend and Prepared By / Sign / Date at the foot of every page */
   function ganttClassic(g) {
-    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 790, RH = 19, HEAD = 26, FS = 6.4;
+    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 790, RH = 19, HEAD = 26, FS = 6.4, MAXL = 2;
+    if (g.layout === 'compact') { RH = 12.5; FS = 5.4; MAXL = 1; }   // compact: one line per task, more rows on a page
     if (sc.sd == null) return '';
     var rows = [];
     if (g.summary) rows.push(g.summary);
@@ -152,7 +153,7 @@
       var m = Math.max(4, Math.floor(w / (FS * (bold ? 0.56 : 0.5)))), words = String(txt == null ? '' : txt).split(/\s+/), lines = [], cur = '';
       words.forEach(function (wd) { if ((cur + ' ' + wd).trim().length <= m) cur = (cur + ' ' + wd).trim(); else { if (cur) lines.push(cur); cur = wd; } });
       if (cur) lines.push(cur);
-      if (lines.length > 2) { lines = lines.slice(0, 2); lines[1] = lines[1].slice(0, Math.max(1, m - 1)) + '…'; }
+      if (lines.length > MAXL) { lines = lines.slice(0, MAXL); lines[MAXL - 1] = lines[MAXL - 1].slice(0, Math.max(1, m - 1)) + '…'; }
       return lines;
     }
     var infoSvg = info.map(function (x, k) { return '<text x="1" y="' + (9 + k * 9.6).toFixed(1) + '" font-size="7.4" font-weight="700">' + esc(x[0] + ' ' + x[1]) + '</text>'; }).join('') +
