@@ -78,7 +78,7 @@
     sch_prod_regen_ask: 'Regenerate the schedule now with these values? (OK = regenerate, Cancel = keep the current schedule; new values apply the next time you generate.)',
     sch_prod_earth: 'Earthwork method', sch_earth_auto: 'Auto (machine for large quantities)', sch_earth_manual: 'Always manual', sch_earth_mech: 'Always machine',
     sch_prod_mechmin: 'Auto: machine from this quantity (m³ or m²) up', sch_prod_earth_note: 'Applies to clearing, excavation, filling, hardcore and cart-away lines when the schedule is generated. Hardrock always uses a breaker in Auto. To change one task, change its type in the task editor.',
-    sch_unit_check: '⚠ {n} lines have another unit than the type of work: a general output was used. Change their type below.', sch_unit_row: '⚠ The type is rated per {a} but the line is in {b}: general output used',
+    sch_area_row: '⚠ In m³ this layer is thinner than the area it covers: it works out to far more than the floor area of the project. Is the unit m² instead of m³?', sch_unit_check: '⚠ {n} lines have another unit than the type of work: a general output was used. Change their type below.', sch_unit_row: '⚠ The type is rated per {a} but the line is in {b}: general output used',
     sch_gantt_title: 'Gantt chart',
     sch_page: 'Page',
     sch_d_short: 'd',

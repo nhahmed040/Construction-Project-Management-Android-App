@@ -976,3 +976,15 @@ ok('block titles roll up their own block and stop the group above', function () 
   assert.strictEqual(by['MAIN'].amount, 1000, 'the group above does not run into the next block');
   assert.strictEqual(by['MAIN'].dur, 3);
 });
+ok('a thin layer in m³ that covers far more than the floor area is flagged', function () {
+  function mk2(unit) {
+    return L.sanitizeProject({ name: 'A', startDate: '2027-01-01', boqLines: 4, boq: [
+      { id: 1, desc: 'In 10cm thick reinforced concrete floor slab', unit: 'M²', qty: 105, rate: 10 },
+      { id: 2, desc: '25cm thick stone hardcore', unit: 'M²', qty: 105, rate: 10 },
+      { id: 3, desc: '5cm thick lean concrete in c-5 under masonry', unit: unit, qty: 22, rate: 10 }] }, 1);
+  }
+  var q = mk2('M³'), a = S.planOf(q, q.boq[2], S.headsOf(q));
+  assert.strictEqual(a.areaWarn, true, '22 m³ at 5 cm = 440 m² against a 105 m² floor');
+  q = mk2('M²'); a = S.planOf(q, q.boq[2], S.headsOf(q));
+  assert.strictEqual(a.areaWarn, false);
+});
