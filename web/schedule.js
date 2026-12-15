@@ -336,7 +336,7 @@
         return role ? role.name + ' ' + tk.mp[rid] : '';
       }).filter(Boolean);
       var row = { id: r.id, n: r.n, no: r.no, desc: r.desc, unit: r.unit, qty: r.qty, planned: !!x, kept: keptWhy[key] || '', type: x ? x.type : (tk.tpl || ''), label: x ? x.label : '',
-        matched: x ? x.matched : true, unitWarn: !!(x && x.unitWarn), normUnit: x ? x.normUnit || '' : '', per: x ? x.per : 0, gangs: tk.gangs || 0, grade: x && templateById(x.type) ? templateById(x.type).grade || '' : '', dur: r.dur, start: r.start, finish: r.finish, crew: crew,
+        matched: x ? x.matched : true, unitWarn: !!(x && x.unitWarn), areaWarn: !!(x && x.areaWarn), normUnit: x ? x.normUnit || '' : '', per: x ? x.per : 0, gangs: tk.gangs || 0, grade: x && templateById(x.type) ? templateById(x.type).grade || '' : '', dur: r.dur, start: r.start, finish: r.finish, crew: crew,
         links: formatLinks(r.sched ? r.preds : tk.pred || [], sc), split: tk.split || null };
       if (x && was[key] !== (r.dur || 0) + '|' + (r.start || '') + '|' + formatLinks(r.sched ? r.preds : tk.pred || [], sc)) changed += 1;
       rows.push(row);
@@ -1410,6 +1410,13 @@
     return Math.max(1, Math.min(4, Math.ceil(x.qty / x.per / md * 2) / 2));
   }
   /* the plan data of one BoQ item (type, output, quantity), as generate uses it */
+  /* the biggest floor-type area of the BoQ (slab, floor, screed, hardcore, pavement, lean concrete in m²); a thin layer in m³ that works out
+     to much more than that is probably a line in m² with the wrong unit. 0 -> no way to tell (never warns) */
+  function floorArea(p) {
+    var m = Infinity, any = false;
+    (p.boq || []).forEach(function (i) { if (canon(i.unit) === 'M²' && i.qty > 0 && /slab|floor|screed|hard\s?core|pavement|lean|blinding/i.test(String(i.desc || ''))) { m = any ? Math.max(m, i.qty) : i.qty; any = true; } });
+    return any ? m : Infinity;
+  }
   function planOf(p, it, heads, typeId) {
     var pr = prodOf(p), ra = typeId === 'ra' || (!typeId && pr.source === 'ra') ? raTemplate(p, it, heads) : null, base;
     if (typeId === 'ra') typeId = '';   // asked for the analysis but the item has none (any more): the usual norm
@@ -1424,11 +1431,11 @@
     }
     var tpl;
     tpl = base || DEFAULT_TPL;
-    var eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = !tpl.ra && volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd })) : 0;
+    var areaWarn = false, eff = effTpl(p, tpl), unit = it.unit, qty = it.qty, hd = heads[String(it.id)] || '', th = !tpl.ra && volumeType(tpl) && it.unit === 'M²' ? (thickness(it) || thickness({ desc: hd })) : 0;
     if (th) { unit = 'M³'; qty = it.qty * th; }
-    else if (tpl.norm && tpl.unit === 'M²' && (tpl.trade === 'lean' || tpl.id === 'et018' || tpl.id === 'et019') && it.unit === 'M³' && (thickness(it) || thickness({ desc: hd }))) { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd })); }
+    else if (tpl.norm && tpl.unit === 'M²' && (tpl.trade === 'lean' || tpl.id === 'et018' || tpl.id === 'et019') && it.unit === 'M³' && (thickness(it) || thickness({ desc: hd }))) { unit = 'M²'; qty = it.qty / (thickness(it) || thickness({ desc: hd })); areaWarn = qty > 2 * floorArea(p); }
     else if (tpl.norm && tpl.unit === 'M²' && canon(it.unit) === 'Nº') { var ar = sizeArea(it) || sizeArea({ desc: hd }); if (ar) { unit = 'M²'; qty = it.qty * ar; } }
-    return { it: it, tpl: eff, base: tpl, per: outputOf(eff, unit) * speedOf(p), qty: qty, matched: !!base, unitWarn: !!(base && tpl.norm && tpl.unit && unit && tpl.unit !== canon(unit)), normUnit: tpl.unit || '' };
+    return { it: it, tpl: eff, base: tpl, per: outputOf(eff, unit) * speedOf(p), qty: qty, matched: !!base, unitWarn: !!(base && tpl.norm && tpl.unit && unit && tpl.unit !== canon(unit)), normUnit: tpl.unit || '', areaWarn: areaWarn };
   }
   /* change the number of gangs of one task: its duration and crew are worked out again */
   function setGangs(p, id, g) {

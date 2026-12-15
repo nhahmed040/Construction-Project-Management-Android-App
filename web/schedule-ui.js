@@ -686,6 +686,7 @@
           : (r.kept === 'manual' ? t('sch_gen_kept_manual') : r.kept === 'has' ? t('sch_gen_kept_has') : r.kept === 'skip' ? t('sch_gen_kept_skip') : '');
         tx.appendChild(c.el('small', 'muted', info));
         if (r.planned && !r.matched) tx.appendChild(c.el('small', 'warn', t('sch_gen_general_row')));
+        else if (r.planned && r.areaWarn) tx.appendChild(c.el('small', 'warn', t('sch_area_row')));
         else if (r.planned && r.unitWarn) tx.appendChild(c.el('small', 'warn', t('sch_unit_row', { a: r.normUnit, b: r.unit || '?' })));
         if (r.planned) {
           var sl = c.el('select', 'tsel');
