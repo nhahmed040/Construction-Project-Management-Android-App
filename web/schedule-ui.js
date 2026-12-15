@@ -103,7 +103,7 @@
   function exportExcel(c, sel) {
     var p = c.p;
     if (NOCOST) { c.A.toast(c.A.t('role_no_access')); return; }
-    var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused(), t: c.t, fmtDate: function (iso) { return c.A.fmtDate(iso); } });
+    var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused(), gcols: pdfCols(), t: c.t, fmtDate: function (iso) { return c.A.fmtDate(iso); } });
     if (sel) {
       var want = {}; PARTS.forEach(function (x) { if (sel[x[0]]) x[1].split('|').forEach(function (n) { want[n] = true; }); });
       if (sel.budget) { var B = S.budget(p); if (B.tasks) wb.sheets = wb.sheets.concat(window.CBSchedExcel.budgetWorkbook(p, B).sheets); }
@@ -191,7 +191,7 @@
         ccb.addEventListener('change', function () { try { localStorage.setItem('cbs.gantt.classic', ccb.checked ? '1' : '0'); } catch (e) { /* not kept */ } });
         cr.appendChild(ccb); cr.appendChild(c.el('span', null, c.t('sch_gantt_classic'))); box.appendChild(cr);
       }
-      if (fmt === 'pdf' && cur.gantt) box.appendChild(c.btn(c.t('sch_pdf_cols') + ' ▸', 'block', function () { pdfColumnsMenu(c, function () { /* saved */ }, true); }));
+      if (cur.gantt) box.appendChild(c.btn(c.t('sch_pdf_cols') + ' ▸', 'block', function () { pdfColumnsMenu(c, function () { /* saved */ }, true); }));
     }
     draw();
     m.appendChild(c.btn(c.t('sch_export_go'), 'primary block', function () {

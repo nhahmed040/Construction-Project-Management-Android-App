@@ -1070,3 +1070,15 @@ ok('pdf: the Gantt link lines follow the Links check box', function () {
   cg.crit = true; assert.ok(/#c0392b/.test(P.ganttHtml(cg)), 'classic: critical bars red when ticked');
   cg.links = false; assert.strictEqual(arrows(P.ganttHtml(cg)), 0, 'classic: Links unticked, no lines');
 });
+
+ok('excel: the Gantt sheet columns follow the "Columns to print" choice', function () {
+  var X = require('../web/schedule-excel.js');
+  var rows = [['Excavation for footing', 'M³', 50], ['Reinforced concrete C-25 in footing', 'M³', 4]];
+  var q = L.sanitizeProject({ name: 'W', startDate: '2026-03-02', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 100 }; }) }, 1);
+  S.generate(q, { only: 'all', strategy: 'trade' });
+  var heads = function (o) { var sh = X.workbook(q, o).sheets.filter(function (s) { return s.name === 'Gantt'; })[0], hr = null; sh.rows.forEach(function (row) { if (!hr && row && row[0] && row[0].v === 'ID') hr = row; }); return hr.map(function (c) { return c && c.v; }).slice(0, 8); };
+  var base = heads({ t: function (k) { return k; } });
+  assert.deepStrictEqual(base.slice(0, 7), ['ID', 'Task Name', 'Start', 'Finish', 'Days', 'Predecessors', 'Successors']);
+  var h = heads({ t: function (k) { return k === 'sch_qty' ? 'Qty' : k; }, gcols: { qty: true, rate: false, amount: true, days: true, start: false, finish: false, pred: false, succ: false } });
+  assert.deepStrictEqual(h.slice(0, 6), ['ID', 'Task Name', 'Qty', 'Amount', 'Days', 'Float']);
+});
