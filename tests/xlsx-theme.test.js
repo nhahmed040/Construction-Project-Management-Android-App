@@ -15,14 +15,14 @@ ok('classic leaves every style alone; unknown fills (warnings) are never recolou
 });
 ok('every style looks different in black and white print', function () {
   var sig = {};
-  ['classic', 'formal', 'earth', 'green', 'mono', 'large'].forEach(function (id) {
+  T.LIST.filter(function (id) { return id !== 'custom'; }).forEach(function (id) {
     var th = T.resolve({ id: id }), h = T.style(HEAD, th), g = T.style(GROUP, th);
     var key = [h.fill ? (h.pat ? 'pat:' + h.pat : 'L' + Math.round(lum(h.fill) * 4)) : 'none', g.fill ? 'L' + Math.round(lum(g.fill) * 4) : 'none', h.font || 'Calibri', h.bd ? 'bd' : '', h.sz || 11].join('|');
     assert.ok(!sig[key], id + ' prints like ' + sig[key]); sig[key] = id;
   });
 });
 ok('text stays readable: dark fills carry white text, pale fills dark text', function () {
-  ['formal', 'earth', 'green', 'mono'].forEach(function (id) {
+  T.LIST.filter(function (id) { return id !== 'custom' && id !== 'classic' && id !== 'large'; }).forEach(function (id) {
     var th = T.resolve({ id: id });
     [HEAD, GROUP, { fill: 'F2F2F2', b: true }, { fill: 'D9E1F2' }].forEach(function (s0) {
       var s = T.style(s0, th), bg = s.fill, fg = s.color || '000000';
@@ -47,6 +47,9 @@ ok('the workbook builds in every style; hatching and large print reach the file'
   });
   T.set({ id: 'classic' });
   assert.ok(sizes.large !== sizes.classic);
+});
+ok('every listed style is accepted by the settings', function () {
+  T.LIST.forEach(function (id) { assert.strictEqual(L.sanitizeState({ settings: { xlsxStyle: { id: id } } }).settings.xlsxStyle.id, id); });
 });
 ok('settings keep a valid style and colour only', function () {
   var s = L.sanitizeState({ settings: { xlsxStyle: { id: 'mono', color: '#abcdef' } } });
