@@ -720,6 +720,8 @@ ok('pdf: the Gantt is drawn as vector pages with links, today line and progress'
   g.crit = true;
   assert.ok(/fill="#c0392b"/.test(P.ganttHtml(g)), 'ticked: critical bars are red');
   g.crit = false;
+  var withL = P.ganttHtml(g); g.links = false;
+  assert.ok(P.ganttHtml(g).length < withL.length, 'Links unticked: no link lines in the PDF'); g.links = true;
   g.hidden = sc.rows.map(function (r, i) { return i > 5; });
   assert.ok(P.ganttHtml(g).length < h.length, 'folded rows are left out');
 });

@@ -209,7 +209,7 @@
     if (sel.budget) { var B0 = S.budget(p); if (B0.tasks) wb.sheets = wb.sheets.concat(window.CBSchedExcel.budgetWorkbook(p, B0).sheets); }
     /* the Gantt pages are drawn as vector graphics, the same chart as on screen (folded sections stay folded) */
     var sucMap = sc.sd == null ? {} : S.successors(sc), pr2 = projectRow(c);
-    var gg = sc.sd == null ? null : { summary: pr2, S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title'), crit: !!gantt.critOnly,   // red critical bars only when ticked on the Gantt screen
+    var gg = sc.sd == null ? null : { summary: pr2, S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title'), crit: !!gantt.critOnly, links: !!gantt.links,   // red critical bars only when ticked on the Gantt screen
       header: window.CBSchedExcel.header(p, t('hdr_gantt_doc'), { start: S.fromDays(sc.sd), finish: S.fromDays(sc.fd) }, { t: t, fmt: function (iso) { return A.fmtDate(iso); } }),
       fmtDate: function (iso) { return A.fmtDate(iso); }, monthLabel: c.monthLabel, keyFn: c.keyFn, day: function (iso) { return String(A.cal().parts(iso).d); },
       cols: GCOLS.filter(function (x) { return pdfCols()[x.k] && !(NOCOST && x.money); }).map(function (x) { return { k: x.k, h: t(x.h) }; }),

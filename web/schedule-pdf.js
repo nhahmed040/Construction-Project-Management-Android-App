@@ -211,7 +211,7 @@
       // links between tasks on this page
       var links = '';
       part.forEach(function (Q, qi) {
-        if (!(Q.level === 2 && !Q.head) || !Q.sched || !Q.explicit) return;
+        if (g.links === false || !(Q.level === 2 && !Q.head) || !Q.sched || !Q.explicit) return;   // the Links check box on the Gantt screen
         Q.preds.forEach(function (q) {
           var Pr = sc.byId[q.id], pi = rowIdx[String(q.id)];
           if (q.implicit || !Pr || pi == null || Pr.sd == null || Q.sd == null) return;
