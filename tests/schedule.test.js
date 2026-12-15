@@ -667,6 +667,38 @@ ok('units: norm unit follows the line unit', function () {
   assert.ok(w.matched && w.unitWarn && w.normUnit === 'M³', 'same kind of unit without a thickness: kept and flagged');
 });
 
+ok('payment schedule: Total Amount - (Direct + Indirect) sits above Profit, equal to it, with a tick', function () {
+  var X = require('../web/schedule-excel.js');
+  var rows = []; for (var k = 0; k < 6; k++) rows.push({ id: k + 1, no: String(k + 1), desc: 'Item ' + (k + 1), unit: 'M³', qty: 50, rate: 1234.57 });
+  var q = L.sanitizeProject({ name: 'P', startDate: '2027-01-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
+  var wb = X.workbook(q, {}), sh = wb.sheets.filter(function (x) { return x.rows.some(function (r) { return r && r[1] && r[1].v === 'Summary'; }); })[0];
+  assert.ok(sh, 'summary block found');
+  function at(label) { for (var i = 0; i < sh.rows.length; i++) { var r = sh.rows[i]; if (r && r[1] && r[1].v === label) return i; } return -1; }
+  var g = at('Total Amount - (Direct Cost + Indirect Cost)'), pr = at('Profit'), dp = at('Direct Cost + Indirect Cost'), ta = at('Total Amount');
+  assert.ok(g > 0 && pr === g + 1 && dp === g - 1, 'the new row is directly above Profit');
+  assert.strictEqual(sh.rows[g][3].v, sh.rows[pr][3].v, 'equal to the Profit row');
+  assert.ok(Math.abs((sh.rows[ta][3].v - sh.rows[dp][3].v) - sh.rows[g][3].v) < 0.0101, 'it is Total Amount minus Direct + Indirect (to the cent the figures are rounded to)');
+  assert.strictEqual(sh.rows[g][4].v, '✓', 'the tick');
+});
+ok('pdf: one heading on every schedule export: centered title, start and finish, then contractor, project, client, location', function () {
+  var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
+  var rows = []; for (var k = 0; k < 6; k++) rows.push({ id: k + 1, no: String(k + 1), desc: 'Item ' + (k + 1), unit: 'M³', qty: 50, rate: 100 });
+  var q = L.sanitizeProject({ name: 'Finance Store', client: 'Woreda Office', location: 'Kuni Town', contractor: 'EGNAN BC PLC', startDate: '2027-01-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
+  var sc = S.compute(q), wb = X.workbook(q, { keyFn: function (i) { return i.slice(0, 7); }, monthLabel: function (k) { return k; }, fmtDate: function (i) { return i; } });
+  var h = P.html(wb, 'G', 'en', null), ban = /class="ban">(.*?)<\/div><\/div>/.exec(h);
+  assert.ok(ban, 'banner present');
+  var b = ban[1];
+  assert.ok(b.indexOf('CONSTRUCTION SCHEDULE') < b.indexOf('Start :- 2027-01-01') && b.indexOf('Start :- 2027-01-01') < b.indexOf('Contractor :- EGNAN BC PLC'), 'title, dates, contractor in that order');
+  assert.ok(b.indexOf('Contractor :-') < b.indexOf('Project :- Finance Store') && b.indexOf('Project :-') < b.indexOf('Client :- Woreda Office') && b.indexOf('Client :-') < b.indexOf('Location :- Kuni Town'), 'contractor, project, client, location');
+  assert.ok(/Finish :- 20/.test(b), 'finish on the same line as start');
+  var g = { S: S, sc: sc, prog: S.progress(q, sc, '2027-01-05'), hidden: sc.rows.map(function () { return false; }), asOf: '2027-01-05', title: 'Gantt chart', labels: {},
+    header: X.header(q, 'Details of construction works break down schedule', { start: '2027-01-01', finish: '2027-07-31' }, { fmt: function (i) { return i; } }) };
+  var hg = P.html(wb, 'G', 'en', g);
+  assert.ok(/text-anchor="middle"[^>]*>DETAILS OF CONSTRUCTION WORKS BREAK DOWN SCHEDULE</.test(hg), 'Gantt title centered, capitals');
+  assert.ok(/Start :- 2027-01-01\u00a0\u00a0\u00a0\u00a0\u00a0Finish :- 2027-07-31/.test(hg), 'Gantt start and finish in one line');
+  assert.ok(hg.indexOf('Contractor :- EGNAN BC PLC') < hg.indexOf('Project :- Finance Store') && hg.indexOf('Client :-') < hg.indexOf('Location :-'), 'Gantt project lines in the same order');
+  assert.ok(/Prepared By :- _{120} {10}Signature :- _{42} {10}Date :- _{30}"/.test(hg.replace(/&quot;/g, '"')) || /Signature :- _{42}/.test(hg), 'signature line: spaced apart, shorter signature and date');
+});
 ok('pdf: the Gantt is drawn as vector pages with links, today line and progress', function () {
   var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
   var rows = []; for (var k = 0; k < 40; k++) rows.push({ id: k + 1, no: String(k + 1), desc: 'Item ' + (k + 1), unit: 'M³', qty: 50, rate: 100, done: k % 3 ? 0 : 25 });
@@ -677,13 +709,17 @@ ok('pdf: the Gantt is drawn as vector pages with links, today line and progress'
   assert.ok(/class="gpage pb"/.test(h) && /<svg /.test(h) && /Gantt chart - G/.test(h));
   assert.ok(!/weeks start on Monday/.test(h), 'the grid Gantt sheet is replaced');
   assert.ok(/stroke="#e03a2f"/.test(h), 'today line');
-  assert.ok(/class="ban"/.test(h) && /Construction Schedule/.test(h), 'the other sheets get the blue title banner');
+  assert.ok(/class="ban"/.test(h) && /CONSTRUCTION SCHEDULE/.test(h), 'the other sheets get the blue title banner');
   assert.ok(!/<table class="top"[^>]*>(?:(?!<\/table>).)*Project :-/.test(h), 'the old plain title block is replaced');
   g.info = [['Client :-', 'ACME Ltd'], ['Location :-', 'Adama'], ['x', '']];
   var hi = P.html(wb, 'G', 'en', g);
   assert.ok(/ACME Ltd/.test(hi) && /Location :- Adama/.test(hi) && !/>x </.test(hi) && !/<div[^>]*>\s*(Client|Location)/.test(hi), 'project information is printed above the Gantt pages');
   assert.ok(!/ACME Ltd/.test(h), 'no info block when none is given');
   assert.ok(P.html(wb, 'G', 'en').indexOf('<section class="gpage') < 0, 'without g the workbook sheets are used as before');
+  assert.ok(!/fill="#c0392b"/.test(h), 'critical tasks are not red unless "Show critical tasks" is ticked');
+  g.crit = true;
+  assert.ok(/fill="#c0392b"/.test(P.ganttHtml(g)), 'ticked: critical bars are red');
+  g.crit = false;
   g.hidden = sc.rows.map(function (r, i) { return i > 5; });
   assert.ok(P.ganttHtml(g).length < h.length, 'folded rows are left out');
 });
@@ -987,4 +1023,72 @@ ok('a thin layer in m³ that covers far more than the floor area is flagged', fu
   assert.strictEqual(a.areaWarn, true, '22 m³ at 5 cm = 440 m² against a 105 m² floor');
   q = mk2('M²'); a = S.planOf(q, q.boq[2], S.headsOf(q));
   assert.strictEqual(a.areaWarn, false);
+});
+
+/* work order of a small building: the order the building is finished in */
+ok('trade order: walls, roof, first fix, plaster, screed, paint, devices, outside work', function () {
+  var rows = [['Excavation for footing', 'M³', 50, 300], ['Reinforced concrete C-25 in footing', 'M³', 4, 9000], ['Reinforced concrete C-25 in elevation columns', 'M³', 3, 9000],
+    ['20cm thick hollow block wall bedded in cement mortar', 'M²', 170, 700], ['Roof Cover in G-30 fixed to eucalyptus truss and zigba purlin', 'M²', 140, 600],
+    ['Ø12-15cm eucalyptus top and lower chord of roof truss', 'M', 400, 150], ['Supply and fix 250x25mm Zigba Wooden Fascia Board', 'M', 32, 200],
+    ['Metal window W1=150x200cm made of steel pipe', 'Nº', 4, 6000], ['Apply three coats of plastering to internal walls', 'M²', 200, 250],
+    ['Apply final coat rendering in cement mortar 1:3 to external walls', 'M²', 170, 250], ['3cm thick cement screed in cement mortar 1:3 all floors', 'M²', 100, 200],
+    ['Apply three coats of emulsion paint to internal walls', 'M²', 200, 120], ['Light points fed by PVC sheathed copper conductor in conduit', 'Nº', 11, 500],
+    ['Single-pole switch (774001)', 'Nº', 11, 300], ['Rigid pvc cable way pipe dia.40mm', 'M', 80, 150], ['Apply 6cm thick and 27cm wide edge Concrete Window Sill', 'M', 6, 400],
+    ['Supply and fix Pavement around the building', 'M', 44, 500]];
+  var q = L.sanitizeProject({ name: 'W', startDate: '2026-03-02', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: r[3] }; }) }, 1);
+  S.generate(q, { only: 'all', strategy: 'trade' });
+  var rs = S.compute(q).rows, by = {};
+  rs.forEach(function (r) { by[r.n] = r; });
+  function after(a, b, why) { assert.ok(by[a].start >= by[b].finish, why + ': ' + by[a].desc + ' ' + by[a].start + ' vs ' + by[b].desc + ' ' + by[b].finish); }
+  after(5, 4, 'roof after walls'); after(7, 6, 'fascia after trusses'); after(9, 8, 'plaster after metal frames'); after(9, 13, 'plaster after wiring');
+  after(9, 15, 'plaster after cable way'); after(9, 5, 'plaster after roof cover'); after(10, 9, 'rendering after plaster'); after(11, 5, 'screed after roof');
+  after(12, 9, 'paint after plaster'); after(14, 12, 'switches after paint'); after(16, 12, 'sill after paint'); after(17, 12, 'pavement after paint');
+});
+
+ok('pdf: Daily Labour is a vertical header like the other manpower types', function () {
+  var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
+  var wb = X.workbook(p, { t: function (k) { return k; }, fmtDate: function (d) { return d; } });
+  var h = P.html(wb, 'T', 'en', null);
+  assert.ok(/class="vt">Daily Labour</.test(h));
+});
+
+ok('excel: manpower and equipment type headers are rotated', function () {
+  var X = require('../web/schedule-excel.js');
+  var wb = X.workbook(p, { t: function (k) { return k; }, fmtDate: function (d) { return d; } });
+  ['Man Power', 'Equipment'].forEach(function (nm) {
+    var sh = wb.sheets.filter(function (s) { return s.name === nm; })[0], hit = 0;
+    sh.rows.forEach(function (row) { (row || []).forEach(function (c) { if (c && c.s && c.s.rot === 90) hit++; }); });
+    assert.ok(hit > 0, nm);
+  });
+});
+
+ok('pdf: the Gantt link lines follow the Links check box', function () {
+  var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
+  var rows = [['Excavation for footing', 'M³', 50], ['Reinforced concrete C-25 in footing', 'M³', 4], ['20cm thick hollow block wall bedded in cement mortar', 'M²', 170], ['Apply three coats of plastering to internal walls', 'M²', 200], ['Apply three coats of emulsion paint to internal walls', 'M²', 200]];
+  var q = L.sanitizeProject({ name: 'W', startDate: '2026-03-02', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 100 }; }) }, 1);
+  S.generate(q, { only: 'all', strategy: 'trade' });
+  var sc = S.compute(q), wb = X.workbook(q, { keyFn: function (i) { return i.slice(0, 7); }, monthLabel: function (k) { return k; } });
+  var g = { S: S, sc: sc, prog: S.progress(q, sc, '2026-12-10'), hidden: sc.rows.map(function () { return false; }), asOf: '2026-12-10', title: 'G', labels: {}, links: true };
+  var nl = function (h) { return (h.match(/stroke-width="\.55"/g) || []).length; };
+  assert.ok(nl(P.ganttHtml(g)) > 0, 'links drawn');
+  g.links = false;
+  assert.strictEqual(nl(P.ganttHtml(g)), 0, 'Links unticked: no link lines');
+  /* the classic black-and-white Gantt follows the same two check boxes */
+  var cg = Object.assign({}, g, { classic: true, links: true, crit: false });
+  var arrows = function (h) { return (h.match(/l-?2\.6 -1\.6v3\.2z/g) || []).length; };
+  var h0 = P.ganttHtml(cg), n0 = arrows(h0);
+  assert.ok(n0 > 0, 'classic: links drawn');
+  assert.ok(!/#c0392b/.test(h0), 'classic: no red unless ticked');
+  cg.crit = true; assert.ok(/#c0392b/.test(P.ganttHtml(cg)), 'classic: critical bars red when ticked');
+  cg.links = false; assert.strictEqual(arrows(P.ganttHtml(cg)), 0, 'classic: Links unticked, no lines');
+});
+
+ok('pdf: compact Gantt layout fits more rows on a page', function () {
+  var P = require('../web/schedule-pdf.js');
+  var rows = []; for (var k = 0; k < 90; k++) rows.push({ id: k + 1, desc: 'Excavation item number ' + (k + 1), unit: 'M³', qty: 50, rate: 100 });
+  var q = L.sanitizeProject({ name: 'G', startDate: '2026-12-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
+  var sc = S.compute(q), g = { S: S, sc: sc, prog: S.progress(q, sc, '2026-12-10'), hidden: sc.rows.map(function () { return false; }), asOf: '2026-12-10', title: 'G', labels: {}, classic: true };
+  var pages = function (h) { return (h.match(/class="gpage/g) || []).length; };
+  var a = pages(P.ganttHtml(Object.assign({}, g, { layout: 'classic' }))), b = pages(P.ganttHtml(Object.assign({}, g, { layout: 'compact' })));
+  assert.ok(a >= 2 && b < a, 'classic ' + a + ' pages, compact ' + b);
 });

@@ -30,15 +30,25 @@
     sh.put = function (r, c, v) { while (sh.rows.length < r) sh.rows.push(null); if (!sh.rows[r - 1]) sh.rows[r - 1] = []; sh.rows[r - 1][c] = v; };
     return sh;
   }
+  /* the heading every schedule export carries (PDF and Excel alike): the sheet title, the start and finish on one line, then the project details */
+  var HDR = { dates: null, t: null, fmt: null };
+  function hl(k, en) { var v = HDR.t && HDR.t(k); return v && v !== k ? v : en; }
+  function header(p, title, dates, o) {
+    o = o || {}; var T = o.t || HDR.t, fmt = o.fmt || HDR.fmt || d2, dd = dates || HDR.dates || {};
+    function lab(k, en) { var v = T && T(k); return (v && v !== k ? v : en) + ' :-'; }
+    var line = dd.start ? lab('hdr_start', 'Start') + ' ' + fmt(dd.start) + '\u00a0\u00a0\u00a0\u00a0\u00a0' + lab('hdr_finish', 'Finish') + ' ' + fmt(dd.finish) : '';
+    return { title: String(title || '').toLocaleUpperCase(), dates: line,
+      info: [[lab('hdr_contractor', 'Contractor'), p.contractor], [lab('hdr_project', 'Project'), p.name], [lab('hdr_client', 'Client'), p.client], [lab('hdr_location', 'Location'), p.location]].filter(function (x) { return x[1]; }) };
+  }
+  var HDR_ROWS = 6;   // title, start and finish, then up to four project lines: the table starts below these
   function titleBlock(sh, p, title, ncols) {
-    var b = { b: true, sz: 12, font: F };
-    sh.banner = { contractor: p.contractor || '', title: title, info: [['Project :-', p.name], ['Client :-', p.client], ['Location :-', p.location]] };
-    sh.put(1, 0, { v: p.contractor || '', s: st({ sz: 13 }, b) });
-    sh.put(1, 3, { v: title, s: b });
-    sh.put(2, 0, { v: 'Project :- ' + p.name, s: b });
-    sh.put(3, 0, { v: 'Client :- ' + p.client, s: b });
-    sh.put(4, 0, { v: 'Location :- ' + p.location, s: b });
-    return 6;
+    var b = { b: true, sz: 12, font: F }, h = header(p, title), last = Math.max(1, ncols || (sh.cols || []).length) - 1, cc = st({ h: 'center' }, b);
+    sh.banner = h;
+    sh.put(1, 0, { v: h.title, s: st({ sz: 14 }, cc) });
+    sh.put(2, 0, { v: h.dates, s: cc });
+    for (var k = 0; k < 4; k++) if (h.info[k]) sh.put(3 + k, 0, { v: h.info[k][0] + ' ' + h.info[k][1], s: b });
+    if (last > 0) { sh.merges = sh.merges || []; sh.merges.push('A1:' + require_col(last) + '1', 'A2:' + require_col(last) + '2'); }
+    return HDR_ROWS + 2;
   }
   function labelCell(row, lvl) {
     var b = lvl === 0 ? GROUP : lvl === 1 ? LINE : row.head ? HEADROW : (row.kind === 'plain' ? PLAIN : TXT);
@@ -74,12 +84,24 @@
   }
   function require_col(i) { var s = '', n = i + 1; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 
+  /* the whole project as the first line of the schedule: total amount, working days, start and finish */
+  function projectRowOf(p, sc) {
+    return { id: '__proj', n: 0, no: '', desc: p.name || 'Project', unit: '', qty: 0, rate: 0, amount: sc.total, level: 0, depth: 0, head: false, kind: 'group',
+      dur: sc.workDays, start: S.fromDays(sc.sd), finish: S.fromDays(sc.fd), sd: sc.sd, fd: sc.fd, cal: sc.calDays };
+  }
+  function spanText(sc) { return d2(sc.start) + ' - ' + d2(sc.finish) + (sc.workDays ? '   (' + dur(sc.workDays) + (sc.calDays ? ', ' + sc.calDays + ' calendar days' : '') + ')' : ''); }
+
   function scheduleSheet(wb, p, sc) {
-    var sh = sheet('Schedule', wb, [6, 60, 8, 11, 12, 16, 11, 15, 15, 9, 8]);
+    var sh = sheet('Schedule', wb, [6, 60, 8, 11, 14, 16, 11, 15, 15, 9, 8]);
     var r = titleBlock(sh, p, 'Construction Schedule');
-    sh.put(r, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
+    sh.put(r, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r, 2, { v: spanText(sc), s: { b: true, font: F } });
     r += 2;
     taskColumns(sh, r, sc, true); sh.put(r, 9, { v: '% done', s: HEAD }); sh.put(r, 10, { v: 'Gangs', s: HEAD });
+    if (sc.sd != null && sc.count) {   // whole project: first line, not part of the Total below
+      r += 1; var pr0 = projectRowOf(p, sc); taskRow(sh, r, pr0, true);
+      sh.put(r, 5, { v: pr0.amount, s: st({ fmt: MONEY, h: 'right', b: true }, GROUP) });
+      sh.put(r, 9, { v: '', s: GROUP }); sh.put(r, 10, { v: '', s: GROUP });
+    }
     var first = r + 1;
     sc.rows.forEach(function (row) {
       r += 1; taskRow(sh, r, row, true);
@@ -96,14 +118,14 @@
   }
 
   function matrixSheet(wb, p, sc, name, title, list, field) {
-    var cols = [6, 60, 8, 11, 12, 16, 11, 15, 15].concat(list.map(function () { return 9; }));
+    var cols = [6, 60, 8, 11, 14, 16, 11, 15, 15].concat(list.map(function () { return 9; }));
     var sh = sheet(name, wb, cols);
     var r = titleBlock(sh, p, title);
     sh.put(r - 1, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r - 1, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
     r += 1;
     taskColumns(sh, r, sc, true);
-    list.forEach(function (x, i) { sh.put(r, 9 + i, { v: x.name, s: st({ sz: 9 }, HEAD) }); });
-    sh.heights = {}; sh.heights[r] = 48;
+    list.forEach(function (x, i) { sh.put(r, 9 + i, { v: x.name, s: st({ sz: 9, rot: 90, v: 'bottom' }, HEAD) }); });   // types read bottom to top, like the PDF
+    sh.heights = {}; sh.heights[r] = 105;
     var first = r + 1;
     sc.rows.forEach(function (row) {
       r += 1; taskRow(sh, r, row, true);
@@ -135,7 +157,7 @@
   }
 
   function cashSheet(wb, p, sc, cfw) {
-    var sh = sheet('Cash Flow', wb, [6, 56, 8, 10, 11, 15, 15, 15, 15, 15, 15, 15, 15, 15]);
+    var sh = sheet('Cash Flow', wb, [6, 56, 8, 11, 14, 15, 15, 15, 15, 15, 15, 15, 15, 15]);
     var r = titleBlock(sh, p, 'Cash Flow');
     r += 1;
     ['No', 'Task Name', 'Unit', 'QTY', 'Rate', 'Amount', 'Material Cost', 'Labor Cost', 'Equipment and tools Cost', 'Miscellaneous Expenses', 'Over head cost', 'Profit', 'Withholding Tax (deducted)', 'VAT']
@@ -165,7 +187,7 @@
   }
 
   function paymentSheet(wb, p, pay) {
-    var sh = sheet('Cash Flow Summary', wb, [6, 22, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16]);
+    var sh = sheet('Cash Flow Summary', wb, [6, 42, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16]);
     var r = titleBlock(sh, p, 'Payment schedule');
     ['No', 'Payments', 'Date', 'Amount', 'Material Cost', 'Labor Cost', 'Equipment and tools Cost', 'Miscellaneous Expenses', 'Over head cost', 'Profit', 'Withholding Tax (deducted)', 'VAT', 'Total with VAT', 'Net after withholding']
       .forEach(function (x, i) { sh.put(r, i, { v: x, s: st({ sz: 10 }, HEAD) }); });
@@ -190,10 +212,16 @@
     r += 2;
     sh.put(r, 1, { v: 'Summary', s: { b: true, font: F } });
     var tt = pay.totals, direct = tt.mat + tt.lab + tt.eq, indirect = tt.misc + tt.oh;
-    [['Direct Cost', direct], ['Indirect Cost', indirect], ['Direct Cost + Indirect Cost', direct + indirect],
+    /* Total Amount - (Direct + Indirect) is shown above Profit: the two are the same figure, and the tick says so */
+    var raw = tt.amount - (direct + indirect), same = Math.abs(raw - tt.profit) < 0.005, gap = same ? tt.profit : raw;   // the same number, so it rounds the same way as the Profit row
+    [['Direct Cost', direct], ['Indirect Cost', indirect], ['Direct Cost + Indirect Cost', direct + indirect], ['Total Amount - (Direct Cost + Indirect Cost)', gap],
       ['Profit', tt.profit], ['Total Amount', tt.amount], ['VAT', tt.vat], ['Total with VAT', tt.total], ['Withholding Tax (deducted)', tt.wht], ['Net after withholding', tt.net]]
-      .forEach(function (x, i) { sh.put(r + 1 + i, 1, { v: x[0], s: i === 4 || i === 6 ? TOTAL : CELL }); sh.put(r + 1 + i, 2, { v: '', s: i === 4 || i === 6 ? TOTAL : CELL }); sh.put(r + 1 + i, 3, { v: L.round2(x[1]), s: i === 4 || i === 6 ? st({ fmt: MONEY, h: 'right' }, TOTAL) : NUM }); });
-    r += 11;
+      .forEach(function (x, i) {
+        var tot = i === 5 || i === 7, rr = r + 1 + i, cell = { v: L.round2(x[1]), s: tot ? st({ fmt: MONEY, h: 'right' }, TOTAL) : NUM };
+        sh.put(rr, 1, { v: x[0], s: tot ? TOTAL : CELL }); sh.put(rr, 2, { v: '', s: tot ? TOTAL : CELL }); sh.put(rr, 3, cell);
+        if (i === 3) sh.put(rr, 4, { v: same ? '✓' : '≠', s: st({ h: 'center', b: true, color: same ? '2E7D32' : 'C00000' }, CELL) });
+      });
+    r += 12;
     sh.put(r, 1, { v: 'Cost shares', s: { b: true, font: F } });
     [['Material', pay.shares.mat], ['Labor', pay.shares.lab], ['Equipment and tools', pay.shares.eq], ['Miscellaneous', pay.shares.misc], ['Over head', pay.shares.oh], ['Profit', pay.shares.profit]]
       .forEach(function (x, i) { sh.put(r + 1 + i, 1, { v: x[0], s: CELL }); sh.put(r + 1 + i, 2, { v: x[1], s: st({ fmt: '0.00%', h: 'right' }, CELL) }); });
@@ -206,14 +234,15 @@
       var d = sc.sd - ((S.dow(sc.sd) + 6) % 7); // back to Monday
       for (; d <= sc.fd; d += 7) weeks.push(d);
     }
-    var sh = sheet('Gantt', wb, [6, 56, 14, 14, 8, 16, 16, 8].concat(weeks.map(function () { return 4.5; })));
+    var sh = sheet('Gantt', wb, [6, 56, 16, 16, 8, 22, 22, 10].concat(weeks.map(function () { return 4.5; })));
     var r = titleBlock(sh, p, 'Gantt chart (weeks start on Monday)');
     ['ID', 'Task Name', 'Start', 'Finish', 'Days', 'Predecessors', 'Successors', 'Float'].forEach(function (x, i) { sh.put(r, i, { v: x, s: HEAD }); });
     weeks.forEach(function (w, i) { var iso = S.fromDays(w); sh.put(r, 8 + i, { v: iso.slice(8, 10) + '/' + iso.slice(5, 7), s: st({ sz: 8 }, HEAD) }); });
     sh.heights = {}; sh.heights[r] = 30;
     var bar = { fill: '2F75B5', border: 'thin' }, grp = { fill: '1F3864', border: 'thin' }, lin = { fill: '8EA9DB', border: 'thin' }, blank = { border: 'thin' };
     var succ = S.successors(sc);
-    sc.rows.forEach(function (row) {
+    var grows = sc.sd != null && sc.count ? [projectRowOf(p, sc)].concat(sc.rows) : sc.rows;
+    grows.forEach(function (row) {
       r += 1;
       var base = labelCell(row, row.level);
       sh.put(r, 0, { v: row.n, s: CEN }); sh.put(r, 1, { v: (row.no ? row.no + '  ' : '') + row.desc, s: base });
@@ -310,6 +339,7 @@
     var keyFn = opts.keyFn, label = opts.monthLabel || function (k) { return k; };
     var sc = S.compute(p), cfw = S.cashflow(p), pay = S.payments(p, sc);
     var mp = S.manpower(p, sc, keyFn), eq = S.equipment(p, sc, keyFn);
+    HDR.t = opts.t || null; HDR.fmt = opts.fmtDate || null; HDR.dates = sc.sd == null ? null : { start: S.fromDays(sc.sd), finish: S.fromDays(sc.fd) };
     var wb = { sheets: [] };
     /* manpower and equipment types that no task uses are left out (unless opts.includeUnused) */
     function usedOnly(list, field) {
@@ -330,5 +360,5 @@
     return wb;
   }
 
-  return { workbook: workbook, budgetWorkbook: budgetWorkbook };
+  return { workbook: workbook, budgetWorkbook: budgetWorkbook, header: header };
 });

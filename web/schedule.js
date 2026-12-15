@@ -1118,7 +1118,13 @@
     carp: [{ t: ['hcb', 'concrete'], type: 'FS' }],
     joiner: [{ t: ['plaster', 'hcb'], type: 'FS' }],
     rooftruss: [{ t: ['hcb', 'concrete', 'masonry'], type: 'FS' }],
-    plaster: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.5 }, { t: ['hcb', 'masonry', 'concrete'], type: 'FF', lag: 1 }, { t: ['elec'], type: 'FS' }, { t: ['plumb'], type: 'FS' }],
+    plaster: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.5 }, { t: ['hcb', 'masonry', 'concrete'], type: 'FF', lag: 1 }, { t: ['elec'], type: 'FS', all: true }, { t: ['plumb'], type: 'FS', all: true }, { t: ['metal'], type: 'FS' }, { t: ['roof'], type: 'FS', all: true }],
+    /* rendering follows the plaster; fascia boards go on the finished trusses and purlins; the screed goes in once the slab and the roof are on */
+    render: [{ t: ['plaster'], type: 'FS' }, { t: ['hcb', 'masonry'], type: 'FS' }],
+    fascia: [{ t: ['rooftruss'], type: 'FS', all: true }, { t: ['hcb', 'concrete'], type: 'FS' }],
+    screed: [{ t: ['concrete'], type: 'FS', all: true }, { t: ['roof'], type: 'FS', all: true }, { t: ['plaster'], type: 'FS' }, { t: ['hardcore', 'backfill'], type: 'FS' }],
+    /* window sills, pavement around the building and the half-ditch are the last outside work */
+    extwork: [{ t: ['paint'], type: 'FS', all: true }, { t: ['roof'], type: 'FS', all: true }, { t: ['render', 'plaster'], type: 'FS', all: true }, { t: ['hcb', 'concrete'], type: 'FS' }],
     pointing: [{ t: ['masonry', 'hcb'], type: 'FS' }],
     plumb: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.4 }],
     elec: [{ t: ['hcb', 'masonry', 'concrete'], type: 'SS', f: 0.4 }],
@@ -1129,21 +1135,30 @@
     lightning: [{ t: ['roof', 'concrete', 'hcb'], type: 'FS' }],
     /* fixtures, devices and fittings go in after the finishes */
     plumbfit: [{ t: ['tile', 'paint', 'plaster'], type: 'FS' }],
-    elecfit: [{ t: ['tile', 'paint', 'plaster'], type: 'FS' }],
+    elecfit: [{ t: ['tile', 'paint', 'plaster'], type: 'FS', all: true }],
     steel: [{ t: ['concrete', 'masonry'], type: 'FS' }],
     road: [{ t: ['hardcore', 'backfill', 'excav', 'clear'], type: 'FS' }],
     landsc: [{ t: ['fence', 'asphalt', 'cobble', 'kerb', 'paint', 'plaster'], type: 'FS' }],
-    cleanup: [{ t: ['paint'], type: 'FS' }, { t: ['tile'], type: 'FS' }, { t: ['elecfit'], type: 'FS' }, { t: ['plumbfit'], type: 'FS' }, { t: ['landsc'], type: 'FS' }, { t: ['asphalt', 'cobble'], type: 'FS' }],
-    metal: [{ t: ['plaster', 'hcb'], type: 'FS' }],
-    glaze: [{ t: ['metal', 'plaster', 'hcb'], type: 'FS' }],
+    cleanup: [{ t: ['extwork'], type: 'FS' }, { t: ['paint'], type: 'FS' }, { t: ['tile'], type: 'FS' }, { t: ['elecfit'], type: 'FS' }, { t: ['plumbfit'], type: 'FS' }, { t: ['landsc'], type: 'FS' }, { t: ['asphalt', 'cobble'], type: 'FS' }],
+    metal: [{ t: ['hcb', 'concrete'], type: 'FS' }],   // frames are fixed before the plaster
+    glaze: [{ t: ['metal'], type: 'FS' }, { t: ['plaster', 'hcb'], type: 'FS', all: true }],
     tile: [{ t: ['plaster', 'hcb', 'concrete'], type: 'FS' }, { t: ['waterproof'], type: 'FS' }],
-    paint: [{ t: ['plaster', 'carp', 'joiner', 'roof', 'hcb'], type: 'FS' }, { t: ['ceiling'], type: 'FS' }]
+    paint: [{ t: ['plaster', 'carp', 'joiner', 'roof', 'hcb'], type: 'FS' }, { t: ['render'], type: 'FS' }, { t: ['ceiling'], type: 'FS' }, { t: ['glaze'], type: 'FS' }]
   };
 
   var SEQ_OF = { et034: 'rooftruss', et035: 'rooftruss', et036: 'rooftruss', et068: 'plumbfit', et069: 'plumbfit', et072: 'elecfit', et073: 'elecfit', et074: 'elecfit', et070: 'elecfit',
     et078: 'elecfit', et079: 'hvac', et081: 'elecfit', et083: 'elecfit', et086: 'elecfit', et087: 'elecfit', et088: 'elecfit' };
   function seqOf(bt, it) {
-    if (bt.id === 'et085' && /extinguish/i.test(String((it && it.desc) || ''))) return 'plumbfit';   // extinguishers are hung at the end
+    var dsc = String((it && it.desc) || '');
+    if (bt.id === 'et085' && /extinguish/i.test(dsc)) return 'plumbfit';   // extinguishers are hung at the end
+    // work in the order a building is finished: rendering after plaster, screed after slab and roof, fascia after the trusses
+    if (bt.id === 'et045' && /render|rough\s?cast/i.test(dsc)) return 'render';
+    if (bt.id === 'et046') return 'screed';
+    if (bt.id === 'et037') return 'fascia';
+    if ((bt.id === 'et021' || bt.id === 'et100' || bt.id === 'et104') && /sill|cill|around the (building|house)|half\s?-?ditch|apron/i.test(dsc)) return 'extwork';
+    // first fix: wires in the conduits and the earth system go in before the plaster, the devices after the paint
+    if ((bt.id === 'et074' || bt.id === 'et073' || bt.id === 'et072') && /points?\b.{0,40}(fed|wired|wiring|cabling)|terminal points|wiring/i.test(dsc)) return 'elec';
+    if (bt.id === 'et093' && /earth/i.test(dsc)) return 'elec';
     return SEQ_OF[bt.id] || bt.trade || bt.id;
   }
 
@@ -1432,6 +1447,25 @@
       var perm = STD_ROLES.filter(function (r) { return r[0] === n; })[0];
       var role = ensure(s.roles, n, function () { return { id: L.newId(), name: n, type: perm ? perm[1] : 'temporary', person: '', count: 0 }; });
       t.mp[String(role.id)] = cp.crew[n];
+    });
+    return true;
+  }
+  /* change the productivity norm of one task: its duration, crew and equipment are worked out again from the chosen norm (typeId = a norm id or 'ra') */
+  function setNorm(p, id, typeId) {
+    var s = p.sched, t = s.tasks[String(id)], it = p.boq.filter(function (i) { return String(i.id) === String(id); })[0];
+    if (!it) return false;
+    if (!t) t = s.tasks[String(id)] = { dur: 0, start: '', par: false, mp: {}, eq: {} };
+    var x = planOf(p, it, headsOf(p), typeId), cp = crewPlan(x, x.tpl.gangs || t.gangs || autoGangs(p, x));
+    t.tpl = x.base.id; t.gangs = cp.gangs; t.dur = cp.dur; t.mp = {}; t.eq = {};
+    Object.keys(cp.crew).forEach(function (n) {
+      var perm = STD_ROLES.filter(function (r) { return r[0] === n; })[0];
+      var role = ensure(s.roles, n, function () { return { id: L.newId(), name: n, type: perm ? perm[1] : 'temporary', person: '', count: 0 }; });
+      t.mp[String(role.id)] = cp.crew[n];
+    });
+    Object.keys(x.tpl.eq || {}).forEach(function (n) {
+      var src = STD_EQUIP.filter(function (e) { return e[0] === n; })[0];
+      var eq = ensure(s.equip, n, function () { return { id: L.newId(), name: n, source: src ? src[1] : 'Rental' }; });
+      if (x.tpl.eq[n] > 0) t.eq[String(eq.id)] = x.tpl.eq[n];
     });
     return true;
   }
@@ -1921,7 +1955,7 @@
     toDays: toDays, fromDays: fromDays, dow: dow, isOff: isOff, holidaysEthiopia: holidaysEthiopia, nextWork: nextWork, finishOf: finishOf, workList: workList, workCount: workCount, offMap: offMap,
     normOf: function (item, head) { var t = templateOf(item, head) || DEFAULT_TPL; return { id: t.id, label: t.label, unit: t.unit || item.unit, out: (t.per && (t.per[item.unit] || t.per.def)) || 0, crew: t.crew || {}, eq: t.eq || {} }; },
     budget: budget, analysisFor: analysisFor, raUsable: raUsable, raUnmatched: raUnmatched, roleNames: roleNames, roleFor: roleFor, NAT_LIST: NAT_LIST, natPair: natPair, canonUnit: canon, NAT_REGIONS: NAT_REGIONS, natOutput: natOutput,
-    compute: compute, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, actualOutput: actualOutput, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
+    compute: compute, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, setNorm: setNorm, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, actualOutput: actualOutput, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
     PRESETS: PRESETS, presetList: presetList, presetSplit: presetSplit, fitSplit: fitSplit, poolOf: poolOf, splitOf: splitOf, anShares: anShares, indirectPct: indirectPct, cashflow: cashflow, earnedBy: earnedBy, payments: payments, monthlyValue: monthlyValue,
     parseWorkbook: parseWorkbook, applyImport: applyImport, parseDate: parseDate, parseDur: parseDur, fmtNum: fmtNum
   };

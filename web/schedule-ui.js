@@ -7,6 +7,7 @@
   var GCOLS = [{ k: 'qty', w: 62, h: 'sch_qty' }, { k: 'rate', w: 62, h: 'sch_rate_col', money: true }, { k: 'amount', w: 76, h: 'sch_amount_col', money: true }, { k: 'days', w: 44, h: 'sch_days_col' }, { k: 'start', w: 66, h: 'sch_start_col' }, { k: 'finish', w: 66, h: 'sch_finish_col' }, { k: 'pred', w: 78, h: 'sch_pred_col' }, { k: 'succ', w: 78, h: 'sch_succ_col' }];
   var gantt = { gw: 16, nw: 150, asOf: '', links: true, colset: { qty: false, days: true, start: false, finish: false, pred: true, succ: false } };
   try { var sv = JSON.parse(localStorage.getItem('cbs.gantt.cols') || 'null'); if (sv && typeof sv === 'object') GCOLS.forEach(function (x) { if (typeof sv[x.k] === 'boolean') gantt.colset[x.k] = sv[x.k]; }); } catch (e) {}
+  try { gantt.critOnly = localStorage.getItem('cbs.gantt.crit') === '1'; } catch (e) { gantt.critOnly = false; }
   function shownCols() { return GCOLS.filter(function (x) { return gantt.colset[x.k] && !(NOCOST && x.money); }); }
   /* one line for the whole project: its start, finish, working days and value (not part of sc.rows, so nothing else sees it) */
   function projectRow(c) {
@@ -22,6 +23,7 @@
   function ctx(p, A) {
     var C = A.cal();
     var c = { p: p, A: A, t: A.t, el: A.el, btn: A.btn, kv: A.kv, panel: A.panel };
+    hfPid = String(p.id);
     c.keyFn = function (iso) { return C.monthKey(iso); };
     c.monthLabel = function (k) {
       if (C.id === 'ethiopian') return C.monthLabel(k, A.lang());
@@ -98,17 +100,28 @@
     A.toast(t('sch_imported') + (d.stretched ? ' · ' + t('sch_stretched', { n: d.stretched }) : ''));
   }
   var NOCOST = false;   // site staff do not see money (set by render)
-  function exportExcel(c) {
+  function exportExcel(c, sel) {
     var p = c.p;
     if (NOCOST) { c.A.toast(c.A.t('role_no_access')); return; }
-    c.A.saveWorkbook('Schedule-' + c.A.safeName(p.name), window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused() }));
+    var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused(), t: c.t, fmtDate: function (iso) { return c.A.fmtDate(iso); } });
+    if (sel) {
+      var want = {}; PARTS.forEach(function (x) { if (sel[x[0]]) x[1].split('|').forEach(function (n) { want[n] = true; }); });
+      if (sel.budget) { var B = S.budget(p); if (B.tasks) wb.sheets = wb.sheets.concat(window.CBSchedExcel.budgetWorkbook(p, B).sheets); }
+      wb.sheets = wb.sheets.filter(function (sh) { return !!want[sh.name]; });
+      if (!wb.sheets.length) { c.A.toast(c.t('sch_no_schedule')); return; }
+    }
+    c.A.saveWorkbook('Schedule-' + c.A.safeName(p.name), wb);
   }
 
   /* PDF (print): every sheet of the Excel export, A3 landscape */
   /* columns printed on the Gantt PDF: remembered choice (the on-screen choice is separate) */
   var PDF_DEFAULT = { qty: false, rate: false, amount: false, days: true, start: true, finish: true, pred: true, succ: false };
+  /* Gantt print layout: classic (black and white, Microsoft Project look), colour (blue bars) or compact (classic, one line per task) */
+  function ganttLayout() { try { var v = localStorage.getItem('cbs.gantt.layout'); if (v === 'classic' || v === 'colour' || v === 'compact') return v; return localStorage.getItem('cbs.gantt.classic') === '0' ? 'colour' : 'classic'; } catch (e) { return 'classic'; } }
+  function ganttClassic() { return ganttLayout() !== 'colour'; }
+  var PDF_DEFAULT_CLASSIC = { qty: true, rate: true, amount: true, days: true, start: true, finish: true, pred: false, succ: false };
   function pdfCols() {
-    var o = Object.assign({}, PDF_DEFAULT);
+    var o = Object.assign({}, ganttClassic() ? PDF_DEFAULT_CLASSIC : PDF_DEFAULT);
     try { var sv = JSON.parse(localStorage.getItem('cbs.gantt.pdfcols') || 'null'); if (sv && typeof sv === 'object') GCOLS.forEach(function (x) { if (typeof sv[x.k] === 'boolean') o[x.k] = sv[x.k]; }); } catch (e) { /* defaults */ }
     return o;
   }
@@ -134,35 +147,66 @@
     document.body.appendChild(ov);
   }
   /* which parts go into the PDF: remembered choice */
-  var PARTS = [['schedule', 'Schedule', 'sch_part_schedule', true], ['gantt', 'Gantt', 'sch_part_gantt', false], ['manpower', 'Man Power|Man Power Schedule', 'sch_part_manpower', true], ['equipment', 'Equipment|Equipment Schedule', 'sch_part_equipment', true], ['cash', 'Cash Flow|Cash Flow Summary', 'sch_part_cash', true]];
+  var PARTS = [['schedule', 'Schedule', 'sch_part_schedule', true], ['gantt', 'Gantt', 'sch_part_gantt', false], ['manpower', 'Man Power|Man Power Schedule', 'sch_part_manpower', true], ['equipment', 'Equipment|Equipment Schedule', 'sch_part_equipment', true], ['cash', 'Cash Flow|Cash Flow Summary', 'sch_part_cash', true], ['budget', 'Resource Budget|Per BoQ Item', 'sch_part_budget', false]];
   function pdfParts() {
-    var o = {}; PARTS.forEach(function (x) { o[x[0]] = true; });
+    var o = {}; PARTS.forEach(function (x) { o[x[0]] = x[0] !== 'budget'; });
     try { var sv = JSON.parse(localStorage.getItem('cbs.pdf.parts') || 'null'); if (sv && typeof sv === 'object') PARTS.forEach(function (x) { if (typeof sv[x[0]] === 'boolean') o[x[0]] = sv[x[0]]; }); } catch (e) { /* all */ }
     return o;
   }
   function pdfUnused() { try { return localStorage.getItem('cbs.pdf.unused') === '1'; } catch (e) { return false; } }
-  function pdfPartsMenu(c) {
-    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal menusheet'), cur = pdfParts();
+  /* one Export sheet for everything in the schedule section: Excel or PDF, and which parts go in */
+  function exportFormat() { try { return localStorage.getItem('cbs.exp.fmt') === 'pdf' ? 'pdf' : 'xlsx'; } catch (e) { return 'xlsx'; } }
+  function hasBudget(c) { return !NOCOST && c.p.boq.length > 0; }
+  function openExport(c) {
+    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal menusheet'), cur = pdfParts(), fmt = NOCOST ? 'pdf' : exportFormat();
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
-    m.appendChild(c.el('h2', null, c.t('sch_pdf_parts')));
-    PARTS.forEach(function (x) {
-      if (NOCOST && x[0] !== 'gantt') return;
-      var row = c.el('label', 'colopt'), cb = c.el('input'); cb.type = 'checkbox'; cb.checked = !!cur[x[0]];
-      cb.addEventListener('change', function () { cur[x[0]] = cb.checked; });
-      row.appendChild(cb); row.appendChild(c.el('span', null, c.t(x[2])));
-      m.appendChild(row);
-    });
-    var ur = c.el('label', 'colopt'), ucb = c.el('input'); ucb.type = 'checkbox'; ucb.checked = pdfUnused();
-    ucb.addEventListener('change', function () { try { localStorage.setItem('cbs.pdf.unused', ucb.checked ? '1' : '0'); } catch (e) { /* not kept */ } });
-    ur.appendChild(ucb); ur.appendChild(c.el('span', null, c.t('sch_pdf_unused'))); if (!NOCOST) m.appendChild(ur);
-    m.appendChild(c.el('p', 'muted small', c.t('sch_pdf_parts_note')));
-    m.appendChild(c.btn(c.t('sch_export_pdf'), 'primary block', function () {
-      var any = PARTS.some(function (x) { return cur[x[0]] && !(NOCOST && x[0] !== 'gantt'); });
+    function visible(x) { return x[0] === 'budget' ? hasBudget(c) : !(NOCOST && x[0] !== 'gantt'); }
+    m.appendChild(c.el('h2', null, c.t('sch_export_title')));
+    if (!NOCOST) {
+      var fr = c.el('div', 'btnrow');
+      [['xlsx', '📗 Excel'], ['pdf', '📄 PDF']].forEach(function (f) {
+        var b = c.btn(f[1], fmt === f[0] ? 'primary' : '', function () { fmt = f[0]; try { localStorage.setItem('cbs.exp.fmt', fmt); } catch (e) { /* not kept */ } draw(); });
+        fr.appendChild(b);
+      });
+      m.appendChild(fr);
+    }
+    var box = c.el('div'); m.appendChild(box);
+    function draw() {
+      box.textContent = '';
+      if (!NOCOST) { var bs = m.querySelectorAll('.btnrow button'); [].forEach.call(bs, function (b, i) { b.className = i === (fmt === 'xlsx' ? 0 : 1) ? 'primary' : ''; }); }
+      box.appendChild(c.el('div', 'muted small qhead', c.t('sch_pdf_parts')));
+      PARTS.forEach(function (x) {
+        if (!visible(x)) return;
+        var row = c.el('label', 'colopt'), cb = c.el('input'); cb.type = 'checkbox'; cb.checked = !!cur[x[0]];
+        cb.addEventListener('change', function () { cur[x[0]] = cb.checked; });
+        row.appendChild(cb); row.appendChild(c.el('span', null, c.t(x[2])));
+        box.appendChild(row);
+      });
+      if (!NOCOST) {
+        var ur = c.el('label', 'colopt'), ucb = c.el('input'); ucb.type = 'checkbox'; ucb.checked = pdfUnused();
+        ucb.addEventListener('change', function () { try { localStorage.setItem('cbs.pdf.unused', ucb.checked ? '1' : '0'); } catch (e) { /* not kept */ } });
+        ur.appendChild(ucb); ur.appendChild(c.el('span', null, c.t('sch_pdf_unused'))); box.appendChild(ur);
+      }
+      box.appendChild(c.el('p', 'muted small', c.t('sch_pdf_parts_note')));
+      if (fmt === 'pdf' && cur.gantt) {
+        box.appendChild(c.el('div', 'muted small qhead', c.t('sch_layout')));
+        var lr = c.el('div', 'btnrow');
+        [['classic', 'sch_layout_classic'], ['colour', 'sch_layout_colour'], ['compact', 'sch_layout_compact']].forEach(function (l) {
+          lr.appendChild(c.btn(c.t(l[1]), ganttLayout() === l[0] ? 'primary' : '', function () { try { localStorage.setItem('cbs.gantt.layout', l[0]); } catch (e) { /* not kept */ } draw(); }));
+        });
+        box.appendChild(lr);
+      }
+      if (fmt === 'pdf' && cur.gantt) box.appendChild(c.btn(c.t('sch_pdf_cols') + ' ▸', 'block', function () { pdfColumnsMenu(c, function () { /* saved */ }, true); }));
+    }
+    draw();
+    m.appendChild(c.btn(c.t('sch_export_go'), 'primary block', function () {
+      var any = PARTS.some(function (x) { return cur[x[0]] && visible(x); });
       if (!any) { c.A.toast(c.t('sch_pdf_none')); return; }
+      var sel = {}; PARTS.forEach(function (x) { sel[x[0]] = !!cur[x[0]] && visible(x); });
       try { localStorage.setItem('cbs.pdf.parts', JSON.stringify(cur)); } catch (e) { /* not kept */ }
-      close(); exportPdf(c, cur);
+      close();
+      if (fmt === 'pdf') exportPdf(c, sel); else exportExcel(c, sel);
     }));
-    m.appendChild(c.btn(c.t('sch_pdf_cols') + ' ▸', 'block', function () { pdfColumnsMenu(c, function () { /* saved */ }, true); }));
     m.appendChild(c.btn(c.t('close'), 'block', close));
     ov.appendChild(m);
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
@@ -174,16 +218,18 @@
     var sel = mode === 'gantt' ? { gantt: true } : (mode && typeof mode === 'object' ? mode : pdfParts());
     if (NOCOST) sel = { gantt: !!sel.gantt };
     var wantNames = {}; PARTS.forEach(function (x) { if (sel[x[0]] && x[0] !== 'gantt') x[1].split('|').forEach(function (n) { wantNames[n] = true; }); });
-    var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused() }), t = c.t, sc = c.sc, asOf = asOfDate();
+    var wb = window.CBSchedExcel.workbook(p, { keyFn: c.keyFn, monthLabel: c.monthLabel, includeUnused: pdfUnused(), t: c.t, fmtDate: function (iso) { return c.A.fmtDate(iso); } }), t = c.t, sc = c.sc, asOf = asOfDate();
+    if (sel.budget) { var B0 = S.budget(p); if (B0.tasks) wb.sheets = wb.sheets.concat(window.CBSchedExcel.budgetWorkbook(p, B0).sheets); }
     /* the Gantt pages are drawn as vector graphics, the same chart as on screen (folded sections stay folded) */
     var sucMap = sc.sd == null ? {} : S.successors(sc), pr2 = projectRow(c);
-    var gg = sc.sd == null ? null : { summary: pr2, S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title') + ' - ' + (p.name || ''),
-      info: [[t('proj_name') + ' :-', p.name], [t('client_name') + ' :-', p.client], [t('location') + ' :-', p.location], ['', p.contractor], [t('sch_start_col') + ' :-', A.fmtDate(S.fromDays(sc.sd))], [t('sch_finish_col') + ' :-', A.fmtDate(S.fromDays(sc.fd))]],
+    var gg = sc.sd == null ? null : { summary: pr2, S: S, sc: sc, prog: S.progress(p, sc, asOf), hidden: hiddenRows(sc.rows), asOf: asOf, title: t('sch_gantt_title'), crit: !!gantt.critOnly, links: !!gantt.links,   // red critical bars only when ticked on the Gantt screen
+      header: window.CBSchedExcel.header(p, t('hdr_gantt_doc'), { start: S.fromDays(sc.sd), finish: S.fromDays(sc.fd) }, { t: t, fmt: function (iso) { return A.fmtDate(iso); } }),
       fmtDate: function (iso) { return A.fmtDate(iso); }, monthLabel: c.monthLabel, keyFn: c.keyFn, day: function (iso) { return String(A.cal().parts(iso).d); },
       cols: GCOLS.filter(function (x) { return pdfCols()[x.k] && !(NOCOST && x.money); }).map(function (x) { return { k: x.k, h: t(x.h) }; }),
       cell: function (r, k) { var task = r.level === 2 && !r.head; if (r.summary) return k === 'amount' ? money2(r.amount) : ''; if (k === 'qty') return qtyText(r); if (k === 'rate') return task ? money2(r.rate) : ''; if (k === 'amount') return task ? money2(r.amount) : r.level < 2 ? money2(r.amount) : r.head ? money2(r.sumAmount || 0) : ''; return k === 'succ' && task ? S.formatLinks(sucMap[String(r.id)] || [], sc) : ''; },
-      labels: { task: t('sch_task'), days: t('sch_days_col'), start: t('sch_start_col'), finish: t('sch_finish_col'), pred: t('sch_pred_col'), page: t('sch_page'), d: t('sch_d_short'), today: t('sch_today'),
-        group: t('sch_legend_group'), section: t('sch_legend_section'), taskL: t('sch_legend_task'), critical: t('sch_critical'), plan: t('sch_legend_plan'), done: t('sch_legend_done') } };
+      classic: ganttClassic(), layout: ganttLayout(), contractor: p.contractor || '',
+      labels: { no: t('sch_no_col'), unit: t('sch_unit_col'), title2: t('sch_gantt_title2'), daysW: t('sch_days_col').toLowerCase(), legTask: t('sch_legend_task'), legSummary: t('sch_legend_summary'), legMilestone: t('sch_legend_milestone'), legProgress: t('sch_legend_progress'), legLink: t('sch_legend_link'), prepared: t('sch_prepared_by'), sign: t('sch_sign'), date: t('sch_date_word'), task: t('sch_task'), days: t('sch_days_col'), start: t('sch_start_col'), finish: t('sch_finish_col'), pred: t('sch_pred_col'), page: t('sch_page'), d: t('sch_d_short'), today: t('sch_today'),
+        group: t('sch_legend_group'), section: t('sch_legend_section'), taskL: t('sch_legend_task'), critical: t('sch_critical'), plan: t('sch_legend_plan'), done: t('sch_legend_done'), late: t('sch_legend_late') } };
     var title = 'Schedule - ' + (p.name || ''), P = window.CBSchedPdf;
     function build(keep) { return P.html({ sheets: wb.sheets.filter(keep) }, title, A.lang(), sel.gantt ? gg : null); }
     if (sel.gantt && !gg && !Object.keys(wantNames).length) { A.toast(t('sch_no_schedule')); return; }
@@ -1244,6 +1290,7 @@
       ],
       onSubmit: function (v) {
         s.start = L.isDate(v.start) ? v.start : '';
+        if (s.start) p.startDate = s.start;   // one start date for the project and its schedule
         s.off = v.rest === 'none' ? [] : v.rest === 'satsun' ? [0, 6] : [0];
         c.A.save(); c.A.rerender(); undoToast(c, snap, t('sch_saved'));
         return null;
@@ -1357,7 +1404,11 @@
   }
 
   /* ---------- hierarchy: group > line > heading-type item > item ---------- */
-  var hfold = {};   // folded heading rows, by BoQ id
+  /* folded heading rows: kept per project on this device (not mixed up between projects, and still folded after a restart) */
+  var hfold = {}, hfPid = '', HF_KEY = 'cpm.schedfold', hfLoaded = false;
+  function hfAll() { if (!hfLoaded) { hfLoaded = true; try { hfold = JSON.parse(window.localStorage.getItem(HF_KEY) || '{}') || {}; } catch (e) { hfold = {}; } } return hfold; }
+  function hfGet(id) { return !!hfAll()[hfPid + ':' + id]; }
+  function hfSet(id, on) { var f = hfAll(); if (on) f[hfPid + ':' + id] = 1; else delete f[hfPid + ':' + id]; try { window.localStorage.setItem(HF_KEY, JSON.stringify(f)); } catch (e) { /* not kept */ } }
   function isTask(r) { return r.level === 2 && !r.head; }
   function isContainer(r) { return r.level < 2 || !!r.head; }
   /* which rows are hidden because a heading above them is folded */
@@ -1365,17 +1416,18 @@
     var stack = [], out = [];
     rows.forEach(function (r) {
       while (stack.length && stack[stack.length - 1].depth >= r.depth) stack.pop();
-      out.push(stack.some(function (h) { return hfold[String(h.id)]; }));
+      out.push(stack.some(function (h) { return hfGet(h.id); }));
       if (isContainer(r)) stack.push(r);
     });
     return out;
   }
   function foldBtn(c, r) {
-    var b = c.el('span', 'foldbtn', hfold[String(r.id)] ? '▸' : '▾');
-    b.addEventListener('click', function (e) { e.stopPropagation(); hfold[String(r.id)] = !hfold[String(r.id)]; c.A.rerender(); });
+    var b = c.el('span', 'foldbtn', hfGet(r.id) ? '▸' : '▾');
+    b.setAttribute('role', 'button'); b.setAttribute('aria-label', hfGet(r.id) ? c.t('unfold_all') : c.t('fold_all'));
+    b.addEventListener('click', function (e) { e.stopPropagation(); hfSet(r.id, !hfGet(r.id)); c.A.rerender(); });
     return b;
   }
-  function foldAll(c, on) { c.sc.rows.forEach(function (r) { if (isContainer(r)) hfold[String(r.id)] = on; }); c.A.rerender(); }
+  function foldAll(c, on) { c.sc.rows.forEach(function (r) { if (isContainer(r)) hfSet(r.id, on); }); c.A.rerender(); }
   /* one toolbar row: expand, collapse, and (for people who may change the plan) a three-dots menu holding setup, import and export */
   function foldBar(c, body) {
     var p = c.p, row = c.el('div', 'btnrow foldrow');
@@ -1393,7 +1445,7 @@
           ['⬆️ ' + c.t('sch_import'), function () { pickImport(c, false); }]
         ];
         if (p.boq.length && !NOCOST) items.push(['📊 ' + c.t('rb_title'), function () { openBudget(c); }]);
-        if (p.boq.length) { items.push(['📗 ' + c.t('sch_export'), function () { exportExcel(c); }]); items.push(['📄 ' + c.t('sch_export_pdf'), function () { pdfPartsMenu(c); }]); }
+        if (p.boq.length) { items.push(['📤 ' + c.t('sch_export_title'), function () { openExport(c); }]); }
         menuSheet(c, c.t('sch_menu_setup') + ' / ' + c.t('sch_menu_io'), items);
       });
       more.setAttribute('aria-label', c.t('sch_menu_setup') + ' / ' + c.t('sch_menu_io'));
@@ -1417,6 +1469,29 @@
   }
 
   /* ---------- quick edit sheet: days, delay, links as chips ---------- */
+  /* choose the productivity norm of one item: the same list as in the generator preview, plus the national norms */
+  function chooseNorm(c, itm, curType, onPick) {
+    var t = c.t, p = c.p;
+    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal');
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    m.appendChild(c.el('h2', null, t('sch_norm_pick')));
+    m.appendChild(c.el('p', 'muted small', (itm.no ? itm.no + ' ' : '') + itm.desc.slice(0, 90)));
+    var sl = c.el('select', 'tsel');
+    function opt(parent, tp) { var o = c.el('option', null, (tp.code ? tp.code + ' ' : '') + tp.label); o.value = tp.id; if (tp.id === curType) o.selected = true; parent.appendChild(o); }
+    opt(sl, { id: 'general', label: t('sch_gen_general_type') });
+    if (curType === 'ra' || S.raUsable(S.analysisFor(p, itm))) opt(sl, { id: 'ra', label: '📊 ' + t('ra_opt') });
+    S.NORM_CATS.concat(['My norms']).forEach(function (cat) { var lst = S.NORM_TEMPLATES.filter(function (tp) { return tp.cat === cat; }); if (!lst.length) return; var g = c.el('optgroup'); g.label = cat; lst.forEach(function (tp) { opt(g, tp); }); sl.appendChild(g); });
+    if (curType && S.templateById(curType) && S.templateById(curType).nat) opt(sl, S.templateById(curType));
+    var go = c.el('optgroup'); go.label = t('sch_cat_other'); S.OTHER_TEMPLATES.forEach(function (tp) { opt(go, tp); }); sl.appendChild(go);
+    m.appendChild(sl);
+    var br = c.el('div', 'btnrow');
+    br.appendChild(c.btn('🇪🇹 ' + t('nn_pick'), '', function () {
+      pickNational(c, { unit: itm.unit, own: S.templateById(curType) && !S.templateById(curType).nat ? curType : '', cur: curType, query: '', onPick: function (id) { close(); onPick(id); } });
+    }));
+    br.appendChild(c.btn(t('cancel'), '', close));
+    br.appendChild(c.btn(t('sch_norm_apply'), 'primary', function () { close(); onPick(sl.value); }));
+    m.appendChild(br); ov.appendChild(m); document.body.appendChild(ov);
+  }
   function quickEdit(c0, r0) {
     var p = c0.p, t = c0.t, A = c0.A, id = String(r0.id), snap = snapOf(c0), touched = false;
     var task = p.sched.tasks[id] || (p.sched.tasks[id] = { dur: 0, start: '', par: false, mp: {}, eq: {} });
@@ -1446,6 +1521,20 @@
         }
         m.appendChild(stepper(t('sch_gangs'), S.fmtNum(task.gangs), function () { regang(task.gangs - 0.5); }, function () { regang(task.gangs + 0.5); }));
       }
+      (function () {
+        var itm = p.boq.filter(function (z) { return String(z.id) === id; })[0];
+        if (!itm || !L.isItemRow(itm) || L.isHeading(itm)) return;
+        var tp = task.tpl ? S.templateById(task.tpl) : null, nr = c0.el('div', 'stepper');
+        nr.appendChild(c0.el('span', 'muted', t('sch_norm')));
+        var nb = c0.el('span', 'stepbox');
+        nb.appendChild(c0.el('b', null, task.tpl === 'ra' ? '📊 ' + t('ra_opt') : tp ? (tp.code ? tp.code + ' ' : '') + tp.label : t('sch_norm_none')));
+        nb.appendChild(c0.btn(t('sch_norm_change'), '', function () { chooseNorm(c0, itm, task.tpl || 'general', function (typeId) {
+          if (task.tpl && !S.crewIsAuto(p, id) && !window.confirm(t('sch_gangs_overwrite'))) return;
+          if (task.start && !window.confirm(t('sch_norm_keepdate'))) return;
+          S.setNorm(p, id, typeId); touched = true; draw();
+        }); }));
+        nr.appendChild(nb); m.appendChild(nr);
+      })();
       if (!task.start) m.appendChild(stepper(t('sch_delay'), String(task.delay || 0), function () { var d = Math.max(0, (task.delay || 0) - 1); if (d) task.delay = d; else delete task.delay; },
         function () { task.delay = Math.min(999, (task.delay || 0) + 1); }, t('sch_days_short')));
       else {
@@ -1850,7 +1939,7 @@
       lp.appendChild(line);
     });
     body.appendChild(lp);
-    if (p.boq.length) body.appendChild(c.btn(t('sch_export'), 'block', function () { exportExcel(c); }));
+    if (p.boq.length) body.appendChild(c.btn('📤 ' + t('sch_export_title'), 'block', function () { openExport(c); }));
   }
 
   function presetOptions(c, extra) {
@@ -1994,7 +2083,7 @@
       if (sf === st) { var vx = sf > 0 ? Math.max(ex, tx) : Math.min(ex, tx); d = 'M' + x1 + ' ' + y1 + 'H' + vx + 'V' + y2 + 'H' + x2; }
       else if ((sf > 0 && ex <= tx) || (sf < 0 && ex >= tx)) d = 'M' + x1 + ' ' + y1 + 'H' + tx + 'V' + y2 + 'H' + x2;
       else d = 'M' + x1 + ' ' + y1 + 'H' + ex + 'V' + ym + 'H' + tx + 'V' + y2 + 'H' + x2;
-      var cls = 'gl' + (it.Q.conflict ? ' bad' : it.P.critical && it.Q.critical ? ' crit' : '');
+      var cls = 'gl' + (it.Q.conflict ? ' bad' : gantt.critOnly && it.P.critical && it.Q.critical ? ' crit' : '');
       var path = document.createElementNS(SVGNS, 'path');
       path.setAttribute('d', d); path.setAttribute('class', cls);
       var dir = st > 0 ? -1 : 1;   // arrow points back along the approach
@@ -2060,11 +2149,11 @@
     zr.appendChild(c.el('span', 'zoomlbl', t('sch_zoom')));
     zr.appendChild(c.btn('＋', '', function () { gantt.gw = sizes[Math.min(sizes.length - 1, sizeIdx() + 1)]; A.rerender(); }));
     zr.appendChild(c.btn((gantt.links ? '☑ ' : '☐ ') + t('sch_show_links'), '', function () { gantt.links = !gantt.links; A.rerender(); }));
+    zr.appendChild(c.btn((gantt.critOnly ? '☑ ' : '☐ ') + t('sch_crit_only'), '', function () { gantt.critOnly = !gantt.critOnly; try { localStorage.setItem('cbs.gantt.crit', gantt.critOnly ? '1' : '0'); } catch (e) {} A.rerender(); }));
     zr.appendChild(c.btn(t('sch_columns') + ' (' + shownCols().length + ') ▾', '', function () { columnsMenu(c); }));
     zr.appendChild(c.btn('▾ ' + t('sch_expand_all'), '', function () { foldAll(c, false); }));
     zr.appendChild(c.btn('▸ ' + t('sch_collapse_all'), '', function () { foldAll(c, true); }));
-    zr.appendChild(c.btn(t('sch_export'), '', function () { exportExcel(c); }));
-    zr.appendChild(c.btn('📄 ' + t('sch_export_pdf_gantt'), '', function () { pdfColumnsMenu(c, function () { exportPdf(c, 'gantt'); }); }));
+    zr.appendChild(c.btn('📤 ' + t('sch_export_title'), '', function () { openExport(c); }));
     bar.appendChild(zr);
     var lg = c.el('div', 'glegend');
     [['gb-group', t('sch_legend_group')], ['gb-line', t('sch_legend_section')], ['gb-task', t('sch_legend_task')], ['gb-crit', t('sch_critical')], ['gb-plan', t('sch_legend_plan')], ['gb-done', t('sch_legend_done')], ['gb-late', t('sch_legend_late')]].forEach(function (x) {
@@ -2164,7 +2253,7 @@
         bx.style.left = (LABEL + (r.sd - a) * gw) + 'px';
         bx.style.width = Math.max(gw - 2, (r.fd - r.sd + 1) * gw - 2) + 'px';
         bx.title = r.desc + '\n' + A.fmtDate(r.start) + ' → ' + A.fmtDate(r.finish) + ' · ' + days(r.dur);
-        if (r.critical && isTask(r)) { bx.classList.add('crit'); bx.title += '\n' + t('sch_critical'); }
+        if (r.critical && isTask(r)) { if (gantt.critOnly) bx.classList.add('crit'); bx.title += '\n' + t('sch_critical'); }   // red only when "Show critical tasks" is ticked
         var gi = g.by[r.id];
         if (gi) {
           if (gi.planned > 0) { var pl = c.el('i', 'gb-plan'); pl.style.width = Math.min(100, Math.round(gi.planned * 100)) + '%'; bx.appendChild(pl); }

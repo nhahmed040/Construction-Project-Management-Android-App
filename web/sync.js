@@ -1,4 +1,4 @@
-/* Online backup and shared books (Firebase Realtime Database + Firebase Auth, REST only).
+/* Online backup and shared projects (Firebase Realtime Database + Firebase Auth, REST only).
    Part 1 is pure merge logic (unit-tested in Node). Part 2 talks to the network through an
    injected fetch, so it can be tested against a mock server. */
 (function (root, factory) {
@@ -7,9 +7,7 @@
 })(this, function () {
   'use strict';
 
-  var FIELDS = ['type', 'amount', 'date', 'category', 'note', 'code', 'party', 'mode', 'by'];
-
-  /* ---------- part 1: merge ---------- */
+  /* ---------- part 1: hashing ---------- */
   function hash(text) {
     var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
     for (var i = 0, ch; i < text.length; i++) {
@@ -21,93 +19,6 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
   }
-  function sig(e) { return hash(FIELDS.map(function (f) { return String(e[f]); }).join('\u0001')); }
-
-  function pack(e, u) {
-    var o = { u: u };
-    FIELDS.forEach(function (f) { o[f] = e[f]; });
-    return o;
-  }
-
-  /* args: { local:[entries], S:{id:sig}, U:{id:u}, remote:{id:obj}|null, role:'owner'|'edit'|'view', now, sanitize(raw)->entry|null }
-     returns { entries, S, U, push:{id:obj}, changed } */
-  function merge(a) {
-    var R = a.remote || {}, S = {}, U = {}, push = {}, changed = false;
-    Object.keys(a.S || {}).forEach(function (k) { S[k] = a.S[k]; });
-    Object.keys(a.U || {}).forEach(function (k) { U[k] = a.U[k]; });
-    var byId = {}, order = [];
-    a.local.forEach(function (e) { byId[e.id] = e; order.push(e.id); });
-    var canWrite = a.role !== 'view';
-
-    function upsert(key, r) {
-      var id = Number(key), old = byId[id];
-      var raw = { id: id };
-      FIELDS.forEach(function (f) { raw[f] = r[f]; });
-      if (old) { raw.photos = old.photos; raw.billId = old.billId; raw.certId = old.certId; raw.contactId = old.contactId; }
-      var e = a.sanitize(raw);
-      if (!e) return null;
-      e.id = id;
-      if (!old) order.push(id);
-      byId[id] = e;
-      return e;
-    }
-    function drop(key) {
-      var id = Number(key);
-      if (byId[id]) { delete byId[id]; order = order.filter(function (x) { return x !== id; }); }
-    }
-
-    if (!canWrite) {
-      // view-only: the online copy is the truth
-      var keep = {};
-      Object.keys(R).forEach(function (key) {
-        var r = R[key];
-        if (!r || r.del) return;
-        keep[key] = true;
-        var old = byId[Number(key)];
-        if (!old || sig(old) !== sig(Object.assign({}, old, r)) || U[key] !== r.u) {
-          var e = upsert(key, r);
-          if (e) { changed = true; S[key] = sig(e); U[key] = r.u; }
-        }
-      });
-      Object.keys(byId).forEach(function (id) {
-        if (!keep[id]) { drop(id); delete S[id]; delete U[id]; changed = true; }
-      });
-      return finish();
-    }
-
-    Object.keys(R).forEach(function (key) {
-      var r = R[key];
-      if (!r || typeof r.u !== 'number') return;
-      var le = byId[Number(key)];
-      var remoteNew = U[key] === undefined || r.u > U[key];
-      var localChanged = le ? (S[key] === undefined || sig(le) !== S[key]) : (S[key] !== undefined && !r.del);
-      if (remoteNew && !localChanged) {
-        if (r.del) { if (le) { drop(key); changed = true; } delete S[key]; }
-        else {
-          var e = upsert(key, r);
-          if (e) { S[key] = sig(e); if (!le || sig(le) !== S[key]) changed = true; }
-        }
-        U[key] = r.u;
-      } else if (localChanged) {
-        var u = Math.max(a.now, r.u + 1);
-        if (le) { push[key] = pack(le, u); S[key] = sig(le); }
-        else { push[key] = { del: true, u: u }; delete S[key]; }
-        U[key] = u;
-      }
-    });
-    Object.keys(byId).forEach(function (id) {
-      if (R[id]) return;
-      var le = byId[id];
-      push[id] = pack(le, a.now);
-      S[id] = sig(le); U[id] = a.now;
-    });
-    return finish();
-
-    function finish() {
-      return { entries: order.map(function (id) { return byId[id]; }), S: S, U: U, push: push, changed: changed };
-    }
-  }
-
   /* ---------- part 2: network ---------- */
   var DB_RE = /^https:\/\/[a-z0-9-]+(?:-default-rtdb)?(?:\.[a-z0-9-]+)*\.(?:firebaseio\.com|firebasedatabase\.app)$/i;
   var CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -179,7 +90,6 @@
     return { merged: merged, S: S, U: U, push: push, changed: changed, conflicts: conflicts };
   }
   function newProjectId() { return 'sp' + randomString(12, 'abcdefghjkmnpqrstuvwxyz23456789'); }
-  function newBookId() { return 'sb' + randomString(12, 'abcdefghjkmnpqrstuvwxyz23456789'); }
   var CODE_LETTER = { edit: 'E', view: 'V', engineer: 'G', supervisor: 'R', site: 'F', accountant: 'A' };
   var LETTER_ROLE = { E: 'edit', V: 'view', G: 'engineer', R: 'supervisor', F: 'site', A: 'accountant' };
   function newInviteCode(role) { return (CODE_LETTER[role] || 'V') + randomString(7, CODE_ALPHABET.replace(/[EVGRFA]/g, '')); }
@@ -288,14 +198,7 @@
     function backupGet() { return db('GET', 'backups/' + cfg().uid + '/latest').then(function (b) { return b || db('GET', 'backups/' + cfg().uid); }); }
     function backupHistory() { return db('GET', 'backups/' + cfg().uid + '/history'); }
 
-    /* shared books */
-    function createBook(id, name) {
-      var me = cfg(), pr = me.profile || {};
-      return db('PUT', 'books/' + id + '/meta', { owner: me.uid, ownerEmail: me.email || '', ownerName: pr.name || '', name: name, created: now() });
-    }
-    function setBookName(id, name) { return db('PUT', 'books/' + id + '/meta/name', name); }
-
-    /* my profile and my list of books (so a new phone finds them) */
+    /* my profile */
     function profilePut(p) {
       var clean = { name: String(p.name || '').slice(0, 60), phone: String(p.phone || '').slice(0, 30), company: String(p.company || '').slice(0, 60), role: String(p.role || '').slice(0, 40) };
       return db('PUT', 'users/' + cfg().uid + '/profile', clean).then(function () { patchCfg({ profile: clean }); return clean; });
@@ -306,30 +209,6 @@
     /* the price library and the analysis library, kept in the signed-in user's own space (no change to the database rules) */
     function libPut(o) { return db('PUT', 'users/' + cfg().uid + '/libs', o); }
     function libGet() { return db('GET', 'users/' + cfg().uid + '/libs'); }
-    function indexPut(id, name, role) { return db('PUT', 'users/' + cfg().uid + '/books/' + id, { name: String(name).slice(0, 40), role: role }); }
-    function indexGet() { return db('GET', 'users/' + cfg().uid + '/books'); }
-    function indexDelete(id) { return db('DELETE', 'users/' + cfg().uid + '/books/' + id); }
-    function getBook(id) { return db('GET', 'books/' + id); }
-    function pushEntries(id, map) {
-      var upd = {};
-      Object.keys(map).forEach(function (k) { upd['entries/' + k] = map[k]; });
-      if (!Object.keys(upd).length) return Promise.resolve(null);
-      return db('PATCH', 'books/' + id, upd);
-    }
-    function createInvite(id, role) {
-      var code = newInviteCode(role);
-      return db('PUT', 'invites/' + id + '/' + code, role === 'edit' ? 'edit' : 'view').then(function () { return code; });
-    }
-    function revokeInvites(id) { return db('DELETE', 'invites/' + id); }
-    function join(id, code, role) {
-      var me = cfg();
-      // the invite is validated by the database rules
-      return db('PUT', 'books/' + id + '/members/' + me.uid, { role: role, code: code, email: me.email || '', name: (me.profile && me.profile.name) || '' });
-    }
-    function setRole(id, uid, role) { return db('PUT', 'books/' + id + '/members/' + uid + '/role', role === 'edit' ? 'edit' : 'view'); }
-    function removeMember(id, uid) { return db('DELETE', 'books/' + id + '/members/' + uid); }
-    function deleteBook(id) { return db('DELETE', 'invites/' + id).then(function () { return db('DELETE', 'books/' + id); }); }   // invites first: their rule needs the book's owner
-
     /* shared projects */
     function createProject(id, name) {
       var me = cfg(), pr = me.profile || {};
@@ -448,10 +327,7 @@
       joinProject: joinProject, setPRole: setPRole, removePMember: removePMember, deleteProject: deleteProject,
       cfg: cfg, patchCfg: patchCfg, signUp: signUp, signIn: signIn, signInGoogle: signInGoogle, signOut: signOut, signedIn: signedIn,
       libPut: libPut, libGet: libGet, plibPut: plibPut, plibAt: plibAt, plibGet: plibGet, backupPut: backupPut, backupGet: backupGet, backupHistory: backupHistory,
-      createBook: createBook, setBookName: setBookName, profilePut: profilePut, profileGet: profileGet,
-      indexPut: indexPut, indexGet: indexGet, indexDelete: indexDelete, getBook: getBook, pushEntries: pushEntries,
-      createInvite: createInvite, revokeInvites: revokeInvites, join: join,
-      setRole: setRole, removeMember: removeMember, deleteBook: deleteBook
+      profilePut: profilePut, profileGet: profileGet
     };
   }
 
@@ -551,7 +427,7 @@
   };
 
   return {
-    sig: sig, pack: pack, merge: merge, mergeRecs: mergeRecs, rsig: rsig, newProjectId: newProjectId, FIELDS: FIELDS, RULES: RULES,
-    createCloud: createCloud, cleanDbUrl: cleanDbUrl, newBookId: newBookId, newInviteCode: newInviteCode, parseShare: parseShare
+    mergeRecs: mergeRecs, rsig: rsig, newProjectId: newProjectId, RULES: RULES,
+    createCloud: createCloud, cleanDbUrl: cleanDbUrl, newInviteCode: newInviteCode, parseShare: parseShare
   };
 });
