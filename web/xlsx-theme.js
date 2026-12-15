@@ -22,10 +22,41 @@
       dark: { fill: '1B5E20', color: WHITE }, mid: { fill: '7FB685' }, head: { fill: 'E8F5E9', pat: 'lightHorizontal', fg: '8FBF8F', bd: 'medium' }, light: { fill: 'E8F5E9' } } },
     mono: { id: 'mono', label: 'Black and white (no fills, ruled)', font: 'Times New Roman', accent: '000000', roles: {
       dark: { fill: '000000', color: WHITE }, mid: { fill: 'A6A6A6' }, head: { fill: null, b: true, bdl: { l: 'thin', r: 'thin', t: 'medium', b: 'double' } }, light: { fill: null, b: true } } },
+    /* more styles; each one differs in print by fill darkness, hatching, font and borders */
+    ocean: { id: 'ocean', label: 'Ocean (teal, Segoe UI)', font: 'Segoe UI', accent: '0B4F6C', roles: {
+      dark: { fill: '0B4F6C', color: WHITE }, mid: { fill: '7FB8D0' }, head: { fill: 'CFE8F3', b: true }, light: { fill: 'EAF5FA' } } },
+    sunset: { id: 'sunset', label: 'Sunset (orange, Trebuchet)', font: 'Trebuchet MS', accent: '8C3B0E', roles: {
+      dark: { fill: '8C3B0E', color: WHITE }, mid: { fill: 'F0A868' }, head: { fill: 'F6C28B' }, light: { fill: 'FDEBD3' } } },
+    royal: { id: 'royal', label: 'Royal purple (grid, Georgia)', font: 'Georgia', accent: '3B1F63', roles: {
+      dark: { fill: '3B1F63', color: WHITE }, mid: { fill: 'A58FCB' }, head: { fill: 'EFE8F8', pat: 'lightGrid', fg: 'B9A3DC' }, light: { fill: 'F4EFFA' } } },
+    crimson: { id: 'crimson', label: 'Crimson (vertical lines, Verdana)', font: 'Verdana', accent: '7A0C16', roles: {
+      dark: { fill: '7A0C16', color: WHITE }, mid: { fill: 'D98A91' }, head: { fill: 'FBE7E9', pat: 'lightVertical', fg: 'E3A0A6' }, light: { fill: 'FBEFF0' } } },
+    slate: { id: 'slate', label: 'Slate (grey-blue, Tahoma)', font: 'Tahoma', accent: '263238', roles: {
+      dark: { fill: '263238', color: WHITE }, mid: { fill: '90A4AE' }, head: { fill: 'B0BEC5', b: true }, light: { fill: 'ECEFF1' } } },
+    gold: { id: 'gold', label: 'Gold (down lines, Garamond)', font: 'Garamond', sz: 1, accent: '5D4A00', roles: {
+      dark: { fill: '5D4A00', color: WHITE }, mid: { fill: 'E0C050' }, head: { fill: 'FFF6D0', pat: 'lightDown', fg: 'E0C050' }, light: { fill: 'FFF9E0' } } },
+    graphite: { id: 'graphite', label: 'Graphite (typewriter, dark)', font: 'Courier New', accent: '000000', roles: {
+      dark: { fill: '000000', color: WHITE }, mid: { fill: '595959', color: WHITE }, head: { fill: '262626', color: WHITE }, light: { fill: 'D9D9D9' } } },
+    soft: { id: 'soft', label: 'Soft (pastel, saves ink)', font: 'Century Gothic', accent: '404040', roles: {
+      dark: { fill: 'B7CDE6' }, mid: { fill: 'D5E3F1' }, head: { fill: 'EAF1F9', b: true, bdl: { l: 'thin', r: 'thin', t: 'thin', b: 'medium' } }, light: { fill: 'F7FAFD' } } },
+    ledger: { id: 'ledger', label: 'Ledger (ruled, grey groups)', font: 'Palatino Linotype', accent: '000000', roles: {
+      dark: { fill: 'BFBFBF' }, mid: { fill: 'D9D9D9' }, head: { fill: null, b: true, bdl: { l: 'thin', r: 'thin', t: 'thin', b: 'double' } }, light: { fill: 'F2F2F2' } } },
+    blueprint: { id: 'blueprint', label: 'Blueprint (blue grid)', font: 'Consolas', accent: '1F4E9A', roles: {
+      dark: { fill: '12306B', color: WHITE }, mid: { fill: '6C93D1' }, head: { fill: '1F4E9A', pat: 'lightGrid', fg: '3F6FB8', color: WHITE, b: true }, light: { fill: 'DCE7F8' } } },
+    highlight: { id: 'highlight', label: 'Highlighter (yellow, bold rules)', font: 'Verdana', accent: '000000', roles: {
+      dark: { fill: '000000', color: WHITE }, mid: { fill: 'FFE066' }, head: { fill: 'FFF176', b: true, bd: 'medium' }, light: { fill: 'FFFBD6' } } },
+    ethiopia: { id: 'ethiopia', label: 'Ethiopia (green, yellow, red)', accent: '078930', roles: {
+      dark: { fill: '078930', color: WHITE }, mid: { fill: 'FCDD09' }, head: { fill: 'FFF3A3', pat: 'lightHorizontal', fg: 'FCDD09', b: true, bd: 'medium' }, light: { fill: 'FFF9CC' } } },
+    rose: { id: 'rose', label: 'Rose (trellis, Cambria)', font: 'Cambria', accent: '8E2C58', roles: {
+      dark: { fill: '8E2C58', color: WHITE }, mid: { fill: 'E3A0BD' }, head: { fill: 'FBE6EF', pat: 'lightTrellis', fg: 'E3A0BD' }, light: { fill: 'FDF1F6' } } },
+    forest: { id: 'forest', label: 'Forest (dark green, Candara)', font: 'Candara', accent: '12372A', roles: {
+      dark: { fill: '12372A', color: WHITE }, mid: { fill: '7EA68F' }, head: { fill: '2E6B4F', color: WHITE }, light: { fill: 'E4EFE8' } } },
+    sand: { id: 'sand', label: 'Sand (dotted, Arial)', font: 'Arial', accent: '6B5B3E', roles: {
+      dark: { fill: '6B5B3E', color: WHITE }, mid: { fill: 'CDBE9C' }, head: { fill: 'F3EBD8', pat: 'gray125', fg: 'B9A57A' }, light: { fill: 'F9F5EA' } } },
     large: { id: 'large', label: 'Large print (bigger text and cells)', font: 'Arial', dsz: 2, colScale: 1.15, rowScale: 1.3 },
     custom: { id: 'custom', label: 'Custom colour' }
   };
-  var LIST = ['classic', 'formal', 'earth', 'green', 'mono', 'large', 'custom'];
+  var LIST = ['classic', 'formal', 'earth', 'green', 'ocean', 'sunset', 'royal', 'crimson', 'slate', 'gold', 'graphite', 'soft', 'ledger', 'blueprint', 'highlight', 'ethiopia', 'rose', 'forest', 'sand', 'mono', 'large', 'custom'];
 
   function lum(h) { var n = parseInt(h, 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
   function mix(h, w, k) {   // k of the way from h towards white (k = 0..1)
@@ -67,7 +98,7 @@
       else if (r.bd && o.border) o.border = r.bd;
     } else if (th.accent && s.color === '1F3864') o.color = th.accent;
     if (th.font) o.font = th.font;
-    if (th.dsz) o.sz = (o.sz || 11) + th.dsz;
+    if (th.dsz || th.sz) o.sz = (o.sz || 11) + (th.dsz || th.sz);
     return o;
   }
   /* the colours written straight into the PDF page (banner, header band, Gantt bars) follow the style too */
