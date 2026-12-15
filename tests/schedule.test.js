@@ -716,6 +716,10 @@ ok('pdf: the Gantt is drawn as vector pages with links, today line and progress'
   assert.ok(/ACME Ltd/.test(hi) && /Location :- Adama/.test(hi) && !/>x </.test(hi) && !/<div[^>]*>\s*(Client|Location)/.test(hi), 'project information is printed above the Gantt pages');
   assert.ok(!/ACME Ltd/.test(h), 'no info block when none is given');
   assert.ok(P.html(wb, 'G', 'en').indexOf('<section class="gpage') < 0, 'without g the workbook sheets are used as before');
+  assert.ok(!/fill="#c0392b"/.test(h), 'critical tasks are not red unless "Show critical tasks" is ticked');
+  g.crit = true;
+  assert.ok(/fill="#c0392b"/.test(P.ganttHtml(g)), 'ticked: critical bars are red');
+  g.crit = false;
   g.hidden = sc.rows.map(function (r, i) { return i > 5; });
   assert.ok(P.ganttHtml(g).length < h.length, 'folded rows are left out');
 });
@@ -1044,4 +1048,25 @@ ok('excel: manpower and equipment type headers are rotated', function () {
     sh.rows.forEach(function (row) { (row || []).forEach(function (c) { if (c && c.s && c.s.rot === 90) hit++; }); });
     assert.ok(hit > 0, nm);
   });
+});
+
+ok('pdf: the Gantt link lines follow the Links check box', function () {
+  var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
+  var rows = [['Excavation for footing', 'M³', 50], ['Reinforced concrete C-25 in footing', 'M³', 4], ['20cm thick hollow block wall bedded in cement mortar', 'M²', 170], ['Apply three coats of plastering to internal walls', 'M²', 200], ['Apply three coats of emulsion paint to internal walls', 'M²', 200]];
+  var q = L.sanitizeProject({ name: 'W', startDate: '2026-03-02', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 100 }; }) }, 1);
+  S.generate(q, { only: 'all', strategy: 'trade' });
+  var sc = S.compute(q), wb = X.workbook(q, { keyFn: function (i) { return i.slice(0, 7); }, monthLabel: function (k) { return k; } });
+  var g = { S: S, sc: sc, prog: S.progress(q, sc, '2026-12-10'), hidden: sc.rows.map(function () { return false; }), asOf: '2026-12-10', title: 'G', labels: {}, links: true };
+  var nl = function (h) { return (h.match(/stroke-width="\.55"/g) || []).length; };
+  assert.ok(nl(P.ganttHtml(g)) > 0, 'links drawn');
+  g.links = false;
+  assert.strictEqual(nl(P.ganttHtml(g)), 0, 'Links unticked: no link lines');
+  /* the classic black-and-white Gantt follows the same two check boxes */
+  var cg = Object.assign({}, g, { classic: true, links: true, crit: false });
+  var arrows = function (h) { return (h.match(/l-?2\.6 -1\.6v3\.2z/g) || []).length; };
+  var h0 = P.ganttHtml(cg), n0 = arrows(h0);
+  assert.ok(n0 > 0, 'classic: links drawn');
+  assert.ok(!/#c0392b/.test(h0), 'classic: no red unless ticked');
+  cg.crit = true; assert.ok(/#c0392b/.test(P.ganttHtml(cg)), 'classic: critical bars red when ticked');
+  cg.links = false; assert.strictEqual(arrows(P.ganttHtml(cg)), 0, 'classic: Links unticked, no lines');
 });
