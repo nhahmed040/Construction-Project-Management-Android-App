@@ -346,14 +346,16 @@
     (res.plan || []).forEach(function (x) { typeOf[String(x.id)] = x; });
     (res.keptList || []).forEach(function (x) { keptWhy[String(x.id)] = x.why; });
     var changed = 0, manDays = 0, byKey = function (iso) { return iso.slice(0, 7); };
+    var pendingHeads = [];
     sc.rows.forEach(function (r) {
+      if (r.level < 2) { pendingHeads.push({ level: r.level, depth: r.depth || 0, no: r.no || '', desc: r.desc, head: !!r.head, blk: r.blk || '' }); }
       if (r.level !== 2) return;
       var key = String(r.id), x = typeOf[key], tk = copy.sched.tasks[key] || {};
       var crew = Object.keys(tk.mp || {}).map(function (rid) {
         var role = copy.sched.roles.filter(function (q) { return String(q.id) === rid; })[0];
         return role ? role.name + ' ' + tk.mp[rid] : '';
       }).filter(Boolean);
-      var row = { id: r.id, blk: r.blk || '', n: r.n, no: r.no, desc: r.desc, unit: r.unit, qty: r.qty, planned: !!x, kept: keptWhy[key] || '', type: x ? x.type : (tk.tpl || ''), label: x ? x.label : '',
+      var row = { id: r.id, before: pendingHeads.splice(0), blk: r.blk || '', n: r.n, no: r.no, desc: r.desc, unit: r.unit, qty: r.qty, planned: !!x, kept: keptWhy[key] || '', type: x ? x.type : (tk.tpl || ''), label: x ? x.label : '',
         matched: x ? x.matched : true, unitWarn: !!(x && x.unitWarn), areaWarn: !!(x && x.areaWarn), normUnit: x ? x.normUnit || '' : '', per: x ? x.per : 0, gangs: tk.gangs || 0, grade: x && templateById(x.type) ? templateById(x.type).grade || '' : '', dur: r.dur, start: r.start, finish: r.finish, crew: crew,
         links: formatLinks(r.sched ? r.preds : tk.pred || [], sc), split: tk.split || null };
       if (x && was[key] !== (r.dur || 0) + '|' + (r.start || '') + '|' + formatLinks(r.sched ? r.preds : tk.pred || [], sc)) changed += 1;
