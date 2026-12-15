@@ -1104,3 +1104,12 @@ ok('pdf: compact Gantt layout fits more rows on a page', function () {
   var a = pages(P.ganttHtml(Object.assign({}, g, { layout: 'classic' }))), b = pages(P.ganttHtml(Object.assign({}, g, { layout: 'compact' })));
   assert.ok(a >= 2 && b < a, 'classic ' + a + ' pages, compact ' + b);
 });
+
+ok('pdf: the classic Gantt page has no signature line of its own (the general one prints on every page)', function () {
+  var P = require('../web/schedule-pdf.js'), S2 = S;
+  var q = L.sanitizeProject({ name: 'G', startDate: '2026-12-01', boqLines: 2, boq: [{ id: 1, desc: 'Excavation', unit: 'M³', qty: 50, rate: 100 }] }, 1); S2.generate(q, {});
+  var sc = S2.compute(q), g = { S: S2, sc: sc, prog: S2.progress(q, sc, '2026-12-10'), hidden: sc.rows.map(function () { return false; }), asOf: '2026-12-10', title: 'G', labels: {}, classic: true };
+  var h = P.ganttHtml(g);
+  assert.ok(h.length > 100 && !/Prepared By|Sign_|Date_/.test(h));
+  assert.ok(!/@page gclassic/.test(P.html({ sheets: [] }, 'T', 'en', null)));
+});

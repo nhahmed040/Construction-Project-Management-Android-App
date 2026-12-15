@@ -122,7 +122,7 @@
     '.ban { margin: 0 0 4pt; } .ban .bt { background: #1f3864; color: #fff; font: 700 12pt Calibri, Arial, sans-serif; padding: 3pt 5pt; text-align: center; } .ban .bd { font: 700 9.5pt Calibri, Arial, sans-serif; text-align: center; padding: 3pt 0 2pt; }' +
     '.ban .bc { font-weight: 400; font-size: 9pt; } .ban .bi { font: 700 9pt Calibri, Arial, sans-serif; padding: 2pt 5pt; background: #d9e1f2; } .ban .bi span { margin-right: 16px; }' +
     '.sheet:not(.gantt) .grid th { background: #1f3864 !important; color: #fff !important; }' +
-    '.gantt td, .gantt th { padding: 0 1pt; } .gpage { page-break-inside: avoid; break-inside: avoid; } @page gclassic { size: A3 landscape; margin: 8mm; } .gclassic { page: gclassic; }'; }
+    '.gantt td, .gantt th { padding: 0 1pt; } .gpage { page-break-inside: avoid; break-inside: avoid; }'; }
 
   /* ---------- Classic Gantt print: plain black-and-white table and chart, like a Microsoft Project print-out ----------
      header block (project, client, location, contractor) + underlined title, ruled table, week scale, black bars,
@@ -144,7 +144,7 @@
     var H0 = g.header || { title: '', info: g.info || [] };
     var info = (H0.info || []).filter(function (x) { return x && x[1]; });
     if (info.length === 4 && /ontract/i.test(String(info[0][0]))) info = [info[1], info[2], info[3], info[0]];   // Project, Client, Location, Contractor
-    var IH = 46, FOOT = 72;
+    var IH = 46, FOOT = 56;
     var perPage = Math.max(8, Math.floor((PH - IH - HEAD - FOOT) / RH)), pages = Math.max(1, Math.ceil(rows.length / perPage));
     var by = (g.prog && g.prog.by) || {};
     var rowIdx = {}; rows.forEach(function (r, i) { rowIdx[String(r.id)] = i; });
@@ -251,10 +251,8 @@
         else foot += '<path d="M' + lx + ' ' + yy + 'h24v4" fill="none" stroke="#000" stroke-width=".4"/><path d="M' + (lx + 24) + ' ' + (yy + 6) + 'l-1.6 -2.8h3.2z" fill="#000"/>';
         foot += '<text x="' + (lx + 36) + '" y="' + (yy + 2.4) + '" font-size="5.8">' + esc(q[0]) + '</text>'; lx += 48 + String(q[0]).length * 3;
       });
-      foot += '<text x="2" y="' + (fy + 44) + '" font-size="7">' + esc((lb.prepared || 'Prepared By') + '_______________________________') + '</text>' +
-        '<text x="' + (W * 0.45).toFixed(1) + '" y="' + (fy + 44) + '" font-size="7">' + esc((lb.sign || 'Sign') + '____________________') + '</text>' +
-        '<text x="' + (W - 130).toFixed(1) + '" y="' + (fy + 44) + '" font-size="7">' + esc((lb.date || 'Date') + '____________________') + '</text>' +
-        '<text x="' + (W - 2).toFixed(1) + '" y="' + (fy + 54) + '" font-size="5.4" text-anchor="end">' + esc((lb.page || 'Page') + ' ' + (pg + 1) + '/' + pages) + '</text>';
+      foot += // the Prepared By / Signature / Date line is the general one printed in the page margin
+        '<text x="' + (W - 2).toFixed(1) + '" y="' + (fy + 40) + '" font-size="5.4" text-anchor="end">' + esc((lb.page || 'Page') + ' ' + (pg + 1) + '/' + pages) + '</text>';
       out += '<section class="gpage pb gclassic"><svg xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto" viewBox="0 0 ' + W.toFixed(1) + ' ' + (IH + HEAD + BH + FOOT).toFixed(1) + '" preserveAspectRatio="xMinYMin meet" font-family="Calibri, Arial, sans-serif">' + infoSvg +
         '<g transform="translate(0,' + IH + ')">' + s + body + links + foot + '</g></svg></section>';
     }
