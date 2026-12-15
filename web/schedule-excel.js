@@ -232,33 +232,47 @@
     return sh;
   }
 
-  function ganttSheet(wb, p, sc) {
-    var weeks = [];
+  /* The Gantt sheet's columns follow the "Columns to print" choice (opts.gcols, the same one the Gantt PDF uses);
+     without it the sheet keeps its usual columns. ID and Task Name are always there. */
+  var GDEF = [['qty', 'Quantity', 14], ['rate', 'Rate', 14], ['amount', 'Amount', 16], ['days', 'Days', 8], ['start', 'Start', 16], ['finish', 'Finish', 16], ['pred', 'Predecessors', 22], ['succ', 'Successors', 22]];
+  function ganttSheet(wb, p, sc, opts) {
+    var weeks = [], sel = opts && opts.gcols, T = opts && opts.t;
     if (sc.sd != null) {
       var d = sc.sd - ((S.dow(sc.sd) + 6) % 7); // back to Monday
       for (; d <= sc.fd; d += 7) weeks.push(d);
     }
-    var sh = sheet('Gantt', wb, [6, 56, 16, 16, 8, 22, 22, 10].concat(weeks.map(function () { return 4.5; })));
+    var defs = GDEF.filter(function (x) { return sel ? !!sel[x[0]] : ['days', 'start', 'finish', 'pred', 'succ'].indexOf(x[0]) >= 0; });
+    // the usual order of the sheet: Start, Finish, Days
+    if (!sel) defs = ['start', 'finish', 'days', 'pred', 'succ'].map(function (k) { return GDEF.filter(function (x) { return x[0] === k; })[0]; });
+    var N = 2 + defs.length + 1;   // ID, Task Name, chosen columns, Float
+    var sh = sheet('Gantt', wb, [6, 56].concat(defs.map(function (x) { return x[2]; }), [10], weeks.map(function () { return 4.5; })));
     var r = titleBlock(sh, p, 'Gantt chart (weeks start on Monday)');
-    ['ID', 'Task Name', 'Start', 'Finish', 'Days', 'Predecessors', 'Successors', 'Float'].forEach(function (x, i) { sh.put(r, i, { v: x, s: HEAD }); });
-    weeks.forEach(function (w, i) { var iso = S.fromDays(w); sh.put(r, 8 + i, { v: iso.slice(8, 10) + '/' + iso.slice(5, 7), s: st({ sz: 8 }, HEAD) }); });
+    ['ID', 'Task Name'].concat(defs.map(function (x) { return T && x[0] === 'qty' ? T('sch_qty') : x[1]; }), ['Float']).forEach(function (x, i) { sh.put(r, i, { v: x, s: HEAD }); });
+    weeks.forEach(function (w, i) { var iso = S.fromDays(w); sh.put(r, N + i, { v: iso.slice(8, 10) + '/' + iso.slice(5, 7), s: st({ sz: 8 }, HEAD) }); });
     sh.heights = {}; sh.heights[r] = 30;
     var bar = { fill: '2F75B5', border: 'thin' }, grp = { fill: '1F3864', border: 'thin' }, lin = { fill: '8EA9DB', border: 'thin' }, blank = { border: 'thin' };
     var succ = S.successors(sc);
     var grows = sc.sd != null && sc.count ? [projectRowOf(p, sc)].concat(sc.rows) : sc.rows;
     grows.forEach(function (row) {
       r += 1;
-      var base = labelCell(row, row.level);
+      var base = labelCell(row, row.level), task = row.level === 2 && !row.head, cs = task ? CEN : base;
       sh.put(r, 0, { v: row.n, s: CEN }); sh.put(r, 1, { v: (row.no ? row.no + '  ' : '') + row.desc, s: base });
-      sh.put(r, 2, { v: d2(row.start), s: (row.level === 2 && !row.head) ? CEN : base }); sh.put(r, 3, { v: d2(row.finish), s: (row.level === 2 && !row.head) ? CEN : base });
-      sh.put(r, 4, { v: row.dur || '', s: (row.level === 2 && !row.head) ? CEN : base });
-      var lk = S.formatLinks((row.preds || []).filter(function (q) { return !q.implicit; }), sc);
-      sh.put(r, 5, { v: lk, s: (row.level === 2 && !row.head) ? CEN : base });
-      sh.put(r, 6, { v: (row.level === 2 && !row.head) ? S.formatLinks(succ[String(row.id)] || [], sc) : '', s: (row.level === 2 && !row.head) ? CEN : base });
-      sh.put(r, 7, { v: row.tf == null ? '' : (row.critical ? 'Critical' : row.tf + 'd'), s: (row.level === 2 && !row.head) ? CEN : base });
+      defs.forEach(function (x, i) {
+        var k = x[0], v = '', s2 = cs;
+        if (k === 'start') v = d2(row.start);
+        else if (k === 'finish') v = d2(row.finish);
+        else if (k === 'days') v = row.dur || '';
+        else if (k === 'pred') v = S.formatLinks((row.preds || []).filter(function (q) { return !q.implicit; }), sc);
+        else if (k === 'succ') v = task ? S.formatLinks(succ[String(row.id)] || [], sc) : '';
+        else if (k === 'qty') v = task && row.qty > 0 ? S.fmtNum(row.qty) + (row.unit ? ' ' + row.unit : '') : '';
+        else if (k === 'rate') { v = task && row.rate > 0 ? row.rate : ''; s2 = st({ fmt: '#,##0.00', h: 'right' }, base); }
+        else if (k === 'amount') { v = task || row.level < 2 || row.summary ? (row.amount > 0 ? row.amount : '') : row.head ? (row.sumAmount || '') : ''; s2 = st({ fmt: '#,##0.00', h: 'right' }, base); }
+        sh.put(r, 2 + i, { v: v, s: s2 });
+      });
+      sh.put(r, 2 + defs.length, { v: row.tf == null ? '' : (row.critical ? 'Critical' : row.tf + 'd'), s: cs });
       weeks.forEach(function (w, i) {
         var on = row.sd != null && row.sd <= w + 6 && row.fd >= w;
-        sh.put(r, 8 + i, { v: '', s: on ? (row.level === 0 ? grp : (row.level === 1 || row.head) ? lin : bar) : blank });
+        sh.put(r, N + i, { v: '', s: on ? (row.level === 0 ? grp : (row.level === 1 || row.head) ? lin : bar) : blank });
       });
     });
     return sh;
@@ -358,7 +372,7 @@
     monthGrid(wb, p, 'Equipment Schedule', 'Equipment schedule and acquisition', usedRows(eq), label, ['Type of Machinery / Equipment', '', 'Source of Equipment'], function () { return ''; });
     cashSheet(wb, p, sc, cfw);
     paymentSheet(wb, p, pay);
-    ganttSheet(wb, p, sc);
+    ganttSheet(wb, p, sc, opts);
     uniformRows(wb);
     wb.sheets.forEach(function (s) { s.sign = 'line'; });
     return wb;

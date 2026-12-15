@@ -1166,9 +1166,11 @@ table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700;
 .nextcard .nxt { margin: 4px 0 8px; }
 .fold-src { display: none !important; }
 
-/* Excel / PDF style preview (settings) */
-.xs-prev { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 10px; }
-.xs-box { flex: 1 1 160px; max-width: 240px; font-size: 12px; }
-.xs-box.xs-bw { filter: grayscale(1); }
-.xs-cap { font-size: 11px; opacity: .7; margin-bottom: 2px; }
-.xs-row { padding: 3px 6px; }
+/* Excel / PDF style gallery (settings) */
+.xs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+.xs-grid.xs-bw .xs-card { filter: grayscale(1); }
+.xs-card { all: unset; box-sizing: border-box; cursor: pointer; font-size: 10.5px; padding: 4px; border: 2px solid transparent; border-radius: 8px; background: var(--card, transparent); }
+.xs-card.on { border-color: var(--accent, #1f6feb); }
+.xs-card:focus-visible { outline: 2px solid var(--accent, #1f6feb); }
+.xs-row { padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xs-name { margin-top: 3px; font-size: 11px; text-align: center; opacity: .85; }

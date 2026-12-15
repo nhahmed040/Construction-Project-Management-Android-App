@@ -1931,7 +1931,7 @@
     if (rs.prodDefault && typeof rs.prodDefault === 'object') s.settings.prodDefault = sanitizeProd(rs.prodDefault);
     s.settings.signLine = rs.signLine !== false;
     var xs = rs.xlsxStyle && typeof rs.xlsxStyle === 'object' ? rs.xlsxStyle : {};
-    s.settings.xlsxStyle = { id: ['classic', 'formal', 'earth', 'green', 'mono', 'large', 'custom'].indexOf(xs.id) >= 0 ? xs.id : 'classic', color: /^#[0-9a-fA-F]{6}$/.test(xs.color || '') ? xs.color : '#2f75b5' };
+    s.settings.xlsxStyle = { id: ['classic', 'formal', 'earth', 'green', 'ocean', 'sunset', 'royal', 'crimson', 'slate', 'gold', 'graphite', 'soft', 'ledger', 'blueprint', 'highlight', 'ethiopia', 'rose', 'forest', 'sand', 'mono', 'large', 'custom'].indexOf(xs.id) >= 0 ? xs.id : 'classic', color: /^#[0-9a-fA-F]{6}$/.test(xs.color || '') ? xs.color : '#2f75b5' };
     s.settings.newType = typeof rs.newType === 'string' ? rs.newType.slice(0, 40) : '';
     s.settings.presets = sanitizePresetList(rs.presets);
     s.settings.priceLib = sanitizePriceLib(rs.priceLib);

@@ -716,6 +716,10 @@ ok('pdf: the Gantt is drawn as vector pages with links, today line and progress'
   assert.ok(/ACME Ltd/.test(hi) && /Location :- Adama/.test(hi) && !/>x </.test(hi) && !/<div[^>]*>\s*(Client|Location)/.test(hi), 'project information is printed above the Gantt pages');
   assert.ok(!/ACME Ltd/.test(h), 'no info block when none is given');
   assert.ok(P.html(wb, 'G', 'en').indexOf('<section class="gpage') < 0, 'without g the workbook sheets are used as before');
+  assert.ok(!/fill="#c0392b"/.test(h), 'critical tasks are not red unless "Show critical tasks" is ticked');
+  g.crit = true;
+  assert.ok(/fill="#c0392b"/.test(P.ganttHtml(g)), 'ticked: critical bars are red');
+  g.crit = false;
   g.hidden = sc.rows.map(function (r, i) { return i > 5; });
   assert.ok(P.ganttHtml(g).length < h.length, 'folded rows are left out');
 });
@@ -1008,6 +1012,18 @@ ok('block titles roll up their own block and stop the group above', function () 
   assert.strictEqual(by['MAIN'].amount, 1000, 'the group above does not run into the next block');
   assert.strictEqual(by['MAIN'].dur, 3);
 });
+ok('a thin layer in m³ that covers far more than the floor area is flagged', function () {
+  function mk2(unit) {
+    return L.sanitizeProject({ name: 'A', startDate: '2027-01-01', boqLines: 4, boq: [
+      { id: 1, desc: 'In 10cm thick reinforced concrete floor slab', unit: 'M²', qty: 105, rate: 10 },
+      { id: 2, desc: '25cm thick stone hardcore', unit: 'M²', qty: 105, rate: 10 },
+      { id: 3, desc: '5cm thick lean concrete in c-5 under masonry', unit: unit, qty: 22, rate: 10 }] }, 1);
+  }
+  var q = mk2('M³'), a = S.planOf(q, q.boq[2], S.headsOf(q));
+  assert.strictEqual(a.areaWarn, true, '22 m³ at 5 cm = 440 m² against a 105 m² floor');
+  q = mk2('M²'); a = S.planOf(q, q.boq[2], S.headsOf(q));
+  assert.strictEqual(a.areaWarn, false);
+});
 
 /* work order of a small building: the order the building is finished in */
 ok('trade order: walls, roof, first fix, plaster, screed, paint, devices, outside work', function () {
@@ -1044,4 +1060,47 @@ ok('excel: manpower and equipment type headers are rotated', function () {
     sh.rows.forEach(function (row) { (row || []).forEach(function (c) { if (c && c.s && c.s.rot === 90) hit++; }); });
     assert.ok(hit > 0, nm);
   });
+});
+
+ok('pdf: the Gantt link lines follow the Links check box', function () {
+  var P = require('../web/schedule-pdf.js'), X = require('../web/schedule-excel.js');
+  var rows = [['Excavation for footing', 'M³', 50], ['Reinforced concrete C-25 in footing', 'M³', 4], ['20cm thick hollow block wall bedded in cement mortar', 'M²', 170], ['Apply three coats of plastering to internal walls', 'M²', 200], ['Apply three coats of emulsion paint to internal walls', 'M²', 200]];
+  var q = L.sanitizeProject({ name: 'W', startDate: '2026-03-02', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 100 }; }) }, 1);
+  S.generate(q, { only: 'all', strategy: 'trade' });
+  var sc = S.compute(q), wb = X.workbook(q, { keyFn: function (i) { return i.slice(0, 7); }, monthLabel: function (k) { return k; } });
+  var g = { S: S, sc: sc, prog: S.progress(q, sc, '2026-12-10'), hidden: sc.rows.map(function () { return false; }), asOf: '2026-12-10', title: 'G', labels: {}, links: true };
+  var nl = function (h) { return (h.match(/stroke-width="\.55"/g) || []).length; };
+  assert.ok(nl(P.ganttHtml(g)) > 0, 'links drawn');
+  g.links = false;
+  assert.strictEqual(nl(P.ganttHtml(g)), 0, 'Links unticked: no link lines');
+  /* the classic black-and-white Gantt follows the same two check boxes */
+  var cg = Object.assign({}, g, { classic: true, links: true, crit: false });
+  var arrows = function (h) { return (h.match(/l-?2\.6 -1\.6v3\.2z/g) || []).length; };
+  var h0 = P.ganttHtml(cg), n0 = arrows(h0);
+  assert.ok(n0 > 0, 'classic: links drawn');
+  assert.ok(!/#c0392b/.test(h0), 'classic: no red unless ticked');
+  cg.crit = true; assert.ok(/#c0392b/.test(P.ganttHtml(cg)), 'classic: critical bars red when ticked');
+  cg.links = false; assert.strictEqual(arrows(P.ganttHtml(cg)), 0, 'classic: Links unticked, no lines');
+});
+
+ok('excel: the Gantt sheet columns follow the "Columns to print" choice', function () {
+  var X = require('../web/schedule-excel.js');
+  var rows = [['Excavation for footing', 'M³', 50], ['Reinforced concrete C-25 in footing', 'M³', 4]];
+  var q = L.sanitizeProject({ name: 'W', startDate: '2026-03-02', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 100 }; }) }, 1);
+  S.generate(q, { only: 'all', strategy: 'trade' });
+  var heads = function (o) { var sh = X.workbook(q, o).sheets.filter(function (s) { return s.name === 'Gantt'; })[0], hr = null; sh.rows.forEach(function (row) { if (!hr && row && row[0] && row[0].v === 'ID') hr = row; }); return hr.map(function (c) { return c && c.v; }).slice(0, 8); };
+  var base = heads({ t: function (k) { return k; } });
+  assert.deepStrictEqual(base.slice(0, 7), ['ID', 'Task Name', 'Start', 'Finish', 'Days', 'Predecessors', 'Successors']);
+  var h = heads({ t: function (k) { return k === 'sch_qty' ? 'Qty' : k; }, gcols: { qty: true, rate: false, amount: true, days: true, start: false, finish: false, pred: false, succ: false } });
+  assert.deepStrictEqual(h.slice(0, 6), ['ID', 'Task Name', 'Qty', 'Amount', 'Days', 'Float']);
+});
+
+ok('pdf: compact Gantt layout fits more rows on a page', function () {
+  var P = require('../web/schedule-pdf.js');
+  var rows = []; for (var k = 0; k < 90; k++) rows.push({ id: k + 1, desc: 'Excavation item number ' + (k + 1), unit: 'M³', qty: 50, rate: 100 });
+  var q = L.sanitizeProject({ name: 'G', startDate: '2026-12-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
+  var sc = S.compute(q), g = { S: S, sc: sc, prog: S.progress(q, sc, '2026-12-10'), hidden: sc.rows.map(function () { return false; }), asOf: '2026-12-10', title: 'G', labels: {}, classic: true };
+  var pages = function (h) { return (h.match(/class="gpage/g) || []).length; };
+  var a = pages(P.ganttHtml(Object.assign({}, g, { layout: 'classic' }))), b = pages(P.ganttHtml(Object.assign({}, g, { layout: 'compact' })));
+  assert.ok(a >= 2 && b < a, 'classic ' + a + ' pages, compact ' + b);
 });

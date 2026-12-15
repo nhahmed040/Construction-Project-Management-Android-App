@@ -793,27 +793,28 @@
   $('formCancel').addEventListener('click', function () { rollbackForm(); closeModal('formModal'); });
   $('formModal').addEventListener('click', function (ev) { if (ev.target === this) { rollbackForm(); closeModal('formModal'); } });
 
-  /* Excel / PDF style picker with a small preview in colour and in black and white */
+  /* Excel / PDF style gallery: one small card per style, in colour or as it prints in black and white */
   function renderXlsxStyle() {
-    var T = window.CBXlsxTheme, sel = $('xsSel'); if (!T || !sel) return;
+    var T = window.CBXlsxTheme, grid = $('xsGrid'); if (!T || !grid) return;
     var cur = state.settings.xlsxStyle || { id: 'classic', color: '#2f75b5' };
-    if (!sel.options.length) T.LIST.forEach(function (id) { var o = document.createElement('option'); o.value = id; o.textContent = t('xs_' + id); sel.appendChild(o); });
-    sel.value = cur.id; $('xsColor').value = cur.color; $('xsColorRow').hidden = cur.id !== 'custom';
-    var th = T.resolve(cur), pv = $('xsPrev'); pv.textContent = '';
-    function css(s0, bw) {
+    $('xsColor').value = cur.color; $('xsColorRow').hidden = cur.id !== 'custom';
+    grid.textContent = ''; grid.classList.toggle('xs-bw', !!$('xsBw').checked);
+    function css(s0, th) {
       var s = T.style(s0, th) || s0, c = [];
       if (s.fill && s.pat) c.push('background:repeating-linear-gradient(135deg,#' + (s.fg || '808080') + ' 0,#' + (s.fg || '808080') + ' 1px,#' + s.fill + ' 1px,#' + s.fill + ' 4px)'); else if (s.fill) c.push('background:#' + s.fill);
       c.push('color:#' + (s.color || '000')); if (s.b) c.push('font-weight:700'); if (s.font) c.push('font-family:' + s.font + ',sans-serif');
-      if (s.bd) c.push('border-top:' + (s.bd.t === 'medium' ? '2px solid' : '1px solid') + ' #000', 'border-bottom:' + (s.bd.b === 'double' ? '3px double' : '1px solid') + ' #000'); else c.push('border:1px solid #888');
+      if (s.bd) c.push('border-top:' + (s.bd.t === 'medium' ? '2px solid' : '1px solid') + ' #000', 'border-bottom:' + (s.bd.b === 'double' ? '3px double' : s.bd.b === 'medium' ? '2px solid' : '1px solid') + ' #000'); else c.push('border:1px solid #bbb');
       return c.join(';');
     }
-    [0, 1].forEach(function (bw) {
-      var box = document.createElement('div'); box.className = 'xs-box' + (bw ? ' xs-bw' : '');
-      var cap = document.createElement('div'); cap.className = 'xs-cap'; cap.textContent = t(bw ? 'xs_bw' : 'xs_col'); box.appendChild(cap);
+    T.LIST.forEach(function (id) {
+      var th = T.resolve(id === 'custom' ? { id: id, color: cur.color } : { id: id }), card = document.createElement('button');
+      card.type = 'button'; card.className = 'xs-card' + (cur.id === id ? ' on' : ''); card.setAttribute('role', 'radio'); card.setAttribute('aria-checked', cur.id === id ? 'true' : 'false');
       [['Description', { b: true, fill: 'D9D9D9' }], ['A. Substructure', { b: true, fill: '1F3864', color: 'FFFFFF' }], ['1. Excavation', { b: true, fill: 'D9E1F2' }], ['Excavation 12 m3', {}], ['TOTAL', { b: true, fill: 'F2F2F2' }]].forEach(function (r) {
-        var d = document.createElement('div'); d.className = 'xs-row'; d.textContent = r[0]; d.setAttribute('style', css(r[1])); box.appendChild(d);
+        var d = document.createElement('div'); d.className = 'xs-row'; d.textContent = r[0]; d.setAttribute('style', css(r[1], th)); card.appendChild(d);
       });
-      pv.appendChild(box);
+      var nm = document.createElement('div'); nm.className = 'xs-name'; var k = 'xs_' + id, tx = t(k); nm.textContent = tx === k ? (T.THEMES[id] && T.THEMES[id].label) || id : tx; card.appendChild(nm);
+      card.addEventListener('click', function () { state.settings.xlsxStyle = { id: id, color: $('xsColor').value }; T.set(state.settings.xlsxStyle); renderXlsxStyle(); save(); });
+      grid.appendChild(card);
     });
   }
   function renderSettings() {
@@ -3820,7 +3821,7 @@
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
   $('aboutModal').addEventListener('click', function (e) { if (e.target === this) closeModal('aboutModal'); });
   /* ---------- settings ---------- */
-  $('xsSel').addEventListener('change', function () { state.settings.xlsxStyle = { id: this.value, color: $('xsColor').value }; if (window.CBXlsxTheme) window.CBXlsxTheme.set(state.settings.xlsxStyle); renderXlsxStyle(); save(); });
+  $('xsBw').addEventListener('change', function () { renderXlsxStyle(); });
   $('xsColor').addEventListener('input', function () { state.settings.xlsxStyle = { id: 'custom', color: this.value }; if (window.CBXlsxTheme) window.CBXlsxTheme.set(state.settings.xlsxStyle); renderXlsxStyle(); save(); });
   $('signSel').addEventListener('change', function () { state.settings.signLine = this.checked; window.CBSignOn = this.checked; save(); });
   $('langSel').addEventListener('change', function () { state.settings.lang = this.value; save(); renderAll(); });
