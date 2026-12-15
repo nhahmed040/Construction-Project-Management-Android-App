@@ -67,7 +67,7 @@
     sh.put(r, 2, { v: row.unit, s: (row.level === 2 && !row.head) ? CEN : base });
     sh.put(r, 3, isItem ? { v: row.qty, s: QT } : { v: '', s: base });
     sh.put(r, 4, isItem ? { v: row.rate, s: st({ fmt: '#,##0.00####' }, NUM) } : { v: '', s: base });
-    sh.put(r, 5, isItem ? { v: row.amount, f: 'D' + r + '*E' + r, s: NUM } : { v: '', s: base });
+    sh.put(r, 5, isItem ? { v: row.amount, f: 'D' + r + '*E' + r, s: NUM } : row.block && row.amount > 0 ? { v: L.round2(row.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), s: st({ h: 'right' }, base) } : { v: '', s: base });
     if (withDates) {
       sh.put(r, 6, { v: dur(row.dur), s: (row.level === 2 && !row.head) ? CEN : base });
       sh.put(r, 7, { v: d2(row.start), s: (row.level === 2 && !row.head) ? CEN : base });

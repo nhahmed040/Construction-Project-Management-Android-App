@@ -63,7 +63,7 @@
     list.forEach(function (r) {
       var b = r.blk && byB[r.blk];
       if (b && r.blk !== last) {
-        out.push({ id: 'blk:' + b.id, block: true, blk: b.id, n: '', no: '', desc: '▣ ' + b.name, unit: '', qty: 0, rate: 0, amount: 0, earned: 0, level: 0, depth: 0, head: true, kind: 'group', preds: [], succs: [],
+        out.push({ id: 'blk:' + b.id, block: true, blk: b.id, n: '', no: '', desc: '▣ ' + b.name, unit: '', qty: 0, rate: 0, amount: b.total || 0, earned: 0, level: 0, depth: 0, head: true, kind: 'group', preds: [], succs: [],
           sd: b.sd, fd: b.fd, start: b.start || '', finish: b.finish || '', dur: b.sd != null ? workCount(b.sd, b.fd, sc.off) : 0 });
       }
       last = r.blk || '';
