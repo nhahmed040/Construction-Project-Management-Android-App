@@ -79,7 +79,8 @@
     for (var c = 0; c < 9; c++) if (c !== 1 && c < 6) sh.put(r, c, { v: '', s: TOTAL });
     cols.forEach(function (c) {
       var col = require_col(c);
-      sh.put(r, c, { v: 0, f: 'SUM(' + col + first + ':' + col + last + ')', s: st({ fmt: MONEY, h: 'right' }, TOTAL) });
+      var tot = 0; for (var q = first; q <= last; q++) { var cell = sh.rows[q - 1] && sh.rows[q - 1][c]; if (cell && typeof cell.v === 'number') tot += cell.v; }   // the shown value, for viewers that do not recalculate
+      sh.put(r, c, { v: L.round2(tot), f: 'SUM(' + col + first + ':' + col + last + ')', s: st({ fmt: MONEY, h: 'right' }, TOTAL) });
     });
   }
   function require_col(i) { var s = '', n = i + 1; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
@@ -92,7 +93,7 @@
   function spanText(sc) { return d2(sc.start) + ' - ' + d2(sc.finish) + (sc.workDays ? '   (' + dur(sc.workDays) + (sc.calDays ? ', ' + sc.calDays + ' calendar days' : '') + ')' : ''); }
 
   function scheduleSheet(wb, p, sc) {
-    var sh = sheet('Schedule', wb, [6, 60, 8, 11, 14, 16, 11, 15, 15, 9, 8]);
+    var sh = sheet('Schedule', wb, [7.5, 60, 8, 11, 14, 16, 11, 15, 15, 9, 8]);
     var r = titleBlock(sh, p, 'Construction Schedule');
     sh.put(r, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r, 2, { v: spanText(sc), s: { b: true, font: F } });
     r += 2;
@@ -118,7 +119,7 @@
   }
 
   function matrixSheet(wb, p, sc, name, title, list, field) {
-    var cols = [6, 60, 8, 11, 14, 16, 11, 15, 15].concat(list.map(function () { return 9; }));
+    var cols = [7.5, 60, 8, 11, 14, 16, 11, 15, 15].concat(list.map(function () { return 9; }));
     var sh = sheet(name, wb, cols);
     var r = titleBlock(sh, p, title);
     sh.put(r - 1, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r - 1, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
@@ -143,13 +144,16 @@
     var r = titleBlock(sh, p, title);
     var h = ['S/N', headers[0], headers[1], headers[2], 'Required No.'];
     h.forEach(function (x, i) { sh.put(r, i, { v: x, s: HEAD }); });
+    var mergeBC = !headers[1], hdrRow = r;   // no middle column (equipment): the name uses its width
     usage.months.forEach(function (m, i) { sh.put(r, 5 + i, { v: keyLabel(m), s: HEAD }); });
     sh.put(r, 5 + usage.months.length, { v: 'Total days', s: HEAD });
+    if (mergeBC) sh.merges.push('B' + hdrRow + ':C' + hdrRow);
     usage.rows.forEach(function (u, k) {
       r += 1;
       sh.put(r, 0, { v: k + 1, s: CEN }); sh.put(r, 1, { v: u.item.name, s: TXT });
       sh.put(r, 2, { v: first(u), s: TXT }); sh.put(r, 3, { v: u.item.type ? (u.item.type === 'permanent' ? 'Permanent' : 'Temporary') : u.item.source, s: CEN });
       sh.put(r, 4, { v: u.peak || '', s: CEN });
+      if (mergeBC) sh.merges.push('B' + r + ':C' + r);
       usage.months.forEach(function (m, i) { sh.put(r, 5 + i, { v: u.months[m] ? Math.round(u.months[m] * 10) / 10 : '', s: CEN }); });
       sh.put(r, 5 + usage.months.length, { v: u.days || '', s: CEN });
     });
@@ -157,7 +161,7 @@
   }
 
   function cashSheet(wb, p, sc, cfw) {
-    var sh = sheet('Cash Flow', wb, [6, 56, 8, 11, 14, 15, 15, 15, 15, 15, 15, 15, 15, 15]);
+    var sh = sheet('Cash Flow', wb, [7.5, 56, 8, 11, 14, 15, 15, 15, 15, 15, 15, 15, 15, 15]);
     var r = titleBlock(sh, p, 'Cash Flow');
     r += 1;
     ['No', 'Task Name', 'Unit', 'QTY', 'Rate', 'Amount', 'Material Cost', 'Labor Cost', 'Equipment and tools Cost', 'Miscellaneous Expenses', 'Over head cost', 'Profit', 'Withholding Tax (deducted)', 'VAT']
