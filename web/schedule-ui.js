@@ -116,7 +116,9 @@
   /* PDF (print): every sheet of the Excel export, A3 landscape */
   /* columns printed on the Gantt PDF: remembered choice (the on-screen choice is separate) */
   var PDF_DEFAULT = { qty: false, rate: false, amount: false, days: true, start: true, finish: true, pred: true, succ: false };
-  function ganttClassic() { try { return localStorage.getItem('cbs.gantt.classic') !== '0'; } catch (e) { return true; } }
+  /* Gantt print layout: classic (black and white, Microsoft Project look), colour (blue bars) or compact (classic, one line per task) */
+  function ganttLayout() { try { var v = localStorage.getItem('cbs.gantt.layout'); if (v === 'classic' || v === 'colour' || v === 'compact') return v; return localStorage.getItem('cbs.gantt.classic') === '0' ? 'colour' : 'classic'; } catch (e) { return 'classic'; } }
+  function ganttClassic() { return ganttLayout() !== 'colour'; }
   var PDF_DEFAULT_CLASSIC = { qty: true, rate: true, amount: true, days: true, start: true, finish: true, pred: false, succ: false };
   function pdfCols() {
     var o = Object.assign({}, ganttClassic() ? PDF_DEFAULT_CLASSIC : PDF_DEFAULT);
@@ -187,9 +189,12 @@
       }
       box.appendChild(c.el('p', 'muted small', c.t('sch_pdf_parts_note')));
       if (fmt === 'pdf' && cur.gantt) {
-        var cr = c.el('label', 'colopt'), ccb = c.el('input'); ccb.type = 'checkbox'; ccb.checked = ganttClassic();
-        ccb.addEventListener('change', function () { try { localStorage.setItem('cbs.gantt.classic', ccb.checked ? '1' : '0'); } catch (e) { /* not kept */ } });
-        cr.appendChild(ccb); cr.appendChild(c.el('span', null, c.t('sch_gantt_classic'))); box.appendChild(cr);
+        box.appendChild(c.el('div', 'muted small qhead', c.t('sch_layout')));
+        var lr = c.el('div', 'btnrow');
+        [['classic', 'sch_layout_classic'], ['colour', 'sch_layout_colour'], ['compact', 'sch_layout_compact']].forEach(function (l) {
+          lr.appendChild(c.btn(c.t(l[1]), ganttLayout() === l[0] ? 'primary' : '', function () { try { localStorage.setItem('cbs.gantt.layout', l[0]); } catch (e) { /* not kept */ } draw(); }));
+        });
+        box.appendChild(lr);
       }
       if (fmt === 'pdf' && cur.gantt) box.appendChild(c.btn(c.t('sch_pdf_cols') + ' ▸', 'block', function () { pdfColumnsMenu(c, function () { /* saved */ }, true); }));
     }
@@ -222,7 +227,7 @@
       fmtDate: function (iso) { return A.fmtDate(iso); }, monthLabel: c.monthLabel, keyFn: c.keyFn, day: function (iso) { return String(A.cal().parts(iso).d); },
       cols: GCOLS.filter(function (x) { return pdfCols()[x.k] && !(NOCOST && x.money); }).map(function (x) { return { k: x.k, h: t(x.h) }; }),
       cell: function (r, k) { var task = r.level === 2 && !r.head; if (r.summary) return k === 'amount' ? money2(r.amount) : ''; if (k === 'qty') return qtyText(r); if (k === 'rate') return task ? money2(r.rate) : ''; if (k === 'amount') return task ? money2(r.amount) : r.level < 2 ? money2(r.amount) : r.head ? money2(r.sumAmount || 0) : ''; return k === 'succ' && task ? S.formatLinks(sucMap[String(r.id)] || [], sc) : ''; },
-      classic: ganttClassic(), contractor: p.contractor || '',
+      classic: ganttClassic(), layout: ganttLayout(), contractor: p.contractor || '',
       labels: { no: t('sch_no_col'), unit: t('sch_unit_col'), title2: t('sch_gantt_title2'), daysW: t('sch_days_col').toLowerCase(), legTask: t('sch_legend_task'), legSummary: t('sch_legend_summary'), legMilestone: t('sch_legend_milestone'), legProgress: t('sch_legend_progress'), legLink: t('sch_legend_link'), prepared: t('sch_prepared_by'), sign: t('sch_sign'), date: t('sch_date_word'), task: t('sch_task'), days: t('sch_days_col'), start: t('sch_start_col'), finish: t('sch_finish_col'), pred: t('sch_pred_col'), page: t('sch_page'), d: t('sch_d_short'), today: t('sch_today'),
         group: t('sch_legend_group'), section: t('sch_legend_section'), taskL: t('sch_legend_task'), critical: t('sch_critical'), plan: t('sch_legend_plan'), done: t('sch_legend_done'), late: t('sch_legend_late') } };
     var title = 'Schedule - ' + (p.name || ''), P = window.CBSchedPdf;

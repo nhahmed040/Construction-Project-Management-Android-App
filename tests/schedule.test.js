@@ -1070,3 +1070,13 @@ ok('pdf: the Gantt link lines follow the Links check box', function () {
   cg.crit = true; assert.ok(/#c0392b/.test(P.ganttHtml(cg)), 'classic: critical bars red when ticked');
   cg.links = false; assert.strictEqual(arrows(P.ganttHtml(cg)), 0, 'classic: Links unticked, no lines');
 });
+
+ok('pdf: compact Gantt layout fits more rows on a page', function () {
+  var P = require('../web/schedule-pdf.js');
+  var rows = []; for (var k = 0; k < 90; k++) rows.push({ id: k + 1, desc: 'Excavation item number ' + (k + 1), unit: 'M³', qty: 50, rate: 100 });
+  var q = L.sanitizeProject({ name: 'G', startDate: '2026-12-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
+  var sc = S.compute(q), g = { S: S, sc: sc, prog: S.progress(q, sc, '2026-12-10'), hidden: sc.rows.map(function () { return false; }), asOf: '2026-12-10', title: 'G', labels: {}, classic: true };
+  var pages = function (h) { return (h.match(/class="gpage/g) || []).length; };
+  var a = pages(P.ganttHtml(Object.assign({}, g, { layout: 'classic' }))), b = pages(P.ganttHtml(Object.assign({}, g, { layout: 'compact' })));
+  assert.ok(a >= 2 && b < a, 'classic ' + a + ' pages, compact ' + b);
+});
