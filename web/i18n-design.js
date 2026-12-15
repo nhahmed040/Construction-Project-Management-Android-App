@@ -391,6 +391,9 @@
   Object.assign(en, {"boq_fold_all": "Collapse all groups", "boq_unfold_all": "Expand all groups"});
   Object.assign(om, {"boq_fold_all": "Garee hunda cufi", "boq_unfold_all": "Garee hunda bani"});
   Object.assign(am, {"boq_fold_all": "ሁሉንም ቡድኖች ዝጋ", "boq_unfold_all": "ሁሉንም ቡድኖች ክፈት"});
+  Object.assign(en, {"about_new_d54": "BoQ: Group title and Summary line rows now fold the rows under them (tap the row; use the ⋯ menu to edit). Collapse/Expand all in More. Folds in the BoQ and the schedule are remembered per project on this device, and the fold buttons are bigger."});
+  Object.assign(om, {"about_new_d54": "BoQ: Gartokkeen Mataduree fi Sararri Cuunfaa ammoo sarara isaan jalaa ni haguugu (sarara tuqi; gulaaluuf ⋯ fayyadami). Hunda cufuu/banuu More keessa jira. Haguugamuun BoQ fi sagantaa pirojektii tokkoon qabama; qabduuwwan guddataniiru."});
+  Object.assign(am, {"about_new_d54": "BoQ፦ የቡድን ርዕስ እና የማጠቃለያ መስመር ረድፎች ከስራቸው ያሉትን ረድፎች ይዘጋሉ (ረድፉን ይንኩ፤ ለማረም ⋯ ይጠቀሙ)። ሁሉንም ዝጋ/ክፈት በ More ውስጥ አለ። በBoQ እና በሰሌዳ የተዘጉት በፕሮጀክት ይታወሳሉ፣ አዝራሮቹም ተለቅተዋል።"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });
