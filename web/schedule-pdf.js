@@ -122,11 +122,148 @@
     '.ban { margin: 0 0 4pt; } .ban .bt { background: #1f3864; color: #fff; font: 700 12pt Calibri, Arial, sans-serif; padding: 3pt 5pt; text-align: center; } .ban .bd { font: 700 9.5pt Calibri, Arial, sans-serif; text-align: center; padding: 3pt 0 2pt; }' +
     '.ban .bc { font-weight: 400; font-size: 9pt; } .ban .bi { font: 700 9pt Calibri, Arial, sans-serif; padding: 2pt 5pt; background: #d9e1f2; } .ban .bi span { margin-right: 16px; }' +
     '.sheet:not(.gantt) .grid th { background: #1f3864 !important; color: #fff !important; }' +
-    '.gantt td, .gantt th { padding: 0 1pt; } .gpage { page-break-inside: avoid; break-inside: avoid; }'; }
+    '.gantt td, .gantt th { padding: 0 1pt; } .gpage { page-break-inside: avoid; break-inside: avoid; } @page gclassic { size: A3 landscape; margin: 8mm; } .gclassic { page: gclassic; }'; }
+
+  /* ---------- Classic Gantt print: plain black-and-white table and chart, like a Microsoft Project print-out ----------
+     header block (project, client, location, contractor) + underlined title, ruled table, week scale, black bars,
+     bracket summary bars, diamonds for milestones, legend and Prepared By / Sign / Date at the foot of every page */
+  function ganttClassic(g) {
+    var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 790, RH = 19, HEAD = 26, FS = 6.4;
+    if (sc.sd == null) return '';
+    var rows = [];
+    if (g.summary) rows.push(g.summary);
+    sc.rows.forEach(function (r, i) { if (!(g.hidden && g.hidden[i])) rows.push(r); });
+    var CW = { unit: 24, qty: 40, rate: 44, amount: 58, days: 40, start: 54, finish: 54, pred: 56, succ: 56 };
+    var sel = {}; (g.cols || []).forEach(function (x) { sel[x.k] = x.h; });
+    var cols = [{ k: 'n', w: 20, h: 'ID' }, { k: 'no', w: 26, h: lb.no || 'No' }, { k: 'desc', w: 196, h: lb.task || 'Task Name' }];
+    if (sel.qty) { cols.push({ k: 'unit', w: CW.unit, h: lb.unit || 'Unit' }); cols.push({ k: 'qty', w: CW.qty, h: sel.qty, num: true }); }
+    ['rate', 'amount', 'days', 'start', 'finish', 'pred', 'succ'].forEach(function (k) { if (sel[k]) cols.push({ k: k, w: CW[k], h: sel[k], num: k === 'rate' || k === 'amount', mid: k === 'days' }); });
+    var LABEL = cols.reduce(function (t, c) { return t + c.w; }, 0), a = sc.sd - ((S.dow(sc.sd) + 6) % 7), b = sc.fd, n = b - a + 1;
+    var dw = Math.min(12, Math.max(2.2, (PW - LABEL - 2) / n)), TW = n * dw, W = LABEL + TW;
+    var H0 = g.header || { title: '', info: g.info || [] };
+    var info = (H0.info || []).filter(function (x) { return x && x[1]; });
+    if (info.length === 4 && /ontract/i.test(String(info[0][0]))) info = [info[1], info[2], info[3], info[0]];   // Project, Client, Location, Contractor
+    var IH = 46, FOOT = 72;
+    var perPage = Math.max(8, Math.floor((PH - IH - HEAD - FOOT) / RH)), pages = Math.max(1, Math.ceil(rows.length / perPage));
+    var by = (g.prog && g.prog.by) || {};
+    var rowIdx = {}; rows.forEach(function (r, i) { rowIdx[String(r.id)] = i; });
+    function X(d) { return LABEL + (d - a) * dw; }
+    function wrap(txt, w, bold) {
+      var m = Math.max(4, Math.floor(w / (FS * (bold ? 0.56 : 0.5)))), words = String(txt == null ? '' : txt).split(/\s+/), lines = [], cur = '';
+      words.forEach(function (wd) { if ((cur + ' ' + wd).trim().length <= m) cur = (cur + ' ' + wd).trim(); else { if (cur) lines.push(cur); cur = wd; } });
+      if (cur) lines.push(cur);
+      if (lines.length > 2) { lines = lines.slice(0, 2); lines[1] = lines[1].slice(0, Math.max(1, m - 1)) + '…'; }
+      return lines;
+    }
+    var infoSvg = info.map(function (x, k) { return '<text x="1" y="' + (9 + k * 9.6).toFixed(1) + '" font-size="7.4" font-weight="700">' + esc(x[0] + ' ' + x[1]) + '</text>'; }).join('') +
+      (H0.title ? '<text x="' + (W / 2).toFixed(1) + '" y="10" font-size="8.6" font-weight="700" text-anchor="middle" text-decoration="underline">' + esc(H0.title) + '</text>' : '') +
+      (lb.title2 ? '<text x="' + (W / 2).toFixed(1) + '" y="20.5" font-size="7.6" font-weight="700" text-anchor="middle" text-decoration="underline">' + esc(lb.title2) + '</text>' : '');
+    var out = '';
+    for (var pg = 0; pg < pages; pg++) {
+      var r0 = pg * perPage, part = rows.slice(r0, r0 + perPage), BH = part.length * RH, y0 = HEAD, s = '', body = '';
+      // table header + week scale
+      s += '<rect x="0" y="0" width="' + W.toFixed(1) + '" height="' + HEAD + '" fill="#fff" stroke="#000" stroke-width=".5"/>';
+      var cx = 0;
+      cols.forEach(function (c) { s += '<text x="' + (cx + 2) + '" y="' + (HEAD / 2 + 2.4) + '" font-size="' + FS + '">' + esc(c.h) + '</text><line x1="' + (cx + c.w) + '" y1="0" x2="' + (cx + c.w) + '" y2="' + (HEAD + BH) + '" stroke="#000" stroke-width=".4"/>'; cx += c.w; });
+      var curK = null, segA = a;
+      function month(from, to, key) { var x = X(from); s += '<line x1="' + x.toFixed(2) + '" y1="1" x2="' + x.toFixed(2) + '" y2="11" stroke="#000" stroke-width=".5"/>'; if ((to - from + 1) * dw >= 26) s += '<text x="' + (x + 2).toFixed(2) + '" y="9" font-size="6">' + esc(g.monthLabel ? g.monthLabel(key) : key) + '</text>'; }
+      for (var d = a; d <= b; d++) { var k = g.keyFn ? g.keyFn(S.fromDays(d)) : S.fromDays(d).slice(0, 7); if (k !== curK) { if (curK != null) month(segA, d - 1, curK); curK = k; segA = d; } }
+      month(segA, b, curK);
+      var wkLines = '';
+      for (var d2 = a; d2 <= b; d2++) if (S.dow(d2) === 1) {
+        var x2 = X(d2);
+        s += '<line x1="' + x2.toFixed(2) + '" y1="13" x2="' + x2.toFixed(2) + '" y2="' + HEAD + '" stroke="#000" stroke-width=".4"/>';
+        if (dw * 7 >= 11) s += '<text x="' + (x2 + 1).toFixed(2) + '" y="' + (HEAD - 3) + '" font-size="5.2">' + esc(g.day ? g.day(S.fromDays(d2)) : S.fromDays(d2).slice(8)) + '</text>';
+        wkLines += '<line x1="' + x2.toFixed(2) + '" y1="' + HEAD + '" x2="' + x2.toFixed(2) + '" y2="' + (HEAD + BH) + '" stroke="#bfbfbf" stroke-width=".35"/>';
+      }
+      body += wkLines;
+      part.forEach(function (r, i) {
+        var y = y0 + i * RH, bold = r.level < 2 || r.head || r.summary, isT = r.level === 2 && !r.head && !r.summary, gi = by[r.id];
+        body += '<line x1="0" y1="' + (y + RH).toFixed(1) + '" x2="' + LABEL + '" y2="' + (y + RH).toFixed(1) + '" stroke="#000" stroke-width=".4"/>';
+        var cx2 = 0;
+        cols.forEach(function (c) {
+          var v = '';
+          if (c.k === 'n') v = r.summary ? '0' : r.n; else if (c.k === 'no') v = r.no || '';
+          else if (c.k === 'desc') v = r.desc;
+          else if (c.k === 'unit') v = isT || (!r.head && r.level === 2) ? (r.unit || '') : '';
+          else if (c.k === 'qty') v = isT && r.qty > 0 ? (S.fmtNum ? S.fmtNum(r.qty) : r.qty) : '';
+          else if (c.k === 'days') v = r.sd != null && r.dur != null ? (S.fmtNum ? S.fmtNum(r.dur) : r.dur) + ' ' + (lb.daysW || 'days') : '';
+          else if (c.k === 'start') v = r.sd != null ? (g.fmtDate ? g.fmtDate(r.start) : r.start) : '';
+          else if (c.k === 'finish') v = r.sd != null ? (g.fmtDate ? g.fmtDate(r.finish) : r.finish) : '';
+          else if (c.k === 'pred') v = isT && r.sched ? S.formatLinks(r.preds, sc) : '';
+          else v = g.cell ? g.cell(r, c.k) : '';
+          var lines = c.k === 'desc' ? wrap(v, c.w - 5 - (r.depth || 0) * 4, bold) : [String(v == null ? '' : v)];
+          var ind = c.k === 'desc' ? (r.depth || 0) * 4 : 0, ty = y + (lines.length === 1 ? RH / 2 + 2.2 : RH / 2 - 1.2);
+          lines.forEach(function (ln, li) {
+            var tx = c.num ? cx2 + c.w - 2 : c.mid ? cx2 + c.w / 2 : cx2 + 2 + ind;
+            var lateTx = gi && gi.status === 'late' && c.k === 'desc';   // late: orange, bold, with a warning mark
+            body += '<text x="' + tx.toFixed(1) + '" y="' + (ty + li * 7.4).toFixed(1) + '" font-size="' + FS + '"' + (bold || lateTx ? ' font-weight="700"' : '') + (lateTx ? ' fill="#c25e00"' : '') + (c.num ? ' text-anchor="end"' : c.mid ? ' text-anchor="middle"' : '') + '>' + (lateTx && li === 0 ? '\u26A0 ' : '') + esc(ln) + '</text>';
+          });
+          cx2 += c.w;
+        });
+        if (r.sd != null) {
+          var x1 = X(r.sd), w = Math.max(dw * 0.8, (r.fd - r.sd + 1) * dw - 0.4), cy = y + RH / 2;
+          if (isT && !(r.dur === 0)) {
+            body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="6.8" fill="' + (g.crit && r.critical ? '#c0392b' : '#404040') + '" stroke="#000" stroke-width=".3"/>';
+            if (gi && gi.status === 'late') body += '<rect x="' + (x1 - 0.6).toFixed(2) + '" y="' + (cy - 4).toFixed(1) + '" width="' + (w + 1.2).toFixed(2) + '" height="8" fill="none" stroke="#e67e22" stroke-width="1.1"/>';
+            if (gi && gi.actual > 0) body += '<line x1="' + x1.toFixed(2) + '" y1="' + cy.toFixed(1) + '" x2="' + (x1 + w * Math.min(1, gi.actual)).toFixed(2) + '" y2="' + cy.toFixed(1) + '" stroke="#fff" stroke-width="1.5"/>';
+          } else if (isT) {
+            body += '<path d="M' + x1.toFixed(2) + ' ' + (cy - 4) + 'l4 4l-4 4l-4 -4z" fill="#000"/>';
+          } else {   // group and section rows: a black summary bar with a short tick down at both ends
+            var bh = r.level === 0 || r.summary ? 3.4 : 2.6;
+            body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" fill="#000"/>' +
+              '<path d="M' + x1.toFixed(2) + ' ' + (cy - 3.4).toFixed(1) + 'v7.4h2.6v-3.6z M' + (x1 + w).toFixed(2) + ' ' + (cy - 3.4).toFixed(1) + 'v7.4h-2.6v-3.6z" fill="#000"/>';
+          }
+        }
+      });
+      var links = '';
+      part.forEach(function (Q, qi) {
+        if (g.links === false || !(Q.level === 2 && !Q.head) || !Q.sched || !Q.explicit) return;
+        Q.preds.forEach(function (q) {
+          var Pr = sc.byId[q.id], pi = rowIdx[String(q.id)];
+          if (q.implicit || !Pr || pi == null || Pr.sd == null || Q.sd == null) return;
+          pi -= r0; if (pi < 0 || pi >= part.length) return;
+          var y1 = y0 + pi * RH + RH / 2, y2 = y0 + qi * RH + RH / 2, type = q.type, fromEnd = type === 'FS' || type === 'FF', toEnd = type === 'FF' || type === 'SF';
+          var x1 = fromEnd ? X(Pr.fd + 1) - 0.4 : X(Pr.sd), x2 = toEnd ? X(Q.fd + 1) - 0.4 : X(Q.sd), sf = fromEnd ? 1 : -1, st = toEnd ? 1 : -1, ex = x1 + sf * 3, tx = x2 + st * 3, ym = y1 + (y2 >= y1 ? RH / 2 : -RH / 2), dd;
+          if (sf === st) { var vx = sf > 0 ? Math.max(ex, tx) : Math.min(ex, tx); dd = 'M' + x1.toFixed(2) + ' ' + y1 + 'H' + vx.toFixed(2) + 'V' + y2 + 'H' + x2.toFixed(2); }
+          else if ((sf > 0 && ex <= tx) || (sf < 0 && ex >= tx)) dd = 'M' + x1.toFixed(2) + ' ' + y1 + 'H' + tx.toFixed(2) + 'V' + y2 + 'H' + x2.toFixed(2);
+          else dd = 'M' + x1.toFixed(2) + ' ' + y1 + 'H' + ex.toFixed(2) + 'V' + ym + 'H' + tx.toFixed(2) + 'V' + y2 + 'H' + x2.toFixed(2);
+          var dir = st > 0 ? -1 : 1, lc = g.crit && Pr.critical && Q.critical ? '#c0392b' : '#000';
+          links += '<path d="' + dd + '" fill="none" stroke="' + lc + '" stroke-width=".4"/><path d="M' + x2.toFixed(2) + ' ' + y2 + 'l' + (-dir * 2.6) + ' -1.6v3.2z" fill="' + lc + '"/>';
+        });
+      });
+      // closing frame of the chart area, then the foot: contractor, legend, Prepared By / Sign / Date
+      var fy = HEAD + BH + 8;
+      s += '<rect x="0" y="0" width="' + W.toFixed(1) + '" height="' + (HEAD + BH) + '" fill="none" stroke="#000" stroke-width=".6"/>';
+      var foot = '<rect x="0" y="' + fy + '" width="' + W.toFixed(1) + '" height="30" fill="none" stroke="#000" stroke-width=".5"/>' +
+        '<text x="' + (LABEL * 0.2).toFixed(1) + '" y="' + (fy + 19) + '" font-size="9" font-weight="700">' + esc(g.contractor || '') + '</text>' +
+        '<line x1="' + (LABEL * 0.55).toFixed(1) + '" y1="' + fy + '" x2="' + (LABEL * 0.55).toFixed(1) + '" y2="' + (fy + 30) + '" stroke="#000" stroke-width=".4"/>';
+      var lg = [[lb.legTask || 'Task', 'bar'], [lb.legSummary || 'Summary', 'sum'], [lb.legMilestone || 'Milestone', 'dia'], [lb.legProgress || 'Progress', 'prog'], [lb.legLink || 'Link', 'link']].concat(g.crit ? [[lb.critical || 'Critical', 'crit']] : [], [['\u26A0 ' + (lb.late || 'Late'), 'late']]), lx = LABEL * 0.55 + 12;
+      lg.forEach(function (q) {
+        var yy = fy + 10;
+        if (q[1] === 'bar') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="#404040" stroke="#000" stroke-width=".3"/>';
+        else if (q[1] === 'sum') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="3" fill="#000"/><path d="M' + lx + ' ' + (yy - 3.4) + 'v7h2.4v-3.4z M' + (lx + 30) + ' ' + (yy - 3.4) + 'v7h-2.4v-3.4z" fill="#000"/>';
+        else if (q[1] === 'dia') foot += '<path d="M' + (lx + 15) + ' ' + (yy - 4) + 'l4 4l-4 4l-4 -4z" fill="#000"/>';
+        else if (q[1] === 'prog') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="#404040" stroke="#000" stroke-width=".3"/><line x1="' + lx + '" y1="' + yy + '" x2="' + (lx + 18) + '" y2="' + yy + '" stroke="#fff" stroke-width="1.5"/>';
+        else if (q[1] === 'crit') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="#c0392b" stroke="#000" stroke-width=".3"/>';
+        else if (q[1] === 'late') foot += '<rect x="' + lx + '" y="' + (yy - 4) + '" width="30" height="8" fill="none" stroke="#e67e22" stroke-width="1.1"/>';
+        else foot += '<path d="M' + lx + ' ' + yy + 'h24v4" fill="none" stroke="#000" stroke-width=".4"/><path d="M' + (lx + 24) + ' ' + (yy + 6) + 'l-1.6 -2.8h3.2z" fill="#000"/>';
+        foot += '<text x="' + (lx + 36) + '" y="' + (yy + 2.4) + '" font-size="5.8">' + esc(q[0]) + '</text>'; lx += 48 + String(q[0]).length * 3;
+      });
+      foot += '<text x="2" y="' + (fy + 44) + '" font-size="7">' + esc((lb.prepared || 'Prepared By') + '_______________________________') + '</text>' +
+        '<text x="' + (W * 0.45).toFixed(1) + '" y="' + (fy + 44) + '" font-size="7">' + esc((lb.sign || 'Sign') + '____________________') + '</text>' +
+        '<text x="' + (W - 130).toFixed(1) + '" y="' + (fy + 44) + '" font-size="7">' + esc((lb.date || 'Date') + '____________________') + '</text>' +
+        '<text x="' + (W - 2).toFixed(1) + '" y="' + (fy + 54) + '" font-size="5.4" text-anchor="end">' + esc((lb.page || 'Page') + ' ' + (pg + 1) + '/' + pages) + '</text>';
+      out += '<section class="gpage pb gclassic"><svg xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto" viewBox="0 0 ' + W.toFixed(1) + ' ' + (IH + HEAD + BH + FOOT).toFixed(1) + '" preserveAspectRatio="xMinYMin meet" font-family="Calibri, Arial, sans-serif">' + infoSvg +
+        '<g transform="translate(0,' + IH + ')">' + s + body + links + foot + '</g></svg></section>';
+    }
+    return out;
+  }
 
   /* ---------- Gantt pages: the same chart as on screen, drawn as vector graphics ----------
      g = { S, sc, prog, hidden[], asOf, title, fmtDate(iso), monthLabel(key), keyFn(iso), day(iso), labels{} } */
   function ganttHtml(g) {
+    if (g.classic) return ganttClassic(g);
     var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 770, RH = 13.5, HEAD = 40, FOOT = 18;
     if (sc.sd == null) return '';
     var rows = [];

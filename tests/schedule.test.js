@@ -1061,4 +1061,12 @@ ok('pdf: the Gantt link lines follow the Links check box', function () {
   assert.ok(nl(P.ganttHtml(g)) > 0, 'links drawn');
   g.links = false;
   assert.strictEqual(nl(P.ganttHtml(g)), 0, 'Links unticked: no link lines');
+  /* the classic black-and-white Gantt follows the same two check boxes */
+  var cg = Object.assign({}, g, { classic: true, links: true, crit: false });
+  var arrows = function (h) { return (h.match(/l-?2\.6 -1\.6v3\.2z/g) || []).length; };
+  var h0 = P.ganttHtml(cg), n0 = arrows(h0);
+  assert.ok(n0 > 0, 'classic: links drawn');
+  assert.ok(!/#c0392b/.test(h0), 'classic: no red unless ticked');
+  cg.crit = true; assert.ok(/#c0392b/.test(P.ganttHtml(cg)), 'classic: critical bars red when ticked');
+  cg.links = false; assert.strictEqual(arrows(P.ganttHtml(cg)), 0, 'classic: Links unticked, no lines');
 });

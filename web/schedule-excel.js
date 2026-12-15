@@ -84,12 +84,24 @@
   }
   function require_col(i) { var s = '', n = i + 1; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 
+  /* the whole project as the first line of the schedule: total amount, working days, start and finish */
+  function projectRowOf(p, sc) {
+    return { id: '__proj', n: 0, no: '', desc: p.name || 'Project', unit: '', qty: 0, rate: 0, amount: sc.total, level: 0, depth: 0, head: false, kind: 'group',
+      dur: sc.workDays, start: S.fromDays(sc.sd), finish: S.fromDays(sc.fd), sd: sc.sd, fd: sc.fd, cal: sc.calDays };
+  }
+  function spanText(sc) { return d2(sc.start) + ' - ' + d2(sc.finish) + (sc.workDays ? '   (' + dur(sc.workDays) + (sc.calDays ? ', ' + sc.calDays + ' calendar days' : '') + ')' : ''); }
+
   function scheduleSheet(wb, p, sc) {
-    var sh = sheet('Schedule', wb, [6, 60, 8, 11, 12, 16, 11, 15, 15, 9, 8]);
+    var sh = sheet('Schedule', wb, [6, 60, 8, 11, 14, 16, 11, 15, 15, 9, 8]);
     var r = titleBlock(sh, p, 'Construction Schedule');
-    sh.put(r, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
+    sh.put(r, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r, 2, { v: spanText(sc), s: { b: true, font: F } });
     r += 2;
     taskColumns(sh, r, sc, true); sh.put(r, 9, { v: '% done', s: HEAD }); sh.put(r, 10, { v: 'Gangs', s: HEAD });
+    if (sc.sd != null && sc.count) {   // whole project: first line, not part of the Total below
+      r += 1; var pr0 = projectRowOf(p, sc); taskRow(sh, r, pr0, true);
+      sh.put(r, 5, { v: pr0.amount, s: st({ fmt: MONEY, h: 'right', b: true }, GROUP) });
+      sh.put(r, 9, { v: '', s: GROUP }); sh.put(r, 10, { v: '', s: GROUP });
+    }
     var first = r + 1;
     sc.rows.forEach(function (row) {
       r += 1; taskRow(sh, r, row, true);
@@ -106,7 +118,7 @@
   }
 
   function matrixSheet(wb, p, sc, name, title, list, field) {
-    var cols = [6, 60, 8, 11, 12, 16, 11, 15, 15].concat(list.map(function () { return 9; }));
+    var cols = [6, 60, 8, 11, 14, 16, 11, 15, 15].concat(list.map(function () { return 9; }));
     var sh = sheet(name, wb, cols);
     var r = titleBlock(sh, p, title);
     sh.put(r - 1, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r - 1, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
@@ -145,7 +157,7 @@
   }
 
   function cashSheet(wb, p, sc, cfw) {
-    var sh = sheet('Cash Flow', wb, [6, 56, 8, 10, 11, 15, 15, 15, 15, 15, 15, 15, 15, 15]);
+    var sh = sheet('Cash Flow', wb, [6, 56, 8, 11, 14, 15, 15, 15, 15, 15, 15, 15, 15, 15]);
     var r = titleBlock(sh, p, 'Cash Flow');
     r += 1;
     ['No', 'Task Name', 'Unit', 'QTY', 'Rate', 'Amount', 'Material Cost', 'Labor Cost', 'Equipment and tools Cost', 'Miscellaneous Expenses', 'Over head cost', 'Profit', 'Withholding Tax (deducted)', 'VAT']
@@ -222,14 +234,15 @@
       var d = sc.sd - ((S.dow(sc.sd) + 6) % 7); // back to Monday
       for (; d <= sc.fd; d += 7) weeks.push(d);
     }
-    var sh = sheet('Gantt', wb, [6, 56, 14, 14, 8, 16, 16, 8].concat(weeks.map(function () { return 4.5; })));
+    var sh = sheet('Gantt', wb, [6, 56, 16, 16, 8, 22, 22, 10].concat(weeks.map(function () { return 4.5; })));
     var r = titleBlock(sh, p, 'Gantt chart (weeks start on Monday)');
     ['ID', 'Task Name', 'Start', 'Finish', 'Days', 'Predecessors', 'Successors', 'Float'].forEach(function (x, i) { sh.put(r, i, { v: x, s: HEAD }); });
     weeks.forEach(function (w, i) { var iso = S.fromDays(w); sh.put(r, 8 + i, { v: iso.slice(8, 10) + '/' + iso.slice(5, 7), s: st({ sz: 8 }, HEAD) }); });
     sh.heights = {}; sh.heights[r] = 30;
     var bar = { fill: '2F75B5', border: 'thin' }, grp = { fill: '1F3864', border: 'thin' }, lin = { fill: '8EA9DB', border: 'thin' }, blank = { border: 'thin' };
     var succ = S.successors(sc);
-    sc.rows.forEach(function (row) {
+    var grows = sc.sd != null && sc.count ? [projectRowOf(p, sc)].concat(sc.rows) : sc.rows;
+    grows.forEach(function (row) {
       r += 1;
       var base = labelCell(row, row.level);
       sh.put(r, 0, { v: row.n, s: CEN }); sh.put(r, 1, { v: (row.no ? row.no + '  ' : '') + row.desc, s: base });
