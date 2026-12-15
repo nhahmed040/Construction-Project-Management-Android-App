@@ -387,6 +387,9 @@
   Object.assign(en, {"about_new_d53": "Schedule: one Export sheet for everything. Choose Excel or PDF and tick what goes in (schedule, Gantt, manpower, equipment, cash flow, resource budget). It replaces the separate export buttons."});
   Object.assign(om, {"about_new_d53": "Sagantaa: fuula Ergaa baasuu tokko hundaaf. Excel yookaan PDF filadhu, wantoota galan mallattoo kaa'i (sagantaa, Gantt, humna namaa, meeshaa, Cash flow, baajata qabeenyaa). Qabduuwwan ergaa baasuu adda addaa bakka bu'a."});
   Object.assign(am, {"about_new_d53": "የጊዜ ሰሌዳ፦ ለሁሉም አንድ የመላኪያ ገጽ። Excel ወይም PDF ይምረጡ እና የሚካተተውን ያመልክቱ (ሰሌዳ፣ ጋንት፣ የሰው ኃይል፣ መሣሪያ፣ የገንዘብ ፍሰት፣ የሀብት በጀት)። የተለያዩ የመላኪያ አዝራሮችን ይተካል።"});
+  Object.assign(en, {"boq_fold_all": "Collapse all groups", "boq_unfold_all": "Expand all groups"});
+  Object.assign(om, {"boq_fold_all": "Garee hunda cufi", "boq_unfold_all": "Garee hunda bani"});
+  Object.assign(am, {"boq_fold_all": "ሁሉንም ቡድኖች ዝጋ", "boq_unfold_all": "ሁሉንም ቡድኖች ክፈት"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });

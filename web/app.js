@@ -1772,6 +1772,7 @@
     row.appendChild(dropBtn('＋ ' + t('add_boq'), '', ['item', 'note', 'line', 'sum', 'group'].map(function (k) { return { label: t('rt_' + k), run: function () { editRow(p, null, null, k); } }; })));
     {
       var acts = [{ label: t('import_boq'), run: function () { boqNew = null; boqTarget = p; $('boqFile').click(); } }, { label: t('block_add'), run: function () { addBlock(p); } }];
+      if (p.boq.some(function (i) { return L.isGroupRow(i) || L.isLineRow(i); })) { acts.push({ label: t('boq_fold_all'), run: function () { boqFoldAll(p, true); } }); acts.push({ label: t('boq_unfold_all'), run: function () { boqFoldAll(p, false); } }); }
       if (p.boq.length && !p.boq.some(L.isSumRow)) acts.push({ label: t('make_lines'), run: function () {
         if (!window.confirm(t('make_lines_ask'))) return;
         p.boq = L.migrateBoq(p.boq); save(); renderAll();
@@ -1797,7 +1798,7 @@
     prjTop.addEventListener('click', function () { editProject(p); });
     prj.appendChild(prjTop);
     list.appendChild(prj);
-    var curHead = '';
+    var curHead = '', hid = fa ? {} : boqHidden(p);
     p.boq.forEach(function (it, pos) {
       var label = (it.no ? it.no + '  ' : '') + it.desc;
       if (fa) { if (L.isGroupRow(it) || L.isLineRow(it)) curHead = it.desc; if (!(L.isItemRow(it) && boqMatch(p, it))) return; }
@@ -1815,13 +1816,15 @@
         list.appendChild(bw);
       }
       if (!fa && it.blk && isFolded(p, it.blk)) return;
+      if (!fa && hid[it.id]) return;
       function menuBtn() {
         var mb = btn('⋯', 'boqmenu', function (e) { if (e) e.stopPropagation(); boqRowMenu(p, it, pos); });
         mb.setAttribute('aria-label', t('row_menu'));
         return mb;
       }
-      function typed(cls, tag, title, detail, amount) {
+      function typed(cls, tag, title, detail, amount, folds) {
         var rw = el('div', 'boqrow typed ' + cls);
+        if (folds) tag = (rowFolded(p, it.id) ? '▸ ' : '▾ ') + tag;
         var tp = el('div', 'boqtop');
         var mt = el('div', 'meta');
         mt.appendChild(el('span', 'boqtag', tag));
@@ -1829,16 +1832,16 @@
         if (detail) mt.appendChild(el('div', 'detail', detail));
         tp.appendChild(mt);
         if (amount != null) tp.appendChild(el('div', 'boqamt', amount));
-        tp.addEventListener('click', function () { editRow(p, it); });
+        tp.addEventListener('click', function () { if (folds) { setRowFold(p, it.id, !rowFolded(p, it.id)); renderAll(); } else editRow(p, it); });
         rw.appendChild(tp);
         rw.appendChild(menuBtn());
         swipeRow(rw, function () { boqRowMenu(p, it, pos); }, function () { editRow(p, it); });
         list.appendChild(rw);
       }
-      if (L.isGroupRow(it)) { typed('grouprow', t('rt_group'), it.desc); return; }
+      if (L.isGroupRow(it)) { typed('grouprow', t('rt_group'), it.desc, null, null, true); return; }
       if (L.isLineRow(it)) {
         var lt = lineTotals[it.id];
-        typed('linerow', t('rt_line'), it.desc, lt ? (lt.earned > 0 ? t('work_value') + ': ' + money(lt.earned) : '') : t('line_no_total'), lt ? money(lt.amt) : money(0));
+        typed('linerow', t('rt_line'), it.desc, lt ? (lt.earned > 0 ? t('work_value') + ': ' + money(lt.earned) : '') : t('line_no_total'), lt ? money(lt.amt) : money(0), true);
         return;
       }
       if (L.isSumRow(it)) { typed('sumrow', t('rt_sum_tag'), it.desc, subs[it.id].earned > 0 ? t('work_value') + ': ' + money(subs[it.id].earned) : '', money(subs[it.id].amt)); return; }
@@ -1941,6 +1944,19 @@
     try { window.localStorage.setItem(foldKey, JSON.stringify(f)); } catch (e) {}
   }
   function isFolded(p, blk) { return !!blk && !!foldedOf(p)[p.id + ':' + blk]; }
+  /* Group title and Summary line rows fold the rows under them (a group holds everything up to the next group; a line up to the next line or group) */
+  function rowFolded(p, id) { return !!foldedOf(p)[p.id + ':r' + id]; }
+  function setRowFold(p, id, on) { setFold(p, 'r' + id, on); }
+  function boqHidden(p) {
+    var out = {}, gF = false, lF = false;
+    p.boq.forEach(function (it) {
+      if (L.isGroupRow(it)) { gF = rowFolded(p, it.id); lF = false; return; }
+      if (L.isLineRow(it)) { if (gF) { out[it.id] = true; return; } lF = rowFolded(p, it.id); return; }
+      if (gF || lF) out[it.id] = true;
+    });
+    return out;
+  }
+  function boqFoldAll(p, on) { p.boq.forEach(function (it) { if (L.isGroupRow(it) || L.isLineRow(it)) setRowFold(p, it.id, on); }); renderAll(); }
   /* rows of a block are hidden while it is folded; the header shows before the first row of a block */
   function blockStarts(p, pos) {
     var it = p.boq[pos], prev = pos > 0 ? p.boq[pos - 1].blk || '' : null;
@@ -1996,7 +2012,7 @@
     });
     hd.appendChild(hr); tb.appendChild(hd);
     var tbd = document.createElement('tbody');
-    function row(cls, cells, onclick, pos, it) {
+    function row(cls, cells, onclick, pos, it, onfold) {
       var tr = document.createElement('tr'); if (cls) tr.className = cls;
       cells.forEach(function (c) { var td = document.createElement('td'); if (c.cls) td.className = c.cls; if (c.span) td.colSpan = c.span; td.textContent = c.v == null ? '' : c.v; tr.appendChild(td); });
       var ta = document.createElement('td'); ta.className = 'act';
@@ -2005,6 +2021,7 @@
       tr.addEventListener('click', function (e) {
         if (e.target.closest && e.target.closest('input, button')) return;
         if (!it) { onclick(); return; }
+        if (onfold) { onfold(); return; }
         Array.prototype.forEach.call(tbd.querySelectorAll('tr.sel'), function (x) { x.classList.remove('sel'); });
         tr.classList.add('sel'); ui.boqSel = it.id; boqDetail(p, it, pos, pane);
       });
@@ -2015,6 +2032,7 @@
     }
     row('p', [{ v: '' }, { v: p.name + (p.client ? ' · ' + p.client : '') }, { span: 4, v: t('boq_items_n', { n: s.count }) }, { cls: 'num', v: money(s.total) }, { v: '' }, { cls: 'num', v: pct(s.pct) }, { v: '' }], function () { editProject(p); });
     var fa = boqActive(p);
+    var hid = fa ? {} : boqHidden(p);
     p.boq.forEach(function (it, pos) {
       var edit = function () { editRow(p, it); };
       if (fa && !(L.isItemRow(it) && boqMatch(p, it))) return;
@@ -2025,8 +2043,10 @@
         var bm = btn('⋯', 'boqmenu', function (e) { if (e) e.stopPropagation(); blockMenu(p, bh); }); btr.lastChild.appendChild(bm);
       }
       if (!fa && it.blk && isFolded(p, it.blk)) return;
-      if (L.isGroupRow(it)) { row('g', [{ v: it.no || '' }, { span: 9, v: it.desc }], edit, pos, it); return; }
-      if (L.isLineRow(it)) { var lt = lineTotals[it.id]; row('l', [{ v: it.no || '' }, { span: 5, v: it.desc }, { cls: 'num', v: lt ? money(lt.amt) : money(0) }, { v: '' }, { v: '' }, { cls: 'num', v: lt && lt.earned > 0 ? money(lt.earned) : '' }], edit, pos, it); return; }
+      if (!fa && hid[it.id]) return;
+      var tog = function () { setRowFold(p, it.id, !rowFolded(p, it.id)); renderAll(); }, fmark = (rowFolded(p, it.id) ? '▸ ' : '▾ ');
+      if (L.isGroupRow(it)) { row('g', [{ v: it.no || '' }, { span: 9, v: fmark + it.desc }], edit, pos, it, tog); return; }
+      if (L.isLineRow(it)) { var lt = lineTotals[it.id]; row('l', [{ v: it.no || '' }, { span: 5, v: fmark + it.desc }, { cls: 'num', v: lt ? money(lt.amt) : money(0) }, { v: '' }, { v: '' }, { cls: 'num', v: lt && lt.earned > 0 ? money(lt.earned) : '' }], edit, pos, it, tog); return; }
       if (L.isSumRow(it)) { row('s', [{ v: it.no || '' }, { span: 4, v: it.desc }, { cls: 'num', v: money(subs[it.id].amt) }, { v: '' }, { v: '' }, { cls: 'num', v: subs[it.id].earned > 0 ? money(subs[it.id].earned) : '' }], edit, pos, it); return; }
       if (L.isHeading(it)) { row('n', [{ v: it.no || '' }, { span: 8, v: it.desc }], edit, pos, it); return; }
       var ratio = it.qty > 0 ? it.done / it.qty * 100 : 0;

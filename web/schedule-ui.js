@@ -22,6 +22,7 @@
   function ctx(p, A) {
     var C = A.cal();
     var c = { p: p, A: A, t: A.t, el: A.el, btn: A.btn, kv: A.kv, panel: A.panel };
+    hfPid = String(p.id);
     c.keyFn = function (iso) { return C.monthKey(iso); };
     c.monthLabel = function (k) {
       if (C.id === 'ethiopian') return C.monthLabel(k, A.lang());
@@ -1388,7 +1389,11 @@
   }
 
   /* ---------- hierarchy: group > line > heading-type item > item ---------- */
-  var hfold = {};   // folded heading rows, by BoQ id
+  /* folded heading rows: kept per project on this device (not mixed up between projects, and still folded after a restart) */
+  var hfold = {}, hfPid = '', HF_KEY = 'cpm.schedfold', hfLoaded = false;
+  function hfAll() { if (!hfLoaded) { hfLoaded = true; try { hfold = JSON.parse(window.localStorage.getItem(HF_KEY) || '{}') || {}; } catch (e) { hfold = {}; } } return hfold; }
+  function hfGet(id) { return !!hfAll()[hfPid + ':' + id]; }
+  function hfSet(id, on) { var f = hfAll(); if (on) f[hfPid + ':' + id] = 1; else delete f[hfPid + ':' + id]; try { window.localStorage.setItem(HF_KEY, JSON.stringify(f)); } catch (e) { /* not kept */ } }
   function isTask(r) { return r.level === 2 && !r.head; }
   function isContainer(r) { return r.level < 2 || !!r.head; }
   /* which rows are hidden because a heading above them is folded */
@@ -1396,17 +1401,18 @@
     var stack = [], out = [];
     rows.forEach(function (r) {
       while (stack.length && stack[stack.length - 1].depth >= r.depth) stack.pop();
-      out.push(stack.some(function (h) { return hfold[String(h.id)]; }));
+      out.push(stack.some(function (h) { return hfGet(h.id); }));
       if (isContainer(r)) stack.push(r);
     });
     return out;
   }
   function foldBtn(c, r) {
-    var b = c.el('span', 'foldbtn', hfold[String(r.id)] ? '▸' : '▾');
-    b.addEventListener('click', function (e) { e.stopPropagation(); hfold[String(r.id)] = !hfold[String(r.id)]; c.A.rerender(); });
+    var b = c.el('span', 'foldbtn', hfGet(r.id) ? '▸' : '▾');
+    b.setAttribute('role', 'button'); b.setAttribute('aria-label', hfGet(r.id) ? c.t('unfold_all') : c.t('fold_all'));
+    b.addEventListener('click', function (e) { e.stopPropagation(); hfSet(r.id, !hfGet(r.id)); c.A.rerender(); });
     return b;
   }
-  function foldAll(c, on) { c.sc.rows.forEach(function (r) { if (isContainer(r)) hfold[String(r.id)] = on; }); c.A.rerender(); }
+  function foldAll(c, on) { c.sc.rows.forEach(function (r) { if (isContainer(r)) hfSet(r.id, on); }); c.A.rerender(); }
   /* one toolbar row: expand, collapse, and (for people who may change the plan) a three-dots menu holding setup, import and export */
   function foldBar(c, body) {
     var p = c.p, row = c.el('div', 'btnrow foldrow');
