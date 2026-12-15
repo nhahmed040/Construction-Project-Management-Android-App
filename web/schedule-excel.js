@@ -104,7 +104,7 @@
       sh.put(r, 9, { v: '', s: GROUP }); sh.put(r, 10, { v: '', s: GROUP });
     }
     var first = r + 1;
-    sc.rows.forEach(function (row) {
+    S.withBlocks(sc, sc.rows).forEach(function (row) {
       r += 1; taskRow(sh, r, row, true);
       sh.put(r, 9, { v: row.level === 2 && row.amount > 0 ? Math.round(row.pct * 10) / 10 : '', s: row.level === 2 ? CEN : labelCell(row, row.level) });
       var tk = row.level === 2 && p.sched.tasks[String(row.id)];
@@ -128,7 +128,7 @@
     list.forEach(function (x, i) { sh.put(r, 9 + i, { v: x.name, s: st({ sz: 9, rot: 90, v: 'bottom' }, HEAD) }); });   // types read bottom to top, like the PDF
     sh.heights = {}; sh.heights[r] = 105;
     var first = r + 1;
-    sc.rows.forEach(function (row) {
+    S.withBlocks(sc, sc.rows).forEach(function (row) {
       r += 1; taskRow(sh, r, row, true);
       list.forEach(function (x, i) {
         var n = row.level === 2 && row.task && row.task[field] ? row.task[field][String(x.id)] : 0;
@@ -170,7 +170,7 @@
     sh.merges.push('G' + (r - 1) + ':I' + (r - 1), 'J' + (r - 1) + ':L' + (r - 1));
     var first = r + 1, byId = {};
     cfw.rows.forEach(function (x) { byId[x.id] = x; });
-    sc.rows.forEach(function (row) {
+    S.withBlocks(sc, sc.rows).forEach(function (row) {
       var x = byId[row.id];
       r += 1;
       if (!x) { sh.put(r, 1, { v: row.desc, s: labelCell(row, row.level) }); for (var c = 0; c < 14; c++) if (c !== 1) sh.put(r, c, { v: '', s: labelCell(row, row.level) }); return; }
@@ -252,7 +252,7 @@
     sh.heights = {}; sh.heights[r] = 30;
     var bar = { fill: '2F75B5', border: 'thin' }, grp = { fill: '1F3864', border: 'thin' }, lin = { fill: '8EA9DB', border: 'thin' }, blank = { border: 'thin' };
     var succ = S.successors(sc);
-    var grows = sc.sd != null && sc.count ? [projectRowOf(p, sc)].concat(sc.rows) : sc.rows;
+    var grows = sc.sd != null && sc.count ? [projectRowOf(p, sc)].concat(S.withBlocks(sc, sc.rows)) : S.withBlocks(sc, sc.rows);
     grows.forEach(function (row) {
       r += 1;
       var base = labelCell(row, row.level), task = row.level === 2 && !row.head, cs = task ? CEN : base;
