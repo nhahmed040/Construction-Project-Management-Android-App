@@ -960,11 +960,13 @@
   function addStarter(A) {
     var t = A.t, lib = A.lib(), S = window.CBStarter;
     if (!S) return;
-    function has(list, key, name) { var n = String(name).toLowerCase().trim(); return list.some(function (x) { var k = String(x[key]).toLowerCase().trim(); return k === n || L.descSimilarity(k, n) >= 0.9; }); }
-    var n = 0;
-    S.materials.forEach(function (m) { if (has(lib.materials, 'desc', m[0])) return; var x = L.sanitizeMat({ desc: m[0], pUnit: m[1], aUnit: m[2], conv: m[3], transport: m[4], group: m[5] }); if (x) { lib.materials.push(x); n++; } });
-    S.labour.forEach(function (m) { if (has(lib.labour, 'trade', m)) return; var x = L.sanitizeLab({ trade: m }); if (x) { lib.labour.push(x); n++; } });
-    S.equipment.forEach(function (m) { if (has(lib.equipment, 'name', m)) return; var x = L.sanitizeEqp({ name: m }); if (x) { lib.equipment.push(x); n++; } });
+    /* only the lines you already had count as "same" (exact name, or 90% alike); lines of the starter list itself are never dropped against each other (class B and class A blocks, T- and L-sections are different materials) */
+    function snap(list, key) { return list.map(function (x) { return String(x[key]).toLowerCase().trim(); }); }
+    function has(own, added, name) { var n = String(name).toLowerCase().trim(); return added.indexOf(n) >= 0 || own.some(function (k) { return k === n || L.descSimilarity(k, n) >= 0.9; }); }
+    var n = 0, ownM = snap(lib.materials, 'desc'), ownL = snap(lib.labour, 'trade'), ownE = snap(lib.equipment, 'name'), addM = [], addL = [], addE = [];
+    S.materials.forEach(function (m) { if (has(ownM, addM, m[0])) return; addM.push(String(m[0]).toLowerCase().trim()); var x = L.sanitizeMat({ desc: m[0], pUnit: m[1], aUnit: m[2], conv: m[3], transport: m[4], group: m[5] }); if (x) { lib.materials.push(x); n++; } });
+    S.labour.forEach(function (m) { if (has(ownL, addL, m)) return; addL.push(String(m).toLowerCase().trim()); var x = L.sanitizeLab({ trade: m }); if (x) { lib.labour.push(x); n++; } });
+    S.equipment.forEach(function (m) { if (has(ownE, addE, m)) return; addE.push(String(m).toLowerCase().trim()); var x = L.sanitizeEqp({ name: m }); if (x) { lib.equipment.push(x); n++; } });
     A.save(); A.renderAll(); A.toast(t('dz_starter_done', { n: n }));
   }
   /* one tap: remove price-library lines that no built-in analysis and none of your own templates uses (same name, or at least 80% alike, as the analyses look them up) */
