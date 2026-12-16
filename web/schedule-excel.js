@@ -119,14 +119,14 @@
   }
 
   function matrixSheet(wb, p, sc, name, title, list, field) {
-    var cols = [7.5, 60, 8, 11, 14, 16, 11, 15, 15].concat(list.map(function () { return 9; }));
+    var cols = [7.5, 60, 8, 11, 14, 16, 11, 17, 17].concat(list.map(function () { return 7; }));
     var sh = sheet(name, wb, cols);
     var r = titleBlock(sh, p, title);
     sh.put(r - 1, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r - 1, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
     r += 1;
     taskColumns(sh, r, sc, true);
-    list.forEach(function (x, i) { sh.put(r, 9 + i, { v: x.name, s: st({ sz: 9, rot: 90, v: 'bottom' }, HEAD) }); });   // types read bottom to top, like the PDF
-    sh.heights = {}; sh.heights[r] = 105;
+    list.forEach(function (x, i) { sh.put(r, 9 + i, { v: x.name, s: st({ sz: 12, rot: 90, v: 'bottom', wrap: false }, HEAD) }); });   // types read bottom to top, like the PDF
+    sh.heights = {}; if (list.length) sh.heights[r] = Math.max(50, Math.min(170, 14 + 5.4 * list.reduce(function (m, x) { return Math.max(m, String(x.name || '').length); }, 0)));
     var first = r + 1;
     S.withBlocks(sc, sc.rows).forEach(function (row) {
       r += 1; taskRow(sh, r, row, true);
@@ -245,7 +245,7 @@
     // the usual order of the sheet: Start, Finish, Days
     if (!sel) defs = ['start', 'finish', 'days', 'pred', 'succ'].map(function (k) { return GDEF.filter(function (x) { return x[0] === k; })[0]; });
     var N = 2 + defs.length + 1;   // ID, Task Name, chosen columns, Float
-    var sh = sheet('Gantt', wb, [6, 56].concat(defs.map(function (x) { return x[2]; }), [10], weeks.map(function () { return 4.5; })));
+    var sh = sheet('Gantt', wb, [6, 56].concat(defs.map(function (x) { return x[2]; }), [12], weeks.map(function () { return 4.5; })));
     var r = titleBlock(sh, p, 'Gantt chart (weeks start on Monday)');
     ['ID', 'Task Name'].concat(defs.map(function (x) { return T && x[0] === 'qty' ? T('sch_qty') : x[1]; }), ['Float']).forEach(function (x, i) { sh.put(r, i, { v: x, s: HEAD }); });
     weeks.forEach(function (w, i) { var iso = S.fromDays(w); sh.put(r, N + i, { v: iso.slice(8, 10) + '/' + iso.slice(5, 7), s: st({ sz: 8 }, HEAD) }); });
@@ -305,16 +305,16 @@
         row.forEach(function (cell, c) {
           if (!cell) return;
           any = true;
-          var s = st({ v: 'center' }, cell.s || {});
+          var s = cell.s && cell.s.rot ? cell.s : st({ v: 'center' }, cell.s || {});
           if (s.fill === 'D9D9D9') head.push(r);
-          if (typeof cell.v === 'string' && cell.v && cell.f == null) {
+          if (!s.rot && typeof cell.v === 'string' && cell.v && cell.f == null) {
             if (s.h !== 'right') s.wrap = true;
             var w = span[r + ':' + c] || sh.cols[c] || 8.43;
             if (cell.v.length > w * 1.8) s.v = 'top';   // a long text that will be cut by the row height starts at the top, so its beginning shows
           }
           cell.s = s;
         });
-        if (any) sh.heights[r] = ROW_H;
+        if (any) sh.heights[r] = Math.max(sh.heights[r] || 0, ROW_H);
       });
       if (head.length) {
         head = head.filter(function (r, i) { return head.indexOf(r) === i; }).sort(function (a, b) { return a - b; });

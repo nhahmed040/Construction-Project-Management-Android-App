@@ -234,7 +234,7 @@
         box.appendChild(c.el('div', 'muted small qhead', c.t('sch_layout')));
         var lr = c.el('div', 'btnrow');
         [['classic', 'sch_layout_classic'], ['colour', 'sch_layout_colour'], ['project', 'sch_layout_project']].forEach(function (l) {
-          lr.appendChild(c.btn(c.t(l[1]), ganttLayout() === l[0] ? 'primary' : '', function () { try { localStorage.setItem('cbs.gantt.layout', l[0]); if (l[0] === 'project') localStorage.setItem('cbs.xl.style', JSON.stringify({ id: 'project' })); } catch (e) { /* not kept */ } draw();   // the Project look also styles Manpower, Equipment and Cash flow the same way }));
+          lr.appendChild(c.btn(c.t(l[1]), ganttLayout() === l[0] ? 'primary' : '', function () { try { localStorage.setItem('cbs.gantt.layout', l[0]); if (l[0] === 'project') localStorage.setItem('cbs.xl.style', JSON.stringify({ id: 'project' })); } catch (e) { /* not kept */ } draw(); /* the Project look also styles Manpower, Equipment and Cash flow the same way */ }));
         });
         box.appendChild(lr);
         var kr = c.el('label', 'colopt'), kcb = c.el('input'); kcb.type = 'checkbox'; kcb.checked = ganttCompact();
