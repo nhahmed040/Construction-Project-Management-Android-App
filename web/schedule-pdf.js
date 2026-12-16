@@ -178,7 +178,7 @@
         var LET = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
         for (var dp = a; dp <= b; dp++) {
           var xp = X(dp), mon = S.dow(dp) === 1, offp = S.isOff(sc.off, dp);
-          if (mon) { s += '<line x1="' + xp.toFixed(2) + '" y1="1" x2="' + xp.toFixed(2) + '" y2="' + HEAD + '" stroke="#999" stroke-width=".4"/>'; var wk = Math.round((dp - a) / 7), every = dw * 7 >= 20 ? 1 : dw * 7 >= 10 ? 2 : 4; if (wk % every === 0) { var iso = S.fromDays(dp); s += '<text x="' + (xp + 2).toFixed(2) + '" y="' + (HEAD - 4) + '" font-size="5.2">' + esc(iso.slice(8) + '/' + iso.slice(5, 7)) + '</text>'; } }
+          if (mon) { s += '<line x1="' + xp.toFixed(2) + '" y1="1" x2="' + xp.toFixed(2) + '" y2="' + HEAD + '" stroke="#999" stroke-width=".4"/>'; var wk = Math.round((dp - a) / 7), every = dw * 7 >= 20 ? 1 : dw * 7 >= 10 ? 2 : 4; if (wk % every === 0) { var iso = S.fromDays(dp); s += '<text x="' + (xp + 2).toFixed(2) + '" y="9.5" font-size="5.4">' + esc(iso.slice(8) + '/' + iso.slice(5, 7)) + '</text>'; } }
           if (dw >= 4) s += '<line x1="' + xp.toFixed(2) + '" y1="13" x2="' + xp.toFixed(2) + '" y2="' + HEAD + '" stroke="#bbb" stroke-width=".3"/><text x="' + (xp + dw / 2).toFixed(2) + '" y="' + (HEAD - 3.4) + '" font-size="5" text-anchor="middle">' + LET[S.dow(dp)] + '</text>';
           if (offp) body += '<rect x="' + xp.toFixed(2) + '" y="' + HEAD + '" width="' + dw.toFixed(2) + '" height="' + BH + '" fill="#e6ecf4"/>';
         }
