@@ -53,10 +53,12 @@
       dark: { fill: '12372A', color: WHITE }, mid: { fill: '7EA68F' }, head: { fill: '2E6B4F', color: WHITE }, light: { fill: 'E4EFE8' } } },
     sand: { id: 'sand', label: 'Sand (dotted, Arial)', font: 'Arial', accent: '6B5B3E', roles: {
       dark: { fill: '6B5B3E', color: WHITE }, mid: { fill: 'CDBE9C' }, head: { fill: 'F3EBD8', pat: 'gray125', fg: 'B9A57A' }, light: { fill: 'F9F5EA' } } },
+    project: { id: 'project', label: 'Project (yellow header, blue groups, Calibri)', font: 'Calibri', accent: '000000', roles: {
+      dark: { fill: 'FBD45A', color: '000000', b: true, bdl: { l: 'thin', r: 'thin', t: 'thin', b: 'thin' } }, mid: { fill: 'BDD0EA' }, head: { fill: 'FFF0B8', b: true }, light: { fill: 'F2F2F2' } } },
     large: { id: 'large', label: 'Large print (bigger text and cells)', font: 'Arial', dsz: 2, colScale: 1.15, rowScale: 1.3 },
     custom: { id: 'custom', label: 'Custom colour' }
   };
-  var LIST = ['classic', 'formal', 'earth', 'green', 'ocean', 'sunset', 'royal', 'crimson', 'slate', 'gold', 'graphite', 'soft', 'ledger', 'blueprint', 'highlight', 'ethiopia', 'rose', 'forest', 'sand', 'mono', 'large', 'custom'];
+  var LIST = ['classic', 'formal', 'earth', 'green', 'ocean', 'sunset', 'royal', 'crimson', 'slate', 'gold', 'graphite', 'soft', 'ledger', 'blueprint', 'highlight', 'ethiopia', 'rose', 'forest', 'sand', 'project', 'mono', 'large', 'custom'];
 
   function lum(h) { var n = parseInt(h, 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; }
   function mix(h, w, k) {   // k of the way from h towards white (k = 0..1)
@@ -107,6 +109,8 @@
     if (!th || th.id === 'classic' || !th.roles) return th && th.font ? String(htmlText).replace(/Calibri/g, th.font) : htmlText;
     var m = { '#1f3864': 'dark', '#2f75b5': 'mid', '#8ea9db': 'mid', '#d9e1f2': 'head' };
     var out = String(htmlText).replace(/#(1f3864|2f75b5|8ea9db|d9e1f2)\b/g, function (x) { var r = th.roles[m[x]]; return '#' + ((r && r.fill) || 'ffffff'); });
+    var dk = th.roles.dark;
+    if (dk && dk.color && dk.color.toUpperCase() !== WHITE) out = out.replace(/(!important;\s*)color:\s*#fff\s*!important/g, '$1color: #' + dk.color + ' !important').replace(/(\.ban \.bt \{[^}]*?)color:\s*#fff/, '$1color: #' + dk.color);   // header text on a light "dark" fill
     return th.font ? out.replace(/Calibri/g, th.font) : out;
   }
   function scale(th) { th = th || cur; return { cols: th.colScale || 1, rows: th.rowScale || 1 }; }

@@ -62,3 +62,9 @@ ok('PDF banner, header band and Gantt colours follow the style', function () {
   var m = T.tint(h, T.resolve({ id: 'mono' }));
   assert.ok(m.indexOf('#000000') >= 0 && m.indexOf('#1f3864') < 0 && m.indexOf('Times New Roman') >= 0);
 });
+
+ok('Project style: yellow headers with black text on PDF sheets', function () {
+  var T = require('../web/xlsx-theme.js'), th = T.resolve({ id: 'project' });
+  var out = T.tint('.ban .bt { background: #1f3864; color: #fff; } .grid th { background: #1f3864 !important; color: #fff !important; }', th);
+  assert.ok(/#FBD45A/i.test(out) && !/color: #fff/.test(out), out);
+});

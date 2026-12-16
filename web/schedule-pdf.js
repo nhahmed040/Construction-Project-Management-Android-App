@@ -131,7 +131,7 @@
      bracket summary bars, diamonds for milestones, legend and Prepared By / Sign / Date at the foot of every page */
   function ganttClassic(g) {
     var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 790, RH = 19, HEAD = 26, FS = 6.4, MAXL = 2;
-    var RCm = themeMod(), RC = RCm && curTh && RCm.roleColors ? RCm.roleColors(curTh) : null;   // the chosen style's colours (null = plain black and white)
+    var RCm = themeMod(), RC = RCm && curTh && RCm.roleColors && !(g.layout === 'project' && curTh.id === 'project') ? RCm.roleColors(curTh) : null;   // the chosen style's colours (null = plain black and white)
     var PROJ = g.layout === 'project';   // the Project look: yellow header, weekday letters, blue bars, red critical, black summary bars with triangle ends
     var CBAR = RC ? '#' + RC.bar : PROJ ? '#4f81bd' : '#404040', CSUM = RC ? '#' + RC.bar : '#000', CHEAD = RC ? '#' + RC.head : PROJ ? '#fbd45a' : '#fff';
     if (g.compact || g.layout === 'compact') { RH = 12.5; FS = 5.4; MAXL = 1; }   // compact: one line per task, more rows on a page
