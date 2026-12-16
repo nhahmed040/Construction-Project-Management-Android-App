@@ -126,7 +126,7 @@
     r += 1;
     taskColumns(sh, r, sc, true);
     list.forEach(function (x, i) { sh.put(r, 9 + i, { v: x.name, s: st({ sz: 9, rot: 90, v: 'bottom', wrap: false }, HEAD) }); });   // types read bottom to top, like the PDF
-    sh.heights = {}; sh.heights[r] = Math.max(60, Math.min(160, 18 + 5.6 * list.reduce(function (m, x) { return Math.max(m, String(x.name || '').length); }, 0)));
+    sh.heights = {}; if (list.length) sh.heights[r] = Math.max(60, Math.min(160, 18 + 5.6 * list.reduce(function (m, x) { return Math.max(m, String(x.name || '').length); }, 0)));
     var first = r + 1;
     S.withBlocks(sc, sc.rows).forEach(function (row) {
       r += 1; taskRow(sh, r, row, true);

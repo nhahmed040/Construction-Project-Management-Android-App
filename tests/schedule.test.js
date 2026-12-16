@@ -334,7 +334,9 @@ ok('excel: equal row heights, long text wrapped and kept whole, header rows repe
   q.sched.tasks[1] = { dur: 2 }; q.sched.tasks[2] = { dur: 1 };
   var wb = SE.workbook(q);
   wb.sheets.forEach(function (sh) {
-    var hs = Object.keys(sh.heights || {}).map(function (k) { return sh.heights[k]; });
+    var rotRows = {};   // a header row with turned (rotated) trade names is taller on purpose
+    (sh.rows || []).forEach(function (row, i) { if (row && row.some(function (c) { return c && c.s && c.s.rot; })) rotRows[i + 1] = true; });
+    var hs = Object.keys(sh.heights || {}).filter(function (k) { return !rotRows[k]; }).map(function (k) { return sh.heights[k]; });
     assert.ok(hs.length && hs.every(function (h) { return h === hs[0]; }), sh.name + ' has equal row heights');
     assert.ok(sh.printTitles && sh.printTitles[0] <= sh.printTitles[1], sh.name + ' repeats its header');
   });
