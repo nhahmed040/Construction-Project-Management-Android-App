@@ -125,8 +125,8 @@
     sh.put(r - 1, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r - 1, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
     r += 1;
     taskColumns(sh, r, sc, true);
-    list.forEach(function (x, i) { sh.put(r, 9 + i, { v: x.name, s: st({ sz: 9, rot: 90, v: 'bottom' }, HEAD) }); });   // types read bottom to top, like the PDF
-    sh.heights = {}; sh.heights[r] = 105;
+    list.forEach(function (x, i) { sh.put(r, 9 + i, { v: x.name, s: st({ sz: 9, rot: 90, v: 'bottom', wrap: false }, HEAD) }); });   // types read bottom to top, like the PDF
+    sh.heights = {}; sh.heights[r] = Math.max(60, Math.min(160, 18 + 5.6 * list.reduce(function (m, x) { return Math.max(m, String(x.name || '').length); }, 0)));
     var first = r + 1;
     S.withBlocks(sc, sc.rows).forEach(function (row) {
       r += 1; taskRow(sh, r, row, true);
@@ -305,16 +305,16 @@
         row.forEach(function (cell, c) {
           if (!cell) return;
           any = true;
-          var s = st({ v: 'center' }, cell.s || {});
+          var s = cell.s && cell.s.rot ? cell.s : st({ v: 'center' }, cell.s || {});
           if (s.fill === 'D9D9D9') head.push(r);
-          if (typeof cell.v === 'string' && cell.v && cell.f == null) {
+          if (!s.rot && typeof cell.v === 'string' && cell.v && cell.f == null) {
             if (s.h !== 'right') s.wrap = true;
             var w = span[r + ':' + c] || sh.cols[c] || 8.43;
             if (cell.v.length > w * 1.8) s.v = 'top';   // a long text that will be cut by the row height starts at the top, so its beginning shows
           }
           cell.s = s;
         });
-        if (any) sh.heights[r] = ROW_H;
+        if (any) sh.heights[r] = Math.max(sh.heights[r] || 0, ROW_H);
       });
       if (head.length) {
         head = head.filter(function (r, i) { return head.indexOf(r) === i; }).sort(function (a, b) { return a - b; });
