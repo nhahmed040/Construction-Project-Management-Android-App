@@ -1126,3 +1126,13 @@ ok('pdf: Compact works on the colour layout too, and the classic Gantt takes the
   assert.ok(/#12372A/.test(h), 'classic bars take the dark colour of the style');
   assert.ok(!/#12372A/.test(P.html({ sheets: [] }, 'T', 'en', Object.assign({}, g, { classic: true }))));
 });
+
+ok('pdf: Project look layout has the yellow header, weekday letters, blue bars and triangle summary ends', function () {
+  var P = require('../web/schedule-pdf.js');
+  var rows = []; for (var k = 0; k < 12; k++) rows.push({ id: k + 1, desc: 'Plaster work ' + (k + 1), unit: 'M²', qty: 50, rate: 100 });
+  var q = L.sanitizeProject({ name: 'G', startDate: '2026-12-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
+  var sc = S.compute(q), g = { S: S, sc: sc, prog: S.progress(q, sc, '2026-12-10'), hidden: sc.rows.map(function () { return false; }), asOf: '2026-12-10', title: 'G', labels: {}, classic: true };
+  var h = P.ganttHtml(Object.assign({}, g, { layout: 'project' })), c = P.ganttHtml(g);
+  assert.ok(/#fbd45a/.test(h) && /#4f81bd/.test(h) && />W<\/text>/.test(h), 'project look');
+  assert.ok(!/#fbd45a/.test(c) && !/>W<\/text>/.test(c), 'classic unchanged');
+});

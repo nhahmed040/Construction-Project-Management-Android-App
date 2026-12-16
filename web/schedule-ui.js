@@ -118,7 +118,7 @@
   /* columns printed on the Gantt PDF: remembered choice (the on-screen choice is separate) */
   var PDF_DEFAULT = { qty: false, rate: false, amount: false, days: true, start: true, finish: true, pred: true, succ: false };
   /* Gantt print layout: classic (black and white, Microsoft Project look) or colour (blue bars); compact (smaller rows, one line per task) goes with either */
-  function ganttLayout() { try { var v = localStorage.getItem('cbs.gantt.layout'); if (v === 'classic' || v === 'colour') return v; if (v === 'compact') return 'classic'; return localStorage.getItem('cbs.gantt.classic') === '0' ? 'colour' : 'classic'; } catch (e) { return 'classic'; } }
+  function ganttLayout() { try { var v = localStorage.getItem('cbs.gantt.layout'); if (v === 'classic' || v === 'colour' || v === 'project') return v; if (v === 'compact') return 'classic'; return localStorage.getItem('cbs.gantt.classic') === '0' ? 'colour' : 'classic'; } catch (e) { return 'classic'; } }
   function ganttClassic() { return ganttLayout() !== 'colour'; }
   function ganttCompact() { try { return localStorage.getItem('cbs.gantt.compact') === '1' || localStorage.getItem('cbs.gantt.layout') === 'compact'; } catch (e) { return false; } }
   /* style of the schedule's Excel and PDF (colours, fonts, borders); chosen in the export dialog, remembered on this device */
@@ -233,8 +233,8 @@
       if (fmt === 'pdf' && cur.gantt) {
         box.appendChild(c.el('div', 'muted small qhead', c.t('sch_layout')));
         var lr = c.el('div', 'btnrow');
-        [['classic', 'sch_layout_classic'], ['colour', 'sch_layout_colour']].forEach(function (l) {
-          lr.appendChild(c.btn(c.t(l[1]), ganttLayout() === l[0] ? 'primary' : '', function () { try { localStorage.setItem('cbs.gantt.layout', l[0]); } catch (e) { /* not kept */ } draw(); }));
+        [['classic', 'sch_layout_classic'], ['colour', 'sch_layout_colour'], ['project', 'sch_layout_project']].forEach(function (l) {
+          lr.appendChild(c.btn(c.t(l[1]), ganttLayout() === l[0] ? 'primary' : '', function () { try { localStorage.setItem('cbs.gantt.layout', l[0]); if (l[0] === 'project') localStorage.setItem('cbs.xl.style', JSON.stringify({ id: 'project' })); } catch (e) { /* not kept */ } draw();   // the Project look also styles Manpower, Equipment and Cash flow the same way }));
         });
         box.appendChild(lr);
         var kr = c.el('label', 'colopt'), kcb = c.el('input'); kcb.type = 'checkbox'; kcb.checked = ganttCompact();
