@@ -37,27 +37,25 @@ ok('custom colour makes a matching set; a pale colour keeps the groups dark', fu
   assert.ok(lum(T.style(GROUP, b).fill) < 0.4); assert.ok(lum(T.style(HEAD, b).fill) > 0.8 && T.style(HEAD, b).color === '000000');
   assert.strictEqual(T.resolve({ id: 'custom', color: 'junk' }).id, 'custom');
 });
-ok('the workbook builds in every style; hatching and large print reach the file', function () {
+ok('the workbook builds in every style; only a workbook that asks for a style gets it', function () {
   var q = L.sanitizeProject({ name: 'T', startDate: '2026-03-02', boqLines: 2, boq: [{ id: 1, desc: 'Excavation', unit: 'M³', qty: 10, rate: 100 }] }, 1), sizes = {};
-  ['classic', 'earth', 'mono', 'large'].forEach(function (id) {
-    T.set({ id: id });
+  T.LIST.forEach(function (id) {
     var wb = E.workbook(q, { t: function (k) { return k; }, fmtDate: function (d) { return d; } });
-    var bytes = X.build(wb), txt = Buffer.from(bytes).toString('latin1');
-    sizes[id] = bytes.length;
+    wb.theme = T.resolve({ id: id, color: '#8B0000' });
+    sizes[id] = X.build(wb).length;
   });
+  assert.ok(sizes.large !== sizes.classic && sizes.mono !== sizes.classic);
+  T.set({ id: 'mono' });   // a global choice no longer reaches workbooks that did not ask (BoQ and the others)
+  var plain = E.workbook(q, { t: function (k) { return k; }, fmtDate: function (d) { return d; } });
+  assert.strictEqual(X.build(plain).length, sizes.classic);
   T.set({ id: 'classic' });
-  assert.ok(sizes.large !== sizes.classic);
 });
-ok('every listed style is accepted by the settings', function () {
-  T.LIST.forEach(function (id) { assert.strictEqual(L.sanitizeState({ settings: { xlsxStyle: { id: id } } }).settings.xlsxStyle.id, id); });
+ok('every listed style has a name and the classic Gantt takes its colours from a style', function () {
+  T.LIST.forEach(function (id) { assert.ok(T.THEMES[id] && T.THEMES[id].label, id); });
+  assert.strictEqual(T.roleColors(T.resolve({ id: 'classic' })), null);
+  var rc = T.roleColors(T.resolve({ id: 'forest' }));
+  assert.ok(rc && rc.bar === '12372A' && lum(rc.head) > 0.6);
 });
-ok('settings keep a valid style and colour only', function () {
-  var s = L.sanitizeState({ settings: { xlsxStyle: { id: 'mono', color: '#abcdef' } } });
-  assert.deepStrictEqual(s.settings.xlsxStyle, { id: 'mono', color: '#abcdef' });
-  s = L.sanitizeState({ settings: { xlsxStyle: { id: 'x', color: 'red' } } });
-  assert.deepStrictEqual(s.settings.xlsxStyle, { id: 'classic', color: '#2f75b5' });
-});
-console.log('done ' + n);
 ok('PDF banner, header band and Gantt colours follow the style', function () {
   var h = '<div style="background:#1f3864">x</div><rect fill="#2f75b5"/><i style="font:700 9pt Calibri">y</i>';
   assert.strictEqual(T.tint(h, T.resolve({ id: 'classic' })), h);

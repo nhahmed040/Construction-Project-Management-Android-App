@@ -1103,7 +1103,7 @@ ok('pdf: compact Gantt layout fits more rows on a page', function () {
   var q = L.sanitizeProject({ name: 'G', startDate: '2026-12-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
   var sc = S.compute(q), g = { S: S, sc: sc, prog: S.progress(q, sc, '2026-12-10'), hidden: sc.rows.map(function () { return false; }), asOf: '2026-12-10', title: 'G', labels: {}, classic: true };
   var pages = function (h) { return (h.match(/class="gpage/g) || []).length; };
-  var a = pages(P.ganttHtml(Object.assign({}, g, { layout: 'classic' }))), b = pages(P.ganttHtml(Object.assign({}, g, { layout: 'compact' })));
+  var a = pages(P.ganttHtml(Object.assign({}, g, { compact: false }))), b = pages(P.ganttHtml(Object.assign({}, g, { compact: true })));
   assert.ok(a >= 2 && b < a, 'classic ' + a + ' pages, compact ' + b);
 });
 
@@ -1114,4 +1114,17 @@ ok('pdf: the classic Gantt page has no signature line of its own (the general on
   var h = P.ganttHtml(g);
   assert.ok(h.length > 100 && !/Prepared By|Sign_|Date_/.test(h));
   assert.ok(!/@page gclassic/.test(P.html({ sheets: [] }, 'T', 'en', null)));
+});
+
+ok('pdf: Compact works on the colour layout too, and the classic Gantt takes the style colours', function () {
+  var P = require('../web/schedule-pdf.js'), T = require('../web/xlsx-theme.js');
+  var rows = []; for (var k = 0; k < 160; k++) rows.push({ id: k + 1, desc: 'Excavation item number ' + (k + 1), unit: 'M³', qty: 50, rate: 100 });
+  var q = L.sanitizeProject({ name: 'G', startDate: '2026-12-01', boqLines: 2, boq: rows }, 1); S.generate(q, {});
+  var sc = S.compute(q), g = { S: S, sc: sc, prog: S.progress(q, sc, '2026-12-10'), hidden: sc.rows.map(function () { return false; }), asOf: '2026-12-10', title: 'G', labels: {} };
+  var pages = function (h) { return (h.match(/class="gpage/g) || []).length; };
+  var c0 = pages(P.ganttHtml(Object.assign({}, g, { classic: false }))), c1 = pages(P.ganttHtml(Object.assign({}, g, { classic: false, compact: true })));
+  assert.ok(c1 < c0, 'colour: ' + c0 + ' pages, compact ' + c1);
+  var h = P.html({ sheets: [], theme: T.resolve({ id: 'forest' }) }, 'T', 'en', Object.assign({}, g, { classic: true }));
+  assert.ok(/#12372A/.test(h), 'classic bars take the dark colour of the style');
+  assert.ok(!/#12372A/.test(P.html({ sheets: [] }, 'T', 'en', Object.assign({}, g, { classic: true }))));
 });

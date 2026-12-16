@@ -793,37 +793,12 @@
   $('formCancel').addEventListener('click', function () { rollbackForm(); closeModal('formModal'); });
   $('formModal').addEventListener('click', function (ev) { if (ev.target === this) { rollbackForm(); closeModal('formModal'); } });
 
-  /* Excel / PDF style gallery: one small card per style, in colour or as it prints in black and white */
-  function renderXlsxStyle() {
-    var T = window.CBXlsxTheme, grid = $('xsGrid'); if (!T || !grid) return;
-    var cur = state.settings.xlsxStyle || { id: 'classic', color: '#2f75b5' };
-    $('xsColor').value = cur.color; $('xsColorRow').hidden = cur.id !== 'custom';
-    grid.textContent = ''; grid.classList.toggle('xs-bw', !!$('xsBw').checked);
-    function css(s0, th) {
-      var s = T.style(s0, th) || s0, c = [];
-      if (s.fill && s.pat) c.push('background:repeating-linear-gradient(135deg,#' + (s.fg || '808080') + ' 0,#' + (s.fg || '808080') + ' 1px,#' + s.fill + ' 1px,#' + s.fill + ' 4px)'); else if (s.fill) c.push('background:#' + s.fill);
-      c.push('color:#' + (s.color || '000')); if (s.b) c.push('font-weight:700'); if (s.font) c.push('font-family:' + s.font + ',sans-serif');
-      if (s.bd) c.push('border-top:' + (s.bd.t === 'medium' ? '2px solid' : '1px solid') + ' #000', 'border-bottom:' + (s.bd.b === 'double' ? '3px double' : s.bd.b === 'medium' ? '2px solid' : '1px solid') + ' #000'); else c.push('border:1px solid #bbb');
-      return c.join(';');
-    }
-    T.LIST.forEach(function (id) {
-      var th = T.resolve(id === 'custom' ? { id: id, color: cur.color } : { id: id }), card = document.createElement('button');
-      card.type = 'button'; card.className = 'xs-card' + (cur.id === id ? ' on' : ''); card.setAttribute('role', 'radio'); card.setAttribute('aria-checked', cur.id === id ? 'true' : 'false');
-      [['Description', { b: true, fill: 'D9D9D9' }], ['A. Substructure', { b: true, fill: '1F3864', color: 'FFFFFF' }], ['1. Excavation', { b: true, fill: 'D9E1F2' }], ['Excavation 12 m3', {}], ['TOTAL', { b: true, fill: 'F2F2F2' }]].forEach(function (r) {
-        var d = document.createElement('div'); d.className = 'xs-row'; d.textContent = r[0]; d.setAttribute('style', css(r[1], th)); card.appendChild(d);
-      });
-      var nm = document.createElement('div'); nm.className = 'xs-name'; var k = 'xs_' + id, tx = t(k); nm.textContent = tx === k ? (T.THEMES[id] && T.THEMES[id].label) || id : tx; card.appendChild(nm);
-      card.addEventListener('click', function () { state.settings.xlsxStyle = { id: id, color: $('xsColor').value }; T.set(state.settings.xlsxStyle); renderXlsxStyle(); save(); });
-      grid.appendChild(card);
-    });
-  }
   function renderSettings() {
     lastScreenKey = screenKey();
     $('langSel').value = state.settings.lang;
     $('themeSel').value = state.settings.theme;
     $('calSel').value = state.settings.calendar;
     $('signSel').checked = state.settings.signLine !== false;
-    renderXlsxStyle();
     var cs = $('curSel');
     cs.textContent = '';
     L.CURRENCIES.forEach(function (c) { cs.appendChild(option(c, c === 'none' ? '—' : c)); });
@@ -3542,7 +3517,6 @@
   function renderAll() {
     if (!plSnap && state.settings.priceLib) plSnap = L.priceSnap(state.settings.priceLib);
     window.CBSignOn = state.settings.signLine !== false;   // read by the Excel, PDF and print builders
-    if (window.CBXlsxTheme) window.CBXlsxTheme.set(state.settings.xlsxStyle);   // the chosen Excel / PDF look
     var keepY = window.pageYOffset, key0 = screenKey(), same = key0 === lastScreenKey;
     renderAllNow();
     lastScreenKey = screenKey();
@@ -3821,8 +3795,6 @@
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
   $('aboutModal').addEventListener('click', function (e) { if (e.target === this) closeModal('aboutModal'); });
   /* ---------- settings ---------- */
-  $('xsBw').addEventListener('change', function () { renderXlsxStyle(); });
-  $('xsColor').addEventListener('input', function () { state.settings.xlsxStyle = { id: 'custom', color: this.value }; if (window.CBXlsxTheme) window.CBXlsxTheme.set(state.settings.xlsxStyle); renderXlsxStyle(); save(); });
   $('signSel').addEventListener('change', function () { state.settings.signLine = this.checked; window.CBSignOn = this.checked; save(); });
   $('langSel').addEventListener('change', function () { state.settings.lang = this.value; save(); renderAll(); });
   $('curSel').addEventListener('change', function () { state.settings.currency = this.value; save(); renderAll(); });
