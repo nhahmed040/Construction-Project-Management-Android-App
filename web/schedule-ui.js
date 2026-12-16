@@ -111,6 +111,7 @@
       if (!wb.sheets.length) { c.A.toast(c.t('sch_no_schedule')); return; }
     }
     wb.theme = styleTheme();   // the style chosen in the export dialog
+    wb.layout = ganttLayout();   // the layout choice, for every part
     wb.compact = ganttCompact();   // Compact rows, the same choice as the PDF
     c.A.saveWorkbook('Schedule-' + c.A.safeName(p.name), wb);
   }
@@ -231,7 +232,7 @@
         ur.appendChild(ucb); ur.appendChild(c.el('span', null, c.t('sch_pdf_unused'))); box.appendChild(ur);
       }
       box.appendChild(c.el('p', 'muted small', c.t('sch_pdf_parts_note')));
-      if (fmt === 'pdf' && cur.gantt) {   // Gantt only: the layout, as a drop-down
+      {   // the layout, as a drop-down, for every part
         box.appendChild(c.el('div', 'muted small qhead', c.t('sch_layout')));
         var sel = c.el('select', 'block');
         [['classic', 'sch_layout_classic'], ['colour', 'sch_layout_colour'], ['project', 'sch_layout_project']].forEach(function (l) {
@@ -281,7 +282,7 @@
       labels: { no: t('sch_no_col'), unit: t('sch_unit_col'), title2: t('sch_gantt_title2'), daysW: t('sch_days_col').toLowerCase(), legTask: t('sch_legend_task'), legSummary: t('sch_legend_summary'), legMilestone: t('sch_legend_milestone'), legProgress: t('sch_legend_progress'), legLink: t('sch_legend_link'), prepared: t('sch_prepared_by'), sign: t('sch_sign'), date: t('sch_date_word'), task: t('sch_task'), days: t('sch_days_col'), start: t('sch_start_col'), finish: t('sch_finish_col'), pred: t('sch_pred_col'), page: t('sch_page'), d: t('sch_d_short'), today: t('sch_today'),
         group: t('sch_legend_group'), section: t('sch_legend_section'), taskL: t('sch_legend_task'), critical: t('sch_critical'), plan: t('sch_legend_plan'), done: t('sch_legend_done'), late: t('sch_legend_late') } };
     var title = 'Schedule - ' + (p.name || ''), P = window.CBSchedPdf;
-    function build(keep) { return P.html({ sheets: wb.sheets.filter(keep), theme: styleTheme(), compact: ganttCompact() }, title, A.lang(), sel.gantt ? gg : null); }
+    function build(keep) { return P.html({ sheets: wb.sheets.filter(keep), theme: styleTheme(), compact: ganttCompact(), layout: ganttLayout() }, title, A.lang(), sel.gantt ? gg : null); }
     if (sel.gantt && !gg && !Object.keys(wantNames).length) { A.toast(t('sch_no_schedule')); return; }
     var html = build(function (sh) { return !!wantNames[sh.name]; });
     /* a very big document can stall the phone's print preview: offer the first part only */

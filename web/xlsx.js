@@ -136,7 +136,9 @@
         if (cell == null) return;
         var o = (typeof cell === 'object') ? cell : { v: cell };
         var ref = colName(c) + (r + 1);
-        var s = styles.get(o.s);
+        var os = o.s;
+        if (styles.layout && os && os.border && !os.fill && r % 2 === 0 && r > 3) os = Object.assign({}, os, { fill: styles.layout === 'colour' ? 'EAF1FA' : 'F5F5F5' });   // banded rows on the bordered, unfilled cells
+        var s = styles.get(os);
         var sa = s ? ' s="' + s + '"' : '';
         if (o.f != null) {
           var cached = typeof o.v === 'number' && isFinite(o.v) ? '<v>' + o.v + '</v>' : '';
@@ -194,6 +196,7 @@
     var styles = new Styles();
     var TM = wb.theme ? themeNow() : null;   // a style applies only to the workbooks that ask for it (the schedule), never to the others
     if (wb.compact) styles.compact = true;
+    if (wb.layout === 'colour' || wb.layout === 'project') styles.layout = wb.layout;
     if (TM) styles.theme = { style: function (x) { return TM.style(x, wb.theme); }, scale: function () { return TM.scale(wb.theme); } };
     var sheets = wb.sheets;
     var sheetFiles = sheets.map(function (sh) { return sheetXml(sh, styles); });
