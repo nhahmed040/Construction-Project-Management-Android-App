@@ -403,7 +403,7 @@
   Object.assign(en, {"about_new_d58": "Excel Man Power / Equipment sheets: trade names in the header now show in one line (they were cut like \"Carpen-ter\")."});
   Object.assign(en, {"about_new_d59": "Excel Man Power / Equipment sheets: bigger trade names in the header, with a header box that fits the text."});
   Object.assign(en, {"about_new_d60": "Design documents: importing an Excel BoQ with several sheets can now make one block per sheet (block names no longer carry the item count)."});
-  Object.assign(en, {"sch_layout": "Gantt print layout", "sch_layout_classic": "Classic (black and white)", "sch_layout_colour": "Colour bars", "sch_layout_compact": "Compact (more rows per page)"});
+  Object.assign(en, {"sch_layout": "Gantt print layout", "sch_layout_classic": "Classic (black and white)", "sch_layout_colour": "Colour bars", "sch_layout_project": "Project look (blue bars, weekday header)", "sch_layout_compact": "Compact (more rows per page)"});
   Object.assign(en, {"sch_compact": "Compact rows (more rows per page)"});
   Object.assign(om, {"about_new_d55": "Gantt PDF: maxxansa gurraachaa fi adii aadaa haaraa (maxxansa Microsoft Project fakkaatu): gabatee sararaa, sadarkaa torbanii, bar gurraacha, cuunfaa, mallattoo fi Prepared By / Sign / Date. Gantt bifaa argachuuf Export keessatti \"Classic\" balleessi."});
   Object.assign(om, {"about_new_d56": "Gabaasa schedule fi ilaalcha norm keessatti Block, Mataduree Garee fi Sararri Cuunfaa ni mul’atu."});
