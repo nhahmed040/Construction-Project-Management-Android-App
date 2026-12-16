@@ -150,8 +150,9 @@
         }
       });
       var h = sh.heights && sh.heights[r + 1], sc = styles.theme && styles.theme.scale ? styles.theme.scale() : null;
-      if (h && sc && sc.rows !== 1) h = Math.round(h * sc.rows * 10) / 10;
-      else if (!h && sc && sc.rows !== 1) h = Math.round(15 * sc.rows * 10) / 10;
+      var rk = (sc ? sc.rows : 1) * (styles.compact ? 0.8 : 1);   // compact rows: 20% lower rows
+      if (h && rk !== 1) h = Math.round(h * rk * 10) / 10;
+      else if (!h && rk !== 1) h = Math.round(15 * rk * 10) / 10;
       rows += '<row r="' + (r + 1) + '"' + (h ? ' ht="' + h + '" customHeight="1"' : '') + '>' + cells + '</row>';
     });
     var cols = (sh.cols || []).map(function (w, i) {
@@ -192,6 +193,7 @@
   function build(wb) {
     var styles = new Styles();
     var TM = wb.theme ? themeNow() : null;   // a style applies only to the workbooks that ask for it (the schedule), never to the others
+    if (wb.compact) styles.compact = true;
     if (TM) styles.theme = { style: function (x) { return TM.style(x, wb.theme); }, scale: function () { return TM.scale(wb.theme); } };
     var sheets = wb.sheets;
     var sheetFiles = sheets.map(function (sh) { return sheetXml(sh, styles); });

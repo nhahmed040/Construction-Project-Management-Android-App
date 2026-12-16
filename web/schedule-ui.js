@@ -111,6 +111,7 @@
       if (!wb.sheets.length) { c.A.toast(c.t('sch_no_schedule')); return; }
     }
     wb.theme = styleTheme();   // the style chosen in the export dialog
+    wb.compact = ganttCompact();   // Compact rows, the same choice as the PDF
     c.A.saveWorkbook('Schedule-' + c.A.safeName(p.name), wb);
   }
 
@@ -239,7 +240,7 @@
         sel.addEventListener('change', function () { try { localStorage.setItem('cbs.gantt.layout', sel.value); if (sel.value === 'project') localStorage.setItem('cbs.xl.style', JSON.stringify({ id: 'project' })); } catch (e) { /* not kept */ } draw(); });   // the Project look also picks the Project style
         box.appendChild(sel);
       }
-      if (fmt === 'pdf') {   // common to every PDF part
+      {   // common to every PDF and Excel part
         var kr = c.el('label', 'colopt'), kcb = c.el('input'); kcb.type = 'checkbox'; kcb.checked = ganttCompact();
         kcb.addEventListener('change', function () { try { localStorage.setItem('cbs.gantt.compact', kcb.checked ? '1' : '0'); if (localStorage.getItem('cbs.gantt.layout') === 'compact') localStorage.setItem('cbs.gantt.layout', 'classic'); } catch (e) { /* not kept */ } });
         kr.appendChild(kcb); kr.appendChild(c.el('span', null, c.t('sch_compact'))); box.appendChild(kr);

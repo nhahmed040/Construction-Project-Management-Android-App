@@ -1144,3 +1144,10 @@ ok('pdf: Compact rows also tighten the table sheets', function () {
   var a = P.html({ sheets: [], compact: true }, 'T', 'en'), b = P.html({ sheets: [] }, 'T', 'en');
   assert.ok(/1\.05em/.test(a) && !/1\.05em/.test(b));
 });
+
+ok('excel: Compact rows lower the row heights', function () {
+  var X = require('../web/xlsx.js');
+  function xml(c) { var z = X.build({ compact: c, sheets: [{ name: 'A', rows: [[{ v: 'x' }]], heights: { 1: 20 } }] }); return Buffer.from(z).toString('latin1'); }
+  assert.ok(/ht="20"/.test(xml(false)), 'normal');
+  assert.ok(/ht="16"/.test(xml(true)), 'compact');
+});
