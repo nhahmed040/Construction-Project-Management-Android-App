@@ -400,7 +400,7 @@
   Object.assign(en, {"about_new_d55": "Gantt PDF: new classic black-and-white print like a Microsoft Project print-out (ruled table with ID, No, Task, Unit, Qty, Rate, Amount, Duration, Start, Finish, week scale, black bars and summary brackets, legend and Prepared By / Sign / Date). Untick \"Classic\" in Export to get the coloured chart."});
   Object.assign(en, {"about_new_d56": "Schedule exports and norm preview now show Blocks, Group titles and Summary lines."});
   Object.assign(en, {"about_new_d57": "Blocks now show in the Gantt tab, have an amount, and can be folded everywhere (schedule, Gantt, norm preview). Folded blocks stay folded in the Gantt PDF."});
-  Object.assign(en, {"sch_layout": "Gantt print layout", "sch_layout_classic": "Classic (black and white)", "sch_layout_colour": "Colour bars", "sch_layout_compact": "Compact (more rows per page)"});
+  Object.assign(en, {"sch_layout": "Gantt print layout", "sch_layout_classic": "Classic (black and white)", "sch_layout_colour": "Colour bars", "sch_layout_project": "Project look (blue bars, weekday header)", "sch_layout_compact": "Compact (more rows per page)"});
   Object.assign(en, {"sch_compact": "Compact rows (more rows per page)"});
   Object.assign(om, {"about_new_d55": "Gantt PDF: maxxansa gurraachaa fi adii aadaa haaraa (maxxansa Microsoft Project fakkaatu): gabatee sararaa, sadarkaa torbanii, bar gurraacha, cuunfaa, mallattoo fi Prepared By / Sign / Date. Gantt bifaa argachuuf Export keessatti \"Classic\" balleessi."});
   Object.assign(om, {"about_new_d56": "Gabaasa schedule fi ilaalcha norm keessatti Block, Mataduree Garee fi Sararri Cuunfaa ni mul’atu."});

@@ -132,7 +132,8 @@
   function ganttClassic(g) {
     var S = g.S, sc = g.sc, lb = g.labels || {}, PW = 1146, PH = 790, RH = 19, HEAD = 26, FS = 6.4, MAXL = 2;
     var RCm = themeMod(), RC = RCm && curTh && RCm.roleColors ? RCm.roleColors(curTh) : null;   // the chosen style's colours (null = plain black and white)
-    var CBAR = RC ? '#' + RC.bar : '#404040', CSUM = RC ? '#' + RC.bar : '#000', CHEAD = RC ? '#' + RC.head : '#fff';
+    var PROJ = g.layout === 'project';   // the Project look: yellow header, weekday letters, blue bars, red critical, black summary bars with triangle ends
+    var CBAR = RC ? '#' + RC.bar : PROJ ? '#4f81bd' : '#404040', CSUM = RC ? '#' + RC.bar : '#000', CHEAD = RC ? '#' + RC.head : PROJ ? '#fbd45a' : '#fff';
     if (g.compact || g.layout === 'compact') { RH = 12.5; FS = 5.4; MAXL = 1; }   // compact: one line per task, more rows on a page
     if (sc.sd == null) return '';
     var rows = [];
@@ -168,15 +169,26 @@
     for (var pg = 0; pg < pages; pg++) {
       var r0 = pg * perPage, part = rows.slice(r0, r0 + perPage), BH = part.length * RH, y0 = HEAD, s = '', body = '';
       // table header + week scale
-      s += '<rect x="0" y="0" width="' + W.toFixed(1) + '" height="' + HEAD + '" fill="' + CHEAD + '" stroke="#000" stroke-width=".5"/>';
+      s += '<rect x="0" y="0" width="' + W.toFixed(1) + '" height="' + HEAD + '" fill="' + CHEAD + '" stroke="' + (PROJ ? '#999' : '#000') + '" stroke-width=".5"/>';
       var cx = 0;
-      cols.forEach(function (c) { s += '<text x="' + (cx + 2) + '" y="' + (HEAD / 2 + 2.4) + '" font-size="' + FS + '">' + esc(c.h) + '</text><line x1="' + (cx + c.w) + '" y1="0" x2="' + (cx + c.w) + '" y2="' + (HEAD + BH) + '" stroke="#000" stroke-width=".4"/>'; cx += c.w; });
+      cols.forEach(function (c) { s += '<text x="' + (cx + 2) + '" y="' + (HEAD / 2 + 2.4) + '" font-size="' + FS + '">' + esc(c.h) + '</text><line x1="' + (cx + c.w) + '" y1="0" x2="' + (cx + c.w) + '" y2="' + (PROJ ? HEAD : HEAD + BH) + '" stroke="' + (PROJ ? '#999' : '#000') + '" stroke-width=".4"/>'; cx += c.w; });
+      if (PROJ) s += '<line x1="' + LABEL + '" y1="0" x2="' + LABEL + '" y2="' + (HEAD + BH) + '" stroke="#999" stroke-width=".5"/>';
       var curK = null, segA = a;
-      function month(from, to, key) { var x = X(from); s += '<line x1="' + x.toFixed(2) + '" y1="1" x2="' + x.toFixed(2) + '" y2="11" stroke="#000" stroke-width=".5"/>'; if ((to - from + 1) * dw >= 26) s += '<text x="' + (x + 2).toFixed(2) + '" y="9" font-size="6">' + esc(g.monthLabel ? g.monthLabel(key) : key) + '</text>'; }
+      if (PROJ) {   // week start date on the top row, weekday letters below, rest days shaded behind the rows
+        var LET = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+        for (var dp = a; dp <= b; dp++) {
+          var xp = X(dp), mon = S.dow(dp) === 1, offp = S.isOff(sc.off, dp);
+          if (mon) { s += '<line x1="' + xp.toFixed(2) + '" y1="1" x2="' + xp.toFixed(2) + '" y2="' + HEAD + '" stroke="#999" stroke-width=".4"/>'; var wk = Math.round((dp - a) / 7), every = dw * 7 >= 20 ? 1 : dw * 7 >= 10 ? 2 : 4; if (wk % every === 0) { var iso = S.fromDays(dp); s += '<text x="' + (xp + 2).toFixed(2) + '" y="' + (HEAD - 4) + '" font-size="5.2">' + esc(iso.slice(8) + '/' + iso.slice(5, 7)) + '</text>'; } }
+          if (dw >= 4) s += '<line x1="' + xp.toFixed(2) + '" y1="13" x2="' + xp.toFixed(2) + '" y2="' + HEAD + '" stroke="#bbb" stroke-width=".3"/><text x="' + (xp + dw / 2).toFixed(2) + '" y="' + (HEAD - 3.4) + '" font-size="5" text-anchor="middle">' + LET[S.dow(dp)] + '</text>';
+          if (offp) body += '<rect x="' + xp.toFixed(2) + '" y="' + HEAD + '" width="' + dw.toFixed(2) + '" height="' + BH + '" fill="#e6ecf4"/>';
+        }
+        s += '<line x1="' + LABEL + '" y1="13" x2="' + W.toFixed(1) + '" y2="13" stroke="#999" stroke-width=".4"/>';
+      }
+      function month(from, to, key) { if (PROJ) return; var x = X(from); s += '<line x1="' + x.toFixed(2) + '" y1="1" x2="' + x.toFixed(2) + '" y2="11" stroke="#000" stroke-width=".5"/>'; if ((to - from + 1) * dw >= 26) s += '<text x="' + (x + 2).toFixed(2) + '" y="9" font-size="6">' + esc(g.monthLabel ? g.monthLabel(key) : key) + '</text>'; }
       for (var d = a; d <= b; d++) { var k = g.keyFn ? g.keyFn(S.fromDays(d)) : S.fromDays(d).slice(0, 7); if (k !== curK) { if (curK != null) month(segA, d - 1, curK); curK = k; segA = d; } }
       month(segA, b, curK);
       var wkLines = '';
-      for (var d2 = a; d2 <= b; d2++) if (S.dow(d2) === 1) {
+      for (var d2 = a; d2 <= b && !PROJ; d2++) if (S.dow(d2) === 1) {
         var x2 = X(d2);
         s += '<line x1="' + x2.toFixed(2) + '" y1="13" x2="' + x2.toFixed(2) + '" y2="' + HEAD + '" stroke="#000" stroke-width=".4"/>';
         if (dw * 7 >= 11) s += '<text x="' + (x2 + 1).toFixed(2) + '" y="' + (HEAD - 3) + '" font-size="5.2">' + esc(g.day ? g.day(S.fromDays(d2)) : S.fromDays(d2).slice(8)) + '</text>';
@@ -185,7 +197,7 @@
       body += wkLines;
       part.forEach(function (r, i) {
         var y = y0 + i * RH, bold = r.level < 2 || r.head || r.summary, isT = r.level === 2 && !r.head && !r.summary, gi = by[r.id];
-        body += '<line x1="0" y1="' + (y + RH).toFixed(1) + '" x2="' + LABEL + '" y2="' + (y + RH).toFixed(1) + '" stroke="#000" stroke-width=".4"/>';
+        if (!PROJ) body += '<line x1="0" y1="' + (y + RH).toFixed(1) + '" x2="' + LABEL + '" y2="' + (y + RH).toFixed(1) + '" stroke="#000" stroke-width=".4"/>';
         var cx2 = 0;
         cols.forEach(function (c) {
           var v = '';
@@ -210,14 +222,16 @@
         if (r.sd != null) {
           var x1 = X(r.sd), w = Math.max(dw * 0.8, (r.fd - r.sd + 1) * dw - 0.4), cy = y + RH / 2;
           if (isT && !(r.dur === 0)) {
-            body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="6.8" fill="' + (g.crit && r.critical ? '#c0392b' : CBAR) + '" stroke="#000" stroke-width=".3"/>';
+            body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="6.8" fill="' + (g.crit && r.critical ? '#c0392b' : CBAR) + '"' + (PROJ ? ' rx="0.8"' : ' stroke="#000" stroke-width=".3"') + '/>';
+            if (PROJ) body += '<text x="' + (x1 + w + 3).toFixed(2) + '" y="' + (cy + 2).toFixed(1) + '" font-size="' + (FS - 0.4) + '">' + esc(String(r.desc || '').length > 34 ? String(r.desc).slice(0, 33) + '\u2026' : r.desc) + '</text>';
             if (gi && gi.status === 'late') body += '<rect x="' + (x1 - 0.6).toFixed(2) + '" y="' + (cy - 4).toFixed(1) + '" width="' + (w + 1.2).toFixed(2) + '" height="8" fill="none" stroke="#e67e22" stroke-width="1.1"/>';
-            if (gi && gi.actual > 0) body += '<line x1="' + x1.toFixed(2) + '" y1="' + cy.toFixed(1) + '" x2="' + (x1 + w * Math.min(1, gi.actual)).toFixed(2) + '" y2="' + cy.toFixed(1) + '" stroke="#fff" stroke-width="1.5"/>';
+            if (gi && gi.actual > 0) body += '<line x1="' + x1.toFixed(2) + '" y1="' + cy.toFixed(1) + '" x2="' + (x1 + w * Math.min(1, gi.actual)).toFixed(2) + '" y2="' + cy.toFixed(1) + '" stroke="' + (PROJ ? '#000' : '#fff') + '" stroke-width="' + (PROJ ? 1 : 1.5) + '"/>';
           } else if (isT) {
             body += '<path d="M' + x1.toFixed(2) + ' ' + (cy - 4) + 'l4 4l-4 4l-4 -4z" fill="#000"/>';
           } else {   // group and section rows: a black summary bar with a short tick down at both ends
             var bh = r.level === 0 || r.summary ? 3.4 : 2.6;
-            body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" fill="' + CSUM + '"/>' +
+            if (PROJ) body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" fill="' + CSUM + '"/><path d="M' + x1.toFixed(2) + ' ' + (cy - 3.4).toFixed(1) + 'h4l-4 5.6z M' + (x1 + w).toFixed(2) + ' ' + (cy - 3.4).toFixed(1) + 'h-4l4 5.6z" fill="' + CSUM + '"/>';
+            else body += '<rect x="' + x1.toFixed(2) + '" y="' + (cy - 3.4).toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + bh + '" fill="' + CSUM + '"/>' +
               '<path d="M' + x1.toFixed(2) + ' ' + (cy - 3.4).toFixed(1) + 'v7.4h2.6v-3.6z M' + (x1 + w).toFixed(2) + ' ' + (cy - 3.4).toFixed(1) + 'v7.4h-2.6v-3.6z" fill="' + CSUM + '"/>';
           }
         }
@@ -240,14 +254,14 @@
       });
       // closing frame of the chart area, then the foot: contractor, legend, Prepared By / Sign / Date
       var fy = HEAD + BH + 8;
-      s += '<rect x="0" y="0" width="' + W.toFixed(1) + '" height="' + (HEAD + BH) + '" fill="none" stroke="#000" stroke-width=".6"/>';
+      if (!PROJ) s += '<rect x="0" y="0" width="' + W.toFixed(1) + '" height="' + (HEAD + BH) + '" fill="none" stroke="#000" stroke-width=".6"/>';
       var foot = '<rect x="0" y="' + fy + '" width="' + W.toFixed(1) + '" height="30" fill="none" stroke="#000" stroke-width=".5"/>' +
         '<text x="' + (LABEL * 0.2).toFixed(1) + '" y="' + (fy + 19) + '" font-size="9" font-weight="700">' + esc(g.contractor || '') + '</text>' +
         '<line x1="' + (LABEL * 0.55).toFixed(1) + '" y1="' + fy + '" x2="' + (LABEL * 0.55).toFixed(1) + '" y2="' + (fy + 30) + '" stroke="#000" stroke-width=".4"/>';
       var lg = [[lb.legTask || 'Task', 'bar'], [lb.legSummary || 'Summary', 'sum'], [lb.legMilestone || 'Milestone', 'dia'], [lb.legProgress || 'Progress', 'prog'], [lb.legLink || 'Link', 'link']].concat(g.crit ? [[lb.critical || 'Critical', 'crit']] : [], [['\u26A0 ' + (lb.late || 'Late'), 'late']]), lx = LABEL * 0.55 + 12;
       lg.forEach(function (q) {
         var yy = fy + 10;
-        if (q[1] === 'bar') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="' + CBAR + '" stroke="#000" stroke-width=".3"/>';
+        if (q[1] === 'bar') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="' + CBAR + '"' + (PROJ ? '' : ' stroke="#000" stroke-width=".3"') + '/>';
         else if (q[1] === 'sum') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="3" fill="' + CSUM + '"/><path d="M' + lx + ' ' + (yy - 3.4) + 'v7h2.4v-3.4z M' + (lx + 30) + ' ' + (yy - 3.4) + 'v7h-2.4v-3.4z" fill="' + CSUM + '"/>';
         else if (q[1] === 'dia') foot += '<path d="M' + (lx + 15) + ' ' + (yy - 4) + 'l4 4l-4 4l-4 -4z" fill="#000"/>';
         else if (q[1] === 'prog') foot += '<rect x="' + lx + '" y="' + (yy - 3.4) + '" width="30" height="6.8" fill="' + CBAR + '" stroke="#000" stroke-width=".3"/><line x1="' + lx + '" y1="' + yy + '" x2="' + (lx + 18) + '" y2="' + yy + '" stroke="#fff" stroke-width="1.5"/>';
