@@ -119,7 +119,7 @@
   }
 
   function matrixSheet(wb, p, sc, name, title, list, field) {
-    var cols = [7.5, 60, 8, 11, 14, 16, 11, 15, 15].concat(list.map(function () { return 7; }));
+    var cols = [7.5, 60, 8, 11, 14, 16, 11, 17, 17].concat(list.map(function () { return 7; }));
     var sh = sheet(name, wb, cols);
     var r = titleBlock(sh, p, title);
     sh.put(r - 1, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r - 1, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
@@ -245,7 +245,7 @@
     // the usual order of the sheet: Start, Finish, Days
     if (!sel) defs = ['start', 'finish', 'days', 'pred', 'succ'].map(function (k) { return GDEF.filter(function (x) { return x[0] === k; })[0]; });
     var N = 2 + defs.length + 1;   // ID, Task Name, chosen columns, Float
-    var sh = sheet('Gantt', wb, [6, 56].concat(defs.map(function (x) { return x[2]; }), [10], weeks.map(function () { return 4.5; })));
+    var sh = sheet('Gantt', wb, [6, 56].concat(defs.map(function (x) { return x[2]; }), [12], weeks.map(function () { return 4.5; })));
     var r = titleBlock(sh, p, 'Gantt chart (weeks start on Monday)');
     ['ID', 'Task Name'].concat(defs.map(function (x) { return T && x[0] === 'qty' ? T('sch_qty') : x[1]; }), ['Float']).forEach(function (x, i) { sh.put(r, i, { v: x, s: HEAD }); });
     weeks.forEach(function (w, i) { var iso = S.fromDays(w); sh.put(r, N + i, { v: iso.slice(8, 10) + '/' + iso.slice(5, 7), s: st({ sz: 8 }, HEAD) }); });
