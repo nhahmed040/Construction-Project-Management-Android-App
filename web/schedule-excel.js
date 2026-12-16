@@ -119,14 +119,14 @@
   }
 
   function matrixSheet(wb, p, sc, name, title, list, field) {
-    var cols = [7.5, 60, 8, 11, 14, 16, 11, 15, 15].concat(list.map(function () { return 11; }));
+    var cols = [7.5, 60, 8, 11, 14, 16, 11, 15, 15].concat(list.map(function () { return 7; }));
     var sh = sheet(name, wb, cols);
     var r = titleBlock(sh, p, title);
     sh.put(r - 1, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r - 1, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
     r += 1;
     taskColumns(sh, r, sc, true);
     list.forEach(function (x, i) { sh.put(r, 9 + i, { v: x.name, s: st({ sz: 12, rot: 90, v: 'bottom', wrap: false }, HEAD) }); });   // types read bottom to top, like the PDF
-    sh.heights = {}; if (list.length) sh.heights[r] = Math.max(70, Math.min(190, 20 + 7.4 * list.reduce(function (m, x) { return Math.max(m, String(x.name || '').length); }, 0)));
+    sh.heights = {}; if (list.length) sh.heights[r] = Math.max(50, Math.min(170, 14 + 5.4 * list.reduce(function (m, x) { return Math.max(m, String(x.name || '').length); }, 0)));
     var first = r + 1;
     S.withBlocks(sc, sc.rows).forEach(function (row) {
       r += 1; taskRow(sh, r, row, true);
