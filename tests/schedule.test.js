@@ -1151,3 +1151,10 @@ ok('excel: Compact rows lower the row heights', function () {
   assert.ok(/ht="20"/.test(xml(false)), 'normal');
   assert.ok(/ht="16"/.test(xml(true)), 'compact');
 });
+ok('layout applies to the table sheets too, in PDF and Excel, without changing the figures', function () {
+  var P = require('../web/schedule-pdf.js'), X = require('../web/xlsx.js');
+  var c = P.html({ sheets: [], layout: 'colour' }, 'T', 'en'), j = P.html({ sheets: [], layout: 'project' }, 'T', 'en'), k = P.html({ sheets: [] }, 'T', 'en');
+  assert.ok(/nth-child\(even\)/.test(c) && /a6a6a6/.test(j) && !/nth-child\(even\)/.test(k), 'pdf css');
+  function xml(l) { var rows = []; for (var i = 0; i < 8; i++) rows.push([{ v: i, s: { border: 'thin' } }]); return Buffer.from(X.build({ layout: l, sheets: [{ name: 'A', rows: rows }] })).toString('latin1'); }
+  assert.ok(/EAF1FA/i.test(xml('colour')) && !/EAF1FA/i.test(xml('classic')), 'excel banding');
+});

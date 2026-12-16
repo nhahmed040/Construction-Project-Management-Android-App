@@ -402,10 +402,15 @@
   }
   /* compact rows on the table sheets: tighter cells, more rows per page */
   var COMPACT_CSS = '.sheet:not(.gantt) td, .sheet:not(.gantt) th { padding: 0 2pt; line-height: 1.0; } .sheet:not(.gantt) .grid tbody td > .c { height: 1.05em !important; } .sheet:not(.gantt) .grid { font-size: 92%; }';
+  /* layout for the table sheets (the Gantt draws its own): classic = as built; colour = banded rows and a lighter header band; project = soft rules */
+  var LAYOUT_CSS = {
+    colour: '.sheet:not(.gantt) .grid th { background: #2f75b5 !important; } .sheet:not(.gantt) .grid tbody tr:nth-child(even) td { background-color: #eef3fa; }',
+    project: '.sheet:not(.gantt) td, .sheet:not(.gantt) th { border-color: #a6a6a6 !important; } .sheet:not(.gantt) .grid tbody tr:nth-child(even) td { background-color: #f7f7f7; }'
+  };
   function html2(wb, title, lang, g) {
     var sheets = wb.sheets.filter(function (sh) { return !(g && sh.name === 'Gantt'); });
     var body = sheets.map(function (sh, i) { return sheetHtml(sh, i === 0); }).join('') + (g ? ganttHtml(g) : '');
-    var out = '<!doctype html><html lang="' + esc(lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + pageCss() + (wb.compact ? COMPACT_CSS : '') + '</style></head><body>' + body + '</body></html>';
+    var out = '<!doctype html><html lang="' + esc(lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + pageCss() + (wb.compact ? COMPACT_CSS : '') + (LAYOUT_CSS[wb.layout] || '') + '</style></head><body>' + body + '</body></html>';
     var TH = themeMod();
     return TH && TH.tint && curTh ? TH.tint(out, curTh) : out;   // banner, header band and Gantt bars follow the chosen style
   }
