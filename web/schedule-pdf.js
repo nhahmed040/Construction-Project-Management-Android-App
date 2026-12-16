@@ -400,10 +400,12 @@
     curTh = wb.theme || (g && g.theme) || null;
     try { return html2(wb, title, lang, g); } finally { curTh = null; }
   }
+  /* compact rows on the table sheets: tighter cells, more rows per page */
+  var COMPACT_CSS = '.sheet:not(.gantt) td, .sheet:not(.gantt) th { padding: 0 2pt; line-height: 1.0; } .sheet:not(.gantt) .grid tbody td > .c { height: 1.05em !important; } .sheet:not(.gantt) .grid { font-size: 92%; }';
   function html2(wb, title, lang, g) {
     var sheets = wb.sheets.filter(function (sh) { return !(g && sh.name === 'Gantt'); });
     var body = sheets.map(function (sh, i) { return sheetHtml(sh, i === 0); }).join('') + (g ? ganttHtml(g) : '');
-    var out = '<!doctype html><html lang="' + esc(lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + pageCss() + '</style></head><body>' + body + '</body></html>';
+    var out = '<!doctype html><html lang="' + esc(lang || 'en') + '"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>' + pageCss() + (wb.compact ? COMPACT_CSS : '') + '</style></head><body>' + body + '</body></html>';
     var TH = themeMod();
     return TH && TH.tint && curTh ? TH.tint(out, curTh) : out;   // banner, header band and Gantt bars follow the chosen style
   }

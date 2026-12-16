@@ -1138,3 +1138,9 @@ ok('pdf: Project look layout has the yellow header, weekday letters, blue bars a
   assert.ok(/#fbd45a/.test(h) && /#4f81bd/.test(h) && />W<\/text>/.test(h), 'project look');
   assert.ok(!/#fbd45a/.test(c) && !/>W<\/text>/.test(c), 'classic unchanged');
 });
+ok('pdf: Compact rows also tighten the table sheets', function () {
+  var P = require('../web/schedule-pdf.js');
+  var sh = { name: 'Schedule', rows: [], cols: [], merges: [] };
+  var a = P.html({ sheets: [], compact: true }, 'T', 'en'), b = P.html({ sheets: [] }, 'T', 'en');
+  assert.ok(/1\.05em/.test(a) && !/1\.05em/.test(b));
+});
