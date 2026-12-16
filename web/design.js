@@ -1204,6 +1204,7 @@
       get: function () { return d.boq; },
       set: function (v) { d.boq = (v || []).map(function (i) { var c = L.sanitizeBoqItem(i); if (c) { c.done = 0; delete c.hist; } return c; }).filter(Boolean); }
     });
+    Object.defineProperty(facade, 'blocks', { get: function () { return d.blocks || []; }, set: function (v) { d.blocks = v || []; } });
     A.importBoq(facade);
   }
   function copyFromBoq(p, A) {

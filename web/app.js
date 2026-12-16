@@ -2161,7 +2161,7 @@
     var cur = 0, mode = p.boq.length ? 'replace' : 'add', withDone = true, dz = !!p.isDesign, withQty = true, withRate = true;
     /* a file with several BoQ sheets (one per building) can become blocks: summary sheets and empty ones are left unticked */
     var asBlocks = false, chosen = sheets.map(function (sh) { return sh.res.counts.item + sh.res.counts.row >= 3 && !/\bsumm?(ary)?\b|\bsum\d?\b|\bsu\d\b|\s[sS]$|take-?off|rebar|\bbar\b|\bcover\b/i.test(sh.name); });
-    var canBlocks = sheets.length > 1 && !dz && chosen.filter(Boolean).length > 1;
+    var canBlocks = sheets.length > 1 && chosen.filter(Boolean).length > 1;
     if (canBlocks) asBlocks = true;
     /* design documents: quantities and rates can each be left out (at least one stays: an item with neither is just a note row) */
     function adj(i) { return dz ? { qty: withQty ? i.qty : 0, rate: withRate ? i.rate : 0 } : { qty: i.qty, rate: i.rate }; }
@@ -2256,7 +2256,7 @@
           sheets.forEach(function (sh, si) {
             if (!chosen[si]) return;
             var bid = L.newBlockId() + si.toString(36);
-            made.push({ id: bid.slice(0, 12), name: String(sh.name).trim().slice(0, 60) || ('Block ' + (si + 1)), start: '', end: '' });
+            made.push({ id: bid.slice(0, 12), name: String(sh.key || sh.name).trim().slice(0, 60) || ('Block ' + (si + 1)), start: '', end: '' });
             sh.res.items.forEach(function (x) { var i = conv(x); i.blk = made[made.length - 1].id; next.push(i); });
           });
           if (!next.length) { toast(t('import_no_boq')); return; }
@@ -3778,7 +3778,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.99.10', APP_BUILD = 150;
+  var APP_VERSION = '2.99.11', APP_BUILD = 151;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
