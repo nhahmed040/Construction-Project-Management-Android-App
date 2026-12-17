@@ -690,9 +690,8 @@ ok('pdf: one heading on every schedule export: centered title, start and finish,
   var h = P.html(wb, 'G', 'en', null), ban = /class="ban">(.*?)<\/div><\/div>/.exec(h);
   assert.ok(ban, 'banner present');
   var b = ban[1];
-  assert.ok(b.indexOf('CONSTRUCTION SCHEDULE') < b.indexOf('Start :- 2027-01-01') && b.indexOf('Start :- 2027-01-01') < b.indexOf('Contractor :- EGNAN BC PLC'), 'title, dates, contractor in that order');
+  assert.ok(b.indexOf('CONSTRUCTION SCHEDULE') < b.indexOf('Contractor :- EGNAN BC PLC') && b.indexOf('Start :-') < 0, 'title then contractor; no start/finish line on the table sheets');
   assert.ok(b.indexOf('Contractor :-') < b.indexOf('Project :- Finance Store') && b.indexOf('Project :-') < b.indexOf('Client :- Woreda Office') && b.indexOf('Client :-') < b.indexOf('Location :- Kuni Town'), 'contractor, project, client, location');
-  assert.ok(/Finish :- 20/.test(b), 'finish on the same line as start');
   var g = { S: S, sc: sc, prog: S.progress(q, sc, '2027-01-05'), hidden: sc.rows.map(function () { return false; }), asOf: '2027-01-05', title: 'Gantt chart', labels: {},
     header: X.header(q, 'Details of construction works break down schedule', { start: '2027-01-01', finish: '2027-07-31' }, { fmt: function (i) { return i; } }) };
   var hg = P.html(wb, 'G', 'en', g);
