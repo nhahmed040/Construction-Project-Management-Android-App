@@ -43,9 +43,8 @@
   var HDR_ROWS = 6;   // title, start and finish, then up to four project lines: the table starts below these
   function titleBlock(sh, p, title, ncols) {
     var b = { b: true, sz: 12, font: F }, h = header(p, title), last = Math.max(1, ncols || (sh.cols || []).length) - 1, cc = st({ h: 'center' }, b);
-    sh.banner = h;
+    sh.banner = Object.assign({}, h, { dates: '' });   // the start and finish line is left out here: the Project Time Span line and the project row give the dates
     sh.put(1, 0, { v: h.title, s: st({ sz: 14 }, cc) });
-    sh.put(2, 0, { v: h.dates, s: cc });
     for (var k = 0; k < 4; k++) if (h.info[k]) sh.put(3 + k, 0, { v: h.info[k][0] + ' ' + h.info[k][1], s: b });
     if (last > 0) { sh.merges = sh.merges || []; sh.merges.push('A1:' + require_col(last) + '1', 'A2:' + require_col(last) + '2'); }
     return HDR_ROWS + 2;
