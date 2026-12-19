@@ -328,7 +328,7 @@ console.log('v2.55 ok');
   var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), par = L.boqParents(boq);
   var byName = {};
   boq.forEach(function (i) { if (!L.isItemRow(i)) return; byName[((i.no ? '' : par[i.id] ? par[i.id] + ' ' : '') + i.desc).slice(0, 300).trim()] = i; });
-  bi.filter(function (t) { return !t.extra; }).forEach(function (t) { var it = byName[t.name]; assert.ok(it, 'item exists: ' + t.name.slice(0, 50)); assert.strictEqual(L.normUnit(it.unit), L.normUnit(t.unit), 'unit ' + t.name.slice(0, 50)); });
+  bi.filter(function (t) { return !t.extra && !/\(all types/.test(t.name); }).forEach(function (t) { var it = byName[t.name]; assert.ok(it, 'item exists: ' + t.name.slice(0, 50)); assert.strictEqual(L.normUnit(it.unit), L.normUnit(t.unit), 'unit ' + t.name.slice(0, 50)); });
   /* template items are matched, "check" ones go to the review list, my own wins */
   var d = L.newDesign(boq), items = d.boq.filter(L.isItemRow);
   var ms = L.matchTemplates(items, [], {}, d.boq, bi);

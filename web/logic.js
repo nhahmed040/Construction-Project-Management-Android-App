@@ -1267,7 +1267,7 @@
     'D1': 'B. Sanitary Installations', 'D2': 'External Work & Drainage', 'E1': 'B. Electrical Works'
   };
   /* concrete, formwork and reinforcement serve both divisions: the wording decides (foundation words = A, frame words = B; unclear stays in A) */
-  var SUB_WORDS = /foundation|footing|blinding|lean concrete|mass concrete|strip|pad\b|ground beam|basement|raft|retaining|plinth|below ground|hard ?core|column base/i;
+  var SUB_WORDS = /foundation|footing|blinding|lean concrete|mass concrete|strip|pad\b|ground beam|basement|raft|retaining|plinth|below ground|hard ?core|column base|grade beam|foundation column/i;
   var SUPER_WORDS = /column|slab|stair|lintel|roof|beam|fascia|parapet|suspended|canopy|tie\b|wall|cast in situ|cantilever/i;
   function libDivision(name) {
     if (/super ?structure/i.test(name)) return 'B';
