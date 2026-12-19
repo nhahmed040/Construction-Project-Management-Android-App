@@ -554,3 +554,16 @@ console.log('v2.55 ok');
   assert.deepStrictEqual(plain.sheets.map(function (s) { return s.name; }).filter(function (n) { return /Library Info|Price Changes|Stale Prices/.test(n); }), [], 'old data gives the same sheets as before');
   console.log('apu phase 5 ok');
 })();
+(function () {
+  /* Summary of a Building template export: one line per section (Electrical Works is one line, its sub-chapters add into it), no fake divisions, and the total equals the BoQ total */
+  var T = require('../web/template-building.js').building, E = require('../web/excel.js');
+  var boq = L.boqFromTemplate(T, { items: T.rows.map(function (r) { return r[0] === 'i'; }) });
+  boq.forEach(function (i) { if (L.isItemRow(i)) { i.qty = 2; i.rate = 10; } });
+  var p = L.sanitizeProject({ name: 'V', boqLines: 2, boq: [] }, 1); p.design = L.newDesign(boq); p.design.boq = L.sanitizeDesign({ boq: boq }).boq;
+  var wb = E.designWorkbook(p), sm = wb.sheets.filter(function (s) { return s.name === 'Summary'; })[0], titles = [], amounts = [];
+  sm.rows.forEach(function (r) { if (r && r[2] && r[2].v) { titles.push(String(r[2].v)); amounts.push(r[3] && r[3].v); } });
+  assert.ok(titles.some(function (t) { return /^11\. ELECTRICAL WORKS$/.test(t); }) && !titles.some(function (t) { return /^2\. Distribution boards/.test(t) || /Around the basement/i.test(t) }), titles.join(' | '));
+  var want = 0; p.design.boq.forEach(function (i) { if (L.isItemRow(i)) want += i.qty * i.rate; });
+  var tot = amounts[titles.indexOf('TOTAL')];
+  assert.ok(Math.abs(tot - want) < 0.01, 'summary total ' + tot + ' vs boq ' + want);
+})();

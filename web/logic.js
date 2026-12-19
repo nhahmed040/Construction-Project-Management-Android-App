@@ -331,6 +331,7 @@
     if (validId(i.dref)) out.dref = i.dref;   // the design-document item this contract item was copied from (finds its analysis)
     var bk = typeof i.blk === 'string' ? i.blk.trim().slice(0, 12) : '';
     if (bk) out.blk = bk;   // the block (sub-project) this row belongs to: an id from project.blocks
+    if (i.kind === 'line' && i.sub === true) out.sub = true;   // a sub-chapter inside a section (e.g. 3. Light Points under 11. Electrical Works): not a line of its own in the Summary
     if (i.kind === 'sum' || i.kind === 'group' || i.kind === 'line') { out.kind = i.kind; out.no = ''; out.unit = ''; out.qty = 0; out.rate = 0; out.done = 0; delete out.hist; delete out.ref; delete out.norm; }
     return out;
   }
@@ -355,13 +356,13 @@
       if (r[0] === 's') { for (j = i - 1; j >= 0 && rows[j][0] !== 's'; j--) if (on[j]) { keep[i] = true; break; } continue; }
       for (j = i + 1; j < n && !stop(rows[j]); j++) if (on[j]) { keep[i] = true; break; }
     }
-    var out = [];
+    var out = [], chapterOf = {};
     rows.forEach(function (r, k) {
       if (!keep[k]) return;
       var q = pick.qty && on[k] ? Number(pick.qty[k]) : 0;
       var o = { id: newId(), no: r[1], desc: r[2], unit: r[3], qty: q > 0 && isFinite(q) ? q : 0, rate: 0, done: 0, ref: r[4], norm: r[7] || '' };
       if (pick.blocks) o.blk = String(r[5]);   // each section becomes a block
-      if (r[0] === 'g') o.kind = 'group'; else if (r[0] === 'l') o.kind = 'line'; else if (r[0] === 's') o.kind = 'sum';
+      if (r[0] === 'g') o.kind = 'group'; else if (r[0] === 'l') { o.kind = 'line'; if (!r[6] && chapterOf[r[5]] === undefined) chapterOf[r[5]] = k; else o.sub = true; } else if (r[0] === 's') o.kind = 'sum';
       var s = sanitizeBoqItem(o); if (s) out.push(s);
     });
     return out;
