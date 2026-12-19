@@ -1,4 +1,4 @@
-/* Rate analysis in Excel: one sheet per work category (chapter) holding the "DETAILS OF UNIT RATE BREAK DOWN AND ANALYSIS" block of every
+/* Rate analysis in Excel: one sheet per work category (chapter) holding the unit rate break down and analysis block of every
    item, plus Materials, Rates and Missing Prices sheets. Prices are live formulas into those sheets, so a price typed
    on Materials (column D) or Rates recalculates every unit cost. Pure functions: no DOM access. */
 (function (root, factory) {
@@ -43,7 +43,7 @@
     lib.materials.forEach(function (m) { matById[m.id] = m; }); lib.labour.forEach(function (m) { labById[m.id] = m; }); lib.equipment.forEach(function (m) { eqById[m.id] = m; });
 
     /* ---- sections: one sheet per work category. A numbered chapter ("1. EXCAVATION & EARTH WORK") under a group ("A. SUBSTRUCTURE")
-       is one sheet, named like the MCH workbook ("A1 Excavation & Earth Work"), so site clearing, bulk, pit and trench excavation
+       is one sheet, named like the MCH workbook ("A.1 Excavation & Earth Work"), so site clearing, bulk, pit and trench excavation
        sit together. A BoQ without chapters gets one sheet per group; items before the first group go to "Analysis" ---- */
     var secs = [], cur = null, grp = null, fam = null, famSec = {}, pend = '';
     function titleCase(t) { return t.toLowerCase().replace(/(^|[\s(\/&-])([a-z]+)/g, function (m, a, w) { return a + (a && /^(and|of|for|to|in|on|with)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)); }); }
@@ -63,7 +63,7 @@
         if (f) { fam = f; pend = ''; cur = famSection(f); return; }
         if (fam) { pend = ds; cur = famSection(fam); return; }
         var lm = /^\s*(\d+)\s*[.\/)-]?\s*(.*)$/.exec(ds), gl = grp && /^\s*([A-Za-z])\b/.exec(String(grp.no || grp.desc || ''));
-        var label = (gl ? gl[1].toUpperCase() : '') + (lm ? lm[1] : (it.no || ''));
+        var label = (gl ? gl[1].toUpperCase() + '.' : '') + (lm ? lm[1] : (it.no || ''));   // "A.1": division letter, a dot, the section number (as the Summary)
         var title = (lm ? lm[2] : ds).trim();
         if (title && title === title.toUpperCase()) title = titleCase(title);
         cur = { g: { no: label, desc: title || ds }, items: [] }; secs.push(cur); return;
@@ -95,7 +95,6 @@
         var it = x.it, an = byItem[it.id], c = L.analysisCalc(an), n = Math.max(6, an.mats.length, an.labs.length, an.eqps.length);
         seq += 1;
         var no = ('00' + seq).slice(-3);
-        put(b, 0, { v: '6. DETAILS OF UNIT RATE BREAK DOWN AND ANALYSIS', s: bold });
         put(b + 1, 0, { v: 'Work item-' + no + '   (BOQ item ' + (it.no || '-') + ', BOQ row ' + x.row + ')', s: bold });
         put(b + 2, 0, { v: it.desc, s: boxW }); for (var k = 1; k <= 14; k++) put(b + 2, k, { s: boxW });
         merges.push('A' + (b + 2) + ':O' + (b + 2)); heights[b + 2] = Math.min(90, 16 * Math.max(1, Math.ceil(it.desc.length / 110)));
