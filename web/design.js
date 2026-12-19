@@ -550,7 +550,7 @@
     /* search and category */
     var fp = A.panel(null), q = A.el('input', 'search'); q.type = 'search'; q.placeholder = t('dz_tpl_search'); q.value = tq.q; q.setAttribute('data-ro', '1');
     fp.appendChild(q);
-    /* the categories of your own analyses and of the built-in library (A1 Site Clearing, B2 Roof Cover ...) */
+    /* the categories of your own analyses and of the built-in library (A. Excavation & Earth Work, B. Roofing ...) */
     var bl = builtinLib(), cats = []; tp.concat(bl).forEach(function (x) { if (x.cat && cats.indexOf(x.cat) < 0) cats.push(x.cat); }); cats.sort();
     var cs = null;
     if (cats.length) {
