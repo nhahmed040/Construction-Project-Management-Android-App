@@ -60,7 +60,7 @@
       if (L.isSumRow(it)) { sumVals[it.id] = { row: 9 + idx, v: acc }; acc = { amt: 0, prev: 0, cur: 0, to: 0 }; }
       else if (!L.isHeading(it)) { acc.amt += it.qty * it.rate; acc.prev += it.rate * pr.prev; acc.cur += it.rate * pr.cur; acc.to += it.rate * (pr.prev + pr.cur); }
     });
-    var linked = L.boqLineTotals(p);
+    var linked = L.boqLineTotals(p), openLine = false, lastLineSum = null, lastChapter = null;   // a line with no sub-total row yet below it is still open
 
     p.boq.forEach(function (it, idx) {
       var pr = progress[idx];
@@ -68,7 +68,7 @@
         put(r, 0, { s: st(GRP, cell) }); put(r, 1, { v: it.desc.toUpperCase(), s: st(st({ h: 'center' }, GRP), cell) });
         for (var kg = 2; kg <= 11; kg++) put(r, kg, { s: st(GRP, cell) });
         merges.push('B' + r + ':L' + r);
-        sectionRows.push({ type: 'group', title: it.desc });
+        if (!openLine) sectionRows.push({ type: 'group', title: it.desc });   // a group inside an open section is only a sub-heading, not a division
         r++; return;
       }
       if (L.isLineRow(it)) {
@@ -77,7 +77,10 @@
         for (var kl = 2; kl <= 4; kl++) put(r, kl, { s: st(LIN, cell) });
         // summary line rows carry no totals; the total sits on the "Total carried to summary" row
         [5, 6, 7, 8, 9, 10, 11].forEach(function (k5) { put(r, k5, { s: st(LIN, cell) }); });
-        sectionRows.push({ type: 'line', title: it.desc, row: sv ? sv.row : 0, sum: sv ? sv.v : { amt: 0, prev: 0, cur: 0, to: 0 } });
+        var lsid = lk ? lk.sumId : null;
+        if (!it.sub && (lsid == null || lsid !== lastLineSum)) { lastChapter = { type: 'line', title: it.desc, row: sv ? sv.row : 0, rows: sv ? [sv.row] : [], sum: sv ? Object.assign({}, sv.v) : { amt: 0, prev: 0, cur: 0, to: 0 } }; sectionRows.push(lastChapter); }
+        else if (it.sub && lastChapter && sv && lastChapter.rows.indexOf(sv.row) < 0) { lastChapter.rows.push(sv.row); ['amt', 'prev', 'cur', 'to'].forEach(function (k9) { lastChapter.sum[k9] += sv.v[k9]; }); }   // a sub-chapter's total is added to its section's Summary line   // sub-chapters under one section share its sub-total: one Summary line
+        lastLineSum = lsid; openLine = true;
         r++; return;
       }
       if (L.isSumRow(it)) {
@@ -88,7 +91,7 @@
           put(r, c[1], { f: segStart <= segEnd ? 'SUM(' + c[0] + segStart + ':' + c[0] + segEnd + ')' : '0', v: seg[c[2]], s: sty });
         });
         [6, 7, 8].forEach(function (k6) { put(r, k6, { s: st(SUMS, cell) }); });
-        segStart = r + 1; seg = { amt: 0, prev: 0, cur: 0, to: 0 };
+        segStart = r + 1; seg = { amt: 0, prev: 0, cur: 0, to: 0 }; openLine = false; lastLineSum = null;
         r++; return;
       }
       if (L.isHeading(it)) {
@@ -219,7 +222,7 @@
       put(r, 1, { s: cell });
       put(r, 2, { v: sec.title, s: cell });
       cols.forEach(function (c, k) {
-        if (sec.type === 'line' && sec.row) put(r, 3 + k, { f: q(boqName) + c[1] + sec.row, v: sec.sum[c[2]], s: cellN });
+        if (sec.type === 'line' && sec.row) put(r, 3 + k, { f: (sec.rows && sec.rows.length > 1 ? sec.rows : [sec.row]).map(function (rw) { return q(boqName) + c[1] + rw; }).join('+'), v: sec.sum[c[2]], s: cellN });
         else put(r, 3 + k, { v: sec.sum[c[2]], s: cellN });
         if (curGroup) curGroup.sum[c[2]] += sec.sum[c[2]];
         grand[c[2]] += sec.sum[c[2]];
