@@ -322,7 +322,7 @@ console.log('v2.55 ok');
   var LB = require('../web/analysis-library.js'), TBd = require('../web/template-building.js').building;
   var bi = L.builtinTemplates(LB);
   assert.ok(bi.length >= 250 && bi.filter(function (t) { return t.extra; }).length >= 100, 'library size');
-  assert.ok(bi.every(function (t) { return /^[A-F]\d \S/.test(t.cat || ''); }), 'every built-in analysis carries its work category (the template category)');
+  assert.ok(bi.every(function (t) { return /^([AB]\. |External Work |F1 )\S/.test(t.cat || ''); }), 'every built-in analysis carries its work category (Division. Section)');
   assert.ok(bi.every(function (t) { return t.mats.every(function (m) { return m.price === 0; }) && t.labs.every(function (x) { return x.wage === 0; }) && t.eqps.every(function (x) { return x.rental === 0; }); }), 'no prices in the library');
   /* every entry points at a real template item with the same wording and unit */
   var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), par = L.boqParents(boq);
@@ -566,4 +566,10 @@ console.log('v2.55 ok');
   var want = 0; p.design.boq.forEach(function (i) { if (L.isItemRow(i)) want += i.qty * i.rate; });
   var tot = amounts[titles.indexOf('TOTAL')];
   assert.ok(Math.abs(tot - want) < 0.01, 'summary total ' + tot + ' vs boq ' + want);
+})();
+(function () {
+  /* built-in library categories are shown as "Division. Section" with the BoQ's section names */
+  var lib = require('../web/analysis-library.js'), cats = {};
+  L.builtinTemplates(lib).forEach(function (t) { cats[t.cat] = 1; });
+  assert.ok(cats['A. Excavation & Earth Work'] && cats['B. Wall Work'] && cats['B. Roofing'] && !Object.keys(cats).some(function (c) { return /^[A-E]\d /.test(c); }), Object.keys(cats).join(' | '));
 })();
