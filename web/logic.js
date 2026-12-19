@@ -1261,15 +1261,27 @@
   }
   /* the built-in library keeps its workbook category codes (A1, B2 ...); the app shows each as "Division. Section" using the BoQ's own section names */
   var LIB_CATS = {
-    'A1': 'A. Excavation & Earth Work', 'A2': 'A. Concrete Work', 'A3': 'A. Concrete Work', 'A4': 'A. Concrete Work', 'A5': 'A. Masonry Work',
-    'B1': 'B. Carpentry and Joinery', 'B2': 'B. Roofing', 'B3': 'B. Roofing', 'B4': 'B. Finishing', 'B5': 'B. Carpentry and Joinery', 'B6': 'B. Glazing',
-    'B7': 'B. Steel Structure', 'B8': 'B. Wall Work', 'C1': 'B. Finishing', 'C2': 'B. Finishing', 'C3': 'B. Finishing', 'C4': 'B. Finishing', 'C5': 'B. Painting',
+    'A1': 'A. Excavation & Earth Work', 'A2': 'A. Concrete Work', 'A3': 'A. Formwork', 'A4': 'A. Reinforcement', 'A5': 'A. Masonry Work',
+    'B1': 'B. Carpentry and Joinery', 'B2': 'B. Roofing', 'B3': 'B. Roofing', 'B4': 'B. Ceilings', 'B5': 'B. Carpentry and Joinery', 'B6': 'B. Glazing',
+    'B7': 'B. Steel Structure', 'B8': 'B. Wall Work', 'C1': 'B. Plastering', 'C2': 'B. Floors, Tiling and Skirting', 'C3': 'B. Floors, Tiling and Skirting', 'C4': 'B. Floors, Tiling and Skirting', 'C5': 'B. Painting',
     'D1': 'B. Sanitary Installations', 'D2': 'External Work & Drainage', 'E1': 'B. Electrical Works'
   };
-  function libCat(k) { var m = /^([A-F]\d)\b/.exec(String(k || '')); return m && LIB_CATS[m[1]] ? LIB_CATS[m[1]] : k; }
+  /* concrete, formwork and reinforcement serve both divisions: the wording decides (foundation words = A, frame words = B; unclear stays in A) */
+  var SUB_WORDS = /foundation|footing|blinding|lean concrete|mass concrete|strip|pad\b|ground beam|basement|raft|retaining|plinth|below ground|hard ?core|column base|grade beam|foundation column/i;
+  var SUPER_WORDS = /column|slab|stair|lintel|roof|beam|fascia|parapet|suspended|canopy|tie\b|wall|cast in situ|cantilever/i;
+  function libDivision(name) {
+    if (/super ?structure/i.test(name)) return 'B';
+    if (/sub ?structure/i.test(name)) return 'A';   // the item says so itself
+    var a = SUB_WORDS.test(name), b = SUPER_WORDS.test(name); return a === b ? '' : a ? 'A' : 'B';
+  }   // '' = unclear
+  function libCat(k, name) {
+    var m = /^([A-F]\d)\b/.exec(String(k || '')), c = m && LIB_CATS[m[1]] ? LIB_CATS[m[1]] : k;
+    if (m && /^A[234]$/.test(m[1])) { var d = libDivision(name); if (d === 'B') c = c.replace(/^A\./, 'B.'); }
+    return c;
+  }
   function builtinTemplates(data) {
     return ((data && data.items) || []).map(function (e) {
-      var t = sanitizeTemplate({ name: e.n, unit: e.u, output: e.o, cat: libCat(e.k), note: (e.t || '') + (e.f ? (e.t ? '\n' : '') + 'Review flags: ' + e.f : ''),
+      var t = sanitizeTemplate({ name: e.n, unit: e.u, output: e.o, cat: libCat(e.k, e.n), note: (e.t || '') + (e.f ? (e.t ? '\n' : '') + 'Review flags: ' + e.f : ''),
         mats: (e.m || []).map(function (m) { return { desc: m[0], unit: m[1], qty: m[2], lib: m[3], note: m[4] || '' }; }),
         labs: (e.c || []).map(function (m) { return { trade: m[0], no: m[1], uf: m[2] }; }),
         eqps: (e.e || []).map(function (m) { return { name: m[0], no: m[1], uf: m[2] }; }) });
@@ -2921,7 +2933,7 @@
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
     priceSnap: priceSnap, recordPriceHistory: recordPriceHistory, pushPreview: pushPreview, auditRates: auditRates, noteTotal: noteTotal,
-    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, libDivision: libDivision, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
   };
 });
