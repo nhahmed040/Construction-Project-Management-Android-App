@@ -1261,9 +1261,9 @@
   }
   /* the built-in library keeps its workbook category codes (A1, B2 ...); the app shows each as "Division. Section" using the BoQ's own section names */
   var LIB_CATS = {
-    'A1': 'A. Excavation & Earth Work', 'A2': 'A. Concrete Work', 'A3': 'A. Concrete Work', 'A4': 'A. Concrete Work', 'A5': 'A. Masonry Work',
-    'B1': 'B. Carpentry and Joinery', 'B2': 'B. Roofing', 'B3': 'B. Roofing', 'B4': 'B. Finishing', 'B5': 'B. Carpentry and Joinery', 'B6': 'B. Glazing',
-    'B7': 'B. Steel Structure', 'B8': 'B. Wall Work', 'C1': 'B. Finishing', 'C2': 'B. Finishing', 'C3': 'B. Finishing', 'C4': 'B. Finishing', 'C5': 'B. Painting',
+    'A1': 'A. Excavation & Earth Work', 'A2': 'A. Concrete Work', 'A3': 'A. Formwork', 'A4': 'A. Reinforcement', 'A5': 'A. Masonry Work',
+    'B1': 'B. Carpentry and Joinery', 'B2': 'B. Roofing', 'B3': 'B. Roofing', 'B4': 'B. Ceilings', 'B5': 'B. Carpentry and Joinery', 'B6': 'B. Glazing',
+    'B7': 'B. Steel Structure', 'B8': 'B. Wall Work', 'C1': 'B. Plastering', 'C2': 'B. Floors, Tiling and Skirting', 'C3': 'B. Floors, Tiling and Skirting', 'C4': 'B. Floors, Tiling and Skirting', 'C5': 'B. Painting',
     'D1': 'B. Sanitary Installations', 'D2': 'External Work & Drainage', 'E1': 'B. Electrical Works'
   };
   function libCat(k) { var m = /^([A-F]\d)\b/.exec(String(k || '')); return m && LIB_CATS[m[1]] ? LIB_CATS[m[1]] : k; }
