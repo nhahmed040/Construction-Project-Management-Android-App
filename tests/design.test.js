@@ -573,3 +573,11 @@ console.log('v2.55 ok');
   L.builtinTemplates(lib).forEach(function (t) { cats[t.cat] = 1; });
   assert.ok(cats['A. Excavation & Earth Work'] && cats['B. Wall Work'] && cats['B. Roofing'] && !Object.keys(cats).some(function (c) { return /^[A-E]\d /.test(c); }), Object.keys(cats).join(' | '));
 })();
+(function () {
+  /* concrete, formwork and reinforcement are split between A and B by the item's own wording */
+  assert.strictEqual(L.libDivision('Deformed bars dia. 12 to 32 mm, super structure'), 'B');
+  assert.strictEqual(L.libDivision('Deformed bars dia. 12 to 32 mm, sub structure'), 'A');
+  assert.strictEqual(L.libDivision('Plain reinforcement bars dia. 6 mm'), '', 'unclear stays unclear (kept in A)');
+  var cats = {}; L.builtinTemplates(require('../web/analysis-library.js')).forEach(function (t) { cats[t.cat] = 1; });
+  assert.ok(cats['B. Concrete Work'] && cats['A. Concrete Work'] && cats['B. Formwork'] && cats['B. Reinforcement'], Object.keys(cats).join(' | '));
+})();
