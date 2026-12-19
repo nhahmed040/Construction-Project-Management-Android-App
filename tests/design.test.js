@@ -562,7 +562,7 @@ console.log('v2.55 ok');
   var p = L.sanitizeProject({ name: 'V', boqLines: 2, boq: [] }, 1); p.design = L.newDesign(boq); p.design.boq = L.sanitizeDesign({ boq: boq }).boq;
   var wb = E.designWorkbook(p), sm = wb.sheets.filter(function (s) { return s.name === 'Summary'; })[0], titles = [], amounts = [];
   sm.rows.forEach(function (r) { if (r && r[2] && r[2].v) { titles.push(String(r[2].v)); amounts.push(r[3] && r[3].v); } });
-  assert.ok(titles.some(function (t) { return /^11\. ELECTRICAL WORKS$/.test(t); }) && !titles.some(function (t) { return /^2\. Distribution boards/.test(t) || /Around the basement/i.test(t) }), titles.join(' | '));
+  assert.ok(titles.some(function (t) { return /^11\. ELECTRICAL WORKS$/.test(t); }) && !titles.some(function (t) { return /^2\. Distribution boards/.test(t) || /Around the basement/i.test(t) || /Items not in a summary line/.test(t); }), titles.join(' | '));
   var want = 0; p.design.boq.forEach(function (i) { if (L.isItemRow(i)) want += i.qty * i.rate; });
   var tot = amounts[titles.indexOf('TOTAL')];
   assert.ok(Math.abs(tot - want) < 0.01, 'summary total ' + tot + ' vs boq ' + want);
