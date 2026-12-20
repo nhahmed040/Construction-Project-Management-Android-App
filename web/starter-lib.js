@@ -711,7 +711,7 @@
 ["Stone chiselling","No","No",1,0,"Other"],
 ["Straw (chid)","kg","kg",1,0,"Other"],
 ["Transportation cost","No","No",1,0,"Other"]],
-    labour: ["Bar Bender","Assistant Carpenter","Carpenter","Chiseler","Daily Labour","Electrician","Foreman","Gang Chief","Glazier","Assistant Mason","Mason","Mixer Operator","Assistant Painter","Painter","Assistant Plasterer","Plasterer","Plumber","Tiler","Timekeeper","Truck Driver","Equipment Operator I","Equipment Operator II","Vibrator Operator","Welder","Assistant Welder","Aluminium Worker","Assistant Aluminium Worker","Mud Worker","Carpenter II","Carpenter I","Mason I","Mason II","Helper","Technician","Assistant Technician","Assistant Electrician","Assistant Plumber"],
+    labour: ["Bar Bender","Assistant Carpenter","Carpenter","Chiseler","Daily Labour","Electrician","Foreman","Gang Chief","Glazier","Assistant Mason","Mason","Mixer Operator","Assistant Painter","Painter","Assistant Plasterer","Plasterer","Plumber","Tiler","Truck Driver","Equipment Operator I","Equipment Operator II","Vibrator Operator","Welder","Assistant Welder","Aluminium Worker","Assistant Aluminium Worker","Mud Worker","Carpenter II","Carpenter I","Mason I","Mason II","Helper","Technician","Assistant Technician","Assistant Electrician","Assistant Plumber"],
     equipment: ["Tools","Concrete Mixer (small drum)","Poker Vibrator","Vibrating Roller","Wheel Loader","Tipper Truck","Welding Machine","Grinder","Sledge Hammer","Concrete Mixer","Drill","Truck Mixer","Crane","Dumper","Batching Plant","Mortar Mixer (250 L)","Bar Cutter","Bar Bending Machine","Hoisting Equipment","Scaffolding","Cutting Machine","Glass cutter"]
   };
 });
