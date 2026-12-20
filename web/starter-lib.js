@@ -338,6 +338,9 @@
 ["Welding electrode 2.5 mm","pkt","pkt",1,0,"Steel and metal"],
 ["Welding electrode 2.5 mm (per m of weld)","ml","ml",1,0,"Steel and metal"],
 ["Welding electrode 3.2 mm","No","No",1,8,"Steel and metal"],
+["Steel plate (various thicknesses)","kg","kg",1,0,"Steel and metal"],
+["Steel pipe CHS (various sizes)","kg","kg",1,0,"Steel and metal"],
+["Bolt M16 with nut and washer","kg","kg",1,0,"Steel and metal"],
 ["Wire mesh","m2","m2",1,0,"Steel and metal"],
 ["Wire mesh (per m)","ml","ml",1,0,"Steel and metal"],
 ["Chipwood 8 mm","pc","m2",0.36,0,"Timber and boards"],
@@ -409,6 +412,8 @@
 ["EGA 700 roof sheet 1.00 mm","m2","m2",1,0,"Roofing and rainwater"],
 ["EGA ridge cover","m2","m2",1,0,"Roofing and rainwater"],
 ["Euro tile","m2","m2",1,0,"Roofing and rainwater"],
+["Decra steel roof tile","m2","m2",1,0,"Roofing and rainwater"],
+["Bituminous waterproofing membrane","m2","m2",1,0,"Roofing and rainwater"],
 ["Fixer","No","No",1,8,"Roofing and rainwater"],
 ["G-28 CIS Roof Cover, Horse","m2","m2",1,8,"Roofing and rainwater"],
 ["G-28 G.I. sheet","ml","ml",1,0,"Roofing and rainwater"],
@@ -472,6 +477,8 @@
 ["Wooden frame","ml","ml",1,0,"Doors, windows and ironmongery"],
 ["Woyra plywood built-in cupboard (standard version)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Aluminium cladding 4 mm","m2","m2",1,0,"Glass and aluminium"],
+["Aluminium door","m2","m2",1,0,"Glass and aluminium"],
+["Aluminium corner protection 30x30x2 mm, 2 m","No","No",1,0,"Glass and aluminium"],
 ["Aluminium curtain wall with 6 mm glass","m2","m2",1,0,"Glass and aluminium"],
 ["Aluminium fire resistant door","m2","m2",1,0,"Glass and aluminium"],
 ["Aluminium handrail","m2","m2",1,0,"Glass and aluminium"],
@@ -711,7 +718,7 @@
 ["Stone chiselling","No","No",1,0,"Other"],
 ["Straw (chid)","kg","kg",1,0,"Other"],
 ["Transportation cost","No","No",1,0,"Other"]],
-    labour: ["Bar Bender","Assistant Carpenter","Carpenter","Chiseler","Daily Labour","Electrician","Foreman","Gang Chief","Glazier","Assistant Mason","Mason","Mixer Operator","Assistant Painter","Painter","Assistant Plasterer","Plasterer","Plumber","Tiler","Truck Driver","Equipment Operator I","Equipment Operator II","Vibrator Operator","Welder","Assistant Welder","Aluminium Worker","Assistant Aluminium Worker","Mud Worker","Carpenter II","Carpenter I","Mason I","Mason II","Helper","Technician","Assistant Technician","Assistant Electrician","Assistant Plumber"],
+    labour: ["Bar Bender","Assistant Carpenter","Carpenter","Chiseler","Daily Labour","Electrician","Foreman","Gang Chief","Glazier","Assistant Mason","Mason","Mixer Operator","Assistant Painter","Painter","Assistant Plasterer","Plasterer","Plumber","Tiler","Truck Driver","Equipment Operator I","Equipment Operator II","Vibrator Operator","Welder","Assistant Welder","Aluminium Worker","Assistant Aluminium Worker","Mud Worker","Carpenter II","Carpenter I","Mason I","Mason II","Helper","Technician","Assistant Technician","Assistant Electrician","Assistant Plumber","Proofer"],
     equipment: ["Tools","Concrete Mixer (small drum)","Poker Vibrator","Vibrating Roller","Wheel Loader","Tipper Truck","Welding Machine","Grinder","Sledge Hammer","Concrete Mixer","Drill","Truck Mixer","Crane","Dumper","Batching Plant","Mortar Mixer (250 L)","Bar Cutter","Bar Bending Machine","Hoisting Equipment","Scaffolding","Cutting Machine","Glass cutter"]
   };
 });

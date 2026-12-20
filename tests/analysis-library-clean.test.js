@@ -84,8 +84,8 @@ console.log('analysis library sheet quantities ok');
   assert.ok(names.length >= 15 && names.length <= 30, 'number of categories: ' + names.length);
   names.forEach(function (k) { if (!/^F/.test(k)) assert.ok(cats[k] >= 5, 'category with very few analyses: ' + k + ' ' + cats[k]); });
   /* spot checks: items that used to sit in the wrong category [wording, not this wording, category] */
-  var want = [[/fire extinguisher/i, null, /^D1 /], [/switch|socket outlet/i, null, /^E1 /], [/down ?pipe/i, null, /^B3 /], [/gutter/i, null, /^B3 /], [/skirting/i, null, /^C4 /],
-    [/\bgate valve/i, null, /^D1 /], [/\bwc\b|water closet/i, null, /^D1 /], [/hand wash basin/i, null, /^D1 /], [/\btreads?\b/i, null, /^C4 /], [/\bmanhole/i, null, /^D2 /],
+  var want = [[/fire extinguisher/i, null, /^D1 /], [/switch|socket outlet/i, null, /^E1 /], [/down ?pipe/i, /light weight concrete/i, /^B3 /], [/gutter/i, null, /^B3 /], [/skirting/i, null, /^C4 /],
+    [/\bgate valve/i, null, /^D1 /], [/\bwc\b|water closet/i, null, /^D1 /], [/hand wash basin/i, null, /^D1 /], [/\btreads?\b/i, /emergency exit steel staircase|balustrade/i, /^C4 /], [/\bmanhole/i, null, /^D2 /],
     [/formwork/i, /casts into/i, /^A3 /], [/plastic (emulsion )?paint/i, /pipe/i, /^C5 /], [/ceiling/i, /paint/i, /^B4 /], [/excavat/i, /pavement/i, /^A1 /], [/^(fixing \d|supply and fix \d+ ?mm thick clear)/i, null, /^B6 /]];
   want.forEach(function (w) {
     var hit = LB.items.filter(function (x) { return w[0].test(x.n) && !(w[1] && w[1].test(x.n)); });
