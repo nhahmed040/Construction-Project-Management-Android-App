@@ -409,6 +409,7 @@
 ["EGA 700 roof sheet 1.00 mm","m2","m2",1,0,"Roofing and rainwater"],
 ["EGA ridge cover","m2","m2",1,0,"Roofing and rainwater"],
 ["Euro tile","m2","m2",1,0,"Roofing and rainwater"],
+["Decra steel roof tile","m2","m2",1,0,"Roofing and rainwater"],
 ["Fixer","No","No",1,8,"Roofing and rainwater"],
 ["G-28 CIS Roof Cover, Horse","m2","m2",1,8,"Roofing and rainwater"],
 ["G-28 G.I. sheet","ml","ml",1,0,"Roofing and rainwater"],
