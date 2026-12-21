@@ -46,7 +46,7 @@ console.log('analysis library clean ok');
   });
   Object.keys(names).forEach(function (a) { assert.strictEqual(Object.keys(names[a]).length, 1, 'material spelled two ways: ' + Object.keys(names[a]).join(' | ')); });
   Object.keys(units).forEach(function (k) { assert.strictEqual(Object.keys(units[k]).length, 1, 'material in two units: ' + k + ' ' + Object.keys(units[k])); });
-  assert.ok(names[ak('Cement - National PPC')] && !names[ak('Cement ppc')] && !names[ak('Cement(PPC)')], 'one cement PPC name');
+  assert.ok(names[ak('Cement - PPC')] && !names[ak('Cement ppc')] && !names[ak('Cement(PPC)')], 'one cement PPC name');
   var lab = {}, eq = {};
   LB.items.forEach(function (x) { (x.c || []).forEach(function (a) { lab[a[0]] = 1; }); (x.e || []).forEach(function (a) { eq[a[0]] = 1; }); });
   Object.keys(lab).forEach(function (n) { assert.ok(ST.labour.indexOf(n) >= 0, 'starter list has trade ' + n); });

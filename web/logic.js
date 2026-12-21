@@ -662,7 +662,7 @@
     var conv = Number(x.conv);
     return withHist({ id: validId(x.id) ? x.id : newId(), code: str(x.code, 20), desc: str(x.desc, 120), pUnit: str(x.pUnit, 20), price: priceOrNull(x.price),
       aUnit: str(x.aUnit, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, transport: pct(x.transport), vat: pct(x.vat), group: str(x.group, 30), date: isDate(x.date) ? x.date : '', qtr: str(x.qtr, 30),
-      note: str(x.note, 200), sub: x.sub === true, alias: str(x.alias, 160) }, x);
+      note: str(x.note, 200), sub: x.sub === true, alias: str(x.alias, 160), local: str(x.local, 80) }, x);
   }
   function sanitizeLab(x) {
     if (!x || typeof x !== 'object' || !str(x.trade, 60)) return null;

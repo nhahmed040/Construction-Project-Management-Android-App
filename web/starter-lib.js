@@ -8,7 +8,7 @@
     /* [description, price unit, analysis unit, conversion, transport %, group]. Every name is exactly the name the built-in analyses use, so one price per name serves all of them. */
     materials: [["Admixture","lit","lit",1,0,"Cement, sand and aggregate"],
 ["Aggregate size (00, 01, 02 & 03)","m3","m3",1,0,"Cement, sand and aggregate"],
-["Cement - National PPC","qtl","kg",100,0,"Cement, sand and aggregate"],
+["Cement - PPC","qtl","kg",100,0,"Cement, sand and aggregate"],
 ["Cement - OPC","qtl","kg",100,0,"Cement, sand and aggregate"],
 ["Selected material","m3","m3",1,0,"Cement, sand and aggregate"],
 ["Basaltic stone","m3","m3",1,0,"Cement, sand and aggregate"],

@@ -274,7 +274,7 @@
     lib[libTab].forEach(function (it) {
       var r = A.el('div', 'boqrow'), title, detail;
       if (libTab === 'materials') {
-        title = (it.code ? it.code + '  ' : '') + it.desc;
+        title = (it.code ? it.code + '  ' : '') + it.desc + (it.local ? '  (' + it.local + ')' : '');
         detail = it.price ? fnum(it.price) + ' / ' + (it.pUnit || '–') + '  →  ' + fnum(L.matUnitPrice(it)) + ' / ' + (it.aUnit || it.pUnit || '–') : '⚠ ' + t('dz_price_missing');
         if (it.vat > 0) detail += '  · ' + t('dz_vat_incl', { v: fnum(it.vat) });
         if (it.transport) detail += '  · +' + fnum(it.transport) + '% ' + t('dz_transport_short');
@@ -890,10 +890,18 @@
       onDelete: function () { an[kind] = an[kind].filter(function (z) { return z !== x; }); A.save(); A.renderAll(); return true; } });
   }
 
+  /* the "Local name / brand" box: a hint of the kind of names people use for that material */
+  function localHint(t, desc) {
+    var d = String(desc || '');
+    if (/cement/i.test(d)) return t('dz_local_hint_cement');
+    if (/^(sand|trachytic|basaltic|aggregate|selected material|stone chips|cobble)/i.test(d)) return t('dz_local_hint_stone');
+    return t('dz_local_hint');
+  }
   var LIB_FIELDS = {
     materials: function (t, x) { return [
       { key: 'code', label: t('dz_f_code'), type: 'text', value: x.code, max: 20 },
       { key: 'desc', label: t('item_desc'), type: 'text', value: x.desc, max: 120, required: true },
+      { key: 'local', label: t('dz_f_local'), type: 'text', value: x.local || '', max: 80, ph: localHint(t, x.desc) },
       { key: 'pUnit', label: t('dz_f_price_unit'), type: 'text', value: x.pUnit, max: 20 },
       { key: 'price', label: t('dz_f_list_price'), type: 'number', min: 0, value: x.price || '' },
       { key: 'aUnit', label: t('dz_f_analysis_unit'), type: 'text', value: x.aUnit, max: 12 },
