@@ -1008,7 +1008,7 @@
           function merge(key, kind) {
             got[kind].forEach(function (x) {
               var at = -1; lib[kind].forEach(function (y, i) { if (at < 0 && String(y[key]).toLowerCase() === String(x[key]).toLowerCase()) at = i; });
-              if (at >= 0) { x.id = lib[kind][at].id; if (lib[kind][at].alias && !x.alias) x.alias = lib[kind][at].alias; lib[kind][at] = x; } else lib[kind].push(x);   // names tied to the entry earlier survive a new price list
+              if (at >= 0) { x.id = lib[kind][at].id; if (lib[kind][at].alias && !x.alias) x.alias = lib[kind][at].alias; if (lib[kind][at].local && !x.local) x.local = lib[kind][at].local; lib[kind][at] = x; } else lib[kind].push(x);   // names tied to the entry earlier survive a new price list
             });
           }
           function apply(replace) {

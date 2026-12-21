@@ -749,7 +749,7 @@
           var r = rows[i] || [], d = String(r[col('description')] || '').trim();
           if (!d) { if (i > hm + 1 && !r.some(function (c) { return String(c).trim(); })) break; continue; }
           var m = sanitizeMat({ code: r[col('code')], desc: d, pUnit: r[col('price unit')], price: cellNum(r[col('list price')]), aUnit: r[col('analysis unit')],
-            conv: cellNum(r[col('conversion')]) || 1, transport: col('transport %') >= 0 ? cellNum(r[col('transport %')]) : 0, vat: col('vat incl. %') >= 0 ? cellNum(r[col('vat incl. %')]) : 0, group: col('group') >= 0 ? r[col('group')] : '', note: r[col('note')], sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
+            conv: cellNum(r[col('conversion')]) || 1, transport: col('transport %') >= 0 ? cellNum(r[col('transport %')]) : 0, vat: col('vat incl. %') >= 0 ? cellNum(r[col('vat incl. %')]) : 0, group: col('group') >= 0 ? r[col('group')] : '', note: r[col('note')], local: col('local name / brand') >= 0 ? r[col('local name / brand')] : (col('local name') >= 0 ? r[col('local name')] : ''), sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
           if (m) out.materials.push(m);
         }
       }

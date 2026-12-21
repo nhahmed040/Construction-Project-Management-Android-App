@@ -133,3 +133,10 @@ console.log('analysis library look-alikes ok');
   var low = {}; Object.keys(used).forEach(function (n) { var k = n.toLowerCase().replace(/[^a-z0-9]+/g, ''); assert.ok(!low[k], 'two spellings: ' + n + ' / ' + low[k]); low[k] = n; });
 })();
 console.log('analysis library starter list ok');
+/* the price list's "Local name / brand" column survives an import */
+(function () {
+  var Lg = require('../web/logic.js');
+  var got = Lg.priceLibFromSheets([{ rows: [['Code', 'Description', 'Price unit', 'List price', 'Analysis unit', 'Conversion', 'Local name / brand'], ['', 'Sand', 'm3', 900, 'm3', 1, 'Mieso']] }]);
+  assert.strictEqual(got.materials.length, 1);
+  assert.strictEqual(got.materials[0].local, 'Mieso');
+})();
