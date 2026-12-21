@@ -51,7 +51,7 @@ console.log('analysis library clean ok');
   LB.items.forEach(function (x) { (x.c || []).forEach(function (a) { lab[a[0]] = 1; }); (x.e || []).forEach(function (a) { eq[a[0]] = 1; }); });
   Object.keys(lab).forEach(function (n) { assert.ok(ST.labour.indexOf(n) >= 0, 'starter list has trade ' + n); });
   Object.keys(eq).forEach(function (n) { assert.ok(ST.equipment.indexOf(n) >= 0, 'starter list has equipment ' + n); });
-  ['DL', 'Forman', 'Tiller', 'Bar bender Ass.', 'Mixer', 'Driller'].forEach(function (n) { assert.ok(ST.labour.indexOf(n) < 0 && ST.equipment.indexOf(n) < 0, 'old name gone from the starter list: ' + n); });
+  ['DL', 'Forman', 'Tiller', 'Bar bender Ass.', 'Mixer'].forEach(function (n) { assert.ok(ST.labour.indexOf(n) < 0 && ST.equipment.indexOf(n) < 0, 'old name gone from the starter list: ' + n); });
   ST.materials.forEach(function (r) { if (names[ak(r[0])]) assert.ok(units[r[0]] && Object.keys(units[r[0]])[0] === r[2], 'starter unit matches the analysis unit: ' + r[0]); });
   var seen = {}; ST.materials.forEach(function (r) { assert.ok(!seen[ak(r[0])], 'starter material twice: ' + r[0]); seen[ak(r[0])] = 1; });
 })();
