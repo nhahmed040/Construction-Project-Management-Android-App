@@ -79,7 +79,7 @@
 ["LTZ T-section 38 mm","ml","ml",1,0,"Steel and metal"],
 ["LTZ T-section 50 mm","ml","ml",1,0,"Steel and metal"],
 ["LTZ Z-section 28 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ Z-section 38 mm","ml","ml",1,0,"Steel and metal"],
+
 ["LTZ Z-section 50 mm","ml","ml",1,0,"Steel and metal"],
 ["Metal bonda","kg","kg",1,8,"Steel and metal"],
 ["Metal grill","ml","ml",1,0,"Steel and metal"],
@@ -93,7 +93,7 @@
 ["Reinforcement bar dia 6-10 mm","kg","kg",1,0,"Steel and metal"],
 ["Reinforcement steel (general)","kg","kg",1,0,"Steel and metal"],
 ["RHS (various sizes)","kg","kg",1,0,"Steel and metal"],
-["RHS 1.5x1.5 mm","ml","ml",1,8,"Steel and metal"],
+
 ["RHS 20x10x1 mm","ml","ml",1,0,"Steel and metal"],
 ["RHS 20x20x1.5 mm","ml","ml",1,0,"Steel and metal"],
 ["RHS 30x30x2 mm","ml","ml",1,0,"Steel and metal"],
@@ -214,7 +214,7 @@
 ["Anchor (ironmongery)","No","No",1,0,"Doors, windows and ironmongery"],
 ["Antique built-in cupboard (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Antique MDF board wooden door (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
-["Creketto","No","No",1,8,"Doors, windows and ironmongery"],
+
 ["Cylindrical lock","No","No",1,8,"Doors, windows and ironmongery"],
 ["Cylindrical lock (without board)","No","No",1,0,"Doors, windows and ironmongery"],
 ["Door lock","No","No",1,0,"Doors, windows and ironmongery"],
@@ -222,13 +222,13 @@
 ["Door lock type V","No","No",1,0,"Doors, windows and ironmongery"],
 ["Door stopper","No","No",1,0,"Doors, windows and ironmongery"],
 ["Flush wooden door","m2","m2",1,0,"Doors, windows and ironmongery"],
-["Frame","ml","ml",1,8,"Doors, windows and ironmongery"],
+["LTZ 38 window with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 window without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door half covered with metal sheet, with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door half covered with metal sheet, without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door fully covered with metal sheet (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["Frame","ml","ml",1,8,"Doors, windows and ironmongery"],
 ["Handle","No","No",1,0,"Doors, windows and ironmongery"],
 ["Hinge","No","No",1,8,"Doors, windows and ironmongery"],
 ["Hinge (Torno)","No","No",1,0,"Doors, windows and ironmongery"],
 ["Laminated kitchen cabinet, lower (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Laminated kitchen cabinet, upper (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
-["Manelia","No","No",1,8,"Doors, windows and ironmongery"],
+
 ["MDF wooden door","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["PVC kitchen cabinet, lower (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["PVC kitchen cabinet, upper (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
