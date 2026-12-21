@@ -581,3 +581,25 @@ console.log('v2.55 ok');
   var cats = {}; L.builtinTemplates(require('../web/analysis-library.js')).forEach(function (t) { cats[t.cat] = 1; });
   assert.ok(cats['B. Concrete Work'] && cats['A. Concrete Work'] && cats['B. Formwork'] && cats['B. Reinforcement'], Object.keys(cats).join(' | '));
 })();
+
+/* M² door/window fixing analyses serve BoQ items counted in pieces when the wording has a size */
+(function () {
+  var LB = require('../web/analysis-library.js'), bi = L.builtinTemplates(LB);
+  var tpl = bi.filter(function (t) { return /^38 mm LTZ metal profile door fully covered with metal sheet - fixing$/.test(t.name); })[0];
+  assert.ok(tpl, 'door fixing analysis exists');
+  assert.ok(Math.abs(L.sizeArea('Door 90 x 210 cm') - 1.89) < 1e-9 && Math.abs(L.sizeArea('0.9x2.1 m') - 1.89) < 1e-9 && L.sizeArea('Door fully covered') === 0);
+  var sized = { id: 1, desc: '38 mm LTZ metal profile door fully covered with metal sheet - fixing, size 90 x 210 cm', unit: 'Nº', qty: 4 };
+  var unsized = { id: 2, desc: '38 mm LTZ metal profile door fully covered with metal sheet - fixing', unit: 'Nº', qty: 4 };
+  var inM2 = { id: 3, desc: '38 mm LTZ metal profile door fully covered with metal sheet - fixing', unit: 'M²', qty: 4 };
+  var ms = L.matchTemplates([sized, unsized, inM2], [], {}, null, [tpl]);
+  var by = {}; ms.forEach(function (m) { by[m.item.id] = m; });
+  assert.ok(by[1] && Math.abs(by[1].area - 1.89) < 1e-9 && by[1].confident, 'sized piece item matches with its area');
+  assert.ok(!by[2], 'no size: stays unmatched');
+  assert.ok(by[3] && !by[3].area, 'M² item matches as before');
+  var a1 = L.analysisFromTemplate(tpl, 1, null, by[1].area), a0 = L.analysisFromTemplate(tpl, 3, null);
+  assert.ok(Math.abs(a1.output - 16 / 1.89) < 1e-9 && Math.abs(a1.area - 1.89) < 1e-9);
+  tpl.mats.forEach(function (m, i) { assert.ok(Math.abs(a1.mats[i].qty - m.qty * 1.89) < 1e-9, 'material per piece'); });
+  assert.strictEqual(a0.area, undefined);
+  var gl = bi.filter(function (t) { return /^Fixing 4 mm thick clear glass/.test(t.name); })[0];
+  assert.strictEqual(L.pieceArea(gl, sized, ''), 0, 'glass analysis is not scaled by piece area');
+})();

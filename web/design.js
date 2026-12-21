@@ -678,7 +678,7 @@
     if (!ms.length) { A.toast(t('dz_apply_none')); return; }
     var left = s.items.filter(function (i) { return !s.done[i.id] && !ms.some(function (m) { return m.item === i; }); }).length;
     var cpDone = false;
-    function put(m) { if (!cpDone) { cpDone = true; A.checkpoint(p, t('rp_apply_lib')); } p.design.analyses.push(L.analysisFromTemplate(m.tpl, m.item.id, lib)); }
+    function put(m) { if (!cpDone) { cpDone = true; A.checkpoint(p, t('rp_apply_lib')); } p.design.analyses.push(L.analysisFromTemplate(m.tpl, m.item.id, lib, m.area)); }
     var conf = ms.filter(function (m) { return m.confident; }), rev = ms.filter(function (m) { return !m.confident; });
     var ov = A.el('div', 'overlay open sheetov'), md = A.el('div', 'modal importmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); A.save(); A.renderAll(); }
@@ -727,7 +727,7 @@
             if (b.layout === 'store' && b.boqDesc) nm = (b.parent && (/^[a-z]\s*[.)]/i.test(b.boqDesc) || b.boqDesc.length < 40) ? b.parent + ' - ' : '') + b.boqDesc;
             return L.sanitizeTemplate({ name: nm, unit: b.unit || (m.item && m.item.unit) || '', output: b.output, note: b.note, profit: b.profit, mats: b.mats, labs: b.labs, eqps: b.eqps });
           }
-          function toProject() { A.checkpoint(p, t('rp_import_an')); fit.forEach(function (m) { var tp = tplOf(m); if (tp) p.design.analyses.push(L.analysisFromTemplate(tp, m.item.id, lib)); }); }
+          function toProject() { A.checkpoint(p, t('rp_import_an')); fit.forEach(function (m) { var tp = tplOf(m); if (tp) p.design.analyses.push(L.analysisFromTemplate(tp, m.item.id, lib, m.area)); }); }
           function toLibrary() { addTemplates(A, ms.map(tplOf)); }
           function done(inProj, inLib) {
             A.save(); A.renderAll();
@@ -1168,7 +1168,7 @@
     var full = (par[it.id] ? par[it.id] + ' ' : '') + desc, unitK = L.normUnit(it.unit);
     all.forEach(function (x) {
       var s = Math.max(L.descSimilarity(desc, x.tpl.name), L.descSimilarity(full, x.tpl.name));
-      x.same = !x.tpl.unit || !it.unit || L.normUnit(x.tpl.unit) === unitK; x.score = s + (x.same ? 0.05 : 0) + (x.own ? 0.02 : 0);
+      x.area = L.pieceArea ? L.pieceArea(x.tpl, it, par[it.id]) : 0; x.same = !x.tpl.unit || !it.unit || L.normUnit(x.tpl.unit) === unitK || x.area > 0; x.score = s + (x.same ? 0.05 : 0) + (x.own ? 0.02 : 0);
     });
     all.sort(function (a, b) { return b.score - a.score; });
     var ov = A.el('div', 'overlay open sheetov'), md = A.el('div', 'modal importmodal');
@@ -1182,7 +1182,7 @@
       if (mine.length && !window.confirm(t('dz_rate_from_lib_replace'))) return;
       A.checkpoint(p, t('rp_apply_lib'));
       p.design.analyses = p.design.analyses.filter(function (an) { return an.itemId !== it.id; });
-      var an = L.analysisFromTemplate(x.tpl, it.id, lib);
+      var an = L.analysisFromTemplate(x.tpl, it.id, lib, x.area);
       p.design.analyses.push(an);
       var c = L.analysisCalc(an), rate = null;
       if (c.ok) { rate = Math.round(c.total * 100) / 100; an.applied = rate; it.rate = rate; }
