@@ -4,17 +4,17 @@
 (function (root) {
   var CATS = ["Earthworks", "Concrete", "Formwork", "Reinforcement", "Wall", "Masonry", "Carpentry and Joinery", "Ceilings", "Plastering", "Flooring", "Roofing", "Doors & Windows", "Painting", "Plumbing", "Electrical", "MEP and Special Systems", "Structural Steel", "External Works", "Roadworks", "Landscaping and Other Works"];
   var NORMS = [
-    ["et001", "ET-001", "Earthworks", "Site clearing (machine)", "M²", 840, 1200, 1560, "C", {"Loader Operator": [1, 1, 1], "Daily Labour": [3, 4, 5]}, {"Loader": 1}],
+    ["et001", "ET-001", "Earthworks", "Site clearing (machine)", "M²", 840, 1200, 1560, "C", {"Loader Operator": [1, 1, 1], "Daily Labour": [3, 4, 5]}, {"Wheel Loader": 1}],
     ["et002", "ET-002", "Earthworks", "Site clearing (manual)", "M²", 70, 100, 130, "C", {"Daily Labour": [4, 5, 7]}, {}],
     ["et003", "ET-003", "Earthworks", "Bulk / strip excavation (manual)", "M³", 7, 10, 13, "C", {"Daily Labour": [4, 6, 8]}, {}],
-    ["et004", "ET-004", "Earthworks", "Bulk / strip excavation (machine)", "M³", 168, 240, 312, "C", {"Loader Operator": [1, 1, 1], "Banksman / Spotter": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {"Loader": 1}],
+    ["et004", "ET-004", "Earthworks", "Bulk / strip excavation (machine)", "M³", 168, 240, 312, "C", {"Loader Operator": [1, 1, 1], "Banksman / Spotter": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {"Wheel Loader": 1}],
     ["et005", "ET-005", "Earthworks", "Pit / trench excavation (manual)", "M³", 4.2, 6, 7.8, "C", {"Daily Labour": [4, 6, 8]}, {}],
     ["et006", "ET-006", "Earthworks", "Pit / trench excavation (machine)", "M³", 84, 120, 156, "C", {"Excavator Operator": [1, 1, 1], "Banksman / Spotter": [1, 1, 1], "Daily Labour": [2, 2, 3]}, {"Excavator": 1}],
     ["et007", "ET-007", "Earthworks", "Backfilling (manual)", "M³", 8.05, 11.5, 14.95, "C", {"Daily Labour": [4, 5, 7]}, {}],
     ["et008", "ET-008", "Earthworks", "Backfilling (machine)", "M³", 9.8, 14, 18.2, "C", {"Compactor Operator": [1, 1, 1], "Daily Labour": [4, 6, 8]}, {"Plate Compactor": 1}],
     ["et009", "ET-009", "Earthworks", "Hardcore, hand laid, rolled and blinded (25 cm thick)", "M²", 14, 20, 26, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [3, 5, 7]}, {}],
     ["et010", "ET-010", "Earthworks", "Load and cart away excavated material (manual loading)", "M³", 22.4, 32, 41.6, "C", {"Truck Driver": [1, 1, 1], "Daily Labour": [4, 5, 7]}, {"Dump Truck": 1}],
-    ["et011", "ET-011", "Earthworks", "Load and cart away excavated material (machine loading)", "M³", 224, 320, 416, "C", {"Loader Operator": [1, 1, 1], "Truck Driver": [2, 3, 4], "Daily Labour": [3, 4, 5]}, {"Loader": 1, "Dump Truck": 3}],
+    ["et011", "ET-011", "Earthworks", "Load and cart away excavated material (machine loading)", "M³", 224, 320, 416, "C", {"Loader Operator": [1, 1, 1], "Truck Driver": [2, 3, 4], "Daily Labour": [3, 4, 5]}, {"Wheel Loader": 1, "Dump Truck": 3}],
     ["et012", "ET-012", "Concrete", "Lean concrete (manual)", "M²", 14, 20, 26, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [3, 5, 7]}, {}],
     ["et013", "ET-013", "Concrete", "Lean concrete (machine)", "M²", 154, 220, 286, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [3, 5, 7], "Mixer Operator": [1, 1, 1]}, {"Concrete Mixer": 1}],
     ["et014", "ET-014", "Concrete", "Concrete footing and grade beam(manual mixing)", "M³", 1.75, 2.5, 3.25, "C", {"Mason": [1, 1, 1], "Assistant Mason": [1, 1, 1], "Daily Labour": [3, 5, 7]}, {}],

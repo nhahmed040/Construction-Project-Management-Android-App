@@ -633,7 +633,7 @@ ok('earthwork: depth, soil class and machine or manual', function () {
   assert.strictEqual(L.sanitizeProd({ earth: 'x', mechMin: -5 }).earth, 'auto'); assert.strictEqual(L.sanitizeProd({ earth: 'mech', mechMin: 30 }).mechMin, 30);
   var q = mk('auto'); S.generate(q, {});
   var t = q.sched.tasks['1']; assert.strictEqual(t.tpl, 'et004');
-  assert.ok(q.sched.equip.some(function (e) { return e.name === 'Loader'; }), 'machine version brings the Loader (ET-004 uses a loader)');
+  assert.ok(q.sched.equip.some(function (e) { return e.name === 'Wheel Loader'; }), 'machine version brings the Wheel Loader (ET-004 uses a loader)');
 });
 ok('formwork: slab, stair, dismantling; rock: manual or hydraulic breaker', function () {
   var rows = [['Formwork to suspended slab soffit', 'M²', 100], ['Formwork to staircase', 'M²', 20], ['Dismantling of formwork', 'M²', 100]];
@@ -868,7 +868,7 @@ ok('norms library: the user workbook (136 works) and schedules saved with the fi
   assert.deepStrictEqual([by.et002.name, by.et002.out, by.et002.unit], ['Site clearing (manual)', 100, 'M²']);
   assert.deepStrictEqual([by.et037.name, by.et037.out], ['Fascia / barge board', 30]);
   assert.deepStrictEqual(by.et053.crew, { Carpenter: [1, 1, 1], 'Assistant Carpenter': [1, 1, 1], 'Daily Labour': [1, 1, 1] });
-  assert.deepStrictEqual(by.et001.eq, { Loader: 1 });
+  assert.deepStrictEqual(by.et001.eq, { 'Wheel Loader': 1 });
   assert.ok(N.NORMS.every(function (n) { return n.out > 0 && n.lo < n.out && n.hi > n.out && Object.keys(n.crew).length; }), 'every work has an output and a crew');
   assert.ok(S2.NORM_TEMPLATES.every(function (t) { return t.trade !== 'misc'; }), 'every work belongs to a type of work');
   var old = L.sanitizeProject({ name: 'O', boqLines: 2, boq: [{ id: 1, desc: 'x', unit: 'M³', qty: 1, rate: 1 }], sched: { tasks: { 1: { tpl: 'et146', dur: 2 } }, prod: { types: { et146: { note: 'm' } } } } }, 1);
