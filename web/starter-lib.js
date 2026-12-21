@@ -51,7 +51,7 @@
 ["Art metal","No","No",1,0,"Steel and metal"],
 ["Barbed wire","ml","ml",1,0,"Steel and metal"],
 ["Binding wire, black annealed 1.5 mm","kg","kg",1,0,"Steel and metal"],
-["Black iron ribbed sheet 1 mm","m2","m2",1,0,"Steel and metal"],
+
 ["Black iron sheet 1 mm","sheet","m2",2,8,"Steel and metal"],
 ["Black wire 2.5 mm","kg","kg",1,0,"Steel and metal"],
 ["Bolt with plug (fischer)","No","No",1,0,"Steel and metal"],
@@ -70,17 +70,17 @@
 ["Fence post angle iron 20x20x2.5 mm","No","No",1,8,"Steel and metal"],
 ["Fence wire","m2","m2",1,0,"Steel and metal"],
 ["Fixing bands","kg","kg",1,0,"Steel and metal"],
-["Flat iron (piato)","ml","ml",1,8,"Steel and metal"],
-["LTZ L-section 28 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ L-section 38 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ L-section 50 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ profile 38x38x1.5 mm","m2","m2",1,0,"Steel and metal"],
-["LTZ T-section 28 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ T-section 38 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ T-section 50 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ Z-section 28 mm","ml","ml",1,0,"Steel and metal"],
 
-["LTZ Z-section 50 mm","ml","ml",1,0,"Steel and metal"],
+
+["LTZ L-section 38 mm","ml","ml",1,0,"Steel and metal"],
+
+["LTZ profile 38x38x1.5 mm","m2","m2",1,0,"Steel and metal"],
+
+["LTZ T-section 38 mm","ml","ml",1,0,"Steel and metal"],
+
+
+
+
 ["Metal bonda","kg","kg",1,8,"Steel and metal"],
 ["Metal grill","ml","ml",1,0,"Steel and metal"],
 ["Metal post 1 1/2 inch","ml","ml",1,0,"Steel and metal"],
@@ -94,7 +94,7 @@
 ["Reinforcement steel (general)","kg","kg",1,0,"Steel and metal"],
 ["RHS (various sizes)","kg","kg",1,0,"Steel and metal"],
 
-["RHS 20x10x1 mm","ml","ml",1,0,"Steel and metal"],
+
 ["RHS 20x20x1.5 mm","ml","ml",1,0,"Steel and metal"],
 ["RHS 30x30x2 mm","ml","ml",1,0,"Steel and metal"],
 ["RHS 30x30x2.5 mm","ml","ml",1,0,"Steel and metal"],
@@ -211,7 +211,7 @@
 ["Ribbed sheet soffit G-33 (KASI)","m2","m2",1,0,"Roofing and rainwater"],
 ["Washer","No","No",1,0,"Roofing and rainwater"],
 ["Washer (per packet)","pkt","pkt",1,0,"Roofing and rainwater"],
-["Anchor (ironmongery)","No","No",1,0,"Doors, windows and ironmongery"],
+
 ["Antique built-in cupboard (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Antique MDF board wooden door (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 
@@ -220,10 +220,10 @@
 ["Door lock","No","No",1,0,"Doors, windows and ironmongery"],
 ["Door lock type IV","No","No",1,0,"Doors, windows and ironmongery"],
 ["Door lock type V","No","No",1,0,"Doors, windows and ironmongery"],
-["Door stopper","No","No",1,0,"Doors, windows and ironmongery"],
+
 ["Flush wooden door","m2","m2",1,0,"Doors, windows and ironmongery"],
-["LTZ 38 window with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 window without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door half covered with metal sheet, with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door half covered with metal sheet, without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door fully covered with metal sheet (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["Frame","ml","ml",1,8,"Doors, windows and ironmongery"],
-["Handle","No","No",1,0,"Doors, windows and ironmongery"],
+["LTZ 28 window with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 28 window without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 28 door half covered with metal sheet, with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 28 door half covered with metal sheet, without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 28 door fully covered with metal sheet (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 50 imitation window with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 50 imitation window without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 50 imitation door half covered with metal sheet, with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 50 imitation door half covered with metal sheet, without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 50 imitation door fully covered with metal sheet (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 window with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 window without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door half covered with metal sheet, with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door half covered with metal sheet, without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door fully covered with metal sheet (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["Frame","ml","ml",1,8,"Doors, windows and ironmongery"],
+
 ["Hinge","No","No",1,8,"Doors, windows and ironmongery"],
 ["Hinge (Torno)","No","No",1,0,"Doors, windows and ironmongery"],
 ["Laminated kitchen cabinet, lower (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
@@ -234,7 +234,7 @@
 ["PVC kitchen cabinet, upper (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Screw 4.8x20 mm","No","No",1,0,"Doors, windows and ironmongery"],
 ["Screws","No","No",1,8,"Doors, windows and ironmongery"],
-["Screws for hinges","No","No",1,0,"Doors, windows and ironmongery"],
+
 ["Shutter door and window","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Solid wood kitchen cabinet, lower (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Solid wood kitchen cabinet, upper (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
@@ -273,7 +273,7 @@
 ["Frosted glass 4 mm","m2","m2",1,0,"Glass and aluminium"],
 ["Frosted glass 5 mm","m2","m2",1,0,"Glass and aluminium"],
 ["Frosted glass 6 mm","m2","m2",1,0,"Glass and aluminium"],
-["Glazing beads","ml","ml",1,0,"Glass and aluminium"],
+
 ["Laminated or security glass 6 mm","m2","m2",1,0,"Glass and aluminium"],
 ["Reflected glass 4 mm","m2","m2",1,0,"Glass and aluminium"],
 ["Reflected glass 5 mm","m2","m2",1,0,"Glass and aluminium"],
