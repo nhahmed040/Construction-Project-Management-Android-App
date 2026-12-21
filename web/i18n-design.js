@@ -420,6 +420,9 @@
   Object.assign(am, {"about_new_d58": "የኤክሴል የሰው ኃይል / መሣሪያ ሉሆች፦ የሙያ ስሞች በርዕሱ በአንድ መስመር ይታያሉ።"});
   Object.assign(am, {"about_new_d59": "የኤክሴል የሰው ኃይል / መሣሪያ ሉሆች፦ የሙያ ስሞች በርዕሱ ትልቅ ሆነው ይታያሉ።"});
   Object.assign(am, {"about_new_d60": "የንድፍ ሰነዶች፦ ብዙ ሉሆች ያሉት የኤክሴል BoQ አሁን ለእያንዳንዱ ሉህ አንድ ብሎክ መፍጠር ይችላል።"});
+  Object.assign(en, {"dz_f_local": "Local name / brand", "dz_local_hint": "e.g. the name used on your site", "dz_local_hint_stone": "e.g. Mieso, Ambo, Bililo, Husee", "dz_local_hint_cement": "e.g. National, Derba, Mugher, Dangote"});
+  Object.assign(om, {"dz_f_local": "Maqaa naannoo / mallattoo", "dz_local_hint": "fkn maqaa iddoo hojii keessanitti", "dz_local_hint_stone": "fkn Mieso, Ambo, Bililo, Husee", "dz_local_hint_cement": "fkn National, Derba, Mugher, Dangote"});
+  Object.assign(am, {"dz_f_local": "የአካባቢ ስም / ብራንድ", "dz_local_hint": "ለምሳሌ በጣቢያዎ የሚጠራበት ስም", "dz_local_hint_stone": "ለምሳሌ Mieso, Ambo, Bililo, Husee", "dz_local_hint_cement": "ለምሳሌ National, Derba, Mugher, Dangote"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });

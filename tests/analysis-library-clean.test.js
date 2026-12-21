@@ -46,7 +46,7 @@ console.log('analysis library clean ok');
   });
   Object.keys(names).forEach(function (a) { assert.strictEqual(Object.keys(names[a]).length, 1, 'material spelled two ways: ' + Object.keys(names[a]).join(' | ')); });
   Object.keys(units).forEach(function (k) { assert.strictEqual(Object.keys(units[k]).length, 1, 'material in two units: ' + k + ' ' + Object.keys(units[k])); });
-  assert.ok(names[ak('Cement - National PPC')] && !names[ak('Cement ppc')] && !names[ak('Cement(PPC)')], 'one cement PPC name');
+  assert.ok(Object.keys(names[ak('Cement - PPC')] || {}).join('|') === 'Cement - PPC', 'one cement PPC name');
   var lab = {}, eq = {};
   LB.items.forEach(function (x) { (x.c || []).forEach(function (a) { lab[a[0]] = 1; }); (x.e || []).forEach(function (a) { eq[a[0]] = 1; }); });
   Object.keys(lab).forEach(function (n) { assert.ok(ST.labour.indexOf(n) >= 0, 'starter list has trade ' + n); });
@@ -133,3 +133,10 @@ console.log('analysis library look-alikes ok');
   var low = {}; Object.keys(used).forEach(function (n) { var k = n.toLowerCase().replace(/[^a-z0-9]+/g, ''); assert.ok(!low[k], 'two spellings: ' + n + ' / ' + low[k]); low[k] = n; });
 })();
 console.log('analysis library starter list ok');
+/* the price list's "Local name / brand" column survives an import */
+(function () {
+  var Lg = require('../web/logic.js');
+  var got = Lg.priceLibFromSheets([{ rows: [['Code', 'Description', 'Price unit', 'List price', 'Analysis unit', 'Conversion', 'Local name / brand'], ['', 'Sand', 'm3', 900, 'm3', 1, 'Mieso']] }]);
+  assert.strictEqual(got.materials.length, 1);
+  assert.strictEqual(got.materials[0].local, 'Mieso');
+})();

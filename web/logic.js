@@ -662,7 +662,7 @@
     var conv = Number(x.conv);
     return withHist({ id: validId(x.id) ? x.id : newId(), code: str(x.code, 20), desc: str(x.desc, 120), pUnit: str(x.pUnit, 20), price: priceOrNull(x.price),
       aUnit: str(x.aUnit, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, transport: pct(x.transport), vat: pct(x.vat), group: str(x.group, 30), date: isDate(x.date) ? x.date : '', qtr: str(x.qtr, 30),
-      note: str(x.note, 200), sub: x.sub === true, alias: str(x.alias, 160) }, x);
+      note: str(x.note, 200), sub: x.sub === true, alias: str(x.alias, 160), local: str(x.local, 80) }, x);
   }
   function sanitizeLab(x) {
     if (!x || typeof x !== 'object' || !str(x.trade, 60)) return null;
@@ -749,7 +749,7 @@
           var r = rows[i] || [], d = String(r[col('description')] || '').trim();
           if (!d) { if (i > hm + 1 && !r.some(function (c) { return String(c).trim(); })) break; continue; }
           var m = sanitizeMat({ code: r[col('code')], desc: d, pUnit: r[col('price unit')], price: cellNum(r[col('list price')]), aUnit: r[col('analysis unit')],
-            conv: cellNum(r[col('conversion')]) || 1, transport: col('transport %') >= 0 ? cellNum(r[col('transport %')]) : 0, vat: col('vat incl. %') >= 0 ? cellNum(r[col('vat incl. %')]) : 0, group: col('group') >= 0 ? r[col('group')] : '', note: r[col('note')], sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
+            conv: cellNum(r[col('conversion')]) || 1, transport: col('transport %') >= 0 ? cellNum(r[col('transport %')]) : 0, vat: col('vat incl. %') >= 0 ? cellNum(r[col('vat incl. %')]) : 0, group: col('group') >= 0 ? r[col('group')] : '', note: r[col('note')], local: col('local name / brand') >= 0 ? r[col('local name / brand')] : (col('local name') >= 0 ? r[col('local name')] : ''), sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
           if (m) out.materials.push(m);
         }
       }
