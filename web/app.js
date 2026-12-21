@@ -703,6 +703,13 @@
     var inputs = {}, toggles = [];
     (opts.fields || []).forEach(function (f) {
       if (f.type === 'note') { var np = el('p', 'note', f.text); body.appendChild(np); if (f.showFor) toggles.push({ node: np, f: f }); return; }
+      if (f.type === 'action') {
+        var awrap = el('div', 'field');
+        awrap.appendChild(btn(f.label, f.cls || '', function () {
+          f.run(function (k) { return inputs[k] ? inputs[k].input.value : ''; }, function (k, v) { if (inputs[k]) { inputs[k].input.value = v; inputs[k].input.dispatchEvent(new Event('input')); } });
+        }));
+        body.appendChild(awrap); if (f.showFor) toggles.push({ node: awrap, f: f }); return;
+      }
       if (f.type === 'photos') {
         var holder = el('div');
         photoWidget(holder, f.state, null, true);

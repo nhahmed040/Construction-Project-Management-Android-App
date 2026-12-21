@@ -1152,6 +1152,51 @@
     body.appendChild(list);
   }
 
+  /* the rate field's "From rate analysis library": choose a built-in (or your own) analysis for this BoQ item. It becomes the item's analysis
+     (an old one is replaced after asking) and, when every price in it is filled, its rate goes into the field. */
+  function pickRateAnalysis(p, A, it, desc, done) {
+    var t = A.t, lib = A.lib(), all = A.tpls().map(function (x) { return { tpl: x, own: true }; }).concat(builtinLib().map(function (x) { return { tpl: x, own: false }; }));
+    var par = {}; try { par = L.boqParents ? L.boqParents(p.design.boq) : {}; } catch (e) { par = {}; }
+    var full = (par[it.id] ? par[it.id] + ' ' : '') + desc, unitK = L.normUnit(it.unit);
+    all.forEach(function (x) {
+      var s = Math.max(L.descSimilarity(desc, x.tpl.name), L.descSimilarity(full, x.tpl.name));
+      x.same = !x.tpl.unit || !it.unit || L.normUnit(x.tpl.unit) === unitK; x.score = s + (x.same ? 0.05 : 0) + (x.own ? 0.02 : 0);
+    });
+    all.sort(function (a, b) { return b.score - a.score; });
+    var ov = A.el('div', 'overlay open sheetov'), md = A.el('div', 'modal importmodal');
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    md.appendChild(A.el('h2', null, t('dz_rate_from_lib')));
+    md.appendChild(A.el('p', 'muted small', t('dz_rate_from_lib_hint', { u: it.unit || '—' })));
+    var q = document.createElement('input'); q.type = 'search'; q.placeholder = t('dz_rate_from_lib_search'); q.className = 'searchbox'; md.appendChild(q);
+    var box = A.el('div', 'importlist'); md.appendChild(box);
+    function use(x) {
+      var mine = p.design.analyses.filter(function (an) { return an.itemId === it.id; });
+      if (mine.length && !window.confirm(t('dz_rate_from_lib_replace'))) return;
+      A.checkpoint(p, t('rp_apply_lib'));
+      p.design.analyses = p.design.analyses.filter(function (an) { return an.itemId !== it.id; });
+      var an = L.analysisFromTemplate(x.tpl, it.id, lib);
+      p.design.analyses.push(an);
+      var c = L.analysisCalc(an), rate = null;
+      if (c.ok) { rate = Math.round(c.total * 100) / 100; an.applied = rate; it.rate = rate; }
+      A.save(); close(); done(rate);
+      A.toast(c.ok ? t('dz_an_used', { r: A.money(rate) }) : t('dz_rate_from_lib_nop'));
+      A.renderAll();
+    }
+    function draw() {
+      box.textContent = '';
+      var w = q.value.trim().toLowerCase(), list = all.filter(function (x) { return w ? (x.tpl.name + ' ' + (x.tpl.cat || '')).toLowerCase().indexOf(w) >= 0 : x.same; }).slice(0, w ? 80 : 30);
+      if (!list.length) box.appendChild(A.el('p', 'muted small', t('dz_tpl_none')));
+      list.forEach(function (x) {
+        var c = L.analysisCalc(L.analysisFromTemplate(x.tpl, 1, lib)), r = A.el('div', 'improw col');
+        r.appendChild(A.el('div', 'title', x.tpl.name.slice(0, 160)));
+        r.appendChild(A.el('div', 'detail', (x.tpl.unit || '—') + ' · ' + (x.own ? t('dz_rate_from_lib_mine') : (x.tpl.cat || t('dz_builtin'))) + ' · ' + (c.ok ? A.money(c.total) + ' / ' + (x.tpl.unit || '') : '⚠ ' + t('dz_an_incomplete')) + (x.same ? '' : ' · ⚠ ' + t('dz_rate_from_lib_unit'))));
+        r.addEventListener('click', function () { use(x); }); box.appendChild(r);
+      });
+    }
+    q.addEventListener('input', draw); draw();
+    md.appendChild(A.btn(t('close'), 'block', close));
+    ov.appendChild(md); document.body.appendChild(ov);
+  }
   function editRow(p, A, it, pos) {
     var t = A.t, d = p.design, isNew = !it;
     var x = it || { no: '', desc: '', unit: '', qty: '', rate: '' };
@@ -1167,6 +1212,7 @@
         { key: 'unit', label: t('unit'), type: 'text', value: x.unit, max: 12, showFor: SHOW_ITEM },
         { key: 'qty', label: t('qty'), type: 'number', min: 0, value: x.qty || '', showFor: SHOW_ITEM },
         { key: 'rate', label: t('rate'), type: 'number', min: 0, value: x.rate || '', showFor: SHOW_ITEM },
+        { type: 'action', label: '📚 ' + t('dz_rate_from_lib'), cls: 'block', showFor: SHOW_ITEM, run: function (get, set) { if (!it) { A.toast(t('dz_rate_from_lib_save')); return; } pickRateAnalysis(p, A, it, get('desc') || it.desc, function (rate) { if (rate != null) set('rate', rate); }); } },
         { type: 'note', text: t('dz_rate_optional'), showFor: SHOW_ITEM }
       ].concat((d.blocks || []).length ? [{ key: 'blk', label: t('block'), type: 'select', value: it ? it.blk || '' : '', options: [{ value: '', label: '—' }].concat(d.blocks.map(function (b) { return { value: b.id, label: b.name }; })) }] : []),
       onSubmit: function (v) {
