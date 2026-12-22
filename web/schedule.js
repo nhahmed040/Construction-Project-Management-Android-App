@@ -633,7 +633,7 @@
   ];
   var STD_EQUIP = [
     ['Concrete Mixer', 'Rental'], ['Vibrator', 'Rental'], ['Plate Compactor', 'Rental'], ['Pick Up Vehicle', 'Rental'], ['Dump Truck', 'Rental'], ['Backhoe Loader', 'Rental'],
-    ['Generator', 'Rental'], ['Welding Machine', 'Rental'], ['Grinder', 'Rental'], ['Driller', 'Rental'], ['Excavator', 'Rental'], ['Loader', 'Rental'], ['Water Tanker', 'Own'], ['Other Tools', 'Own']
+    ['Generator', 'Rental'], ['Welding Machine', 'Rental'], ['Grinder', 'Rental'], ['Driller', 'Rental'], ['Excavator', 'Rental'], ['Wheel Loader', 'Rental'], ['Water Tanker', 'Own'], ['Other Tools', 'Own']
   ];
   var LAB = 'Daily Labour', FM = 'Foreman';
   /* per: output per crew-day (a number, or { def, 'M³': n, ... } by unit). units: only for these units. Order matters: first match wins. */

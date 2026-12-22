@@ -51,7 +51,7 @@ console.log('analysis library clean ok');
   LB.items.forEach(function (x) { (x.c || []).forEach(function (a) { lab[a[0]] = 1; }); (x.e || []).forEach(function (a) { eq[a[0]] = 1; }); });
   Object.keys(lab).forEach(function (n) { assert.ok(ST.labour.indexOf(n) >= 0, 'starter list has trade ' + n); });
   Object.keys(eq).forEach(function (n) { assert.ok(ST.equipment.indexOf(n) >= 0, 'starter list has equipment ' + n); });
-  ['DL', 'Forman', 'Tiller', 'Bar bender Ass.', 'Mixer', 'Driller'].forEach(function (n) { assert.ok(ST.labour.indexOf(n) < 0 && ST.equipment.indexOf(n) < 0, 'old name gone from the starter list: ' + n); });
+  ['DL', 'Forman', 'Tiller', 'Bar bender Ass.', 'Mixer'].forEach(function (n) { assert.ok(ST.labour.indexOf(n) < 0 && ST.equipment.indexOf(n) < 0, 'old name gone from the starter list: ' + n); });
   ST.materials.forEach(function (r) { if (names[ak(r[0])]) assert.ok(units[r[0]] && Object.keys(units[r[0]])[0] === r[2], 'starter unit matches the analysis unit: ' + r[0]); });
   var seen = {}; ST.materials.forEach(function (r) { assert.ok(!seen[ak(r[0])], 'starter material twice: ' + r[0]); seen[ak(r[0])] = 1; });
 })();
@@ -125,9 +125,12 @@ console.log('analysis library look-alikes ok');
   var inList = {}; ST.materials.forEach(function (r) { inList[r[0]] = r; });
   Object.keys(used).forEach(function (n) { assert.ok(inList[n], 'every material used by an analysis is in the starter list: ' + n); });
   ST.materials.forEach(function (r) { assert.ok(used[r[0]], 'starter material no analysis uses: ' + r[0]); assert.ok(GROUPS.indexOf(r[5]) >= 0, 'starter group of ' + r[0] + ': ' + r[5]); assert.ok(r[3] > 0, 'conversion of ' + r[0]); });
-  ST.labour.forEach(function (n) { assert.ok(lab[n], 'starter trade no analysis uses: ' + n); });
-  ST.equipment.forEach(function (n) { assert.ok(eq[n], 'starter equipment no analysis uses: ' + n); });
-  assert.strictEqual(ST.labour.length, Object.keys(lab).length); assert.strictEqual(ST.equipment.length, Object.keys(eq).length);
+  /* a starter trade or equipment is used by an analysis or by the productivity norms (plant operators, road and specialist trades) */
+  var NORMS = require('fs').readFileSync(__dirname + '/../web/norms.js', 'utf8') + require('fs').readFileSync(__dirname + '/../web/norms-national.js', 'utf8');
+  ST.labour.forEach(function (n) { assert.ok(lab[n] || NORMS.indexOf('"' + n + '"') >= 0, 'starter trade nobody uses: ' + n); });
+  ST.equipment.forEach(function (n) { assert.ok(eq[n] || NORMS.indexOf('"' + n + '"') >= 0, 'starter equipment nobody uses: ' + n); });
+  Object.keys(lab).forEach(function (n) { assert.ok(ST.labour.indexOf(n) >= 0, 'trade of an analysis missing in the starter list: ' + n); });
+  Object.keys(eq).forEach(function (n) { assert.ok(ST.equipment.indexOf(n) >= 0, 'equipment of an analysis missing in the starter list: ' + n); });
   ['Plumber Helper', 'Electrician Helper', 'Painter I', 'Chiseler I', 'Cutter'].forEach(function (n) { assert.ok(!lab[n] && !eq[n], 'old name gone: ' + n); });
   /* one name per kind of material: no name with a different spelling of the same size, class or species */
   var low = {}; Object.keys(used).forEach(function (n) { var k = n.toLowerCase().replace(/[^a-z0-9]+/g, ''); assert.ok(!low[k], 'two spellings: ' + n + ' / ' + low[k]); low[k] = n; });

@@ -51,7 +51,7 @@
 ["Art metal","No","No",1,0,"Steel and metal"],
 ["Barbed wire","ml","ml",1,0,"Steel and metal"],
 ["Binding wire, black annealed 1.5 mm","kg","kg",1,0,"Steel and metal"],
-["Black iron ribbed sheet 1 mm","m2","m2",1,0,"Steel and metal"],
+
 ["Black iron sheet 1 mm","sheet","m2",2,8,"Steel and metal"],
 ["Black wire 2.5 mm","kg","kg",1,0,"Steel and metal"],
 ["Bolt with plug (fischer)","No","No",1,0,"Steel and metal"],
@@ -70,17 +70,17 @@
 ["Fence post angle iron 20x20x2.5 mm","No","No",1,8,"Steel and metal"],
 ["Fence wire","m2","m2",1,0,"Steel and metal"],
 ["Fixing bands","kg","kg",1,0,"Steel and metal"],
-["Flat iron (piato)","ml","ml",1,8,"Steel and metal"],
-["LTZ L-section 28 mm","ml","ml",1,0,"Steel and metal"],
+
+
 ["LTZ L-section 38 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ L-section 50 mm","ml","ml",1,0,"Steel and metal"],
+
 ["LTZ profile 38x38x1.5 mm","m2","m2",1,0,"Steel and metal"],
-["LTZ T-section 28 mm","ml","ml",1,0,"Steel and metal"],
+
 ["LTZ T-section 38 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ T-section 50 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ Z-section 28 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ Z-section 38 mm","ml","ml",1,0,"Steel and metal"],
-["LTZ Z-section 50 mm","ml","ml",1,0,"Steel and metal"],
+
+
+
+
 ["Metal bonda","kg","kg",1,8,"Steel and metal"],
 ["Metal grill","ml","ml",1,0,"Steel and metal"],
 ["Metal post 1 1/2 inch","ml","ml",1,0,"Steel and metal"],
@@ -93,8 +93,8 @@
 ["Reinforcement bar dia 6-10 mm","kg","kg",1,0,"Steel and metal"],
 ["Reinforcement steel (general)","kg","kg",1,0,"Steel and metal"],
 ["RHS (various sizes)","kg","kg",1,0,"Steel and metal"],
-["RHS 1.5x1.5 mm","ml","ml",1,8,"Steel and metal"],
-["RHS 20x10x1 mm","ml","ml",1,0,"Steel and metal"],
+
+
 ["RHS 20x20x1.5 mm","ml","ml",1,0,"Steel and metal"],
 ["RHS 30x30x2 mm","ml","ml",1,0,"Steel and metal"],
 ["RHS 30x30x2.5 mm","ml","ml",1,0,"Steel and metal"],
@@ -211,30 +211,30 @@
 ["Ribbed sheet soffit G-33 (KASI)","m2","m2",1,0,"Roofing and rainwater"],
 ["Washer","No","No",1,0,"Roofing and rainwater"],
 ["Washer (per packet)","pkt","pkt",1,0,"Roofing and rainwater"],
-["Anchor (ironmongery)","No","No",1,0,"Doors, windows and ironmongery"],
+
 ["Antique built-in cupboard (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Antique MDF board wooden door (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
-["Creketto","No","No",1,8,"Doors, windows and ironmongery"],
+
 ["Cylindrical lock","No","No",1,8,"Doors, windows and ironmongery"],
 ["Cylindrical lock (without board)","No","No",1,0,"Doors, windows and ironmongery"],
 ["Door lock","No","No",1,0,"Doors, windows and ironmongery"],
 ["Door lock type IV","No","No",1,0,"Doors, windows and ironmongery"],
 ["Door lock type V","No","No",1,0,"Doors, windows and ironmongery"],
-["Door stopper","No","No",1,0,"Doors, windows and ironmongery"],
+
 ["Flush wooden door","m2","m2",1,0,"Doors, windows and ironmongery"],
-["Frame","ml","ml",1,8,"Doors, windows and ironmongery"],
-["Handle","No","No",1,0,"Doors, windows and ironmongery"],
+["LTZ 28 window with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 28 window without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 28 door half covered with metal sheet, with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 28 door half covered with metal sheet, without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 28 door fully covered with metal sheet (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 50 imitation window with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 50 imitation window without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 50 imitation door half covered with metal sheet, with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 50 imitation door half covered with metal sheet, without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 50 imitation door fully covered with metal sheet (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 window with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 window without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door half covered with metal sheet, with grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door half covered with metal sheet, without grill (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["LTZ 38 door fully covered with metal sheet (made)","m2","m2",1,0,"Doors, windows and ironmongery"],["Frame","ml","ml",1,8,"Doors, windows and ironmongery"],
+
 ["Hinge","No","No",1,8,"Doors, windows and ironmongery"],
 ["Hinge (Torno)","No","No",1,0,"Doors, windows and ironmongery"],
 ["Laminated kitchen cabinet, lower (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Laminated kitchen cabinet, upper (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
-["Manelia","No","No",1,8,"Doors, windows and ironmongery"],
+
 ["MDF wooden door","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["PVC kitchen cabinet, lower (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["PVC kitchen cabinet, upper (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Screw 4.8x20 mm","No","No",1,0,"Doors, windows and ironmongery"],
 ["Screws","No","No",1,8,"Doors, windows and ironmongery"],
-["Screws for hinges","No","No",1,0,"Doors, windows and ironmongery"],
+
 ["Shutter door and window","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Solid wood kitchen cabinet, lower (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
 ["Solid wood kitchen cabinet, upper (best quality)","m2","m2",1,0,"Doors, windows and ironmongery"],
@@ -273,7 +273,7 @@
 ["Frosted glass 4 mm","m2","m2",1,0,"Glass and aluminium"],
 ["Frosted glass 5 mm","m2","m2",1,0,"Glass and aluminium"],
 ["Frosted glass 6 mm","m2","m2",1,0,"Glass and aluminium"],
-["Glazing beads","ml","ml",1,0,"Glass and aluminium"],
+
 ["Laminated or security glass 6 mm","m2","m2",1,0,"Glass and aluminium"],
 ["Reflected glass 4 mm","m2","m2",1,0,"Glass and aluminium"],
 ["Reflected glass 5 mm","m2","m2",1,0,"Glass and aluminium"],
@@ -596,7 +596,7 @@
 ["Straw (chid)","kg","kg",1,0,"Other"],
 ["Transportation cost","No","No",1,0,"Other"],
 ["Woven geotextile membrane 400 g/m2","m2","m2",1,0,"Other"]],
-    labour: ["Bar Bender","Assistant Carpenter","Carpenter","Chiseler","Daily Labour","Electrician","Foreman","Gang Chief","Glazier","Assistant Mason","Mason","Mixer Operator","Assistant Painter","Painter","Assistant Plasterer","Plasterer","Plumber","Tiler","Truck Driver","Equipment Operator I","Equipment Operator II","Vibrator Operator","Welder","Assistant Welder","Aluminium Worker","Assistant Aluminium Worker","Mud Worker","Carpenter II","Carpenter I","Mason I","Mason II","Helper","Technician","Assistant Technician","Assistant Electrician","Assistant Plumber","Proofer"],
-    equipment: ["Tools","Concrete Mixer (small drum)","Poker Vibrator","Vibrating Roller","Wheel Loader","Tipper Truck","Welding Machine","Grinder","Sledge Hammer","Concrete Mixer","Drill","Truck Mixer","Crane","Dumper","Batching Plant","Mortar Mixer (250 L)","Bar Cutter","Bar Bending Machine","Hoisting Equipment","Scaffolding","Cutting Machine","Glass cutter"]
+    labour: ["Bar Bender","Assistant Carpenter","Carpenter","Chiseler","Daily Labour","Electrician","Foreman","Gang Chief","Glazier","Assistant Mason","Mason","Mixer Operator","Assistant Painter","Painter","Assistant Plasterer","Plasterer","Plumber","Tiler","Truck Driver","Equipment Operator I","Equipment Operator II","Vibrator Operator","Welder","Assistant Welder","Aluminium Worker","Assistant Aluminium Worker","Mud Worker","Carpenter II","Carpenter I","Mason I","Mason II","Helper","Technician","Assistant Technician","Assistant Electrician","Assistant Plumber","Proofer","Loader Operator","Excavator Operator","Dozer Operator","Grader Operator","Roller Operator","Compactor Operator","Asphalt Paver Operator","Asphalt Raker / Finisher","Concrete Breaker Operator","Jack Hammer Operator","Grinder Operator","Water Tanker Driver","Road Marking Operator","Road Marking Painter","Banksman / Spotter","Rigger / Signalman","Steel Fitter","Steel Erector","Gypsum Installer","Assistant Gypsum Installer","Assistant Tiler","HVAC Technician","Fire System Technician","ELV Technician","Lift Technician","Excavation Worker","Landscape Worker","Demolition Worker"],
+    equipment: ["Tools","Concrete Mixer (small drum)","Vibrating Roller","Wheel Loader","Welding Machine","Grinder","Sledge Hammer","Concrete Mixer","Truck Mixer","Crane","Batching Plant","Mortar Mixer (250 L)","Bar Cutter","Bar Bending Machine","Hoisting Equipment","Scaffolding","Cutting Machine","Glass cutter","Excavator","Backhoe Loader","Bulldozer","Dump Truck","Pick Up Vehicle","Road Roller","Plate Compactor","Vibrator","Driller","Air Compressor","Chain Block","Proofer"]
   };
 });
