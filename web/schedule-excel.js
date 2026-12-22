@@ -65,7 +65,7 @@
     sh.put(r, 1, { v: row.desc, s: base });
     sh.put(r, 2, { v: row.unit, s: (row.level === 2 && !row.head) ? CEN : base });
     sh.put(r, 3, isItem ? { v: row.qty, s: QT } : { v: '', s: base });
-    sh.put(r, 4, isItem ? { v: row.rate, s: st({ fmt: '#,##0.00####' }, NUM) } : { v: '', s: base });
+    sh.put(r, 4, isItem ? { v: row.rate, s: st({ fmt: '#,##0.00' }, NUM) } : { v: '', s: base });
     sh.put(r, 5, isItem ? { v: row.amount, f: 'D' + r + '*E' + r, s: NUM } : row.block && row.amount > 0 ? { v: L.round2(row.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), s: st({ h: 'right' }, base) } : { v: '', s: base });
     if (withDates) {
       sh.put(r, 6, { v: dur(row.dur), s: (row.level === 2 && !row.head) ? CEN : base });
@@ -174,7 +174,7 @@
       r += 1;
       if (!x) { sh.put(r, 1, { v: row.desc, s: labelCell(row, row.level) }); for (var c = 0; c < 14; c++) if (c !== 1) sh.put(r, c, { v: '', s: labelCell(row, row.level) }); return; }
       sh.put(r, 0, { v: x.no, s: CEN }); sh.put(r, 1, { v: x.desc, s: TXT }); sh.put(r, 2, { v: x.unit, s: CEN });
-      sh.put(r, 3, { v: x.qty, s: QT }); sh.put(r, 4, { v: x.rate, s: st({ fmt: '#,##0.00####' }, NUM) });
+      sh.put(r, 3, { v: x.qty, s: QT }); sh.put(r, 4, { v: x.rate, s: st({ fmt: '#,##0.00' }, NUM) });
       sh.put(r, 5, { v: x.amount, f: 'D' + r + '*E' + r, s: NUM });
       var pc = [x.split.mat, x.split.lab, x.split.eq, x.ind.misc, x.ind.oh, x.ind.profit, p.wht || 0, p.vat];
       var vals = [x.mat, x.lab, x.eq, x.misc, x.oh, x.profit, x.wht, x.vat];
