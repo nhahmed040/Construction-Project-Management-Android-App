@@ -165,7 +165,7 @@
       put(r, 1, { v: l.desc, s: st({ wrap: true, v: 'top' }, cell) });
       put(r, 2, { v: l.unit, s: st({ h: 'center' }, cell) });
       put(r, 3, { v: l.cq, s: st({ fmt: QTY, h: 'right' }, cell) });
-      put(r, 4, { v: l.rate, s: st({ fmt: '#,##0.00####', h: 'right' }, cell) });
+      put(r, 4, { v: l.rate, s: st({ fmt: '#,##0.00', h: 'right' }, cell) });
       put(r, 5, { f: 'D' + r + '*E' + r, v: l.cq * l.rate, s: st({ fmt: MONEY, h: 'right' }, cell) });
       put(r, cEx, { v: l.ex, s: st({ fmt: QTY, h: 'right' }, cell) });
       if (hasPrev) put(r, cPv, { v: l.pv, s: st({ fmt: QTY, h: 'right' }, cell) });
