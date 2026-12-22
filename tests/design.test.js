@@ -603,3 +603,14 @@ console.log('v2.55 ok');
   var gl = bi.filter(function (t) { return /^Fixing 4 mm thick clear glass/.test(t.name); })[0];
   assert.strictEqual(L.pieceArea(gl, sized, ''), 0, 'glass analysis is not scaled by piece area');
 })();
+
+/* the Rate field's status: typed, from the analysis, or differing from it */
+(function () {
+  var an = { output: 10, overhead: 0, profit: 0, mats: [{ qty: 1, price: 100 }], labs: [], eqps: [] };
+  assert.strictEqual(L.rateState(null, 0).state, 'none');
+  assert.strictEqual(L.rateState(null, 5).state, 'typed');
+  assert.strictEqual(L.rateState(an, 0).state, 'empty');
+  assert.strictEqual(L.rateState(an, 100).state, 'match');
+  assert.deepStrictEqual(L.rateState(an, 90), { state: 'differs', total: 100 });
+  assert.strictEqual(L.rateState({ output: 0, overhead: 0, profit: 0, mats: [{ qty: 1, price: 0 }], labs: [], eqps: [] }, 9).state, 'incomplete');
+})();

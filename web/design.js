@@ -752,7 +752,7 @@
     var bk = A.btn('← ' + t('dz_an_tab'), 'backlink', function () { v.item = 0; A.renderAll(); }); bk.setAttribute('data-ro', '1'); body.appendChild(bk);
     var hd = A.panel((it.no ? it.no + '  ' : '') + it.desc);
     hd.appendChild(A.kv(t('unit'), it.unit)); hd.appendChild(A.kv(t('dz_an_boq_qty'), String(it.qty)));
-    hd.appendChild(A.kv(t('dz_an_output'), an.output ? an.output + ' ' + it.unit + ' / ' + t('dz_an_day') : '⚠ –'));
+    hd.appendChild(A.kv(t('dz_an_output'), an.output ? Math.round(an.output * 100) / 100 + ' ' + it.unit + ' / ' + t('dz_an_day') : '⚠ –'));
     if (an.note) hd.appendChild(A.el('p', 'muted small', an.note));
     var bp1 = A.btn('🖨 ' + t('pa_print_one'), '', function () { printAnalyses(p, A, it.id); }); bp1.setAttribute('data-ro', '1'); hd.appendChild(bp1);
     if (edit) {
@@ -1178,26 +1178,18 @@
     var q = document.createElement('input'); q.type = 'search'; q.placeholder = t('dz_rate_from_lib_search'); q.className = 'searchbox'; md.appendChild(q);
     var box = A.el('div', 'importlist'); md.appendChild(box);
     function use(x) {
-      var mine = p.design.analyses.filter(function (an) { return an.itemId === it.id; });
-      if (mine.length && !window.confirm(t('dz_rate_from_lib_replace'))) return;
-      A.checkpoint(p, t('rp_apply_lib'));
-      p.design.analyses = p.design.analyses.filter(function (an) { return an.itemId !== it.id; });
-      var an = L.analysisFromTemplate(x.tpl, it.id, lib, x.area);
-      p.design.analyses.push(an);
-      var c = L.analysisCalc(an), rate = null;
-      if (c.ok) { rate = Math.round(c.total * 100) / 100; an.applied = rate; it.rate = rate; }
-      A.save(); close(); done(rate);
-      A.toast(c.ok ? t('dz_an_used', { r: A.money(rate) }) : t('dz_rate_from_lib_nop'));
-      A.renderAll();
+      if (it.id && anOf(p, it.id) && !window.confirm(t('dz_rate_from_lib_replace'))) return;
+      var an = L.analysisFromTemplate(x.tpl, it.id || 1, lib, x.area);
+      close(); done({ an: an, tpl: x.tpl, area: x.area || 0 });
     }
     function draw() {
       box.textContent = '';
       var w = q.value.trim().toLowerCase(), list = all.filter(function (x) { return w ? (x.tpl.name + ' ' + (x.tpl.cat || '')).toLowerCase().indexOf(w) >= 0 : x.same; }).slice(0, w ? 80 : 30);
       if (!list.length) box.appendChild(A.el('p', 'muted small', t('dz_tpl_none')));
       list.forEach(function (x) {
-        var c = L.analysisCalc(L.analysisFromTemplate(x.tpl, 1, lib)), r = A.el('div', 'improw col');
+        var c = L.analysisCalc(L.analysisFromTemplate(x.tpl, 1, lib, x.area)), u = x.area ? it.unit : x.tpl.unit, r = A.el('div', 'improw col');
         r.appendChild(A.el('div', 'title', x.tpl.name.slice(0, 160)));
-        r.appendChild(A.el('div', 'detail', (x.tpl.unit || '—') + ' · ' + (x.own ? t('dz_rate_from_lib_mine') : (x.tpl.cat || t('dz_builtin'))) + ' · ' + (c.ok ? A.money(c.total) + ' / ' + (x.tpl.unit || '') : '⚠ ' + t('dz_an_incomplete')) + (x.same ? '' : ' · ⚠ ' + t('dz_rate_from_lib_unit'))));
+        r.appendChild(A.el('div', 'detail', (u || '—') + ' · ' + (x.own ? t('dz_rate_from_lib_mine') : (x.tpl.cat || t('dz_builtin'))) + ' · ' + (c.ok ? A.money(c.total) + ' / ' + (u || '') : '⚠ ' + t('dz_an_incomplete')) + (x.same ? '' : ' · ⚠ ' + t('dz_rate_from_lib_unit'))));
         r.addEventListener('click', function () { use(x); }); box.appendChild(r);
       });
     }
@@ -1209,6 +1201,25 @@
     var t = A.t, d = p.design, isNew = !it;
     var x = it || { no: '', desc: '', unit: '', qty: '', rate: '' };
     var SHOW_NO = { key: 'kind', values: ['item', 'note'] }, SHOW_ITEM = { key: 'kind', values: ['item'] };
+    /* an analysis chosen from the library waits here until Save; nothing changes before that */
+    var pending = null;
+    function draft(get) { return { id: it ? it.id : 0, unit: get('unit').trim(), desc: get('desc').trim(), qty: parseFloat(get('qty')) || 0 }; }
+    function rateStatus(box, get, set) {
+      var an = pending ? pending.an : it ? anOf(p, it.id) : null, rate = parseFloat(get('rate')) || 0, st = L.rateState(an, rate), qty = parseFloat(get('qty')) || 0;
+      var bad = st.state === 'differs' || st.state === 'incomplete';
+      box.appendChild(A.el('div', bad ? 'warn' : 'muted small', t('dz_rs_' + st.state, { r: A.money(st.total) })));
+      if (pending) box.appendChild(A.el('div', 'muted small', t('dz_rs_pending', { n: pending.tpl.name.slice(0, 120) })));
+      if (qty > 0 && rate > 0) box.appendChild(A.el('div', 'muted small', t('dz_rs_amount', { a: A.money(L.itemAmount({ qty: qty, rate: rate })) })));
+      var row = A.el('div', 'btnrow');
+      function add(label, fn) { var b = A.btn(label, '', fn); b.type = 'button'; row.appendChild(b); }
+      if (st.state === 'differs' || st.state === 'empty') add(t('dz_rs_use'), function () { set('rate', st.total); });
+      if (!pending && an) add(t('dz_rs_open'), function () {
+        var now = draft(get), changed = now.unit !== String(it.unit || '') || now.desc !== String(it.desc || '') || now.qty !== (Number(it.qty) || 0) || rate !== (Number(it.rate) || 0);
+        if (changed && !window.confirm(t('dz_rs_discard'))) return;
+        A.closeForm(); var w = rv(p); w.tab = 'an'; w.item = it.id; go(p, 'rates', A);
+      });
+      if (row.firstChild) box.appendChild(row);
+    }
     A.openForm({
       title: isNew ? t('add_row') : t('edit_item'),
       fields: [
@@ -1220,7 +1231,16 @@
         { key: 'unit', label: t('unit'), type: 'text', value: x.unit, max: 12, showFor: SHOW_ITEM },
         { key: 'qty', label: t('qty'), type: 'number', min: 0, value: x.qty || '', showFor: SHOW_ITEM },
         { key: 'rate', label: t('rate'), type: 'number', min: 0, value: x.rate || '', showFor: SHOW_ITEM },
-        { type: 'action', label: '📚 ' + t('dz_rate_from_lib'), cls: 'block', showFor: SHOW_ITEM, run: function (get, set) { if (!it) { A.toast(t('dz_rate_from_lib_save')); return; } pickRateAnalysis(p, A, it, get('desc') || it.desc, function (rate) { if (rate != null) set('rate', rate); }); } },
+        { type: 'live', render: rateStatus, showFor: SHOW_ITEM },
+        { type: 'action', label: '📚 ' + t('dz_rate_from_lib'), cls: 'block', showFor: SHOW_ITEM, run: function (get, set, refresh) {
+          var dr = draft(get);
+          pickRateAnalysis(p, A, dr, dr.desc, function (pick) {
+            pending = pick; pending.unit = dr.unit;
+            var c = L.analysisCalc(pick.an);
+            if (c.ok) set('rate', Math.round(c.total * 100) / 100); else A.toast(t('dz_rate_from_lib_nop'));
+            refresh();
+          });
+        } },
         { type: 'note', text: t('dz_rate_optional'), showFor: SHOW_ITEM }
       ].concat((d.blocks || []).length ? [{ key: 'blk', label: t('block'), type: 'select', value: it ? it.blk || '' : '', options: [{ value: '', label: '—' }].concat(d.blocks.map(function (b) { return { value: b.id, label: b.name }; })) }] : []),
       onSubmit: function (v) {
@@ -1234,12 +1254,21 @@
         if (v.blk && (d.blocks || []).some(function (b) { return b.id === v.blk; })) f.blk = v.blk;
         var ni = L.sanitizeBoqItem(f);
         if (!ni) return t('required');
+        var use = pending && v.kind === 'item' ? pending : null;
+        if (use && (use.unit !== v.unit || (use.area && Math.abs(L.pieceArea(use.tpl, ni, '') - use.area) > 1e-9 && L.sizeArea(ni.desc)))) return t('dz_rs_changed');
+        if (isNew && d.boq.length >= 3000) return t('required');
+        if (use) A.checkpoint(p, t('rp_apply_lib'));
         if (isNew) {
-          if (d.boq.length >= 3000) return t('required');
           d.boq.push(ni);
         } else {
           var at = d.boq.indexOf(it); if (at >= 0) d.boq[at] = ni;
         }
+        if (use) {
+          d.analyses = d.analyses.filter(function (an) { return an.itemId !== ni.id; });
+          use.an.itemId = ni.id; d.analyses.push(use.an);
+        }
+        var mine = v.kind === 'item' ? anOf(p, ni.id) : null;
+        if (mine && L.rateState(mine, ni.rate).state === 'match') mine.applied = ni.rate;
         A.save(); A.renderAll(); return null;
       },
       onDelete: isNew ? null : function () {

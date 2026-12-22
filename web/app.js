@@ -700,16 +700,20 @@
     $('formSubmit').textContent = opts.submitLabel || t('save');
     var body = $('formBody');
     body.textContent = '';
-    var inputs = {}, toggles = [];
+    var inputs = {}, toggles = [], lives = [];
+    function getVal(k) { return inputs[k] ? inputs[k].input.value : ''; }
+    function setVal(k, v) { if (inputs[k]) { inputs[k].input.value = v; inputs[k].input.dispatchEvent(new Event('input')); } }
+    function refresh() { lives.forEach(function (x) { x.node.textContent = ''; x.f.render(x.node, getVal, setVal); }); }
     (opts.fields || []).forEach(function (f) {
       if (f.type === 'note') { var np = el('p', 'note', f.text); body.appendChild(np); if (f.showFor) toggles.push({ node: np, f: f }); return; }
       if (f.type === 'action') {
         var awrap = el('div', 'field');
         awrap.appendChild(btn(f.label, f.cls || '', function () {
-          f.run(function (k) { return inputs[k] ? inputs[k].input.value : ''; }, function (k, v) { if (inputs[k]) { inputs[k].input.value = v; inputs[k].input.dispatchEvent(new Event('input')); } });
+          f.run(getVal, setVal, refresh);
         }));
         body.appendChild(awrap); if (f.showFor) toggles.push({ node: awrap, f: f }); return;
       }
+      if (f.type === 'live') { var lv = el('div', 'field'); body.appendChild(lv); lives.push({ node: lv, f: f }); if (f.showFor) toggles.push({ node: lv, f: f }); return; }   // redrawn on every change
       if (f.type === 'photos') {
         var holder = el('div');
         photoWidget(holder, f.state, null, true);
@@ -765,6 +769,8 @@
       });
     });
     applyShow();
+    if (lives.length) Object.keys(inputs).forEach(function (k) { inputs[k].input.addEventListener('input', refresh); });   // not 'change': redrawing on blur would swallow the tap on a button here
+    refresh();
     $('formDelete').hidden = !opts.onDelete;
     $('formForm').onsubmit = function (ev) {
       ev.preventDefault();
@@ -2597,7 +2603,7 @@
 
   function designHelpers() {
     return {
-      print: printDoc, lang: function () { return state.settings.lang; }, t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
+      print: printDoc, lang: function () { return state.settings.lang; }, closeForm: function () { rollbackForm(); closeModal('formModal'); }, t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
       actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, lockPanel: designLockPanel, sharePanel: function (p) { return window.__projectSharePanel ? window.__projectSharePanel(p.real || p) : null; }, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, dropBtn: dropBtn, dropItems: dropItems, moreBar: moreBar,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
