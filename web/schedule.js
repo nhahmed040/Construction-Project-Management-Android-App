@@ -632,7 +632,7 @@
     ['Mixer Operator', 'temporary'], ['Vibrator Operator', 'temporary'], ['Compactor Operator', 'temporary'], ['Truck Driver', 'temporary'], ['Backhoe Loader Operator', 'temporary'], ['Wheel Loader Operator', 'temporary'], ['Excavator Operator', 'temporary'], ['Pick Up Driver', 'temporary']
   ];
   var STD_EQUIP = [
-    ['Concrete Mixer', 'Rental'], ['Vibrator', 'Rental'], ['Plate Compactor', 'Rental'], ['Pick Up Vehicle', 'Rental'], ['Dump Truck', 'Rental'], ['Backhoe Loader', 'Rental'],
+    ['Concrete Mixer (350L)', 'Rental'], ['Vibrator', 'Rental'], ['Plate Compactor', 'Rental'], ['Pick Up Vehicle', 'Rental'], ['Dump Truck', 'Rental'], ['Backhoe Loader', 'Rental'],
     ['Generator', 'Rental'], ['Welding Machine', 'Rental'], ['Grinder', 'Rental'], ['Driller', 'Rental'], ['Excavator', 'Rental'], ['Wheel Loader', 'Rental'], ['Water Tanker', 'Own'], ['Other Tools', 'Own']
   ];
   var LAB = 'Daily Labour', FM = 'Foreman';
@@ -675,8 +675,8 @@
     { id: 'paint', label: 'Painting', re: /^(?!.*(\bcis\b|corrugated|iron sheet|roof(ing)? sheet|basin|\bsink\b|\bwc\b|water closet|toilet|shower)).*(paint|emulsion|varnish|enamel|thermoplastic (paint|marking)|marking)/, per: { def: 100 }, crew: { Foreman: 1, 'Daily Labour': 2, Painter: 2 }, eq: {} },
     { id: 'skirting', label: 'Skirting / wall tile fixing', re: /skirting|dado/, units: ['M', 'M²'], per: { def: 50, M: 50 }, crew: { Foreman: 1, 'Daily Labour': 2, Tiler: 2, Helper: 2 }, eq: {} },
     { id: 'tile', label: 'Tiling / paving', re: /^(?!.*(reinforced concrete|floor slab|slab class|screed|basin|\bsink\b|toilet|\bwc\b|wash)).*(\btile|tiling|ceramic|terrazzo|terrazo|paving|marble|granite|flooring)/, per: { def: 43 }, crew: { Foreman: 1, 'Daily Labour': 4, Tiler: 4, Helper: 3 }, eq: {} },
-    { id: 'lean', label: 'Lean concrete / screed', re: /lean concrete|screed|\bc-?7\b|blinding concrete/, per: { def: 25 }, crew: { Foreman: 1, 'Daily Labour': 6, Mason: 2, Helper: 2, 'Mixer Operator': 1 }, eq: { 'Concrete Mixer': 1 } },
-    { id: 'concrete', label: 'Concrete', re: /^(?!.*(\bcis\b|corrugated|iron sheet|down ?pipe|\buPVC\b|\bpvc\b)).*(concre\w*|\bc-?\d{2}\b|\brcc?\b|mass concrete|cast in situ|pavement around)/, per: { def: 10, 'M²': 25 }, crew: { Foreman: 1, 'Daily Labour': 12, Mason: 2, Helper: 2, 'Mixer Operator': 1, 'Vibrator Operator': 1 }, eq: { 'Concrete Mixer': 1, Vibrator: 1 } },
+    { id: 'lean', label: 'Lean concrete / screed', re: /lean concrete|screed|\bc-?7\b|blinding concrete/, per: { def: 25 }, crew: { Foreman: 1, 'Daily Labour': 6, Mason: 2, Helper: 2, 'Mixer Operator': 1 }, eq: { 'Concrete Mixer (350L)': 1 } },
+    { id: 'concrete', label: 'Concrete', re: /^(?!.*(\bcis\b|corrugated|iron sheet|down ?pipe|\buPVC\b|\bpvc\b)).*(concre\w*|\bc-?\d{2}\b|\brcc?\b|mass concrete|cast in situ|pavement around)/, per: { def: 10, 'M²': 25 }, crew: { Foreman: 1, 'Daily Labour': 12, Mason: 2, Helper: 2, 'Mixer Operator': 1, 'Vibrator Operator': 1 }, eq: { 'Concrete Mixer (350L)': 1, Vibrator: 1 } },
     { id: 'roof', label: 'Roofing', re: /roof|corrugated|iron sheet|\bcis\b|polycarbonate|gutter|down\s?pipe|flashing|ridge cap|fascia/, per: { def: 35, M: 50 }, crew: { Foreman: 1, 'Daily Labour': 1, Carpenter: 1, Helper: 1 }, eq: {} },
     { id: 'ceiling', label: 'Ceiling boards / gypsum', re: /^(?!.*(light|lamp|\bled\b|fitting)).*(ceiling|gypsum board|cornice)/, units: ['M²', 'M'], per: { def: 40, M: 60 }, crew: { Foreman: 1, 'Daily Labour': 1, Carpenter: 2, Helper: 2 }, eq: {} },
     { id: 'metal', label: 'Metal doors and windows', re: /^(?!.*(glazing|distribution (board|box)|enclosure|breaker|\bmcc?b\b|\bacb\b)).*(\bdoors?\b|\bwindows?\b|grill|steel frame|metal (door|window|frame)|railing|handrail|\bgrid\b)/, per: { def: 10 }, crew: { Foreman: 1, 'Daily Labour': 1, Welder: 1, Helper: 1 }, eq: { 'Welding Machine': 1, Grinder: 1 } },
