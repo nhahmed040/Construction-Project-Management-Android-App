@@ -1282,7 +1282,7 @@
     'A1': 'A. Excavation & Earth Work', 'A2': 'A. Concrete Work', 'A3': 'A. Formwork', 'A4': 'A. Reinforcement', 'A5': 'A. Masonry Work',
     'B1': 'B. Carpentry and Joinery', 'B2': 'B. Roofing', 'B3': 'B. Roofing', 'B4': 'B. Ceilings', 'B5': 'B. Carpentry and Joinery', 'B6': 'B. Glazing',
     'B7': 'B. Steel Structure', 'B8': 'B. Wall Work', 'C1': 'B. Plastering', 'C2': 'B. Floors, Tiling and Skirting', 'C3': 'B. Floors, Tiling and Skirting', 'C4': 'B. Floors, Tiling and Skirting', 'C5': 'B. Painting',
-    'D1': 'B. Sanitary Installations', 'D2': 'External Work & Drainage', 'E1': 'B. Electrical Works'
+    'D1': 'B. Sanitary Installations', 'D2': 'External Work & Drainage', 'E1': 'B. Electrical Works', 'E2': 'B. Mechanical Works'
   };
   /* concrete, formwork and reinforcement serve both divisions: the wording decides (foundation words = A, frame words = B; unclear stays in A) */
   var SUB_WORDS = /foundation|footing|blinding|lean concrete|mass concrete|strip|pad\b|ground beam|basement|raft|retaining|plinth|below ground|hard ?core|column base|grade beam|foundation column/i;
@@ -1331,6 +1331,8 @@
           s = Math.max(descSimilarity(full, t.name), libSimilarity(full, t.name, wt));
           if (pp && t.parts) s = Math.max(s, 0.45 * libSimilarity(pp, t.parts.head, wt) + 0.55 * libSimilarity(desc, t.parts.tail, wt, 1, true));
         } else s = Math.max(descSimilarity(desc, t.name), pp ? descSimilarity(full, t.name) : 0);
+        /* the analysis written for this very wording wins over look-alikes that differ only in a size or tag */
+        if (t.builtin && !t.extra && t.name === full.slice(0, 300).trim()) s = 1.001;
         if (t.extra) s = Math.max(0, s - 0.04);   /* the template-tied analysis wins a close call */
         if (s > bs) { second = bs; bs = s; b = t; } else if (s > second) second = s;
       });
