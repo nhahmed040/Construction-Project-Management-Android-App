@@ -84,7 +84,7 @@ console.log('analysis library sheet quantities ok');
   assert.ok(names.length >= 15 && names.length <= 30, 'number of categories: ' + names.length);
   names.forEach(function (k) { if (!/^F/.test(k)) assert.ok(cats[k] >= 5, 'category with very few analyses: ' + k + ' ' + cats[k]); });
   /* spot checks: items that used to sit in the wrong category [wording, not this wording, category] */
-  var want = [[/fire extinguisher/i, null, /^D1 /], [/switch|socket outlet/i, /recirculating pumps|water flow detectors/i, /^E1 /], [/down ?pipe/i, /light weight concrete/i, /^B3 /], [/gutter/i, null, /^B3 /], [/skirting/i, null, /^C4 /],
+  var want = [[/fire extinguisher/i, null, /^D1 /], [/switch|socket outlet/i, /recirculating pumps|water flow detectors|flow selector switch|kitchen hood/i, /^E1 /], [/down ?pipe/i, /light weight concrete/i, /^B3 /], [/gutter/i, null, /^B3 /], [/skirting/i, null, /^C4 /],
     [/\bgate valve/i, null, /^D1 /], [/\bwc\b|water closet/i, null, /^D1 /], [/hand wash basin/i, null, /^D1 /], [/\btreads?\b/i, /emergency exit steel staircase|balustrade/i, /^C4 /], [/\bmanhole/i, null, /^D2 /],
     [/formwork/i, /casts into/i, /^A3 /], [/plastic (emulsion )?paint/i, /pipe/i, /^C5 /], [/ceiling/i, /paint|led linear|cable (tray|ladder)/i, /^B4 /], [/excavat/i, /pavement/i, /^A1 /], [/^(fixing \d|supply and fix \d+ ?mm thick clear)/i, null, /^B6 /]];
   want.forEach(function (w) {
@@ -120,7 +120,7 @@ console.log('analysis library look-alikes ok');
 /* the starter price list is exactly the names the analyses use, in clean groups */
 (function () {
   var ST = require('../web/starter-lib.js'), used = {}, lab = {}, eq = {};
-  var GROUPS = ['Cement, sand and aggregate', 'Masonry and blocks', 'Steel and metal', 'Timber and boards', 'Roofing and rainwater', 'Doors, windows and ironmongery', 'Glass and aluminium', 'Paint and coatings', 'Finishing materials', 'Plumbing and sanitary', 'Electrical', 'Other'];
+  var GROUPS = ['Cement, sand and aggregate', 'Masonry and blocks', 'Steel and metal', 'Timber and boards', 'Roofing and rainwater', 'Doors, windows and ironmongery', 'Glass and aluminium', 'Paint and coatings', 'Finishing materials', 'Plumbing and sanitary', 'Electrical', 'Mechanical and HVAC', 'Other'];
   LB.items.forEach(function (x) { (x.m || []).forEach(function (m) { used[m[0]] = m[1]; }); (x.c || []).forEach(function (a) { lab[a[0]] = 1; }); (x.e || []).forEach(function (a) { eq[a[0]] = 1; }); });
   var inList = {}; ST.materials.forEach(function (r) { inList[r[0]] = r; });
   Object.keys(used).forEach(function (n) { assert.ok(inList[n], 'every material used by an analysis is in the starter list: ' + n); });
