@@ -1287,7 +1287,7 @@
   }
   /* the built-in library keeps its workbook category codes (A1, B2 ...); the app shows each as "Division. Section" using the BoQ's own section names */
   var LIB_CATS = {
-    'A1': 'A. Excavation & Earth Work', 'A2': 'A. Concrete Work', 'A3': 'A. Formwork', 'A4': 'A. Reinforcement', 'A5': 'A. Masonry Work',
+    'A1': 'A. Excavation & Earth Work', 'A2': 'A. Concrete Work', 'A3': 'A. Formwork', 'A4': 'A. Reinforcement', 'A5': 'A. Stone Masonry', 'A6': 'B. Block & Brick Walls',
     'B1': 'B. Carpentry and Joinery', 'B2': 'B. Roofing', 'B3': 'B. Roofing', 'B4': 'B. Ceilings', 'B5': 'B. Carpentry and Joinery', 'B6': 'B. Glazing',
     'B7': 'B. Steel Structure', 'B8': 'B. Wall Work', 'C1': 'B. Plastering', 'C2': 'B. Floors, Tiling and Skirting', 'C3': 'B. Floors, Tiling and Skirting', 'C4': 'B. Floors, Tiling and Skirting', 'C5': 'B. Painting',
     'D1': 'B. Sanitary Installations', 'D2': 'External Work & Drainage', 'E1': 'B. Electrical Works', 'E2': 'B. Mechanical Works'
