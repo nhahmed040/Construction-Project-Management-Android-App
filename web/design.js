@@ -1197,6 +1197,8 @@
       list.forEach(function (x) {
         var c = L.analysisCalc(L.analysisFromTemplate(x.tpl, 1, lib)), r = A.el('div', 'improw col');
         r.appendChild(A.el('div', 'title', x.tpl.name.slice(0, 160)));
+        /* some built-in analyses share one long heading (20 mm / 25 mm pipe, window / door): show what tells them apart */
+        if (all.some(function (o) { return o !== x && o.tpl.name === x.tpl.name; }) && (x.tpl.mats || [])[0]) r.appendChild(A.el('div', 'small', x.tpl.mats[0].name));
         r.appendChild(A.el('div', 'detail', (x.tpl.unit || '—') + ' · ' + (x.own ? t('dz_rate_from_lib_mine') : (x.tpl.cat || t('dz_builtin'))) + ' · ' + (c.ok ? A.money(c.total) + ' / ' + (x.tpl.unit || '') : '⚠ ' + t('dz_an_incomplete')) + (x.same ? '' : ' · ⚠ ' + t('dz_rate_from_lib_unit'))));
         r.addEventListener('click', function () { use(x); }); box.appendChild(r);
       });
