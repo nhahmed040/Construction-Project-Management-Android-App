@@ -21,7 +21,7 @@
       rd.onload = function () {
         window.CBXlsxRead.read(rd.result).then(function (sheets) {
           var parsed = M.parse(sheets, window.CBLogic, C);
-          if (!parsed.take.length && !parsed.bars.length) { alert('No take-off or bar schedule sheet was found in this file. A take-off sheet needs the columns T, D, S, Unit, Description.'); return; }
+          if (!parsed.take.length && !parsed.bars.length) { alert('No take-off or bar schedule sheet was found in this file. A take-off sheet needs the columns T, D, S, Unit, Description, or a table with Description, Unit, Length, Width and Quantity.'); return; }
           M.link(parsed, p, C); preview(p, parsed, file.name, done);
         }).catch(function (e) { if (window.console) console.error('Import failed:', e); alert('The file could not be read as an Excel workbook.'); });
       };
@@ -65,7 +65,7 @@
       if (!mayTake || !mayBars) m.appendChild(el('p', 'warn small', 'You cannot change the ' + (!mayTake && !mayBars ? 'takeoff and the bar schedule' : !mayTake ? 'takeoff' : 'bar schedule') + ' here (no permission, or the document is approved).'));
 
       var look = [], ok = [];
-      parsed.take.forEach(function (s) { if (!s.off) s.blocks.forEach(function (b) { b.ts = s; (b.pick || !b.item || b.how === 'guess' || Math.abs(b.sum - b.total) > 0.005 ? look : ok).push(b); }); });
+      parsed.take.forEach(function (s) { if (!s.off) s.blocks.forEach(function (b) { b.ts = s; (b.pick || !b.item || b.how === 'guess' || b.sizes != null || Math.abs(b.sum - b.total) > 0.005 ? look : ok).push(b); }); });
       var groups = []; parsed.bars.forEach(function (s) { if (!s.off) s.groups.forEach(function (g) { groups.push(g); }); });
       var noPart = groups.filter(function (g) { return g.ask || g.part == null; });
       if (look.length || noPart.length) {
@@ -74,7 +74,7 @@
         look.forEach(function (b) {
           b.pick = true;
           var r = el('div', 'improw col'); r.appendChild(el('div', 'title', b.title.join(' ') || '(no title, row ' + b.row + ')'));
-          r.appendChild(el('div', 'detail muted small', b.ts.sheet + ' ' + b.cell + ' · ' + n2(b.total) + ' ' + b.unit + (Math.abs(b.sum - b.total) > 0.005 ? ' · the lines add up to ' + n2(b.sum) + ', the sheet says ' + n2(b.total) : '') + (b.shared ? ' · a sum that other items take their quantity from; it needs no BoQ item' : !b.item && b.maybe ? ' · looks like: ' + nameOf(b.maybe).slice(0, 60) : '')));
+          r.appendChild(el('div', 'detail muted small', b.ts.sheet + ' ' + b.cell + ' · ' + n2(b.total) + ' ' + b.unit + (Math.abs(b.sum - b.total) > 0.005 ? ' · the lines add up to ' + n2(b.sum) + ', the sheet says ' + n2(b.total) : '') + (b.sizes != null ? ' · the sizes in the sheet give ' + n2(b.sizes) : '') + (b.shared ? ' · a sum that other items take their quantity from; it needs no BoQ item' : !b.item && b.maybe ? ' · looks like: ' + nameOf(b.maybe).slice(0, 60) : '')));
           var pool = b.ts.blk != null ? items.filter(function (it) { return (it.blk || '') === b.ts.blk; }) : items;
           r.appendChild(sel([['', 'Do not import']].concat(pool.map(function (it) { return [M.itemKey(it), nameOf(it).slice(0, 90) + ' (' + it.unit + ')']; })), b.item ? M.itemKey(b.item) : '', function (v) { b.item = pool.filter(function (it) { return M.itemKey(it) === v; })[0] || null; draw(); }));
           box.appendChild(r);
@@ -92,7 +92,7 @@
       m.appendChild(el('div', 'cpmi-h', 'Result'));
       m.appendChild(el('p', 'small', b.items.length + ' BoQ items get ' + b.take.length + ' takeoff lines and ' + b.bars.length + ' bar lines.'));
       if (b.skipped) m.appendChild(el('p', 'muted small', b.skipped + ' steel lines of the take-off are left out, because the same weight comes from the bar schedule.'));
-      if (noItem) m.appendChild(el('p', 'warn small', noItem + ' bar lines have a diameter that this part of the BoQ does not have. They are kept in the bar schedule, but their weight does not reach the BoQ.'));
+      if (noItem) m.appendChild(el('p', 'warn small', noItem + ' bar lines have no BoQ item of their diameter. They are kept in the bar schedule, but their weight does not reach the BoQ.'));
       if (diff.length) fold('diff', diff.length + ' items differ from the BoQ quantity', function (box) {
         diff.forEach(function (it) { var r = el('div', 'improw'), s = el('span', 'stext'); s.appendChild(el('b', null, nameOf(it))); s.appendChild(el('small', 'muted', 'BoQ ' + n2(it.qty) + ' → file ' + n2(b.total(it)) + ' ' + it.unit)); r.appendChild(s); box.appendChild(r); });
       });
