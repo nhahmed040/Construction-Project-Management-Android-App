@@ -193,7 +193,10 @@
       var ts = now(), record = { u: ts, data: text };
       var patch = { latest: record };
       patch['history/' + ts] = record;
-      return db('PATCH', 'backups/' + cfg().uid, patch);
+      /* two weeks of daily copies are enough: older ones made by this device are removed, or the database fills up */
+      var h = (cfg().hist || []).concat([ts]), cut = h.length > 14 ? h.slice(0, h.length - 14) : [];
+      cut.forEach(function (x) { patch['history/' + x] = null; });
+      return db('PATCH', 'backups/' + cfg().uid, patch).then(function (r) { patchCfg({ hist: h.slice(-14) }); return r; });
     }
     function backupGet() { return db('GET', 'backups/' + cfg().uid + '/latest').then(function (b) { return b || db('GET', 'backups/' + cfg().uid); }); }
     function backupHistory() { return db('GET', 'backups/' + cfg().uid + '/history'); }
@@ -316,12 +319,21 @@
     function setPApprove(id, on) {
       return db(on ? 'PUT' : 'DELETE', 'projects/' + id + '/meta/approve', on ? true : undefined).then(function () { return bumpProject(id); });
     }
+    /* the owner puts a person from his People list straight into the project */
+    function addPMember(id, person, f) {
+      var m = { role: CODE_LETTER[f.role] ? f.role : 'view', name: String(person.name || '').slice(0, 60), email: String(person.email || '').slice(0, 120) };
+      if (typeof f.w === 'string') m.w = f.w.replace(/[^a-z]/g, '').slice(0, 12);
+      if (typeof f.cost === 'boolean') m.cost = f.cost;
+      if (typeof f.ap === 'boolean') m.ap = f.ap;
+      return db('PUT', 'projects/' + id + '/members/' + person.uid, m).then(function () { return bumpProject(id); }).then(function () { return m; });
+    }
     function removePMember(id, uid, isOwner) {
       return db('DELETE', 'projects/' + id + '/members/' + uid).then(function () { return isOwner ? bumpProject(id) : null; });
     }
     function deleteProject(id) { return db('DELETE', 'pinvites/' + id).then(function () { return db('DELETE', 'projects/' + id); }); }
 
     return {
+      db: db, authCall: authCall, token: token, addPMember: addPMember,
       createProject: createProject, getProjectStamp: getProjectStamp, getProject: getProject, pushRecs: pushRecs, bumpProject: bumpProject,
       pIndexPut: pIndexPut, pIndexGet: pIndexGet, pIndexDelete: pIndexDelete, addLog: addLog, getLog: getLog, pruneLog: pruneLog, createPInvite: createPInvite, revokePInvites: revokePInvites, revokePInvite: revokePInvite, listPInvites: listPInvites, getPInvite: getPInvite, setPMember: setPMember, setPApprove: setPApprove,
       joinProject: joinProject, setPRole: setPRole, removePMember: removePMember, deleteProject: deleteProject,
@@ -493,6 +505,40 @@
         "entries": {
           "$e": {
             ".write": "auth != null && (root.child('truckbook/books/'+$b+'/meta/owner').val() === auth.uid || root.child('truckbook/books/'+$b+'/members/'+auth.uid+'/role').val() === 'edit')"
+          }
+        }
+      }
+    }
+  };
+
+  /* people.js: the list of people, requests by email address, and the note that something was shared (the same for the three apps) */
+  RULES.rules.people = {
+    "$u": {
+      ".read": "auth != null && auth.uid === $u",
+      "$o": {
+        ".write": "auth != null && $o !== $u && (auth.uid === $u || (auth.uid === $o && (!newData.exists() || (auth.token.email_verified === true && root.child('preq/'+auth.token.email.toLowerCase().replace('.', ',')+'/'+$u).exists()))))",
+        ".validate": "newData.child('at').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 60 && newData.child('email').isString() && newData.child('email').val().length <= 120 && (auth.uid === $u || newData.child('email').val() === auth.token.email)"
+      }
+    }
+  };
+  RULES.rules.preq = {
+    "$e": {
+      ".read": "auth != null && auth.token.email_verified === true && auth.token.email.toLowerCase().replace('.', ',') === $e",
+      "$f": {
+        ".write": "auth != null && ((auth.uid === $f && auth.token.email_verified === true) || (!newData.exists() && (auth.uid === $f || (auth.token.email_verified === true && auth.token.email.toLowerCase().replace('.', ',') === $e))))",
+        ".validate": "newData.child('at').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 60 && newData.child('email').val() === auth.token.email"
+      }
+    }
+  };
+  RULES.rules.inbox = {
+    "$u": {
+      ".read": "auth != null && auth.uid === $u",
+      ".write": "auth != null && auth.uid === $u",
+      "$f": {
+        ".write": "auth != null && auth.uid === $f && root.child('people/'+$u+'/'+$f).exists()",
+        "$app": {
+          "$id": {
+            ".validate": "newData.child('at').isNumber() && newData.child('n').isString() && newData.child('n').val().length <= 80 && newData.child('r').isString() && newData.child('r').val().length <= 20"
           }
         }
       }
