@@ -54,3 +54,17 @@ pb.analyses = [{ id: 'x', itemId: 2, output: 5, overhead: 0.1, profit: 0.1, mats
 var aw = E.analysisWorkbook(pb, L.sanitizePriceLib({}), []);
 assert.ok(aw && !/BOQ!|'BOQ'!/.test(JSON.stringify(aw.sheets)), 'no link to a missing BOQ sheet');
 console.log('workbook totals and links ok');
+/* one kind of border on every signed sheet; a certificate keeps its own */
+var mix = [[{ v: 'a', s: { border: 'medium' } }, { v: 'b', s: { bd: { l: 'double', r: null, t: 'medium', b: 'thin' } } }]];
+var xmlOf = function (sign) { return Buffer.from(E.toBytes({ sheets: [{ name: 'S', cols: [9, 9], rows: mix, sign: sign }] })).toString('utf8'); };
+assert.ok(!/style="(medium|double)"/.test(xmlOf(true)) && /style="thin"/.test(xmlOf(true)), 'thin lines only');
+assert.ok(/style="medium"/.test(xmlOf(false)), 'unsigned sheets are left alone');
+console.log('borders ok');
+/* the project box is as wide as its text, not as the table */
+var pb = Buffer.from(E.toBytes({ sheets: [{ name: 'S', sign: true, printTitles: [1, 3], cols: [9, 30, 10, 10, 10], rows: [[{ v: 'Project :- Short name' }], null, ['a', 'b', 'c', 'd', 'e'].map(function (v) { return { v: v, s: { border: 'thin' } }; })] }] })).toString('utf8');
+assert.ok(/mergeCell ref="A1:B1"/.test(pb), 'the box ends where the text ends');
+console.log('project box ok');
+var hd2 = [[null, { v: 'Project :- A long project name here', s: { bd: { l: 'thin' } } }], [null, { v: 'Place', s: { border: 'thin' } }, { v: 'Bars', s: { border: 'thin' } }, { v: null }], [null, { v: null }, { v: 'Each', s: { border: 'thin' } }, { v: 'Total', s: { border: 'thin' } }]];
+var hx = Buffer.from(E.toBytes({ sheets: [{ name: 'S', sign: true, printTitles: [1, 3], cols: [4, 60, 9, 9], rows: hd2 }] })).toString('utf8');
+assert.ok(/mergeCell ref="B1:B1"/.test(hx) || !/mergeCell ref="C1/.test(hx), 'a heading of two rows does not move the box');
+console.log('bar project box ok');

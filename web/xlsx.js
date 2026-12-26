@@ -118,7 +118,7 @@
     var fillId = s.fill ? this.idx(this.fills, s.pat ? '<fill><patternFill patternType="' + s.pat + '"><fgColor rgb="FF' + (s.fg || '808080') + '"/><bgColor rgb="FF' + s.fill + '"/></patternFill></fill>' : '<fill><patternFill patternType="solid"><fgColor rgb="FF' + s.fill + '"/><bgColor indexed="64"/></patternFill></fill>') : 0;
     /* border: one style for all four sides, or bd: { l, r, t, b } with a style (thin, medium, double ...) per side */
     var bdm = s.bd || (s.border ? { l: s.border, r: s.border, t: s.border, b: s.border } : null);
-    var side = function (n) { var st = bdm && bdm[{ left: 'l', right: 'r', top: 't', bottom: 'b' }[n]]; return st ? '<' + n + ' style="' + st + '"><color auto="1"/></' + n + '>' : '<' + n + '/>'; };
+    var side = function (n) { var st = bdm && bdm[{ left: 'l', right: 'r', top: 't', bottom: 'b' }[n]]; return st ? '<' + n + ' style="' + st + '">' + (s.bc ? '<color rgb="FF' + s.bc + '"/>' : '<color auto="1"/>') + '</' + n + '>' : '<' + n + '/>'; };
     var borderId = bdm ? this.idx(this.borders, '<border>' + side('left') + side('right') + side('top') + side('bottom') + '<diagonal/></border>') : 0;
     var fmtId = 0;
     if (s.fmt) {
@@ -156,6 +156,7 @@
         var o = (typeof cell === 'object') ? cell : { v: cell };
         var ref = colName(c) + (r + 1);
         var os = o.s;
+        if (sh.sign && os) os = dress(os);
         if (styles.layout && os && os.border && !os.fill && r % 2 === 0 && r > 3) os = Object.assign({}, os, { fill: styles.layout === 'colour' ? 'EAF1FA' : 'F5F5F5' });   // banded rows on the bordered, unfilled cells
         var s = styles.get(os);
         var sa = s ? ' s="' + s + '"' : '';
@@ -184,7 +185,7 @@
       ? '<mergeCells count="' + sh.merges.length + '">' + sh.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '';
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
-      '<sheetViews><sheetView workbookViewId="0"' + (sh.hideGrid ? ' showGridLines="0"' : '') + (sh.zoom ? ' zoomScale="' + sh.zoom + '" zoomScaleNormal="' + sh.zoom + '"' : '') + '>' +
+      '<sheetViews><sheetView workbookViewId="0"' + (sh.hideGrid || sh.sign ? ' showGridLines="0"' : '') + (sh.zoom ? ' zoomScale="' + sh.zoom + '" zoomScaleNormal="' + sh.zoom + '"' : '') + '>' +
         (sh.freezeRows ? '<pane ySplit="' + sh.freezeRows + '" topLeftCell="A' + (sh.freezeRows + 1) + '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' + (sh.freezeRows + 1) + '" sqref="A' + (sh.freezeRows + 1) + '"/>' : '') +
         '</sheetView></sheetViews>' +
       '<sheetFormatPr defaultRowHeight="15"/>' +
@@ -211,8 +212,19 @@
     try { if (typeof module === 'object' && module.exports) return require('./xlsx-theme.js'); } catch (e) { /* none */ }
     return typeof self !== 'undefined' && self.CBXlsxTheme ? self.CBXlsxTheme : null;
   }
-  /* One look for the project rows ("Project :- ...") on top of every sheet: the box of the Take Off Sheet and the Bar Schedule, a medium
-     outline with thin lines between, as wide as the table below it. Rows that have their own borders are left as they are.
+  /* One design for every sheet that carries the signature line (certificates and the cover keep their own): one font, thin soft grey lines,
+     navy main groups, light blue sections, grey headings, numbers in the middle of their row. The chosen style (xlsx-theme.js) comes on top. */
+  var LINE = '8C8C8C', FILLS = { BDD7EE: '1F3864', E8F1FA: 'D9E1F2', D8D8D8: 'D9D9D9', BFBFBF: 'D9D9D9', D0D0D0: 'D9D9D9' };
+  function dress(s) {
+    var o = Object.assign({}, s), f = o.fill && String(o.fill).toUpperCase();
+    o.font = 'Calibri';
+    if (o.bd) { var bd = {}; ['l', 'r', 't', 'b'].forEach(function (k) { bd[k] = o.bd[k] ? 'thin' : null; }); o.bd = bd; } else if (o.border) o.border = 'thin';
+    if (o.bd || o.border) { o.bc = LINE; if (!o.wrap && !o.rot && o.v !== 'center') o.v = 'center'; }
+    if (f && FILLS[f]) { o.fill = FILLS[f]; if (f === 'BDD7EE') o.color = 'FFFFFF'; }
+    return o;
+  }
+  /* One look for the project rows ("Project :- ...") on top of every sheet: a box with thin lines, only as wide as the columns their text
+     needs (the longest row decides, so the rows end at the same column), never wider than the table below.
      sheet.spanRow: a single line below it (Project Time Span) that gets the same box. */
   function projectBox(sh) {
     if (!sh.sign) return sh;
@@ -222,26 +234,32 @@
       row = sh.rows[r]; if (!row) { if (top.length) break; continue; }
       var at = -1; for (c = 0; c < row.length; c++) if (filled(row[c])) { at = c; break; }
       var ce = at >= 0 && row[at];
-      if (ce && typeof ce.v === 'string' && /^[^:]{2,40}:-/.test(ce.v) && !(ce.s && (ce.s.bd || ce.s.border))) top.push([r, at]); else if (top.length) break;
+      if (ce && typeof ce.v === 'string' && /^[^:]{2,40}:-/.test(ce.v)) top.push([r, at]); else if (top.length) break;
     }
     if (!top.length) return sh;
     if (hr) for (c = 0; c < hr.length; c++) if (hr[c] && (filled(hr[c]) || hr[c].s && hr[c].s.border)) { if (first < 0) first = c; last = c; }
     if (last <= first) { first = 0; last = (sh.cols || []).length - 1; }
+    first = Math.min(first, top[0][1]);   // a heading of two rows can start further right in its second row
     if (last <= first) return sh;
+    var full = last;
+    function lastFor(len, from) { var w = 0, k = from; for (; k < full; k++) { w += (sh.cols || [])[k] || 8.43; if (w >= len) break; } return k; }
+    function long(x) { return String(x.v).length * ((x.s && x.s.sz || 11) / 11) * 1.12 + 1; }   // bold letters are a little wider
+    last = first; top.forEach(function (x) { last = Math.max(last, lastFor(long(sh.rows[x[0]][x[1]]), first)); });
     var out = Object.assign({}, sh, { rows: sh.rows.slice(), merges: (sh.merges || []).slice(), heights: Object.assign({}, sh.heights) });
     function side(i, n) { return { t: i === 0 ? 'medium' : 'thin', b: i === n - 1 ? 'medium' : 'thin' }; }
     function boxed(old, base, i, n, keep) {
       var nw = [], k; for (k = 0; k < Math.max(old.length, last + 1); k++) nw[k] = k < first || k > last ? (keep ? old[k] : null) : { v: keep && old[k] ? old[k].v : null, s: Object.assign({}, keep && old[k] && old[k].s || base, { border: null, v: 'center', bd: Object.assign(side(i, n), { l: k === first ? 'medium' : null, r: k === last ? 'medium' : null }) }) };
       return nw;
     }
+    for (r = 0; r < top[0][0]; r++) if (out.rows[r]) out.rows[r] = out.rows[r].map(function (x) { return x && typeof x.v === 'string' && x.v ? { v: x.v, f: x.f, s: Object.assign({}, x.s, { b: true, color: '1F3864' }) } : x; });   // the title of the sheet
     top.forEach(function (x, i) {
       var old = sh.rows[x[0]], cell = old[x[1]], nw = boxed(old, cell.s || {}, i, top.length, false);
-      nw[first].v = cell.v; out.rows[x[0]] = nw;
+      nw[first].v = cell.v; for (var q = first; q <= last; q++) nw[q].s = Object.assign({}, nw[q].s, { fill: 'F2F2F2', color: '1F3864', h: 'left', ind: 1, sz: 12 }); out.rows[x[0]] = nw;
       out.merges = out.merges.filter(function (m) { return !new RegExp('^[A-Z]+' + (x[0] + 1) + ':').test(m); });
       out.merges.push(colName(first) + (x[0] + 1) + ':' + colName(last) + (x[0] + 1));
       if (!out.heights[x[0] + 1]) out.heights[x[0] + 1] = 19.5;
     });
-    if (sh.spanRow && sh.rows[sh.spanRow - 1]) { row = sh.rows[sh.spanRow - 1]; out.rows[sh.spanRow - 1] = boxed(row, row[0] && row[0].s || {}, 0, 1, true); }
+    if (sh.spanRow && sh.rows[sh.spanRow - 1]) { row = sh.rows[sh.spanRow - 1]; row.forEach(function (x, k) { if (filled(x)) last = Math.max(last, lastFor(long(x), k)); }); out.rows[sh.spanRow - 1] = boxed(row, row[0] && row[0].s || {}, 0, 1, true).map(function (x, k) { return x && k >= first && k <= last ? { v: x.v, f: x.f, s: Object.assign({}, x.s, { fill: 'F2F2F2', color: '1F3864' }) } : x; }); }
     return out;
   }
 

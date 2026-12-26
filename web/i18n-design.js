@@ -438,6 +438,9 @@
   Object.assign(en, {"about_new_d64": "The signature line is now always printed on every page of the Excel exports, PDFs and printed reports: Prepared, Checked and Approved, and only Prepared By on the schedule. In Excel it keeps its full size on wide sheets. The project, client, location and contractor, and the table headings, now repeat on every printed page, and every Excel sheet has the same borders at the top. Corrected: the total of the Grand Summary sheet (projects with blocks)."});
   Object.assign(om, {"about_new_d64": "Sararri mallattoo amma yeroo hunda fuula Excel, PDF fi gabaasa hunda irratti ni maxxanfama: Qopheesse, Sakatta'e fi Mirkaneesse; schedule irratti Qopheesse qofa. Excel bal’aa irratti hammi isaa hin xiqqaatu. Pirojektiin, maamilli, bakki fi kontiraaktarri akkasumas mataduree gabatee amma fuula hunda irratti irra deebi’u; daangaan Excel gubbaa hundatti tokko. Ida'amni Grand Summary sirreeffameera."});
   Object.assign(am, {"about_new_d64": "የፊርማ መስመሩ አሁን ሁልጊዜ በኤክሴል፣ PDF እና የታተሙ ሪፖርቶች ገጾች ሁሉ ላይ ይታተማል፦ ያዘጋጀው፣ ያረጋገጠው እና ያጸደቀው፤ በጊዜ ሰሌዳ ላይ ያዘጋጀው ብቻ። በሰፊ የኤክሴል ሉሆች ላይ መጠኑ አይቀንስም። ፕሮጀክቱ፣ ደንበኛው፣ ቦታው፣ ኮንትራክተሩ እና የሰንጠረዥ ርዕሶች አሁን በእያንዳንዱ የታተመ ገጽ ላይ ይደገማሉ፤ የኤክሴል ሉሆች የላይኛው ክፍል ድንበሮች አንድ ዓይነት ናቸው። የGrand Summary ድምር ተስተካክሏል።"});
+  Object.assign(en, {"about_new_d65": "Excel exports: one clean design for all sheets (soft lines, navy groups, a small project box), and long bar descriptions are shown in full."});
+  Object.assign(om, {"about_new_d65": "Excel: xalayaan hundi bifa tokko qabu (sarara salphaa, garee cuquliisa dukkanaa’aa, saanduqa pirojektii xiqqaa); ibsi sibiilaa dheeraan guutuutti ni mul’ata."});
+  Object.assign(am, {"about_new_d65": "ኤክሴል፦ ለሁሉም ሉሆች አንድ ንጹህ ንድፍ (ቀላል መስመሮች፣ ጥቁር ሰማያዊ ቡድኖች፣ ትንሽ የፕሮጀክት ሳጥን)፤ ረጅም የብረት መግለጫዎች ሙሉ በሙሉ ይታያሉ።"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });

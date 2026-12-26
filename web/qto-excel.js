@@ -208,7 +208,7 @@
     var head = emptyRow();
     [0, SHIFT].forEach(function (off) {
       ['T', 'D', 'S', 'Unit', 'Description'].forEach(function (t, i) {
-        head[off + i + 1] = { v: t, s: { font: FONT, sz: 10, b: true, h: 'center', v: 'center', wrap: true, bd: { l: i === 0 ? 'double' : 'thin', r: i === 4 ? 'double' : 'thin', t: 'double', b: 'double' } } };
+        head[off + i + 1] = { v: t, s: { font: FONT, sz: 10, b: true, h: 'center', v: 'center', wrap: true, fill: 'D9D9D9', bd: { l: i === 0 ? 'double' : 'thin', r: i === 4 ? 'double' : 'thin', t: 'double', b: 'double' } } };
       });
     });
     push(head, 15);
