@@ -10,6 +10,38 @@
   function n2(n) { return Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
   function nameOf(it) { return (it.no ? it.no + ' ' : '') + it.desc; }
 
+  function words(s) { return String(s || '').toLowerCase().split(/[^\p{L}\p{N}.]+/u).filter(function (w) { return w.length > 1 || /\d/.test(w); }); }
+  /* choose the BoQ item by hand: a list to search by number or words; the items in the same unit whose words fit best come first */
+  function pickItem(o) {
+    var ov = el('div', 'overlay open cpmi-ov'), m = el('div', 'modal importmodal cpmi cpmi-pick'), tw = words(o.title), box = el('div', 'panel pickbox'), q = el('input');
+    function close() { ov.remove(); }
+    function take(it) { close(); o.run(it); }
+    m.appendChild(el('h2', null, 'Choose the BoQ item'));
+    m.appendChild(el('p', 'small', o.title)); m.appendChild(el('p', 'muted small', o.detail));
+    q.type = 'search'; q.placeholder = 'Search by number or words'; q.addEventListener('input', draw); m.appendChild(q); m.appendChild(box);
+    var rows = o.items.map(function (it, i) {
+      var h = (nameOf(it) + ' ' + it.unit).toLowerCase(), hw = {}; words(it.desc).forEach(function (w) { hw[w] = 1; });
+      var hit = tw.filter(function (w) { return hw[w]; }).length, same = M.normUnit(it.unit) === M.normUnit(o.unit) || M.unitKind(it.unit) === M.unitKind(o.unit);
+      return { it: it, i: i, h: h, same: same, s: (same ? 1 : 0) * (1 + hit / Math.max(1, tw.length)) + ((it.blk || '') === (o.blk || '') ? 0.3 : 0) + (it === o.cur ? 9 : 0) };
+    });
+    function draw() {
+      box.textContent = ''; box.scrollTop = 0;
+      var ws = q.value.toLowerCase().split(/\s+/).filter(Boolean), list = rows.filter(function (r) { return ws.every(function (w) { return r.h.indexOf(w) >= 0; }); }).sort(function (a, b) { return b.s - a.s || a.i - b.i; });
+      if (!ws.length) { var no = el('div', 'improw weekrow'); no.appendChild(el('b', null, 'Do not import')); no.addEventListener('click', function () { take(null); }); box.appendChild(no); }
+      list.slice(0, 60).forEach(function (r) {
+        var d = el('div', 'improw weekrow'), x = el('span', 'stext'), by = o.usedBy(r.it);
+        x.appendChild(el('b', null, (r.it === o.cur ? '✓ ' : '') + nameOf(r.it)));
+        x.appendChild(el('small', 'muted', n2(r.it.qty) + ' ' + r.it.unit + (o.blkName[r.it.blk] ? ' · ' + o.blkName[r.it.blk] : '')));
+        if (!r.same) x.appendChild(el('small', 'warn', 'Another unit: the sheet has ' + (o.unit || 'no unit') + ', the BoQ has ' + r.it.unit));
+        if (by && r.it !== o.cur) x.appendChild(el('small', 'muted', '⚠ Already gets: ' + by));
+        d.appendChild(x); d.addEventListener('click', function () { take(r.it); }); box.appendChild(d);
+      });
+      if (!list.length) box.appendChild(el('p', 'muted', 'No BoQ item fits.'));
+      else if (list.length > 60) box.appendChild(el('p', 'muted small', (list.length - 60) + ' more. Type to search.'));
+    }
+    m.appendChild(btn('Cancel', 'block', close)); ov.appendChild(m); ov.addEventListener('click', function (e) { if (e.target === ov) close(); }); document.body.appendChild(ov); draw();
+  }
+
   function pick(p, done) {
     if (!(p.boq || []).some(M.measurable)) { alert('The BoQ is empty. Import the BoQ first, then the takeoff.'); return; }
     var inp = el('input'); inp.type = 'file'; inp.className = 'cpmi-file'; inp.hidden = true;
@@ -33,7 +65,7 @@
   function preview(p, parsed, fileName, done) {
     var QH = window.CPQTO.hooks, BH = window.CPBARS.hooks, design = !!p.isDesign;
     var mayTake = !QH.canWrite || QH.canWrite(p), mayBars = !BH.canWrite || BH.canWrite(p), mayQty = !QH.canQty || QH.canQty(p);
-    var o = { lines: true, qty: design && mayQty, mode: 'replace' }, open = {};
+    var o = { lines: true, qty: design && mayQty, mode: 'replace' }, open = {}, find = '';
     parsed.take.forEach(function (s) { s.off = !mayTake || !!s.missing; });
     parsed.bars.forEach(function (s) { s.off = !mayBars || s.groups.every(function (g) { return g.part == null; }); });
     var parts = C.index(p).parts, items = p.boq.filter(M.measurable), blkName = {};
@@ -46,10 +78,10 @@
     }
     function fold(key, title, fill) {
       var b = btn((open[key] ? '▾ ' : '▸ ') + title, 'cpmi-fold', function () { open[key] = !open[key]; draw(); }); m.appendChild(b);
-      if (open[key]) { var box = el('div', 'importlist'); fill(box); m.appendChild(box); }
+      if (open[key]) { var box = el('div', 'importlist'); box.dataset.k = key; fill(box); m.appendChild(box); }
     }
     function draw() {
-      var at = m.scrollTop; m.textContent = '';
+      var at = m.scrollTop, inner = {}; [].forEach.call(m.querySelectorAll('.importlist'), function (x) { if (x.dataset.k) inner[x.dataset.k] = x.scrollTop; }); m.textContent = '';
       m.appendChild(el('h2', null, 'Import takeoff and bar schedule'));
       m.appendChild(el('p', 'muted small', fileName));
       m.appendChild(el('div', 'cpmi-h', 'Sheets'));
@@ -65,24 +97,38 @@
       if (!mayTake || !mayBars) m.appendChild(el('p', 'warn small', 'You cannot change the ' + (!mayTake && !mayBars ? 'takeoff and the bar schedule' : !mayTake ? 'takeoff' : 'bar schedule') + ' here (no permission, or the document is approved).'));
 
       var look = [], ok = [];
-      parsed.take.forEach(function (s) { if (!s.off) s.blocks.forEach(function (b) { b.ts = s; (b.pick || !b.item || b.how === 'guess' || b.sizes != null || Math.abs(b.sum - b.total) > 0.005 ? look : ok).push(b); }); });
+      parsed.take.forEach(function (s) { if (!s.off) s.blocks.forEach(function (b) { b.ts = s; (!b.fine && (b.pick || !b.item || b.how === 'guess' || b.sizes != null || Math.abs(b.sum - b.total) > 0.005) ? look : ok).push(b); }); });
+      ok.forEach(function (b) { b.fine = true; });
       var groups = []; parsed.bars.forEach(function (s) { if (!s.off) s.groups.forEach(function (g) { groups.push(g); }); });
-      var noPart = groups.filter(function (g) { return g.ask || g.part == null; });
+      var noPart = groups.filter(function (g) { return !g.fine && (g.ask || g.part == null); }), okBars = groups.filter(function (g) { return noPart.indexOf(g) < 0; });
+      okBars.forEach(function (g) { g.fine = true; });
+      function titleOf(b) { return b.title.join(' ') || '(no title, row ' + b.row + ')'; }
+      function change(b) {
+        var bt = btn('', 'normbtn', function () {
+          pickItem({ title: titleOf(b), detail: b.ts.sheet + ' ' + b.cell + ' · ' + n2(b.total) + ' ' + b.unit, unit: b.unit, blk: b.ts.blk || '', items: items, cur: b.item, blkName: blkName,
+            usedBy: function (it) { var f = look.concat(ok).filter(function (x) { return x !== b && x.item === it; }); return f.length ? titleOf(f[0]).slice(0, 60) + (f.length > 1 ? ' and ' + (f.length - 1) + ' more' : '') : ''; },
+            run: function (it) { b.item = it; b.hand = true; draw(); } });
+        });
+        bt.appendChild(el('span', null, b.item ? nameOf(b.item).slice(0, 110) + ' (' + b.item.unit + ')' : 'Do not import'));
+        bt.appendChild(el('small', 'muted', (b.hand ? '✎ chosen by you · ' : '') + 'Change ▾')); return bt;
+      }
+      function unitWarn(b) { return b.item && M.normUnit(b.item.unit) !== M.normUnit(b.unit) && M.unitKind(b.item.unit) !== M.unitKind(b.unit) ? 'Another unit: the sheet has ' + (b.unit || 'no unit') + ', the BoQ has ' + b.item.unit : ''; }
+      function partSel(g) { return sel([['-', 'Do not import']].concat(parts.map(function (x) { return ['p' + x.key, x.label || 'Bar schedule']; })), g.part == null ? '-' : 'p' + g.part, function (v) { g.part = v === '-' ? null : v.slice(1); draw(); }); }
       if (look.length || noPart.length) {
         m.appendChild(el('div', 'cpmi-h', 'Check these (' + (look.length + noPart.length) + ')'));
-        var box = el('div', 'importlist'); m.appendChild(box);
+        var box = el('div', 'importlist'); box.dataset.k = 'look'; m.appendChild(box);
         look.forEach(function (b) {
           b.pick = true;
           var r = el('div', 'improw col'); r.appendChild(el('div', 'title', b.title.join(' ') || '(no title, row ' + b.row + ')'));
           r.appendChild(el('div', 'detail muted small', b.ts.sheet + ' ' + b.cell + ' · ' + n2(b.total) + ' ' + b.unit + (Math.abs(b.sum - b.total) > 0.005 ? ' · the lines add up to ' + n2(b.sum) + ', the sheet says ' + n2(b.total) : '') + (b.sizes != null ? ' · the sizes in the sheet give ' + n2(b.sizes) : '') + (b.shared ? ' · a sum that other items take their quantity from; it needs no BoQ item' : !b.item && b.maybe ? ' · looks like: ' + nameOf(b.maybe).slice(0, 60) : '')));
-          var pool = b.ts.blk != null ? items.filter(function (it) { return (it.blk || '') === b.ts.blk; }) : items;
-          r.appendChild(sel([['', 'Do not import']].concat(pool.map(function (it) { return [M.itemKey(it), nameOf(it).slice(0, 90) + ' (' + it.unit + ')']; })), b.item ? M.itemKey(b.item) : '', function (v) { b.item = pool.filter(function (it) { return M.itemKey(it) === v; })[0] || null; draw(); }));
+          if (unitWarn(b)) r.appendChild(el('small', 'warn', unitWarn(b)));
+          r.appendChild(change(b));
           box.appendChild(r);
         });
         noPart.forEach(function (g) {
           g.ask = true;
           var r = el('div', 'improw col'); r.appendChild(el('div', 'title', 'Bars: ' + (g.title || g.sheet))); r.appendChild(el('div', 'detail muted small', g.lines.length + ' bar lines. Which part of the BoQ gets them?'));
-          r.appendChild(sel([['-', 'Do not import']].concat(parts.map(function (x) { return ['p' + x.key, x.label || 'Bar schedule']; })), g.part == null ? '-' : 'p' + g.part, function (v) { g.part = v === '-' ? null : v.slice(1); draw(); }));
+          r.appendChild(partSel(g));
           box.appendChild(r);
         });
       }
@@ -97,8 +143,19 @@
         diff.forEach(function (it) { var r = el('div', 'improw'), s = el('span', 'stext'); s.appendChild(el('b', null, nameOf(it))); s.appendChild(el('small', 'muted', 'BoQ ' + n2(it.qty) + ' → file ' + n2(b.total(it)) + ' ' + it.unit)); r.appendChild(s); box.appendChild(r); });
       });
       else if (b.items.length) m.appendChild(el('p', 'small', 'All totals agree with the BoQ quantities.'));
-      if (ok.length) fold('ok', ok.length + ' takeoff items linked', function (box) {
-        ok.forEach(function (x) { var r = el('div', 'improw'), s = el('span', 'stext'); s.appendChild(el('b', null, nameOf(x.item))); s.appendChild(el('small', 'muted', x.ts.sheet + ' ' + x.cell + ' · ' + x.lines.length + ' lines · ' + n2(x.total) + ' ' + x.unit)); r.appendChild(s); box.appendChild(r); });
+      var many = {}; look.concat(ok).forEach(function (x) { if (x.item) { var k = M.itemKey(x.item); (many[k] = many[k] || []).push(x); } });
+      many = Object.keys(many).map(function (k) { return many[k]; }).filter(function (l) { return l.length > 1 && (l.some(function (x) { return x.hand; }) || diff.indexOf(l[0].item) >= 0); });
+      if (many.length) fold('many', '⚠ ' + many.length + ' BoQ item(s) get more than one takeoff item, added together', function (box) {
+        many.forEach(function (l) { var r = el('div', 'improw col'); r.appendChild(el('b', null, nameOf(l[0].item))); l.forEach(function (x) { r.appendChild(el('small', 'muted', n2(x.total) + ' ' + x.unit + ' · ' + titleOf(x).slice(0, 80))); }); box.appendChild(r); });
+      });
+      if (ok.length) fold('ok', ok.length + ' takeoff items linked (tap to change)', function (box) {
+        var q = el('input'), rows = []; q.type = 'search'; q.placeholder = 'Search by number or words'; q.value = find; box.appendChild(q);
+        function run() { find = q.value; var ws = find.toLowerCase().split(/\s+/).filter(Boolean); rows.forEach(function (r) { r[0].hidden = !ws.every(function (w) { return r[1].indexOf(w) >= 0; }); }); }
+        ok.forEach(function (x) { var r = el('div', 'improw col'); r.appendChild(el('div', 'title', titleOf(x))); r.appendChild(el('div', 'detail muted small', x.ts.sheet + ' ' + x.cell + ' · ' + x.lines.length + ' lines · ' + n2(x.total) + ' ' + x.unit)); if (unitWarn(x)) r.appendChild(el('small', 'warn', unitWarn(x))); r.appendChild(change(x)); box.appendChild(r); rows.push([r, (titleOf(x) + ' ' + (x.item ? nameOf(x.item) : '')).toLowerCase()]); });
+        q.addEventListener('input', run); run();
+      });
+      if (okBars.length) fold('okb', okBars.length + ' bar groups linked (tap to change)', function (box) {
+        okBars.forEach(function (g) { var kg = 0; g.lines.forEach(function (l) { kg += l.kg; }); var r = el('div', 'improw col'); r.appendChild(el('div', 'title', 'Bars: ' + (g.title || g.sheet))); r.appendChild(el('div', 'detail muted small', g.lines.length + ' bar lines · ' + n2(kg) + ' kg')); r.appendChild(partSel(g)); box.appendChild(r); });
       });
 
       m.appendChild(el('div', 'cpmi-h', 'What to do'));
@@ -124,6 +181,7 @@
       });
       go.disabled = !b.items.length && !b.bars.length || !o.lines && !o.qty; m.appendChild(go);
       m.appendChild(btn('Cancel', 'block', close));
+      [].forEach.call(m.querySelectorAll('.importlist'), function (x) { if (inner[x.dataset.k]) x.scrollTop = inner[x.dataset.k]; });
       m.scrollTop = at;
     }
     draw();

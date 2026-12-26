@@ -495,6 +495,7 @@
     t = t && typeof t === 'object' ? t : {};
     var out = { dur: Math.min(num3(t.dur, 0), 9999), start: isDate(t.start) ? t.start : '', par: !!t.par, mp: sanitizeCounts(t.mp), eq: sanitizeCounts(t.eq) };
     if (/^[a-z][a-z0-9]{1,23}$/.test(String(t.tpl || ''))) out.tpl = t.tpl;
+    if (t.hand && out.tpl) out.hand = 1;   // the norm was chosen by hand: it stays when the schedule is generated again
     if (t.gangs != null) { var tg = num(t.gangs, 0.5, 10); out.gangs = Math.round(tg * 2) / 2; }
     if (Array.isArray(t.pred)) {
       out.pred = [];
