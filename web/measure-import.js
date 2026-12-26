@@ -303,6 +303,20 @@
         });
         if (g.part == null && parts.length === 1) g.part = parts[0].key;
       });
+      /* groups named after members only ("COLUMNS", "STAIRS"): the free part of the BoQ whose steel they add up to, diameter by diameter */
+      var rest = bs.groups.filter(function (g) { return g.part == null; }), used = {}, kg = {};
+      if (!rest.length) return;
+      parsed.bars.forEach(function (o) { o.groups.forEach(function (g) { if (g.part != null) used[g.part] = 1; }); });
+      rest.forEach(function (g) { g.lines.forEach(function (l) { kg[l.dia] = (kg[l.dia] || 0) + l.kg; }); });
+      var fit = parts.filter(function (x) {
+        if (used[x.key]) return false;
+        var its = ix.items.filter(function (e) { return e.part === x.key; }), n = 0;
+        return its.every(function (e) { var q = Number(e.item.qty) / (C.unitFactor(e.item.unit) || 1), k = kg[e.dia] || 0; if (k) n++; return Math.abs(q - k) <= Math.max(1, 0.02 * k); }) && n === Object.keys(kg).length;
+      })[0];
+      if (fit) { rest.forEach(function (g) { g.part = fit.key; }); return; }
+      /* quantities differ: a sheet that has the substructure goes on with the superstructure, shown to the user to check */
+      var sup = parts.filter(function (x) { return /^super/.test(x.key); })[0];
+      if (sup && bs.groups.some(function (g) { return /^sub/.test(g.part || ''); })) rest.forEach(function (g) { g.part = sup.key; g.ask = true; });
     });
     return parsed;
   }
@@ -378,6 +392,12 @@
     parsed.bars.forEach(function (bs) { if (!bs.off && o.bars) out.bars = out.bars.concat(barRecords(bs, ix, o)); });
     var skip = out.bars.length > 0;
     parsed.take.forEach(function (ts) { if (ts.off || !o.take) return; var r = records(ts, C, { skipBars: skip, date: o.date }); out.take = out.take.concat(r.recs); out.skipped += r.skipped; });
+    /* the same steel in the take-off as one typed weight: it is already in the bar lines */
+    if (skip) {
+      var w = C.totals({ boq: p.boq, bars: out.bars }), tk = sumBy(out.take), dup = {};
+      (p.boq || []).forEach(function (it) { var k = itemKey(it), f = C.unitFactor(it.unit); if (f && w[k] && tk[k] && Math.abs(tk[k] - w[k] * f) <= 0.02 * w[k] * f) dup[k] = 1; });
+      out.take = out.take.filter(function (r) { if (!dup[r.itemId]) return true; out.skipped++; return false; });
+    }
     var t = sumBy(out.take), tmp = { boq: p.boq, bars: out.bars }, kg = C.totals(tmp);
     out.total = function (it) { var k = itemKey(it), f = C.unitFactor(it.unit); return r6((t[k] || 0) + (kg[k] || 0) * (f == null ? 1 : f)); };
     out.items = (p.boq || []).filter(function (it) { return measurable(it) && (t[itemKey(it)] != null || kg[itemKey(it)] != null); });

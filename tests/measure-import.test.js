@@ -66,6 +66,15 @@ ok('a BOQ that is not in the project is not matched by chance', function () {
   var p = { boq: [{ id: 1, no: '9.9', desc: 'Something else', unit: 'M²', qty: 1, rate: 1 }], blocks: [] };
   assert.strictEqual(load(p).take[0].missing, true);
 });
+ok('toolkit workbook: groups named after members, steel typed as one weight', function () {
+  function T(o) { return sheet('Take Off', Object.assign({}, head, o)); }
+  var p = project(); p.boq.push({ id: 900, kind: 'group', desc: 'B. SUPER STRUCTURE', blk: 'b1' }, { id: 901, no: '', desc: 'a) 10mm def bars', unit: 'KG', qty: 49.36, rate: 1, blk: 'b1' });
+  var b2 = sheet('Bar Bending Schedule', { A7: 'Mark', B7: 'Member / bar', C7: 'Dia (mm)', D7: 'No. of members', E7: 'Bars per member', G7: 'Cut length (m)', B8: 'SUBSTRUCTURE', A9: 'F1', B9: 'Pads', C9: 8, D9: 2, E9: 6, G9: 4, B10: 'Sub total - SUBSTRUCTURE', B12: 'COLUMNS', A13: 'C1', B13: 'Column', C13: 10, D13: 4, E13: 5, G13: 4, B14: 'Sub total - COLUMNS' });
+  var P = load(p, [T({ F7: '1 a) 8mm def bars [BOQ row 7]', B8: 1, C8: 18.96, F8: 'Quantity from the first take off', D9: 18.96, E9: 'KG', F9: '(+)', D10: [18.96, 'D9'], E10: 'KG', F10: 'Total' }), boqSh, b2]);
+  assert.deepStrictEqual(P.bars[0].groups.map(function (g) { return g.part; }), ['substructure', 'super structure']); assert.ok(!P.bars[0].groups[1].ask);
+  var b = M.build(P, p, C, { take: true, bars: true }); assert.strictEqual(b.take.length, 0); assert.strictEqual(b.skipped, 1);
+  p.boq[p.boq.length - 1].qty = 500; P = load(p, [boqSh, b2]); assert.ok(P.bars[0].groups[1].ask && P.bars[0].groups[1].part === 'super structure');
+});
 /* the app's own export comes back unchanged */
 (async function () {
   var p = { name: 'P', decimals: 2, certs: [], takeoff: [], bars: [], boq: [{ id: 1, kind: 'group', desc: 'A. Substructure' }] }, i;
