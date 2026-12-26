@@ -66,6 +66,25 @@ ok('a BOQ that is not in the project is not matched by chance', function () {
   var p = { boq: [{ id: 1, no: '9.9', desc: 'Something else', unit: 'M²', qty: 1, rate: 1 }], blocks: [] };
   assert.strictEqual(load(p).take[0].missing, true);
 });
+ok('toolkit workbook: groups named after members, steel typed as one weight', function () {
+  function T(o) { return sheet('Take Off', Object.assign({}, head, o)); }
+  var p = project(); p.boq.push({ id: 900, kind: 'group', desc: 'B. SUPER STRUCTURE', blk: 'b1' }, { id: 901, no: '', desc: 'a) 10mm def bars', unit: 'KG', qty: 49.36, rate: 1, blk: 'b1' });
+  var b2 = sheet('Bar Bending Schedule', { A7: 'Mark', B7: 'Member / bar', C7: 'Dia (mm)', D7: 'No. of members', E7: 'Bars per member', G7: 'Cut length (m)', B8: 'SUBSTRUCTURE', A9: 'F1', B9: 'Pads', C9: 8, D9: 2, E9: 6, G9: 4, B10: 'Sub total - SUBSTRUCTURE', B12: 'COLUMNS', A13: 'C1', B13: 'Column', C13: 10, D13: 4, E13: 5, G13: 4, B14: 'Sub total - COLUMNS' });
+  var P = load(p, [T({ F7: '1 a) 8mm def bars [BOQ row 7]', B8: 1, C8: 18.96, F8: 'Quantity from the first take off', D9: 18.96, E9: 'KG', F9: '(+)', D10: [18.96, 'D9'], E10: 'KG', F10: 'Total' }), boqSh, b2]);
+  assert.deepStrictEqual(P.bars[0].groups.map(function (g) { return g.part; }), ['substructure', 'super structure']); assert.ok(!P.bars[0].groups[1].ask);
+  var b = M.build(P, p, C, { take: true, bars: true }); assert.strictEqual(b.take.length, 0); assert.strictEqual(b.skipped, 1);
+  p.boq[p.boq.length - 1].qty = 500; P = load(p, [boqSh, b2]); assert.ok(P.bars[0].groups[1].ask && P.bars[0].groups[1].part === 'super structure');
+});
+ok('register: one row for each item, several rows for one BoQ item', function () {
+  var t = sheet('Detailed Takeoff', { A4: 'Item', C4: 'Work description', D4: 'Times', E4: 'Length (m)', F4: 'Width (m)', G4: 'Height / Thk (m)', H4: 'Calculated check', I4: 'Source quantity', J4: 'Adopted quantity', K4: 'Unit',
+    A5: '1.1', C5: 'Pits', I5: 10, J5: 10, K5: 'm³', A6: '1.2', C6: 'Trench', D6: 1, E6: 5, F6: 2, G6: 1, J6: 10, K6: 'm³', A7: '1.3', C7: 'Stone wall', D7: 1, E7: 4, F7: 1, G7: 1, J7: 5, K7: 'm³', A8: '2.8', C8: 'Slab', D8: 1, E8: 3, F8: 1, G8: 1, J8: 3, K8: 'm³' });
+  var q = sheet('Bill of Quantities', { A4: 'Item', C4: 'Description', D4: 'Unit', E4: 'Quantity', F4: 'Rate (ETB)', H4: 'Notes', A5: 'A.1', C5: 'All excavation', D5: 'm³', E5: 20, F5: 1, A6: 'A.2', C6: 'Masonry foundation', D6: 'm³', E6: 5, F6: 1, H6: 'Detailed takeoff item 1.3.', A7: 'A.3', C7: 'Ground floor slab', D7: 'm²', E7: 30, F7: 1 });
+  var bb = sheet('BBS', { A4: 'Bar ID', B4: 'Element / location', D4: 'Dia (mm)', E4: 'Shape / hook', F4: 'Cut length (m)', G4: 'Total no.', A5: 'B-01', B5: 'Footings', D5: 14, E5: 'U-bar', F5: 2.3, G5: 84, G6: 'TOTAL' });
+  var p = { boq: L.boqFromRows(q.rows).items.map(function (x, i) { return Object.assign({}, x.item, { id: i + 1 }); }) }, P = M.link(M.parse([t, q, bb], L, C), p, C), b = M.build(P, p, C, { take: true, bars: true });
+  assert.deepStrictEqual(P.take[0].blocks.map(function (x) { return (x.item ? x.item.no : '') + x.how; }), ['A.1guess', 'A.1guess', 'A.2row', '']);
+  assert.strictEqual(b.total(p.boq[0]), 20); assert.strictEqual(P.take[0].blocks[2].sizes, 4); assert.ok(/1 × 4 × 1 × 1 = 4/.test(b.take[2].note)); assert.strictEqual(b.take[2].qty, 5);
+  assert.deepStrictEqual([b.bars.length, b.bars[0].each, b.bars[0].mem, b.bars[0].bno, b.bars[0].shape], [1, '84', '1', 'B-01', 'U-bar']);
+});
 /* the app's own export comes back unchanged */
 (async function () {
   var p = { name: 'P', decimals: 2, certs: [], takeoff: [], bars: [], boq: [{ id: 1, kind: 'group', desc: 'A. Substructure' }] }, i;

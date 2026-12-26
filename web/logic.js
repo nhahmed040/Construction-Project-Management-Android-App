@@ -1748,6 +1748,7 @@
     stampLegacy(out);
     var psy = sanitizeProjSync(p.sync);
     if (psy) out.sync = psy;
+    if (p.nosync === true) out.nosync = true;   // stays on this device (left, or removed from, a shared project; restored with everything)
     return out;
   }
 
@@ -1776,7 +1777,7 @@
       return out;
     }
     return {
-      id: x.id, role: normRole(x.role),
+      id: x.id, role: normRole(x.role), uid: str(x.uid, 60),   // uid: the account this link belongs to
       w: cleanW(x.w), cost: typeof x.cost === 'boolean' ? x.cost : undefined, ap: typeof x.ap === 'boolean' ? x.ap : undefined, approve: x.approve === true,
       S: map(x.S, false), U: map(x.U, true),
       last: typeof x.last === 'number' && isFinite(x.last) ? x.last : 0,
@@ -1837,9 +1838,11 @@
   function projectRecords(p) {
     var recs = {}, info = {};
     Object.keys(p).forEach(function (k) {
-      if (k === 'id' || k === 'sync' || k === 'photos' || k === 'boqLines' || k === 'pend' || k === 'edited' || Array.isArray(p[k])) return;
+      if (k === 'id' || k === 'sync' || k === 'photos' || k === 'boqLines' || k === 'pend' || k === 'edited' || k === 'nosync' || Array.isArray(p[k])) return;
       info[k] = p[k];
     });
+    /* the lists that belong to the project itself; as text, because the database drops empty lists and an older app would drop them unseen */
+    info.xl = JSON.stringify({ blocks: p.blocks || [], analyses: p.analyses || [] });
     recs.info = JSON.parse(JSON.stringify(info));
     Object.keys(p.pend || {}).forEach(function (id) { recs['q' + id] = JSON.parse(JSON.stringify(p.pend[id])); });
     recs.ord = { ids: p.boq.map(function (i) { return i.id; }) };
@@ -1906,7 +1909,11 @@
       return px - py || x.id - y.id;
     });
     ['certs', 'bills', 'workers', 'attendance', 'diary', 'takeoff', 'bars'].forEach(function (l) { lists[l].sort(function (x, y) { return x.id - y.id; }); });
-    var raw = Object.assign({}, merged.info || {}, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync, pend: pend, edited: p.edited, analyses: p.analyses });
+    var inf = Object.assign({}, merged.info || {}), xl = null;
+    try { xl = typeof inf.xl === 'string' ? JSON.parse(inf.xl) : null; } catch (e) { xl = null; }
+    delete inf.xl;
+    if (!xl || typeof xl !== 'object') xl = { blocks: p.blocks, analyses: p.analyses };   // written by an older app: this device keeps its own
+    var raw = Object.assign({}, inf, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync, pend: pend, edited: p.edited, nosync: p.nosync, blocks: xl.blocks, analyses: xl.analyses });
     var clean = sanitizeProject(raw, 1);
     Object.keys(p).forEach(function (k) { delete p[k]; });
     Object.assign(p, clean);

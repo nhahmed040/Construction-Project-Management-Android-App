@@ -840,7 +840,8 @@
       if (p) {
         var synced = !!(p.sync && p.sync.last);
         sub.appendChild(el('i', 'sdot' + (synced ? ' ok' : '')));
-        sub.appendChild(document.createTextNode(synced ? t('last_sync', { t: new Date(p.sync.last).toLocaleString() }) : t('sync_local')));
+        sub.appendChild(document.createTextNode(synced ? t('last_sync', { t: new Date(p.sync.last).toLocaleString() }) : t(p.nosync ? 'sync_only_here' : window.__cloudReady && window.__cloudReady() ? 'sync_soon' : 'sync_unsafe')));
+        sub.onclick = synced || (window.__cloudReady && window.__cloudReady()) ? null : function () { showView('settings'); };
       }
     }
   }
@@ -3794,7 +3795,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.100.0', APP_BUILD = 154;
+  var APP_VERSION = '2.101.0', APP_BUILD = 158;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -3997,7 +3998,9 @@
     var ban = $('backupBanner');
     if (ban) {
       var age = info.last ? (Date.now() - info.last) / 86400000 : 99;
-      var show = hasData() && age >= 7 && !(info.snooze && Date.now() < info.snooze);
+      var cl = 0; try { if (window.__cloudReady && window.__cloudReady()) cl = window.__cloudCfg().lastBackup || 0; } catch (e) { /* signed out */ }
+      var show = hasData() && age >= 7 && Date.now() - cl > 7 * 86400000 &&      // the daily online backup counts
+        !(info.snooze && Date.now() < info.snooze);
       ban.hidden = !show;
       if (show) {
         ban.textContent = '';
@@ -4085,6 +4088,41 @@
     toast(t('restored'));
   });
 
+  /* a backup (file or online): choose projects, they come back as copies; replacing everything is under Advanced */
+  function openRestore(parsed, when) {
+    var next;
+    try { next = L.sanitizeState(JSON.parse(JSON.stringify(parsed)), { keepPin: false }); } catch (e) { toast(t('restore_fail')); return; }
+    var ph = parsed.photos && typeof parsed.photos === 'object' ? parsed : null, dd = when ? new Date(when) : null;
+    function photos() { if (ph) putPhotos(ph).then(function () { renderAll(); }); }
+    window.CBRestore.open({
+      lang: state.settings.lang, el: el, btn: btn, date: dd && !isNaN(dd) ? dd.toLocaleString() : '', empty: !state.projects.length,
+      items: next.projects.map(function (p) {
+        return { name: p.name, info: t('rst_info', { n: (p.design && p.docOnly ? p.design.boq : p.boq).filter(L.isItemRow).length, c: p.certs.length }), pick: function () {
+          var c = JSON.parse(JSON.stringify(p)), old = p.id;
+          delete c.sync; delete c.nosync; c.id = 'p' + L.newId(); c.edited = Date.now();
+          var base = c.name.slice(0, 60), nm = base, i = 2;
+          function used(n) { return state.projects.some(function (q) { return q.name === n; }); }
+          if (used(nm)) { nm = base + ' (' + t('rst_copy') + ')'; while (used(nm)) nm = base + ' (' + t('rst_copy') + ' ' + i++ + ')'; }
+          c.name = nm; state.projects.push(c);
+          try { if (parsed.qto && Array.isArray(parsed.qto[old])) localStorage.setItem('cpm.qto.v1.' + c.id, JSON.stringify(parsed.qto[old])); } catch (e) { /* old device lines are optional */ }
+        } };
+      }),
+      pinOk: state.settings.pinHash ? function (pin) { return L.hashPin(pin, state.settings.pinSalt) === state.settings.pinHash; } : null,
+      done: function (n) { save(); renderAll(); photos(); toast(t('rst_done', { n: n })); },
+      all: function () {
+        var fresh = !state.projects.length;
+        if (!fresh) try { var pre = JSON.parse(JSON.stringify(state)); pre.qto = qtoBackupData(state.projects); localStorage.setItem(PREREST_KEY, JSON.stringify(pre)); }
+        catch (e2) { if (!window.confirm(t('rst_no_safety'))) return; }
+        next.settings.pinHash = state.settings.pinHash; next.settings.pinSalt = state.settings.pinSalt;
+        /* what is online stays online and comes back by itself; the restored ones do not go up as second copies */
+        if (!fresh) next.projects.forEach(function (p) { delete p.sync; p.nosync = true; });
+        state = next;
+        try { restoreQtoData(parsed.qto || {}, state.projects); } catch (e3) { /* old device lines are optional */ }
+        ui.projectId = ''; save(); renderAll(); photos(); toast(t('restored'));
+      }
+    });
+  }
+
   $('restoreBtn').addEventListener('click', function () { $('restoreFile').click(); });
 
   $('restoreFile').addEventListener('change', function () {
@@ -4101,18 +4139,7 @@
           var parsed = JSON.parse(text);
           if (parsed && parsed.cashbookPhotos) { restorePhotos(parsed); return; }
           if (!parsed || !Array.isArray(parsed.projects)) throw new Error('not a backup');
-          if (!window.confirm(t('restore_confirm'))) return;
-          try { var pre = JSON.parse(JSON.stringify(state)); pre.qto = qtoBackupData(state.projects); localStorage.setItem(PREREST_KEY, JSON.stringify(pre)); } catch (e2) { /* too big: restore still works */ }
-          var next = L.sanitizeState(parsed, { keepPin: false });
-          next.settings.pinHash = state.settings.pinHash;
-          next.settings.pinSalt = state.settings.pinSalt;
-          state = next;
-          restoreQtoData(parsed.qto || {}, state.projects);
-          ui.projectId = '';
-          save();
-          renderAll();
-          toast(t('restored'));
-          if (parsed.photos && typeof parsed.photos === 'object') putPhotos(parsed).then(function () { renderAll(); });
+          openRestore(parsed, parsed.savedAt || '');
         } else {
           throw new Error('not a backup');
         }
@@ -4178,7 +4205,54 @@
     /* ----- shared projects ----- */
     var pinfo = {};           // online project id -> { meta, members }
     var pInvite = '';
-    function linkedProjects() { return state.projects.filter(function (p) { return !!p.sync; }); }
+    /* projects linked under another account on this device are left alone until that account signs in again */
+    function linkedProjects() { var me = cloud.cfg().uid; return state.projects.filter(function (p) { return !!p.sync && (!p.sync.uid || p.sync.uid === me); }); }
+    /* every project goes online by itself, once it has something in it.  Those that were left, or restored with everything, stay here. */
+    function hasContent(p) { return !!(p.boq.length || p.design || p.bills.length || p.certs.length || p.workers.length || p.diary.length || p.takeoff.length || p.bars.length); }
+    function ensureLinked() {
+      var ch = Promise.resolve(false);
+      state.projects.slice().forEach(function (p) {
+        if (p.sync || p.nosync || !hasContent(p) || clash[p.id]) return;
+        ch = ch.then(function (any) {
+          if (state.projects.indexOf(p) < 0 || p.sync) return any;       // deleted meanwhile
+          return linkProject(p).then(function () { return true; });
+        });
+      });
+      return ch;
+    }
+    /* the same project was on two devices before it was online: ask once instead of making two of it */
+    var clash = {}, asking = false;     // local project id -> { id: online id, name }
+    function sameName(a, b) { function n(x) { return String(x || '').replace(/\s+/g, ' ').trim().toLowerCase(); } return !!n(a) && n(a) === n(b); }
+    function findClashes(idx, have) {
+      clash = {};
+      var used = {};
+      state.projects.forEach(function (p) {
+        if (p.sync || p.nosync || !hasContent(p)) return;
+        var id = Object.keys(idx).filter(function (k) { return !have[k] && !used[k] && !(clashOk[k] || {})[p.id] && sameName((idx[k] || {}).name, p.name); })[0];
+        if (id) { used[id] = 1; clash[p.id] = { id: id, name: p.name, role: idx[id].role }; }
+      });
+      return used;
+    }
+    var clashOk = {}, clashLater = false;
+    function askClash() {
+      var pid = Object.keys(clash)[0];
+      if (!pid || asking || clashLater) return;
+      var p = state.projects.filter(function (x) { return x.id === pid; })[0], c = clash[pid]; if (!p) return;
+      asking = true;
+      function next() { asking = false; syncAll(false); }
+      function keepBoth() { (clashOk[c.id] = clashOk[c.id] || {})[pid] = 1; delete clash[pid]; next(); }
+      function toTrash() { trashPut('project', p.name, p, {}, p.photos.slice(), true); state.projects = state.projects.filter(function (x) { return x !== p; }); if (ui.projectId === p.id) ui.projectId = ''; delete clash[pid]; save(); renderAll(); }
+      var opts = [{ label: t('clash_online'), run: function () { toTrash(); toast(t('clash_in_trash')); next(); } }];
+      if (c.role === 'owner') opts.push({ label: t('clash_mine'), run: function () {
+        if (!window.confirm(t('clash_mine_ask', { n: p.name }))) { asking = false; clashLater = true; return; }
+        cloud.getProject(c.id).then(function (d) {
+          if (d && Object.keys(d.members || {}).length) { toast(t('clash_shared')); asking = false; clashLater = true; return; }
+          return linkProject(p).then(function () { return cloud.deleteProject(c.id); }).then(function () { return cloud.pIndexDelete(c.id); }).then(function () { delete clash[pid]; next(); });
+        }).catch(function (e) { asking = false; clashLater = true; fail(e); });
+      } });
+      opts.push({ label: t('clash_both'), run: keepBoth }, { label: t('lib_later'), run: function () { asking = false; clashLater = true; } });
+      actionSheet(t('clash_title', { n: p.name }), opts, function () { asking = false; clashLater = true; });
+    }
     function projectRoleOf(data) {
       var me = cloud.cfg().uid;
       if (!data || !data.meta) return null;
@@ -4194,7 +4268,8 @@
     function linkProject(p) {
       var id = CS.newProjectId();
       return cloud.createProject(id, p.name).then(function () {
-        p.sync = { id: id, role: 'owner', S: {}, U: {}, last: 0, ix: false, fresh: false, st: 0 };
+        delete p.nosync;
+        p.sync = { id: id, uid: cloud.cfg().uid, role: 'owner', S: {}, U: {}, last: 0, ix: false, fresh: false, st: 0 };
         saveRaw();
       });
     }
@@ -4203,15 +4278,15 @@
         idx = idx || {};
         var have = {}, added = false;
         state.projects.forEach(function (p) { if (p.sync) have[p.sync.id] = 1; });
-        var chain = Promise.resolve();
-        Object.keys(idx).filter(function (id) { return !have[id]; }).forEach(function (id) {
+        var chain = Promise.resolve(), wait = findClashes(idx, have);
+        Object.keys(idx).filter(function (id) { return !have[id] && !wait[id]; }).forEach(function (id) {
           chain = chain.then(function () {
             return cloud.getProject(id).catch(function (e) { if (e && e.code === 'permission') return null; throw e; }).then(function (data) {
               var role = projectRoleOf(data);
               if (!role) return cloud.pIndexDelete(id);
               pinfo[id] = { meta: data.meta, members: data.members || {} };
               var np = L.sanitizeProject({ id: 'p' + L.newId(), name: String(data.meta.name || 'Project').slice(0, 60), boqLines: 2 }, 1);
-              np.sync = { id: id, S: {}, U: {}, last: 0, ix: true, fresh: true, st: 0 };
+              np.sync = { id: id, uid: cloud.cfg().uid, S: {}, U: {}, last: 0, ix: true, fresh: true, st: 0 };
               setRights(np.sync, myRights(data));
               state.projects.push(np); added = true;
             });
@@ -4257,7 +4332,7 @@
             Object.keys(after).forEach(function (k) { S[k] = CS.rsig(after[k]); });
             Object.keys(r.U).forEach(function (k) { if (!(k in after)) S[k] = '-'; });
             var sy2 = p.sync;
-            sy2.S = S; sy2.U = r.U; var rightsChanged = !sameRights(sy2, g); setRights(sy2, g); sy2.last = Date.now(); sy2.ix = true; sy2.fresh = false;
+            sy2.S = S; sy2.U = r.U; var rightsChanged = !sameRights(sy2, g); setRights(sy2, g); sy2.uid = me; sy2.last = Date.now(); sy2.ix = true; sy2.fresh = false;
             sy2.st = pushed ? 0 : (Number(data.stamp) || 0);
             if (r.conflicts) toast(t('proj_conflicts', { n: r.conflicts }));
             return { changed: r.changed || rightsChanged };
@@ -4345,27 +4420,34 @@
       return Promise.resolve().then(function () {
         return null;
       }).then(function () {
-        return pullProjectIndex().then(function (added) { if (added) changed = true; });
+        return pullInbox().then(pullProjectIndex).then(function (added) { if (added) changed = true; return ensureLinked(); }).then(function (l) { if (l) changed = true; },
+          function (e) { if (e && e.code === 'network') throw e; projFail = errText(e); });
       }).then(function () {
         var chain = Promise.resolve();
         linkedProjects().forEach(function (p) {
           chain = chain.then(function () { return syncProject(p); }).then(function (r) {
             if (r.gone) {
-              toast(t('sync_gone', { n: p.name }));
-              var gid = p.sync.id; delete p.sync; changed = true;
+              var gid = p.sync.id; changed = true;
+              if (p.sync.role === 'owner' && p.sync.uid === cloud.cfg().uid) {      // deleted on another device of mine: to Recently deleted here too
+                delete p.sync; trashPut('project', p.name, p, {}, p.photos.slice(), true);
+                state.projects = state.projects.filter(function (x) { return x !== p; });
+                if (ui.projectId === p.id) ui.projectId = '';
+                toast(t('gone_trash', { n: p.name }));
+              } else { toast(t('sync_gone', { n: p.name })); delete p.sync; p.nosync = true; }
               cloud.pIndexDelete(gid).catch(function () { /* ignore */ });
             } else if (r.changed) changed = true;
           }, function (e) { if (e && e.code === 'network') throw e; projFail = errText(e); });
         });
         return chain;
       }).then(function () {
-        return libSyncRun(manual).then(function (ch) { if (ch) changed = true; }, function (e) { if (e && e.code === 'network') throw e; /* the libraries are tried again next time */ }).then(plibCheck);
+        return libSyncRun(manual).then(function (ch) { if (ch) changed = true; }, function (e) { if (e && e.code === 'network') throw e; /* the libraries are tried again next time */ }).then(function () { if (Date.now() - plibLast < 600000 && !manual) return; plibLast = Date.now(); return plibCheck(); }).then(peopleTick);
       }).then(function () {
         busy = false; status = projFail || t('synced'); dot(projFail ? 'err' : 'ok');
         saveRaw();
         if (changed) renderAll(); else renderCloud();
         if (manual) toast(t('synced'));
         if (again) { again = false; schedule(300); }
+        askClash();
       }, function (e) { busy = false; if (manual) fail(e); else { status = errText(e); renderCloud(); } dot('err'); });
     }
     function schedule(ms) {
@@ -4373,6 +4455,24 @@
       clearTimeout(timer);
       timer = setTimeout(function () { syncAll(false); }, ms == null ? 2500 : ms);
     }
+    /* ----- people: a shared list for the three apps ----- */
+    var people = window.CBPeople.create({ app: 'cpm', cloud: cloud }), plibLast = 0, reqSeen = {};
+    function ptr(k, v) { return window.CBPeople.tr(state.settings.lang, k, v); }
+    function peopleHost(redraw) { return { people: people, lang: function () { return state.settings.lang; }, el: el, btn: btn, toast: toast, fail: fail, redraw: redraw }; }
+    function pullInbox() {
+      return people.pull(function (it) { return cloud.pIndexPut(it.id, it.name, it.role); }).then(function (got) {
+        got.forEach(function (it) { toast(ptr('got', { b: it.by || ptr('someone'), n: it.name })); });
+      }, function (e) { if (e && e.code === 'network') throw e; });
+    }
+    function peopleTick() {
+      var st = people.state();
+      if (Date.now() - st.at < 300000) return null;
+      return people.load().then(function () {
+        Object.keys(people.state().reqs).forEach(function (u) { if (!reqSeen[u]) { reqSeen[u] = 1; var r = people.state().reqs[u]; toast(ptr('req_toast', { n: r.name || r.email })); } });
+        return people.adopt(window.__appUsers ? window.__appUsers() : []);
+      }).catch(function () { /* tried again later */ });
+    }
+    window.__cloudReady = ready;
     window.__scheduleSync = function () { schedule(); };
     window.__syncNow = function () { return syncAll(true); };
 
@@ -4397,21 +4497,7 @@
     function restoreNow() {
       cloud.backupGet().then(function (b) {
         if (!b || typeof b.data !== 'string') { toast(t('cloud_no_backup')); return; }
-        if (!window.confirm(t('cloud_restore_confirm'))) return;
-        var parsed = JSON.parse(b.data);
-        var next = L.sanitizeState(parsed, { keepPin: false });
-        next.settings.pinHash = state.settings.pinHash;
-        next.settings.pinSalt = state.settings.pinSalt;
-        var preQto = qtoBackupData(state.projects), preState = state;
-        try {
-          restoreQtoData(parsed.qto || {}, next.projects);
-          state = next; ui.projectId = '';
-          save(); renderAll(); toast(t('restored'));
-        } catch (restoreError) {
-          state = preState;
-          try { restoreQtoData(preQto, preState.projects); } catch (rollbackError) {}
-          fail(restoreError);
-        }
+        openRestore(JSON.parse(b.data), b.u || 0);
       }).catch(fail);
     }
 
@@ -4440,7 +4526,7 @@
       cloud.joinProject(p.bookId, p.code, p.role).then(function () { return cloud.getProject(p.bookId); }).then(function (data) {
         if (!data || !data.meta) throw { code: 'permission' };
         var np = L.sanitizeProject({ id: 'p' + L.newId(), name: String(data.meta.name || 'Project').slice(0, 60), boqLines: 2 }, 1);
-        np.sync = { id: p.bookId, S: {}, U: {}, last: 0, ix: false, fresh: true, st: 0 };
+        np.sync = { id: p.bookId, uid: cloud.cfg().uid, S: {}, U: {}, last: 0, ix: false, fresh: true, st: 0 };
         setRights(np.sync, myRights(data));
         state.projects.push(np);
         save(); toast(t('joined', { n: np.name }));
@@ -4459,11 +4545,11 @@
       if (!window.confirm(t('confirm_leave_proj'))) return;
       var id = p.sync.id, me = cloud.cfg().uid;
       cloud.removePMember(id, me, false).then(function () { return cloud.pIndexDelete(id); }).then(function () {
-        delete p.sync; save(); renderAll();
+        delete p.sync; p.nosync = true; save(); renderAll();
       }, fail);
     }
     window.__projIcon = function (p) {
-      if (!p.sync) return '';
+      if (!p.sync) return p.nosync ? '📱 ' : '';
       if (p.sync.role === 'view') return '👁 ';
       if (p.sync.role !== 'owner') return '👥 ';
       var i = pinfo[p.sync.id];
@@ -4473,6 +4559,7 @@
     var PERM_LETTERS = L.W_LETTERS.split('');
     function permNames(w) { return String(w || '').split('').map(function (c) { return t('perm_' + c); }).join(', ') || '—'; }
     var inv = { role: 'view', custom: false, w: '', cost: null, ap: null, days: 7, one: false };   // the invite being made
+    var invOpen = false;
     var pInvList = {};            // project id -> invites already made (loaded when the panel opens)
     var pMemOpen = {};            // member id -> permission editor open
     function cbox(label, checked, onChange) {
@@ -4529,8 +4616,20 @@
         cloud.setPApprove(sy.id, on).then(function () { if (inf && inf.meta) inf.meta.approve = on ? true : undefined; sy.approve = on; save(); rerender(); }, function (e) { fail(e); rerender(); });
       }));
       P.appendChild(el('p', 'muted small', t('appr_note')));
-      /* new invite */
-      P.appendChild(el('h3', null, t('invite_as')));
+      /* share: with a person of the list, or (folded) by an invite code */
+      P.appendChild(el('h3', null, '👥 ' + ptr('title')));
+      if (!people.state().loaded) people.load().then(rerender, function () { /* later */ });
+      function rights() {
+        var o = { role: inv.role };
+        if (inv.custom) o.w = inv.w || L.roleLetters(inv.role);
+        if (inv.cost !== null && inv.cost !== L.roleSeesCosts(inv.role)) o.cost = inv.cost;
+        if (inv.ap !== null && inv.ap !== L.roleApproves(inv.role)) o.ap = inv.ap;
+        return o;
+      }
+      var ph = peopleHost(rerender);
+      ph.members = inf.members || {}; ph.id = sy.id; ph.name = p.name; ph.role = function () { return inv.role; };
+      ph.add = function (who) { return cloud.addPMember(sy.id, who, rights()).then(function (m) { (inf.members = inf.members || {})[who.uid] = m; }); };
+      var goBtn = window.CBPeople.shareBox(P, ph);
       var ir = el('label', 'field'); ir.appendChild(el('span', null, t('invite_as')));
       var rs = document.createElement('select'); projectRoleSelect(rs); rs.value = inv.role;
       rs.addEventListener('change', function () { inv.role = this.value; inv.custom = false; inv.w = ''; inv.cost = null; inv.ap = null; rerender(); });
@@ -4539,6 +4638,9 @@
       if (inv.custom) { var pb = el('div', 'permbox'); permBoxes(pb, inv.w || L.roleLetters(inv.role), function (w) { inv.w = w; }); P.appendChild(pb); }
       P.appendChild(cbox(t('perm_costs'), inv.cost === null ? L.roleSeesCosts(inv.role) : inv.cost, function (on) { inv.cost = on; }));
       P.appendChild(cbox(t('perm_approver'), inv.ap === null ? L.roleApproves(inv.role) : inv.ap, function (on) { inv.ap = on; }));
+      if (goBtn) P.appendChild(goBtn);
+      P.appendChild(btn((invOpen ? '▾ ' : '▸ ') + ptr('code'), 'block', function () { invOpen = !invOpen; rerender(); }));
+      if (invOpen) {
       var er = el('label', 'field'); er.appendChild(el('span', null, t('inv_expires')));
       var es = document.createElement('select');
       [[1, 'inv_days_1'], [7, 'inv_days_7'], [30, 'inv_days_30'], [0, 'inv_never']].forEach(function (o) { es.appendChild(option(String(o[0]), t(o[1]))); });
@@ -4546,10 +4648,7 @@
       er.appendChild(es); P.appendChild(er);
       P.appendChild(cbox(t('inv_one'), inv.one, function (on) { inv.one = on; }));
       P.appendChild(btn(t('make_invite'), 'block primary', function () {
-        var o = { role: inv.role, days: inv.days, one: inv.one };
-        if (inv.custom) o.w = inv.w || L.roleLetters(inv.role);
-        if (inv.cost !== null && inv.cost !== L.roleSeesCosts(inv.role)) o.cost = inv.cost;
-        if (inv.ap !== null && inv.ap !== L.roleApproves(inv.role)) o.ap = inv.ap;
+        var o = Object.assign(rights(), { days: inv.days, one: inv.one });
         cloud.createPInvite(sy.id, o).then(function (r) { pInvite = shareMessage(p, inv.role, r.code, r.exp); delete pInvList[sy.id]; rerender(); }).catch(fail);
       }));
       if (pInvite) { P.appendChild(el('p', 'muted small', t('inv_paste_note'))); shareBox(P, pInvite); }
@@ -4573,6 +4672,7 @@
         if (!window.confirm(t('cf_revoke', { name: p.name }))) return;
         cloud.revokePInvites(sy.id).then(function () { pInvite = ''; delete pInvList[sy.id]; toast(t('invites_revoked')); rerender(); }, fail);
       }));
+      }
       /* people */
       if (inf) {
         var uids = Object.keys(inf.members || {});
@@ -4684,7 +4784,8 @@
       P.setAttribute('data-ro', '1');
       if (!ready()) { P.appendChild(el('p', 'muted small', t('proj_share_signin'))); return P; }
       if (!p.sync) {
-        P.appendChild(el('p', 'muted small', t('proj_share_intro')));
+        if (!p.nosync) { P.appendChild(el('p', 'muted small', t(hasContent(p) ? 'sync_soon_note' : 'sync_empty_note'))); return P; }
+        P.appendChild(el('p', 'muted small', t('sync_here_note')));
         P.appendChild(btn(t('proj_share_btn'), 'block', function () {
           linkProject(p).then(function () { return syncAll(true); }).then(function () { renderAll(); }, fail);
         }));
@@ -4817,11 +4918,13 @@
         P.appendChild(btn(t('cloud_restore'), 'block', restoreNow));
         P.appendChild(el('p', 'muted small', t('cloud_last_backup', { t: stamp(c.lastBackup) })));
 
+        window.CBPeople.panel(P, peopleHost(renderCloud));
+
         P.appendChild(el('h2', null, t('join_title')));
         P.appendChild(field(t('join_ph'), 'text', '', 'cJoin'));
         P.appendChild(btn(t('join'), 'block primary', function () { joinBook(val('cJoin')); }));
         if (status) P.appendChild(el('p', 'muted small', status));
-        P.appendChild(btn(t('sign_out'), 'block', function () { if (!window.confirm(t('cf_signout'))) return; cloud.signOut(); invite = ''; status = ''; renderAll(); }));
+        P.appendChild(btn(t('sign_out'), 'block', function () { if (!window.confirm(t('cf_signout'))) return; cloud.signOut(); people.reset(); reqSeen = {}; pinfo = {}; clash = {}; clashLater = false; invite = ''; status = ''; renderAll(); }));
       }
 
     }
@@ -4903,16 +5006,17 @@
     document.body.appendChild(ov);
     show();
   }
-  function actionSheet(title, items) {
+  function actionSheet(title, items, onCancel) {
     var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
     m.appendChild(el('h2', null, title));
     items.forEach(function (it) {
       m.appendChild(btn(it.label, 'block' + (it.danger ? ' danger' : ''), function () { close(); it.run(); }));
     });
-    m.appendChild(btn(t('cancel'), 'block', close));
+    function cancel() { close(); if (onCancel) onCancel(); }
+    m.appendChild(btn(t('cancel'), 'block', cancel));
     ov.appendChild(m);
-    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    ov.addEventListener('click', function (e) { if (e.target === ov) cancel(); });
     document.body.appendChild(ov);
   }
 

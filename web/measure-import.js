@@ -131,6 +131,40 @@
     return { sheet: sh.name, blocks: blocks, loose: order.filter(function (k) { return !owner[k]; }).map(function (k) { return lines[k]; }) };
   }
 
+  /* a register: one row for each item, Item | Description | Times | Length | Width | Height | ... quantity | Unit */
+  function parseRegister(sh) {
+    var rows = sh.rows, r, c;
+    for (r = 0; r < Math.min(rows.length, 40); r++) {
+      var ix = {}, rank = 0;
+      (rows[r] || []).forEach(function (v, c) {
+        v = txt(v).toLowerCase(); if (!v) return;
+        if (/descr/.test(v)) { if (ix.desc == null) ix.desc = c; }
+        else if (/^(boq )?item( no\.?)?$/.test(v)) { if (ix.no == null || /^boq/.test(v)) ix.no = c; }
+        else if (/^unit$/.test(v)) ix.unit = c;
+        else if (/^(times|nos?\b|number|repetitions)/.test(v)) { if (ix.N == null) ix.N = c; }
+        else if (/^length/.test(v)) ix.L = c; else if (/^width/.test(v)) ix.W = c; else if (/^(height|depth|thick)/.test(v)) ix.H = c;
+        else if (/qty|quantit|^total$/.test(v) && !/baseline|contract/.test(v)) { var k = /adopted|final/.test(v) ? 3 : /source|calc/.test(v) ? 1 : 2; if (k >= rank) { rank = k; ix.q = c; } }
+      });
+      if (ix.desc != null && ix.unit != null && ix.q != null && ix.L != null && ix.W != null) return readRegister(sh, r + 1, ix);
+    }
+    return null;
+  }
+  function readRegister(sh, from, ix) {
+    var rows = sh.rows, blocks = [];
+    for (var r = from; r < rows.length; r++) {
+      var row = rows[r] || [], desc = txt(row[ix.desc]), q = row[ix.q], no = ix.no != null ? txt(row[ix.no]) : '';
+      if (!desc || !isNum(q) || !q || /^(sub\s*-?\s*|grand )?total\b/i.test(desc)) continue;
+      var T = isNum(row[ix.N]) ? row[ix.N] : 1, d = [ix.L, ix.W, ix.H].map(function (c) { return c == null ? '' : row[c]; }).filter(function (v) { return isNum(v) && v; });
+      var prod = d.reduce(function (a, x) { return a * x; }, T), full = d.length >= ({ Length: 1, Area: 2, Volume: 3 }[unitKind(row[ix.unit])] || 9), note = [desc], cell = colName(ix.q) + (r + 1);
+      var agree = full && Math.abs(prod - q) <= Math.max(0.005, 0.001 * Math.abs(q));
+      /* sizes that do not give the quantity are kept as words only; the quantity of the sheet counts */
+      if (!agree && d.length) note.push('(sheet: ' + [T].concat(d).map(r6).join(' × ') + (full ? ' = ' + Math.round(prod * 100) / 100 : '') + ')');
+      var l = { T: agree ? T : 1, dims: agree ? d : [q], fs: [], f: '', q: q, unit: txt(row[ix.unit]), cell: cell, row: r + 1, note: note, pre: [], sizes: full && !agree ? r6(prod) : null };
+      blocks.push({ cell: cell, total: q, sum: r6(q), sizes: l.sizes, unit: l.unit, title: [(no ? no + ' ' : '') + desc], no: no, head: null, lines: [l], sheet: sh.name, row: r + 1, boqRow: 0 });
+    }
+    return blocks.length ? { sheet: sh.name, blocks: blocks, loose: [], register: true } : null;
+  }
+
   /* ---------- bars ---------- */
   function plainFormula(fm) { return fm && /^[0-9+\-*\/().\s]+$/.test(fm) ? fm.replace(/\s+/g, '') : ''; }
   function parseBars(sh, C) {
@@ -139,19 +173,21 @@
       var ix = {}, row = rows[r] || [], nx = rows[r + 1] || [];
       for (c = 0; c < Math.max(row.length, nx.length); c++) {
         var a = txt(row[c]).toLowerCase(), b = txt(nx[c]).toLowerCase();
-        if (/^mark$|^bar mark$/.test(a) && ix.mark == null) ix.mark = c;
-        else if (/^member\b/.test(a) && ix.text == null && ix.loc == null) ix.text = c;
+        if (/^mark$|^bar (mark|id)$/.test(a) && ix.mark == null) ix.mark = c;
+        else if (/^(member|element)\b/.test(a) && ix.text == null && ix.loc == null) ix.text = c;
         else if (/^location/.test(a)) ix.loc = c;
         else if (/^b\.?\s*no/.test(a)) ix.bno = c;
         else if (/^shape/.test(a)) ix.shape = c;
         else if (/^dia\b|^[øØ]\s*mm$|^ø/.test(a) && ix.dia == null) ix.dia = c;
         else if (/^no\.? of members?/.test(a)) ix.mem = c;
         else if (/^bars per member/.test(a)) ix.each = c;
+        else if (/^total no/.test(a) && ix.tot == null) ix.tot = c;
         else if (/^cut length|^length/.test(a) && ix.len == null) ix.len = c;
         if (/^each$/.test(b) && ix.each == null) { ix.each = c; ix.two = 1; }
         else if (/^member$/.test(b) && ix.mem == null) ix.mem = c;
       }
-      if (ix.dia != null && ix.len != null && ix.each != null && ix.mem != null) return readBars(sh, F, r + (ix.two ? 2 : 1), ix, C);
+      if (ix.each == null && ix.mem == null && ix.tot != null && ix.text != null) ix.each = ix.tot;   // only a total number of bars
+      if (ix.dia != null && ix.len != null && ix.each != null && (ix.mem != null || ix.each === ix.tot)) return readBars(sh, F, r + (ix.two ? 2 : 1), ix, C);
     }
     return null;
   }
@@ -164,8 +200,8 @@
       if (dia > 0 && dia <= 60 && isNum(row[ix.len])) {
         if (!g) groups.push(g = { title: '', lines: [], partText: part, sheet: sh.name });
         var pick = function (c) { return plainFormula(F[r] && F[r][c]) || String(r6(Number(row[c]) || 0)); };
-        var l = { dia: Math.round(dia), len: pick(ix.len), each: pick(ix.each), mem: isNum(row[ix.mem]) ? pick(ix.mem) : '1', bno: '', shape: '', mark: '' };
-        if (ix.mark != null) { l.bno = txt(row[ix.mark]).slice(0, 20); l.mark = label.slice(0, 120); }
+        var l = { dia: Math.round(dia), len: pick(ix.len), each: pick(ix.each), mem: ix.mem != null && isNum(row[ix.mem]) ? pick(ix.mem) : '1', bno: '', shape: '', mark: '' };
+        if (ix.mark != null) { l.bno = txt(row[ix.mark]).slice(0, 20); l.mark = label.slice(0, 120); if (ix.shape != null) l.shape = txt(row[ix.shape]).slice(0, 40); }
         else { l.mark = label.slice(0, 120); l.bno = ix.bno != null ? txt(row[ix.bno]).slice(0, 20) : ''; l.shape = ix.shape != null ? txt(row[ix.shape]).slice(0, 40) : ''; }
         var k = C.calc(l);
         if (k) { l.kg = k.kg; l.bars = k.bars; l.exact = k.length * l.dia * l.dia / 162; g.lines.push(l); }
@@ -189,13 +225,13 @@
   function parse(sheets, L, C) {
     var out = { take: [], bars: [], boqs: [] };
     (sheets || []).forEach(function (sh) {
-      var t = parseTake(sh);
+      var t = parseTake(sh) || parseRegister(sh);
       if (t) { if (t.blocks.length) out.take.push(t); return; }
       var b = parseBars(sh, C);
       if (b) { out.bars.push(b); return; }
       if (!/\bboq\b|bill|quantit/i.test(sh.name)) return;
       var q = L.boqFromRows(sh.rows);
-      if (q && q.items.length) out.boqs.push({ name: sh.name, items: q.items, formulas: sh.formulas || [] });
+      if (q && q.items.length) out.boqs.push({ name: sh.name, items: q.items, formulas: sh.formulas || [], rows: sh.rows });
     });
     return out;
   }
@@ -235,6 +271,23 @@
     return { s: na ? 0.75 * both / Math.max(1, Math.min(na, Object.keys(b).length)) : 0, end: rows.length };
   }
 
+  /* a register may have several rows for one BoQ item */
+  function linkRegister(ts, b, pool, taken) {
+    var free = function (x) { return !x.item; };
+    /* the BOQ sheet says it itself: "Detailed takeoff item 1.3" */
+    if (b && b.link.n) b.items.forEach(function (x) {
+      var it = b.link.map[x.row], m = it && /take\s*-?\s*off\s+items?\s+(\d[\d.]*\d)/i.exec((b.rows[x.row - 1] || []).map(txt).join(' '));
+      if (m) ts.blocks.filter(free).forEach(function (t) { if (t.no === m[1] && normUnit(t.unit) === normUnit(it.unit)) { t.item = it; t.how = 'row'; taken[itemKey(it)] = 1; } });
+    });
+    /* rows one after the other, in the same unit, that add up to the quantity of one BoQ item: proposed, to be checked */
+    pool.forEach(function (it) {
+      var q = Number(it.qty), hits = []; if (!(q > 0) || taken[itemKey(it)]) return;
+      var rows = ts.blocks.filter(function (t) { return !t.item && normUnit(t.unit) === normUnit(it.unit); });
+      for (var i = 0; i < rows.length; i++) for (var j = i, s = 0; j < rows.length && s < q * 1.001; j++) { s += rows[j].total; if (j > i && Math.abs(s - q) <= 0.0005 * q) hits.push(rows.slice(i, j + 1)); }
+      if (hits.length === 1) { hits[0].forEach(function (t) { t.item = it; t.how = 'guess'; }); taken[itemKey(it)] = 1; }
+    });
+  }
+
   function link(parsed, p, C) {
     var boq = (p.boq || []).filter(measurable);
     /* every BOQ sheet gets a block of its own; the best fits choose first, and a weak fit means that this BOQ is not in the project */
@@ -253,7 +306,7 @@
       });
       if (hit) return hit;
       function pre(s) { return norm(s.replace(/take\s*-?\s*off(\s*sheet)?|boq|bill of quantit\w*/gi, '')); }
-      return parsed.boqs.filter(function (b) { return pre(b.name) === pre(ts.sheet); })[0] || null;
+      return parsed.boqs.filter(function (b) { return pre(b.name) === pre(ts.sheet); })[0] || (parsed.boqs.length === 1 && parsed.take.length === 1 ? parsed.boqs[0] : null);
     }
     parsed.take.forEach(function (ts) {
       var b = boqOf(ts), pre = b && b.link;
@@ -270,6 +323,7 @@
         var row = (b && b.cells && b.cells[ts.sheet + '!' + x.cell]) || x.boqRow;
         if (row && pre && pre.map[row]) { x.item = pre.map[row]; x.how = 'row'; taken[itemKey(x.item)] = 1; }
       });
+      if (ts.register) linkRegister(ts, b, pool, taken);
       [0.8, 0.6].forEach(function (min) {   // sure ones first, so that a guess never takes the item of a sure one
         var last = -1;
         ts.blocks.forEach(function (x) {
@@ -301,8 +355,23 @@
           var k = x.key.replace(/^(sub|super)\s*-?\s*structure\b/, '$1');
           if (g.part == null && want.some(function (w) { return w && (w === k || (w.split(' ')[0] === k.split(' ')[0] && /^(sub|super)$/.test(w.split(' ')[0])) || (w.length > 7 && k.length > 7 && (w.indexOf(k) === 0 || k.indexOf(w) === 0))); })) g.part = x.key;
         });
+        if (!parts.length) g.part = '';   // no steel items by diameter in this BoQ
         if (g.part == null && parts.length === 1) g.part = parts[0].key;
       });
+      /* groups named after members only ("COLUMNS", "STAIRS"): the free part of the BoQ whose steel they add up to, diameter by diameter */
+      var rest = bs.groups.filter(function (g) { return g.part == null; }), used = {}, kg = {};
+      if (!rest.length) return;
+      parsed.bars.forEach(function (o) { o.groups.forEach(function (g) { if (g.part != null) used[g.part] = 1; }); });
+      rest.forEach(function (g) { g.lines.forEach(function (l) { kg[l.dia] = (kg[l.dia] || 0) + l.kg; }); });
+      var fit = parts.filter(function (x) {
+        if (used[x.key]) return false;
+        var its = ix.items.filter(function (e) { return e.part === x.key; }), n = 0;
+        return its.every(function (e) { var q = Number(e.item.qty) / (C.unitFactor(e.item.unit) || 1), k = kg[e.dia] || 0; if (k) n++; return Math.abs(q - k) <= Math.max(1, 0.02 * k); }) && n === Object.keys(kg).length;
+      })[0];
+      if (fit) { rest.forEach(function (g) { g.part = fit.key; }); return; }
+      /* quantities differ: a sheet that has the substructure goes on with the superstructure, shown to the user to check */
+      var sup = parts.filter(function (x) { return /^super/.test(x.key); })[0];
+      if (sup && bs.groups.some(function (g) { return /^sub/.test(g.part || ''); })) rest.forEach(function (g) { g.part = sup.key; g.ask = true; });
     });
     return parsed;
   }
@@ -378,6 +447,12 @@
     parsed.bars.forEach(function (bs) { if (!bs.off && o.bars) out.bars = out.bars.concat(barRecords(bs, ix, o)); });
     var skip = out.bars.length > 0;
     parsed.take.forEach(function (ts) { if (ts.off || !o.take) return; var r = records(ts, C, { skipBars: skip, date: o.date }); out.take = out.take.concat(r.recs); out.skipped += r.skipped; });
+    /* the same steel in the take-off as one typed weight: it is already in the bar lines */
+    if (skip) {
+      var w = C.totals({ boq: p.boq, bars: out.bars }), tk = sumBy(out.take), dup = {};
+      (p.boq || []).forEach(function (it) { var k = itemKey(it), f = C.unitFactor(it.unit); if (f && w[k] && tk[k] && Math.abs(tk[k] - w[k] * f) <= 0.02 * w[k] * f) dup[k] = 1; });
+      out.take = out.take.filter(function (r) { if (!dup[r.itemId]) return true; out.skipped++; return false; });
+    }
     var t = sumBy(out.take), tmp = { boq: p.boq, bars: out.bars }, kg = C.totals(tmp);
     out.total = function (it) { var k = itemKey(it), f = C.unitFactor(it.unit); return r6((t[k] || 0) + (kg[k] || 0) * (f == null ? 1 : f)); };
     out.items = (p.boq || []).filter(function (it) { return measurable(it) && (t[itemKey(it)] != null || kg[itemKey(it)] != null); });
