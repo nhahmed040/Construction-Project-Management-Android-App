@@ -32,3 +32,39 @@ S.setNorm(q, 1, 'auto'); assert.strictEqual(q.sched.tasks['1'].tpl, auto); asser
 var r2 = L.sanitizeProject({ name: 'X', boqLines: 2, boq: [] }, 1); S.setNorm(q, 1, other.id); L.applyProjectRecords(r2, L.projectRecords(q));
 assert.strictEqual(r2.sched.tasks['1'].hand, 1, 'synced');
 console.log('hand norms ok');
+
+/* the heading rows repeat on every printed page of the BoQ workbook */
+var E = require('../web/excel.js'), bw = E.boqWorkbook(q);
+bw.sheets.forEach(function (s) { assert.ok(s.printTitles && s.sign, s.name + ': headings repeat, signature line'); });
+var bq = bw.sheets.filter(function (s) { return s.name === 'BOQ'; })[0];
+assert.strictEqual(bq.rows[bq.printTitles[1] - 1][1].v, 'Description');
+console.log('print titles ok');
+/* Excel refuses a header or footer of more than 255 characters */
+var bytes = Buffer.from(E.toBytes({ sheets: [true, 'line', true].map(function (g, i) { return { name: 'S' + i, cols: [9], rows: [[{ v: 1 }]], sign: g, landscape: i < 2, info: { project: 'P & Q <'.repeat(30), client: 'C'.repeat(90), location: 'L'.repeat(90), contractor: 'K'.repeat(90) } }; }) })).toString('utf8');
+var hf = bytes.match(/<odd(Header|Footer)>[^<]*/g);
+assert.strictEqual(hf.length, 6);
+hf.forEach(function (x) { var y = x.replace(/<[^>]*>/, '').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&amp;/g, '&'); assert.ok(y.length <= 255, y.length + ' characters'); });
+console.log('header and footer length ok');
+
+/* a workbook with blocks: the grand total adds the amounts; a rate analysis file on its own points to no other sheet */
+var pb = L.sanitizeProject({ name: 'B', boqLines: 2, blocks: [{ id: 'a', name: 'Main' }, { id: 'b', name: 'Guard' }], boq: [{ id: 2, desc: 'Wall', unit: 'M²', qty: 10, rate: 100, blk: 'a' }, { id: 4, desc: 'Wall', unit: 'M²', qty: 5, rate: 100, blk: 'b' }] }, 1);
+var gs = E.boqWorkbook(pb).sheets[0], tr = gs.rows.filter(function (r) { return r && r[2] && r[2].v === 'TOTAL'; })[0];
+assert.strictEqual(tr[3].f, 'SUM(D9:D10)');
+pb.analyses = [{ id: 'x', itemId: 2, output: 5, overhead: 0.1, profit: 0.1, mats: [{ desc: 'Cement', unit: 'qtl', qty: 1, price: 10 }], labs: [], eqps: [] }];
+var aw = E.analysisWorkbook(pb, L.sanitizePriceLib({}), []);
+assert.ok(aw && !/BOQ!|'BOQ'!/.test(JSON.stringify(aw.sheets)), 'no link to a missing BOQ sheet');
+console.log('workbook totals and links ok');
+/* one kind of border on every signed sheet; a certificate keeps its own */
+var mix = [[{ v: 'a', s: { border: 'medium' } }, { v: 'b', s: { bd: { l: 'double', r: null, t: 'medium', b: 'thin' } } }]];
+var xmlOf = function (sign) { return Buffer.from(E.toBytes({ sheets: [{ name: 'S', cols: [9, 9], rows: mix, sign: sign }] })).toString('utf8'); };
+assert.ok(!/style="(medium|double)"/.test(xmlOf(true)) && /style="thin"/.test(xmlOf(true)), 'thin lines only');
+assert.ok(/style="medium"/.test(xmlOf(false)), 'unsigned sheets are left alone');
+console.log('borders ok');
+/* the project box is as wide as its text, not as the table */
+var pb = Buffer.from(E.toBytes({ sheets: [{ name: 'S', sign: true, printTitles: [1, 3], cols: [9, 30, 10, 10, 10], rows: [[{ v: 'Project :- Short name' }], null, ['a', 'b', 'c', 'd', 'e'].map(function (v) { return { v: v, s: { border: 'thin' } }; })] }] })).toString('utf8');
+assert.ok(/mergeCell ref="A1:B1"/.test(pb), 'the box ends where the text ends');
+console.log('project box ok');
+var hd2 = [[null, { v: 'Project :- A long project name here', s: { bd: { l: 'thin' } } }], [null, { v: 'Place', s: { border: 'thin' } }, { v: 'Bars', s: { border: 'thin' } }, { v: null }], [null, { v: null }, { v: 'Each', s: { border: 'thin' } }, { v: 'Total', s: { border: 'thin' } }]];
+var hx = Buffer.from(E.toBytes({ sheets: [{ name: 'S', sign: true, printTitles: [1, 3], cols: [4, 60, 9, 9], rows: hd2 }] })).toString('utf8');
+assert.ok(/mergeCell ref="B1:B1"/.test(hx) || !/mergeCell ref="C1/.test(hx), 'a heading of two rows does not move the box');
+console.log('bar project box ok');

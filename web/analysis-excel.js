@@ -27,7 +27,7 @@
   }
 
   /* project: has design { boq, analyses }; lib: the price library. Returns { sheets, rates: { itemId: formula text }, count } */
-  function build(project, lib, tpls) {
+  function build(project, lib, tpls, alone) {   // alone: a workbook without the BOQ sheet, so nothing may point to it
     var d = project.design, boq = d.boq, ans = (d.analyses || []).filter(function (a) { return boq.some(function (i) { return i.id === a.itemId; }); });
     lib = lib || { materials: [], labour: [], equipment: [], overhead: 0.1, profit: 0.1 };
     if (!ans.length) return { sheets: [], rates: {}, count: 0 };
@@ -88,19 +88,20 @@
       function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
       var name = names[si];
       put(1, 0, { v: ((sec.g.no ? sec.g.no + ' - ' : '') + sec.g.desc).toUpperCase(), s: st({ b: true, sz: 14 }, base) });
-      put(2, 0, { f: 'HYPERLINK("#\'BOQ\'!A1","<< Back to BOQ")', v: '<< Back to BOQ', s: st({ color: '0563C1' }, base) });
+      if (!alone) put(2, 0, { f: 'HYPERLINK("#\'BOQ\'!A1","<< Back to BOQ")', v: '<< Back to BOQ', s: st({ color: '0563C1' }, base) });
       var b = 4;
       sec.items.forEach(function (x) {
-        if (x.head) { put(b, 0, { v: x.head, s: secFill }); for (var hc = 1; hc <= 14; hc++) put(b, hc, { s: secFill }); b += 2; }
+        if (x.head) { put(b, 0, { v: x.head, s: secFill }); for (var hc = 1; hc <= 15; hc++) put(b, hc, { s: secFill }); b += 2; }
         var it = x.it, an = byItem[it.id], c = L.analysisCalc(an), n = Math.max(6, an.mats.length, an.labs.length, an.eqps.length);
         seq += 1;
         var no = ('00' + seq).slice(-3);
         put(b + 1, 0, { v: 'Work item-' + no + '   (BOQ item ' + (it.no || '-') + ', BOQ row ' + x.row + ')', s: bold });
-        put(b + 2, 0, { v: it.desc, s: boxW }); for (var k = 1; k <= 14; k++) put(b + 2, k, { s: boxW });
-        merges.push('A' + (b + 2) + ':O' + (b + 2)); heights[b + 2] = Math.min(90, 16 * Math.max(1, Math.ceil(it.desc.length / 110)));
+        put(b + 2, 0, { v: it.desc, s: boxW }); for (var k = 1; k <= 15; k++) put(b + 2, k, { s: boxW });
+        merges.push('A' + (b + 2) + ':P' + (b + 2)); heights[b + 2] = Math.min(90, 16 * Math.max(1, Math.ceil(it.desc.length / 110)));
         var out = b + 3;
+        for (var fc = 0; fc <= 15; fc++) { put(out, fc, { s: box }); put(b + 4, fc, { s: secFill }); }
         put(out, 0, { v: 'Unit of measure', s: secFill }); put(out, 1, { v: it.unit, s: box }); put(out, 2, { v: 'BOQ qty', s: secFill });
-        put(out, 3, { f: 'BOQ!$D$' + x.row, v: it.qty, s: qty });
+        put(out, 3, alone ? { v: it.qty, s: qty } : { f: 'BOQ!$D$' + x.row, v: it.qty, s: qty });
         put(out, 10, { v: 'Daily output (units/day)', s: secFill }); put(out, 13, { v: an.output || null, s: inpQty });
         put(b + 4, 0, { v: 'a) MATERIAL COST', s: secFill }); put(b + 4, 5, { v: 'b) LABOUR COST', s: secFill }); put(b + 4, 10, { v: 'c) EQUIPMENT COST', s: secFill });
         ['Description', 'Unit', 'Qty per unit', 'Unit price', 'Cost per unit', 'Trade', 'No', 'UF', 'Wage/day', 'Daily cost', 'Description', 'No', 'UF', 'Rental/day', 'Daily cost', 'Basis of quantity / note']
@@ -137,14 +138,16 @@
         put(t, 9, { f: 'SUM(J' + r0 + ':J' + r1 + ')', v: r6(c.labDaily), s: total });
         put(t, 10, { v: 'Equipment daily cost', s: secFill }); for (var z3 = 11; z3 <= 13; z3++) put(t, z3, { s: secFill });
         put(t, 14, { f: 'SUM(O' + r0 + ':O' + r1 + ')', v: r6(c.eqpDaily), s: total });
+        put(t, 15, { s: secFill });
         var pc = t + 2;
         put(pc, 0, { v: 'Price check', s: bold });
         put(pc, 1, { f: 'IF(SUMPRODUCT((C' + r0 + ':C' + r1 + '>0)*(D' + r0 + ':D' + r1 + '=0))+SUMPRODUCT((G' + r0 + ':G' + r1 + '>0)*(I' + r0 + ':I' + r1 + '=0))+SUMPRODUCT((L' + r0 + ':L' + r1 + '>0)*(N' + r0 + ':N' + r1 + '=0))>0,"INCOMPLETE - missing price","OK")', v: c.missing ? 'INCOMPLETE - missing price' : 'OK', s: bold });
         var o = '$N$' + out;
+        for (var pr = 0; pr < 6; pr++) { for (var pq = 5; pq <= 9; pq++) put(pc + pr, pq, { s: box }); merges.push('F' + (pc + pr) + ':' + (pr === 4 ? 'H' : 'I') + (pc + pr)); }
         put(pc, 5, { v: 'Material cost per unit (a)', s: box }); put(pc, 9, { f: 'E' + t, v: r6(c.a), s: num });
         put(pc + 1, 5, { v: 'Labour cost per unit (b) = daily cost / output', s: box }); put(pc + 1, 9, { f: 'IF(' + o + '>0,J' + t + '/' + o + ',0)', v: r6(c.b), s: num });
         put(pc + 2, 5, { v: 'Equipment cost per unit (c) = daily cost / output', s: box }); put(pc + 2, 9, { f: 'IF(' + o + '>0,O' + t + '/' + o + ',0)', v: r6(c.c), s: num });
-        put(pc + 3, 5, { v: 'Direct cost per unit (a+b+c)', s: bold }); put(pc + 3, 9, { f: 'SUM(J' + pc + ':J' + (pc + 2) + ')', v: r6(c.direct), s: st({ b: true }, num) });
+        put(pc + 3, 5, { v: 'Direct cost per unit (a+b+c)', s: st({ b: true }, box) }); put(pc + 3, 9, { f: 'SUM(J' + pc + ':J' + (pc + 2) + ')', v: r6(c.direct), s: st({ b: true }, num) });
         var anMk = (an.overhead || 0) + (an.profit || 0), libMk = (lib.overhead || 0) + (lib.profit || 0), useLib = Math.abs(anMk - libMk) < 1e-9;
         put(pc + 4, 5, { v: 'Overhead ' + Math.round((an.overhead || 0) * 10000) / 100 + '% + profit ' + Math.round((an.profit || 0) * 10000) / 100 + '%', s: box });
         put(pc + 4, 8, useLib ? { f: 'Rates!$C$3', v: anMk, s: st({ fmt: '0.0%', h: 'right' }, box) } : { v: anMk, s: st({ fmt: '0.0%', color: BLUE, h: 'right' }, box) });
@@ -172,7 +175,7 @@
         { v: miss ? 'MISSING' : m.sub ? 'SUBSTITUTE' : 'LIST', s: st(rowS, box) }, { v: m.note, s: st(rowS, boxW) },
         { v: m.transport > 0 ? m.transport : null, s: st(st(rowS, inpQty)) }, { v: m.group, s: st(rowS, box) }, { v: m.date, s: st(rowS, box) }, { v: m.vat > 0 ? m.vat : null, s: st(st(rowS, inpQty)) }, { v: m.local || '', s: st(rowS, box) }]);
     });
-    sheets.push({ name: 'Materials', cols: [11, 62, 12, 12, 12, 11, 12, 13, 60, 12, 24, 12, 12, 28], rows: mr });
+    sheets.push({ name: 'Materials', printTitles: [3, 3], cols: [11, 62, 12, 12, 12, 11, 12, 13, 60, 12, 24, 12, 12, 28], rows: mr });
 
     /* ---- Rates ---- */
     var rr = [[{ v: 'RATES - labour (from your price list) and equipment', s: st({ b: true, sz: 13 }, base) }], [],
@@ -195,7 +198,7 @@
         { v: (usedIn[m.id] || []).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', '), s: box },
         miss ? { f: 'IF(Materials!D' + r + '<>"","YES","NO - still blank")', v: 'NO - still blank', s: box } : { v: 'Substitute price in use', s: box }]);
     });
-    sheets.push({ name: 'Missing Prices', cols: [11, 62, 13, 90, 40, 22], rows: mp });
+    sheets.push({ name: 'Missing Prices', printTitles: [3, 3], cols: [11, 62, 13, 90, 40, 22], rows: mp });
 
     /* ---- reports, added after the existing sheets and only when there is something to report ---- */
     var rtoday = L.todayStr(), t2 = function (x) { return { v: x, s: box }; }, t2w = function (x) { return { v: x, s: boxW }; };
@@ -212,7 +215,7 @@
         t2(an.apu ? an.apuRev || 1 : ''), t2(tp ? tp.rev || 1 : ''), rmoney(c.total), t2(hs.length ? hs[hs.length - 1].d : ''),
         t2w(hs.map(function (h) { return (h.d || 'before') + ': ' + h.total.toFixed(2) + (h.why && h.why !== 'before' ? ' (' + h.why + ')' : ''); }).join('\n'))]);
     });
-    if (rli.length) sheets.push({ name: 'Library Info', cols: [9, 56, 8, 11, 44, 10, 10, 14, 13, 50],
+    if (rli.length) sheets.push({ name: 'Library Info', printTitles: [3, 3], cols: [9, 56, 8, 11, 44, 10, 10, 14, 13, 50],
       rows: [rtitle('LIBRARY LINKS AND RATE HISTORY'), [], rhd(['Item', 'Description', 'Unit', 'Code', 'Library analysis', 'Linked rev', 'Latest rev', 'Unit cost now', 'Last change', 'Change history (date: unit cost)'])].concat(rli) });
     /* every price that has changed: old value to new value, with the date it was set */
     var rpc = [];
@@ -227,7 +230,7 @@
         });
       });
     });
-    if (rpc.length) sheets.push({ name: 'Price Changes', cols: [12, 56, 13, 14, 13, 14, 12],
+    if (rpc.length) sheets.push({ name: 'Price Changes', printTitles: [3, 3], cols: [12, 56, 13, 14, 13, 14, 12],
       rows: [rtitle('PRICE CHANGES (most recent first for each price)'), [], rhd(['Kind', 'Price', 'Old date', 'Old price', 'New date', 'New price', 'Change %'])].concat(rpc) });
     /* analysis lines whose price in the library is older than the limit */
     var rsp = L.stalePrices(lib, rtoday), rstale = {};
@@ -242,7 +245,7 @@
         });
       });
     });
-    if (rsl.length) sheets.push({ name: 'Stale Prices', cols: [9, 56, 12, 48, 13, 12],
+    if (rsl.length) sheets.push({ name: 'Stale Prices', printTitles: [3, 3], cols: [9, 56, 12, 48, 13, 12],
       rows: [rtitle('PRICES OLDER THAN ' + lib.staleMonths + ' MONTHS (as of ' + rtoday + ')'), [], rhd(['Item', 'Description', 'Kind', 'Line', 'Price date', 'Months old'])].concat(rsl) });
     return { sheets: sheets, rates: rates, count: ans.length };
   }

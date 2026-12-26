@@ -12,7 +12,26 @@
 })(this, function () {
   'use strict';
 
-  function signOff() { return typeof window !== 'undefined' && window.CBSignOn === false; }   // Settings: print the signature line
+  /* sheets without project rows of their own (the rate analyses, price lists): the project information in the printed page header.
+     info: { project, client, location, contractor } */
+  function infoHeader(o) {
+    if (!o) return '';
+    function p(label, v) { v = String(v || '').replace(/\s+/g, ' ').trim(); if (v.length > 34) v = v.slice(0, 33) + '…'; return v ? label + ' :- ' + v.replace(/&/g, '&&') : ''; }
+    var a = [p('Project', o.project), p('Client', o.client)].filter(Boolean).join('     '), b = [p('Location', o.location), p('Contractor', o.contractor)].filter(Boolean).join('     ');
+    return a || b ? '&amp;L&amp;7' + esc([a, b].filter(Boolean).join('\n')) : '';
+  }
+  /* The signature line in the printed footer. scaleWithDoc="0": a wide sheet is shrunk to the page width, but its signature line is not,
+     so it is as easy to read and to write on as on the other sheets. The lengths are made for A4 with 0.5 inch margins. */
+  /* Excel takes at most 255 characters in a header or a footer. */
+  function footerXml(sh) {
+    if (!sh.sign) return sh.footer ? '<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>' : '';
+    function u(n) { return new Array(n + 1).join('_'); }
+    function part(who, a, b, c) { return who + ' By :- ' + u(a) + ' Signature :- ' + u(b) + ' Date :- ' + u(c); }
+    var land = sh.landscape, len = land ? [25, 11, 6] : [20, 11, 7], sz = '&amp;' + (land ? 6 : 5), foot;
+    if (sh.sign === 'line') foot = '&amp;L&amp;7' + part('Prepared', 84, 40, 32).replace(' Signature', '   Signature').replace(' Date', '   Date');   // schedule sheets: Prepared By is enough
+    else foot = [['&amp;L', 'Prepared'], ['&amp;C', 'Checked'], ['&amp;R', 'Approved']].map(function (x) { return x[0] + sz + part.apply(null, [x[1]].concat(len)); }).join('');
+    return '<headerFooter scaleWithDoc="0"><oddHeader>' + infoHeader(sh.info) + '&amp;R&amp;7Page &amp;P of &amp;N</oddHeader><oddFooter>' + foot + '</oddFooter></headerFooter>';
+  }
   function esc(v) {
     return String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -99,7 +118,7 @@
     var fillId = s.fill ? this.idx(this.fills, s.pat ? '<fill><patternFill patternType="' + s.pat + '"><fgColor rgb="FF' + (s.fg || '808080') + '"/><bgColor rgb="FF' + s.fill + '"/></patternFill></fill>' : '<fill><patternFill patternType="solid"><fgColor rgb="FF' + s.fill + '"/><bgColor indexed="64"/></patternFill></fill>') : 0;
     /* border: one style for all four sides, or bd: { l, r, t, b } with a style (thin, medium, double ...) per side */
     var bdm = s.bd || (s.border ? { l: s.border, r: s.border, t: s.border, b: s.border } : null);
-    var side = function (n) { var st = bdm && bdm[{ left: 'l', right: 'r', top: 't', bottom: 'b' }[n]]; return st ? '<' + n + ' style="' + st + '"><color auto="1"/></' + n + '>' : '<' + n + '/>'; };
+    var side = function (n) { var st = bdm && bdm[{ left: 'l', right: 'r', top: 't', bottom: 'b' }[n]]; return st ? '<' + n + ' style="' + st + '">' + (s.bc ? '<color rgb="FF' + s.bc + '"/>' : '<color auto="1"/>') + '</' + n + '>' : '<' + n + '/>'; };
     var borderId = bdm ? this.idx(this.borders, '<border>' + side('left') + side('right') + side('top') + side('bottom') + '<diagonal/></border>') : 0;
     var fmtId = 0;
     if (s.fmt) {
@@ -137,6 +156,7 @@
         var o = (typeof cell === 'object') ? cell : { v: cell };
         var ref = colName(c) + (r + 1);
         var os = o.s;
+        if (sh.sign && os) os = dress(os);
         if (styles.layout && os && os.border && !os.fill && r % 2 === 0 && r > 3) os = Object.assign({}, os, { fill: styles.layout === 'colour' ? 'EAF1FA' : 'F5F5F5' });   // banded rows on the bordered, unfilled cells
         var s = styles.get(os);
         var sa = s ? ' s="' + s + '"' : '';
@@ -165,24 +185,24 @@
       ? '<mergeCells count="' + sh.merges.length + '">' + sh.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>' : '';
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
-      '<sheetViews><sheetView workbookViewId="0"' + (sh.hideGrid ? ' showGridLines="0"' : '') + (sh.zoom ? ' zoomScale="' + sh.zoom + '" zoomScaleNormal="' + sh.zoom + '"' : '') + '>' +
+      '<sheetViews><sheetView workbookViewId="0"' + (sh.hideGrid || sh.sign ? ' showGridLines="0"' : '') + (sh.zoom ? ' zoomScale="' + sh.zoom + '" zoomScaleNormal="' + sh.zoom + '"' : '') + '>' +
         (sh.freezeRows ? '<pane ySplit="' + sh.freezeRows + '" topLeftCell="A' + (sh.freezeRows + 1) + '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' + (sh.freezeRows + 1) + '" sqref="A' + (sh.freezeRows + 1) + '"/>' : '') +
         '</sheetView></sheetViews>' +
       '<sheetFormatPr defaultRowHeight="15"/>' +
       (cols ? '<cols>' + cols + '</cols>' : '') +
       '<sheetData>' + rows + '</sheetData>' + merges +
-      '<pageMargins left="' + ((sh.margins || {}).l || 0.5) + '" right="' + ((sh.margins || {}).r || 0.5) + '" top="' + ((sh.margins || {}).t || 0.6) + '" bottom="' + (sh.sign && !signOff() ? Math.max(0.7, (sh.margins || {}).b || 0) : ((sh.margins || {}).b || 0.6)) + '" header="0.3" footer="0.3"/>' +
+      '<pageMargins left="' + ((sh.margins || {}).l || 0.5) + '" right="' + ((sh.margins || {}).r || 0.5) + '" top="' + ((sh.margins || {}).t || 0.6) + '" bottom="' + (sh.sign ? Math.max(0.7, (sh.margins || {}).b || 0) : ((sh.margins || {}).b || 0.6)) + '" header="0.3" footer="0.3"/>' +
       '<pageSetup paperSize="9" orientation="' + (sh.landscape ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/>' +
-      (sh.sign && !signOff() ? (sh.sign === 'line' ? '<headerFooter><oddHeader>&amp;7&amp;RPage &amp;P of &amp;N</oddHeader><oddFooter>&amp;L&amp;7Prepared By :- ____________________________________________________________________________________   Signature :- ________________________________________   Date :- ________________________________</oddFooter></headerFooter>' :  '<headerFooter><oddHeader>&amp;7&amp;RPage &amp;P of &amp;N</oddHeader><oddFooter>&amp;L&amp;6Prepared By :- _________________________ Signature :- ___________ Date :- ______&amp;C&amp;6Checked By :- _________________________ Signature :- ___________ Date :- ______&amp;R&amp;6Approved By :- _________________________ Signature :- ___________ Date :- ______</oddFooter></headerFooter>') : sh.footer ? '<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>' : '') +
+      footerXml(sh) +
       ((sh.rowBreaks || []).length ? '<rowBreaks count="' + sh.rowBreaks.length + '" manualBreakCount="' + sh.rowBreaks.length + '">' + sh.rowBreaks.map(function (b) { return '<brk id="' + b + '" max="16383" man="1"/>'; }).join('') + '</rowBreaks>' : '') +
       '</worksheet>';
   }
 
-  /* repeat the header rows on every printed page: sheet.printTitles = [firstRow, lastRow] */
+  /* repeat the header rows on every printed page: sheet.printTitles = [firstRow, lastRow]; a schedule sheet (banner) also repeats its title and project rows */
   function definedNames(sheets) {
     var out = sheets.map(function (s, i) {
       if (!s.printTitles) return '';
-      return '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' + esc(s.name.slice(0, 31).replace(/'/g, "''")) + '\'!$' + s.printTitles[0] + ':$' + s.printTitles[1] + '</definedName>';
+      return '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' + esc(s.name.slice(0, 31).replace(/'/g, "''")) + '\'!$' + (s.banner ? 1 : s.printTitles[0]) + ':$' + s.printTitles[1] + '</definedName>';
     }).join('');
     return out ? '<definedNames>' + out + '</definedNames>' : '';
   }
@@ -192,13 +212,77 @@
     try { if (typeof module === 'object' && module.exports) return require('./xlsx-theme.js'); } catch (e) { /* none */ }
     return typeof self !== 'undefined' && self.CBXlsxTheme ? self.CBXlsxTheme : null;
   }
+  /* One design for every sheet that carries the signature line (certificates and the cover keep their own): one font, thin soft grey lines,
+     navy main groups, light blue sections, grey headings, numbers in the middle of their row. The chosen style (xlsx-theme.js) comes on top. */
+  var LINE = '8C8C8C', FILLS = { BDD7EE: '1F3864', E8F1FA: 'D9E1F2', D8D8D8: 'D9D9D9', BFBFBF: 'D9D9D9', D0D0D0: 'D9D9D9' };
+  function dress(s) {
+    var o = Object.assign({}, s), f = o.fill && String(o.fill).toUpperCase();
+    o.font = 'Calibri';
+    if (o.bd) { var bd = {}; ['l', 'r', 't', 'b'].forEach(function (k) { bd[k] = o.bd[k] ? 'thin' : null; }); o.bd = bd; } else if (o.border) o.border = 'thin';
+    if (o.bd || o.border) { o.bc = LINE; if (!o.wrap && !o.rot && o.v !== 'center') o.v = 'center'; }
+    if (f && FILLS[f]) { o.fill = FILLS[f]; if (f === 'BDD7EE') o.color = 'FFFFFF'; }
+    return o;
+  }
+  /* One look for the project rows ("Project :- ...") on top of every sheet: a box with thin lines, only as wide as the columns their text
+     needs (the longest row decides, so the rows end at the same column), never wider than the table below.
+     sheet.spanRow: a single line below it (Project Time Span) that gets the same box. */
+  function projectBox(sh) {
+    if (!sh.sign) return sh;
+    var top = [], r, c, row, hr = sh.printTitles && sh.rows[sh.printTitles[1] - 1], first = -1, last = -1;
+    function filled(x) { return x && x.v != null && x.v !== '' || x && x.f; }
+    for (r = 0; r < Math.min(8, sh.rows.length); r++) {
+      row = sh.rows[r]; if (!row) { if (top.length) break; continue; }
+      var at = -1; for (c = 0; c < row.length; c++) if (filled(row[c])) { at = c; break; }
+      var ce = at >= 0 && row[at];
+      if (ce && typeof ce.v === 'string' && /^[^:]{2,40}:-/.test(ce.v)) top.push([r, at]); else if (top.length) break;
+    }
+    if (!top.length) return sh;
+    if (hr) for (c = 0; c < hr.length; c++) if (hr[c] && (filled(hr[c]) || hr[c].s && hr[c].s.border)) { if (first < 0) first = c; last = c; }
+    if (last <= first) { first = 0; last = (sh.cols || []).length - 1; }
+    first = Math.min(first, top[0][1]);   // a heading of two rows can start further right in its second row
+    if (last <= first) return sh;
+    var full = last;
+    function lastFor(len, from) { var w = 0, k = from; for (; k < full; k++) { w += (sh.cols || [])[k] || 8.43; if (w >= len) break; } return k; }
+    function long(x) { return String(x.v).length * ((x.s && x.s.sz || 11) / 11) * 1.12 + 1; }   // bold letters are a little wider
+    last = first; top.forEach(function (x) { last = Math.max(last, lastFor(long(sh.rows[x[0]][x[1]]), first)); });
+    var out = Object.assign({}, sh, { rows: sh.rows.slice(), merges: (sh.merges || []).slice(), heights: Object.assign({}, sh.heights) });
+    function side(i, n) { return { t: i === 0 ? 'medium' : 'thin', b: i === n - 1 ? 'medium' : 'thin' }; }
+    function boxed(old, base, i, n, keep) {
+      var nw = [], k; for (k = 0; k < Math.max(old.length, last + 1); k++) nw[k] = k < first || k > last ? (keep ? old[k] : null) : { v: keep && old[k] ? old[k].v : null, s: Object.assign({}, keep && old[k] && old[k].s || base, { border: null, v: 'center', bd: Object.assign(side(i, n), { l: k === first ? 'medium' : null, r: k === last ? 'medium' : null }) }) };
+      return nw;
+    }
+    for (r = 0; r < top[0][0]; r++) if (out.rows[r]) out.rows[r] = out.rows[r].map(function (x) { return x && typeof x.v === 'string' && x.v ? { v: x.v, f: x.f, s: Object.assign({}, x.s, { b: true, color: '1F3864' }) } : x; });   // the title of the sheet
+    top.forEach(function (x, i) {
+      var old = sh.rows[x[0]], cell = old[x[1]], nw = boxed(old, cell.s || {}, i, top.length, false);
+      nw[first].v = cell.v; for (var q = first; q <= last; q++) nw[q].s = Object.assign({}, nw[q].s, { fill: 'F2F2F2', color: '1F3864', h: 'left', ind: 1, sz: 12 }); out.rows[x[0]] = nw;
+      out.merges = out.merges.filter(function (m) { return !new RegExp('^[A-Z]+' + (x[0] + 1) + ':').test(m); });
+      out.merges.push(colName(first) + (x[0] + 1) + ':' + colName(last) + (x[0] + 1));
+      if (!out.heights[x[0] + 1]) out.heights[x[0] + 1] = 19.5;
+    });
+    if (sh.spanRow && sh.rows[sh.spanRow - 1]) { row = sh.rows[sh.spanRow - 1]; row.forEach(function (x, k) { if (filled(x)) last = Math.max(last, lastFor(long(x), k)); }); out.rows[sh.spanRow - 1] = boxed(row, row[0] && row[0].s || {}, 0, 1, true).map(function (x, k) { return x && k >= first && k <= last ? { v: x.v, f: x.f, s: Object.assign({}, x.s, { fill: 'F2F2F2', color: '1F3864' }) } : x; }); }
+    return out;
+  }
+
+  /* a SUM over one column that was given no value: work it out, for viewers that do not calculate (a phone preview shows the stored value) */
+  function sumValues(sh) {
+    (sh.rows || []).forEach(function (row) {
+      (row || []).forEach(function (x) {
+        var m = x && typeof x.f === 'string' && !x.v && /^SUM\(([A-Z]+)(\d+):([A-Z]+)(\d+)\)$/.exec(x.f); if (!m || m[1] !== m[3]) return;
+        var c = 0, t = 0, i; for (i = 0; i < m[1].length; i++) c = c * 26 + m[1].charCodeAt(i) - 64;
+        for (i = +m[2]; i <= +m[4]; i++) { var y = sh.rows[i - 1] && sh.rows[i - 1][c - 1]; if (y && typeof y.v === 'number') t += y.v; }
+        if (t) x.v = t;
+      });
+    });
+    return sh;
+  }
+
   function build(wb) {
     var styles = new Styles();
     var TM = wb.theme ? themeNow() : null;   // a style applies only to the workbooks that ask for it (the schedule), never to the others
     if (wb.compact) styles.compact = true;
     if (wb.layout === 'colour' || wb.layout === 'project') styles.layout = wb.layout;
     if (TM) styles.theme = { style: function (x) { return TM.style(x, wb.theme); }, scale: function () { return TM.scale(wb.theme); } };
-    var sheets = wb.sheets;
+    var sheets = wb.sheets.map(function (s) { return projectBox(sumValues(s)); });
     var sheetFiles = sheets.map(function (sh) { return sheetXml(sh, styles); });
     var files = [
       { name: '[Content_Types].xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +

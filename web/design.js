@@ -387,7 +387,7 @@
     });
     if (!items.length) { A.toast(t('pa_none')); return; }
     var ttl = t('pa_title') + ' – ' + (p.real || p).name;
-    A.print(ttl, window.CBPrint.analysisHtml({ title: ttl, lang: A.lang(), sub: [d.info && d.info.projectNo, (p.real || p).client, (p.real || p).location].filter(Boolean).join(' · '), money: A.money, sign: true, items: items,
+    A.print(ttl, window.CBPrint.analysisHtml({ title: ttl, lang: A.lang(), sub: d.info && d.info.projectNo || '', meta: [[t('project'), (p.real || p).name], [t('client'), (p.real || p).client], [t('location'), (p.real || p).location]].filter(function (x) { return x[1]; }), money: A.money, sign: true, items: items,
       labels: { unit: t('unit'), output: t('pa_output'), rate: t('rate'), mat: t('pa_mat'), lab: t('pa_lab'), eqp: t('pa_eqp'), qty: t('qty'), price: t('pa_price'), amount: t('dz_amount'), no: t('pa_no'), wage: t('pa_wage'), rental: t('pa_rental'), daily: t('pa_daily'),
         sub_a: t('pa_sub_a'), sub_b: t('pa_sub_b'), sub_c: t('pa_sub_c'), direct: t('pa_direct'), oh: t('pa_oh'), pf: t('pa_pf'), total: t('pa_total') } }));
   }

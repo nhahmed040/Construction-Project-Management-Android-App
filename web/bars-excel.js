@@ -60,14 +60,14 @@
     });
     push(blank(), 12);
     var tr = blank(), title = C.titleOf(part.label);
-    for (var c = 1; c <= LAST; c++) tr[c] = { v: c === 1 ? title : null, s: s({ font: SER, sz: SZ + 2, b: true, h: 'center', fill: 'D8D8D8' }) };
+    for (var c = 1; c <= LAST; c++) tr[c] = { v: c === 1 ? title : null, s: s({ font: SER, sz: SZ + 2, b: true, h: 'center', fill: 'D9D9D9' }, { l: c === 1 ? T : null, r: c === LAST ? T : null, t: T, b: T }) };
     var tn = push(tr, 28); merges.push('B' + tn + ':' + lastName + tn);
     push(blank(), 12);
 
     /* header: two rows */
     var h1 = blank(), h2 = blank(), hr1 = rows.length + 1, hr2 = hr1 + 1;
     var heads = ['Location', 'B.No', 'Shape', 'ømm', 'Length (m)'];
-    function hs(l, r, t, b) { return s({ font: FONT, sz: SZ, b: true, h: 'center', wrap: true }, { l: l, r: r, t: t, b: b }); }
+    function hs(l, r, t, b) { return s({ font: FONT, sz: SZ, b: true, h: 'center', wrap: true, fill: 'D9D9D9' }, { l: l, r: r, t: t, b: b }); }
     for (var i = 0; i < heads.length; i++) { h1[1 + i] = { v: heads[i], s: hs(i === 0 ? M : T, T, M, T) }; h2[1 + i] = { v: null, s: hs(i === 0 ? M : T, T, T, M) }; merges.push(colName(1 + i) + hr1 + ':' + colName(1 + i) + hr2); }
     h1[6] = { v: 'Total No Of Bars', s: hs(T, T, M, T) }; h1[7] = { v: null, s: hs(T, T, M, T) }; h1[8] = { v: null, s: hs(T, T, M, T) }; merges.push('G' + hr1 + ':I' + hr1);
     h2[6] = { v: 'Each', s: hs(T, T, T, M) }; h2[7] = { v: 'Member', s: hs(T, T, T, M) }; h2[8] = { v: 'Total', s: hs(T, T, T, M) };
@@ -107,7 +107,7 @@
           row[c] = { v: val, f: 'IF($E' + n + '=' + dd + ',PRODUCT($F' + n + ':$H' + n + '),"")', s: s({ h: 'right', fmt: nf(p) }, { l: T, r: i === dias.length - 1 ? M : T, t: T, b: T }) };
         });
         if (!first) first = n; last = n;
-        push(row, 24);
+        push(row, Math.max(24, 16 * Math.ceil(String(row[1].v || '').length / 38) + 2));   // a long location is shown in full
       });
     });
     if (!first) { first = last = rows.length; }
@@ -146,7 +146,7 @@
     return {
       key: part.key, link: { cells: cells, kg: round(totKg, 4) },
       name: name, cols: cols, rows: rows, merges: merges, heights: heights, landscape: true,
-      printTitles: [hr1, hr2], freezeRows: hr2, zoom: 70, margins: { l: 0.7, r: 0.7, t: 0.75, b: 0.75 }
+      printTitles: [1, hr2], freezeRows: hr2, zoom: 70, margins: { l: 0.7, r: 0.7, t: 0.75, b: 0.75 }
     };
   }
 
