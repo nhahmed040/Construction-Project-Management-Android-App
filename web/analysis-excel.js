@@ -172,7 +172,7 @@
         { v: miss ? 'MISSING' : m.sub ? 'SUBSTITUTE' : 'LIST', s: st(rowS, box) }, { v: m.note, s: st(rowS, boxW) },
         { v: m.transport > 0 ? m.transport : null, s: st(st(rowS, inpQty)) }, { v: m.group, s: st(rowS, box) }, { v: m.date, s: st(rowS, box) }, { v: m.vat > 0 ? m.vat : null, s: st(st(rowS, inpQty)) }, { v: m.local || '', s: st(rowS, box) }]);
     });
-    sheets.push({ name: 'Materials', cols: [11, 62, 12, 12, 12, 11, 12, 13, 60, 12, 24, 12, 12, 28], rows: mr });
+    sheets.push({ name: 'Materials', printTitles: [3, 3], cols: [11, 62, 12, 12, 12, 11, 12, 13, 60, 12, 24, 12, 12, 28], rows: mr });
 
     /* ---- Rates ---- */
     var rr = [[{ v: 'RATES - labour (from your price list) and equipment', s: st({ b: true, sz: 13 }, base) }], [],
@@ -195,7 +195,7 @@
         { v: (usedIn[m.id] || []).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', '), s: box },
         miss ? { f: 'IF(Materials!D' + r + '<>"","YES","NO - still blank")', v: 'NO - still blank', s: box } : { v: 'Substitute price in use', s: box }]);
     });
-    sheets.push({ name: 'Missing Prices', cols: [11, 62, 13, 90, 40, 22], rows: mp });
+    sheets.push({ name: 'Missing Prices', printTitles: [3, 3], cols: [11, 62, 13, 90, 40, 22], rows: mp });
 
     /* ---- reports, added after the existing sheets and only when there is something to report ---- */
     var rtoday = L.todayStr(), t2 = function (x) { return { v: x, s: box }; }, t2w = function (x) { return { v: x, s: boxW }; };
@@ -212,7 +212,7 @@
         t2(an.apu ? an.apuRev || 1 : ''), t2(tp ? tp.rev || 1 : ''), rmoney(c.total), t2(hs.length ? hs[hs.length - 1].d : ''),
         t2w(hs.map(function (h) { return (h.d || 'before') + ': ' + h.total.toFixed(2) + (h.why && h.why !== 'before' ? ' (' + h.why + ')' : ''); }).join('\n'))]);
     });
-    if (rli.length) sheets.push({ name: 'Library Info', cols: [9, 56, 8, 11, 44, 10, 10, 14, 13, 50],
+    if (rli.length) sheets.push({ name: 'Library Info', printTitles: [3, 3], cols: [9, 56, 8, 11, 44, 10, 10, 14, 13, 50],
       rows: [rtitle('LIBRARY LINKS AND RATE HISTORY'), [], rhd(['Item', 'Description', 'Unit', 'Code', 'Library analysis', 'Linked rev', 'Latest rev', 'Unit cost now', 'Last change', 'Change history (date: unit cost)'])].concat(rli) });
     /* every price that has changed: old value to new value, with the date it was set */
     var rpc = [];
@@ -227,7 +227,7 @@
         });
       });
     });
-    if (rpc.length) sheets.push({ name: 'Price Changes', cols: [12, 56, 13, 14, 13, 14, 12],
+    if (rpc.length) sheets.push({ name: 'Price Changes', printTitles: [3, 3], cols: [12, 56, 13, 14, 13, 14, 12],
       rows: [rtitle('PRICE CHANGES (most recent first for each price)'), [], rhd(['Kind', 'Price', 'Old date', 'Old price', 'New date', 'New price', 'Change %'])].concat(rpc) });
     /* analysis lines whose price in the library is older than the limit */
     var rsp = L.stalePrices(lib, rtoday), rstale = {};
@@ -242,7 +242,7 @@
         });
       });
     });
-    if (rsl.length) sheets.push({ name: 'Stale Prices', cols: [9, 56, 12, 48, 13, 12],
+    if (rsl.length) sheets.push({ name: 'Stale Prices', printTitles: [3, 3], cols: [9, 56, 12, 48, 13, 12],
       rows: [rtitle('PRICES OLDER THAN ' + lib.staleMonths + ' MONTHS (as of ' + rtoday + ')'), [], rhd(['Item', 'Description', 'Kind', 'Line', 'Price date', 'Months old'])].concat(rsl) });
     return { sheets: sheets, rates: rates, count: ans.length };
   }

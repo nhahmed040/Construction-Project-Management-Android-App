@@ -341,6 +341,7 @@
     block('Materials (from the rate analyses)', ['Material', 'Unit', 'Quantity', ''], M1.map(function (x) { return [x.name, x.unit, x.qty, '']; }));
     var s2 = sheet('Per BoQ Item', wb, [8, 52, 8, 11, 10, 12, 12, 40, 40]);
     var q = titleBlock(s2, p, 'Resource Budget per BoQ Item');
+    s2.printTitles = [q, q];   // the headings on every printed page
     ['No', 'Description', 'Unit', 'QTY', 'Days', 'Man-days', 'Machine-days', 'Labour', 'Materials'].forEach(function (h, i) { s2.put(q, i, { v: h, s: HEAD }); });
     B.items.forEach(function (x) {
       q += 1;

@@ -127,7 +127,7 @@
     SC.forEach(function (c) { leftover[c[2]] = Math.round((tot[c[2]] - lined[c[2]]) * 1e6) / 1e6; });
     if (Math.abs(leftover.amt) > 0.005 || Math.abs(leftover.to) > 0.005) sectionRows.push({ type: 'rest', title: 'Items not in a summary line', sum: leftover });
     return {
-      sheet: { name: sheetName, cols: [9, 56, 8, 12, 14, 17, 12, 12, 14, 16, 16, 17], rows: rows, merges: merges, heights: heights, landscape: true },
+      sheet: { name: sheetName, cols: [9, 56, 8, 12, 14, 17, 12, 12, 14, 16, 16, 17], rows: rows, merges: merges, heights: heights, landscape: true, printTitles: [7, 8] },
       sectionRows: sectionRows, totals: tot
     };
   }
@@ -177,7 +177,7 @@
     put(r, 1, { v: 'Total', s: st({ b: true }, cell) });
     put(r, cAm, { f: 'SUM(' + col(cAm) + '10:' + col(cAm) + (r - 1) + ')', v: total, s: st({ fmt: MONEY, h: 'right', b: true }, cell) });
     var cols = [5, 52, 8, 12, 14, 16, 16].concat(hasPrev ? [16] : []).concat([14, 20]);
-    return { name: 'Variation Order', cols: cols, rows: rows, merges: merges, heights: heights, landscape: true };
+    return { name: 'Variation Order', printTitles: [8, 9], cols: cols, rows: rows, merges: merges, heights: heights, landscape: true };
   }
 
   /* ---------- Summary sheet ---------- */
@@ -249,7 +249,7 @@
     cols.forEach(function (c, k) { put(r, 3 + k, { f: c[0] + totRow + '+' + c[0] + (r - 1), v: grand[c[2]] * (1 + vat / 100), s: st({ fill: HEAD_FILL }, cellN) }); });
     }
     return {
-      sheet: { name: sheetName, cols: [2, 6, 56, 20, 20, 20, 20], rows: rows, landscape: true },
+      sheet: { name: sheetName, cols: [2, 6, 56, 20, 20, 20, 20], printTitles: [7, 7], rows: rows, landscape: true },
       totalRow: totRow, totals: grand
     };
   }

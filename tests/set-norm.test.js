@@ -32,3 +32,10 @@ S.setNorm(q, 1, 'auto'); assert.strictEqual(q.sched.tasks['1'].tpl, auto); asser
 var r2 = L.sanitizeProject({ name: 'X', boqLines: 2, boq: [] }, 1); S.setNorm(q, 1, other.id); L.applyProjectRecords(r2, L.projectRecords(q));
 assert.strictEqual(r2.sched.tasks['1'].hand, 1, 'synced');
 console.log('hand norms ok');
+
+/* the heading rows repeat on every printed page of the BoQ workbook */
+var E = require('../web/excel.js'), bw = E.boqWorkbook(q);
+bw.sheets.forEach(function (s) { assert.ok(s.printTitles && s.sign, s.name + ': headings repeat, signature line'); });
+var bq = bw.sheets.filter(function (s) { return s.name === 'BOQ'; })[0];
+assert.strictEqual(bq.rows[bq.printTitles[1] - 1][1].v, 'Description');
+console.log('print titles ok');

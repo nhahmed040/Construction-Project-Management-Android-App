@@ -1077,7 +1077,7 @@
         rows.push([{ v: tp.id, s: C0 }, { v: tp.code || '', s: C0 }, { v: tp.cat, s: C0 }, { v: tp.label, s: C0 }, { v: tp.unit, s: C0 }, { v: tp.per[tp.unit], s: Lb }, { v: e.per[tp.unit], s: Y },
           { v: mapText(e.crew), s: C0 }, { v: mapText(e.eq), s: C0 }, { v: tp.grade || '', s: C0 }, { v: o.note || tp.note || '', s: C0 }]);
       });
-      A.saveWorkbook('Productivity-norms-' + A.safeName(p.name), { sheets: [{ name: 'Norms', sign: true, landscape: true, cols: [9, 9, 22, 60, 8, 14, 14, 40, 30, 7, 30], rows: rows }] });
+      A.saveWorkbook('Productivity-norms-' + A.safeName(p.name), { sheets: [{ name: 'Norms', printTitles: [1, 1], sign: true, landscape: true, cols: [9, 9, 22, 60, 8, 14, 14, 40, 30, 7, 30], rows: rows }] });
     }
     function importNorms() {
       var fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.xlsx'; fi.hidden = true; document.body.appendChild(fi);
