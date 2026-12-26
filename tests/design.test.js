@@ -444,15 +444,16 @@ console.log('v2.55 ok');
   console.log('ok   rate analysis wording');
 })();
 
-(function () {   // signature line setting
+(function () {   // the signature line is compulsory
   var Xl = require('../web/xlsx.js'), P = require('../web/print.js');
   var zipText = function (b) { return Buffer.from(b).toString('latin1'); };
   assert.ok(typeof Xl.build === 'function');
   var h = P.tableHtml({ title: 'T', lang: 'en', blocks: [{ head: [{ h: 'a' }], rows: [['1']] }], sign: true });
   assert.ok(/class="sigfix"/.test(h), 'the print carries the line by default');
-  global.window = { CBSignOn: false };
-  try { assert.ok(!/class="sigfix"/.test(P.tableHtml({ title: 'T', lang: 'en', blocks: [{ head: [{ h: 'a' }], rows: [['1']] }], sign: true })), 'off: no line'); }
+  global.window = { CBSignOn: false };   // the old switch has no effect any more
+  try { assert.ok(/class="sigfix"/.test(P.tableHtml({ title: 'T', lang: 'en', blocks: [{ head: [{ h: 'a' }], rows: [['1']] }], sign: true })), 'always printed'); }
   finally { delete global.window; }
+  assert.strictEqual(L.sanitizeState({ settings: { signLine: false } }).settings.signLine, undefined, 'the old setting is dropped');
   assert.ok(zipText(Xl.build({ sheets: [{ name: 'S', cols: [10], rows: [[{ v: 'a' }]], sign: true }] })).length > 100);
 })();
 

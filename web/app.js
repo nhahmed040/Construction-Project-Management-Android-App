@@ -814,7 +814,6 @@
     $('langSel').value = state.settings.lang;
     $('themeSel').value = state.settings.theme;
     $('calSel').value = state.settings.calendar;
-    $('signSel').checked = state.settings.signLine !== false;
     var cs = $('curSel');
     cs.textContent = '';
     L.CURRENCIES.forEach(function (c) { cs.appendChild(option(c, c === 'none' ? '—' : c)); });
@@ -3533,7 +3532,6 @@
   function screenKey() { return [ui.view, ui.space, ui.spacePage, ui.dzTab, ui.projectId, ui.tab, ui.section, ui.listOpen].join('|'); }
   function renderAll() {
     if (!plSnap && state.settings.priceLib) plSnap = L.priceSnap(state.settings.priceLib);
-    window.CBSignOn = state.settings.signLine !== false;   // read by the Excel, PDF and print builders
     var keepY = window.pageYOffset, key0 = screenKey(), same = key0 === lastScreenKey;
     renderAllNow();
     lastScreenKey = screenKey();
@@ -3795,7 +3793,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.102.2', APP_BUILD = 161;
+  var APP_VERSION = '2.103.0', APP_BUILD = 162;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -3812,7 +3810,6 @@
   $('closeAbout').addEventListener('click', function () { closeModal('aboutModal'); });
   $('aboutModal').addEventListener('click', function (e) { if (e.target === this) closeModal('aboutModal'); });
   /* ---------- settings ---------- */
-  $('signSel').addEventListener('change', function () { state.settings.signLine = this.checked; window.CBSignOn = this.checked; save(); });
   $('langSel').addEventListener('change', function () { state.settings.lang = this.value; save(); renderAll(); });
   $('curSel').addEventListener('change', function () { state.settings.currency = this.value; save(); renderAll(); });
   $('themeSel').addEventListener('change', function () { state.settings.theme = this.value; save(); applyTheme(); });

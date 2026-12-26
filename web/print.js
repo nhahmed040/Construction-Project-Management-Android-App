@@ -268,7 +268,7 @@
       if (b.totals) { h += '<table>'; b.totals.forEach(function (r) { h += row(r[0], r[1], r[2] || ''); }); h += '</table>'; }
     });
     if (d.note) h += '<p class="note">' + esc(d.note) + '</p>';
-    if (d.sign && !(typeof window !== 'undefined' && window.CBSignOn === false)) {
+    if (d.sign) {
       // the signature line at the foot of every printed page: a fixed line, and an empty table footer that keeps the text clear of it
       var g = ['Prepared', 'Checked', 'Approved'].map(function (x) { return '<span>' + x + ' By :- _____________ Signature :- ______ Date :- ___</span>'; }).join('');
       h = '<table class="wrap"><tbody><tr><td>' + h + '</td></tr></tbody><tfoot><tr><td class="wf"></td></tr></tfoot></table><div class="sigfix">' + g + '</div>';
@@ -298,7 +298,7 @@
       if (an.eqps.length) h += tbl([{ h: 'c) ' + L.eqp }, { h: L.no, n: 1 }, { h: 'UF', n: 1 }, { h: L.rental, n: 1 }, { h: L.daily, n: 1 }], an.eqps.map(function (r) { return [r.name, q(r.no), q(r.uf), m(r.rental), m(r.no * r.uf * r.rental)]; }), [L.sub_c + ' (' + m(c.eqpDaily) + ' / ' + q(an.output) + ')', m(c.c)]);
       h += '<table class="anl sum"><tbody>' + row(L.direct, m(c.direct), '') + row(L.oh + ' ' + (an.overhead * 100) + '%', m(c.oh), '') + row(L.pf + ' ' + (an.profit * 100) + '%', m(c.pf), '') + row(L.total, m(c.total), 'b') + '</tbody></table></div>';
     });
-    if (d.sign && !(typeof window !== 'undefined' && window.CBSignOn === false)) {
+    if (d.sign) {
       var g = ['Prepared', 'Checked', 'Approved'].map(function (z) { return '<span>' + z + ' By :- _____________ Signature :- ______ Date :- ___</span>'; }).join('');
       h = '<table class="wrap"><tbody><tr><td>' + h + '</td></tr></tbody><tfoot><tr><td class="wf"></td></tr></tfoot></table><div class="sigfix">' + g + '</div>';
     }
