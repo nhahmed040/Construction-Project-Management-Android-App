@@ -450,6 +450,9 @@
   Object.assign(en, {"nt_note": "At 8:00 when something is overdue or due soon, and at 9:00 on the day a payment is due. Open the app at least every 14 days."});
   Object.assign(om, {"nt_note": "Sa’aatii 8:00 AM yoo wanti yeroon irra darbe ykn dhiyaate jiraate, 9:00 AM guyyaa kaffaltiin itti ga’u. Yoo xiqqaate guyyaa 14 keessatti appii bani."});
   Object.assign(am, {"nt_note": "ያለፈበት ወይም የቀረበ ነገር ሲኖር ጠዋት 8:00 AM፣ ክፍያ በሚደርስበት ቀን 9:00 AM። ቢያንስ በ14 ቀን አንዴ መተግበሪያውን ይክፈቱ።"});
+  Object.assign(en, {"about_new_d68": "Requests to connect, accepted requests and things shared with you stay under the bell until you clear them, with Accept and Refuse there. The phone can also show them when the app is closed."});
+  Object.assign(om, {"about_new_d68": "Gaaffiin wal qabachuu, gaaffiin fudhatame fi wanti siif qoodame hanga haqxutti 🔔 jala turu, achittis Fudhadhu ykn Didi. Appiin cufamus bilbilli kee agarsiisuu danda’a."});
+  Object.assign(am, {"about_new_d68": "የመገናኘት ጥያቄዎች፣ የተቀበሉ ጥያቄዎችና የተጋሩልዎ ነገሮች እስኪያጸዱ ድረስ በደወሉ 🔔 ስር ይቆያሉ፤ እዚያው መቀበል ወይም አለመቀበል ይችላሉ። መተግበሪያው ሲዘጋም ስልኩ ሊያሳያቸው ይችላል።"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });

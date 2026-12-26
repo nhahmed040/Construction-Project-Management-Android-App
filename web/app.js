@@ -3717,6 +3717,8 @@
     var list = currentReminders(), ov = el('div', 'overlay open sheetov'), m = el('div', 'modal remmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
     m.appendChild(el('h2', null, t('reminders')));
+    var nw = el('div', 'nwbox'); m.appendChild(nw);
+    (function draw() { nw.textContent = ''; nw.hidden = !(window.__news && window.__news.rows(nw, draw)); })();
     if (state.projects.length && state.projects.every(seesCosts)) {
       var fc = el('button', 'remrow'); fc.type = 'button'; fc.appendChild(el('span', 'stext', '💰 ' + t('forecast')));
       fc.addEventListener('click', function () { close(); openForecast(); }); m.appendChild(fc);
@@ -3735,13 +3737,15 @@
     var bell = $('topBell');
     if (bell) {
       var bd = bell.querySelector('.badge');
-      bd.textContent = urgent.length > 99 ? '99+' : String(urgent.length);
-      bd.hidden = !urgent.length;
+      var all = urgent.length + (window.__news ? window.__news.count() : 0);
+      bd.textContent = all > 99 ? '99+' : String(all);
+      bd.hidden = !all;
       bell.setAttribute('aria-label', t('rem_bell', { n: urgent.length, d: over }));
       bell.setAttribute('title', t('reminders'));
     }
     $('remindBox').textContent = '';
   }
+  window.__newsBell = renderReminders; window.__openNews = function () { if (!document.querySelector('.remmodal')) openReminders(); };
   if ($('topBell')) $('topBell').addEventListener('click', function () { buzz(); openReminders(); });
   initNotifPanel();
 
@@ -3829,7 +3833,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.104.0', APP_BUILD = 165;
+  var APP_VERSION = '2.105.0', APP_BUILD = 166;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -4489,22 +4493,17 @@
       timer = setTimeout(function () { syncAll(false); }, ms == null ? 2500 : ms);
     }
     /* ----- people: a shared list for the three apps ----- */
-    var people = window.CBPeople.create({ app: 'cpm', cloud: cloud }), plibLast = 0, reqSeen = {};
+    var people = window.CBPeople.create({ app: 'cpm', cloud: cloud }), plibLast = 0, news = window.CBPeople.createNews({ people: people, cloud: cloud, app: 'cpm', title: 'Construction PM', lang: function () { return state.settings.lang; }, el: el, btn: btn, toast: toast,
+      fail: function (e) { fail(e); }, users: function () { return window.__appUsers ? window.__appUsers() : []; }, ready: function () { return ready(); }, changed: function () { if (window.__newsBell) window.__newsBell(); }, open: function () { if (window.__openNews) window.__openNews(); } });
+    window.__news = news; window.__peopleOpened = news.opened;
     function ptr(k, v) { return window.CBPeople.tr(state.settings.lang, k, v); }
-    function peopleHost(redraw) { return { people: people, lang: function () { return state.settings.lang; }, el: el, btn: btn, toast: toast, fail: fail, redraw: redraw }; }
+    function peopleHost(redraw) { return { people: people, lang: function () { return state.settings.lang; }, el: el, btn: btn, toast: toast, fail: fail, redraw: redraw, news: news }; }
     function pullInbox() {
       return people.pull(function (it) { return cloud.pIndexPut(it.id, it.name, it.role); }).then(function (got) {
-        got.forEach(function (it) { toast(ptr('got', { b: it.by || ptr('someone'), n: it.name })); });
+        if (got.length) news.fresh();
       }, function (e) { if (e && e.code === 'network') throw e; });
     }
-    function peopleTick() {
-      var st = people.state();
-      if (Date.now() - st.at < 300000) return null;
-      return people.load().then(function () {
-        Object.keys(people.state().reqs).forEach(function (u) { if (!reqSeen[u]) { reqSeen[u] = 1; var r = people.state().reqs[u]; toast(ptr('req_toast', { n: r.name || r.email })); } });
-        return people.adopt(window.__appUsers ? window.__appUsers() : []);
-      }).catch(function () { /* tried again later */ });
-    }
+    function peopleTick() { return news.tick(); }
     window.__cloudReady = ready;
     window.__scheduleSync = function () { schedule(); };
     window.__syncNow = function () { return syncAll(true); };
@@ -4991,7 +4990,7 @@
           B.appendChild(field(t('join_ph'), 'text', '', 'cJoin'));
           B.appendChild(btn(t('join'), 'block primary', function () { joinBook(val('cJoin')); }));
         });
-        var out = setRow('out', t('sign_out'), t('st_signout_sub'), function () { if (!window.confirm(t('cf_signout'))) return; cloud.signOut(); people.reset(); reqSeen = {}; pinfo = {}; clash = {}; clashLater = false; invite = ''; status = ''; syncedAt = 0; acc = {}; authOpen = false; renderAll(); });
+        var out = setRow('out', t('sign_out'), t('st_signout_sub'), function () { if (!window.confirm(t('cf_signout'))) return; cloud.signOut(); people.reset(); news.reset(); pinfo = {}; clash = {}; clashLater = false; invite = ''; status = ''; syncedAt = 0; acc = {}; authOpen = false; renderAll(); });
         out.classList.add('risk'); P.appendChild(out);
       }
 
@@ -5023,8 +5022,9 @@
     $('syncDot').addEventListener('click', function () { syncAll(true); });
 
     /* ----- start: sync when the app opens / returns, then every 30 s ----- */
-    function auto() { if (!document.hidden) syncAll(false); }
-    document.addEventListener('visibilitychange', auto);
+    function auto() { if (!document.hidden || news.desk) syncAll(false); }   // on Windows also while the window is minimized
+    document.addEventListener('visibilitychange', function () { auto(); if (!document.hidden) news.opened(); else news.watch(); });
+    setTimeout(function () { news.watch(); news.opened(); if (window.__newsBell) window.__newsBell(); }, 1200);
     setInterval(auto, 30000);
     setTimeout(function () {
       auto();

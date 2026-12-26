@@ -1267,3 +1267,12 @@ input.sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; 
   .setnav button:hover { background: var(--accent-soft); }
   .setnav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 }
+
+/* news about people and sharing, under the bell */
+.nwhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sheetov .modal .nwhead button { margin-top: 0; padding: 6px 12px; font-size: .85rem; }
+.nwrow { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--bg); overflow-wrap: anywhere; }
+.nwrow.new { box-shadow: inset 4px 0 0 var(--accent); font-weight: 600; }
+.nwrow small { font-weight: 400; }
+.nwacts { display: flex; gap: 8px; } .sheetov .modal .nwacts button { margin-top: 4px; flex: 1; }
+.nwbox { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }

@@ -33,3 +33,15 @@ function cloud(uid) {
   p.nosync = true; assert.strictEqual(L.projectRecords(p).info.nosync, undefined); assert.strictEqual(L.sanitizeProject(p, 1).nosync, true);
   console.log('ok   people, requests, notes and project blocks');
 })().catch(e => { console.error(e); process.exit(1); });
+/* the news under the bell */
+(async () => {
+  const cfg = { uid: 'n1', email: 'n@x.com' }, db = { people: { n1: {} }, asked: { 'o@x,com': { email: 'o@x.com' } }, reqs: null };
+  const cloud = { cfg: () => cfg, patchCfg: p => Object.assign(cfg, p), token: () => Promise.resolve('t'), authCall: () => Promise.resolve({ users: [{ email: cfg.email, emailVerified: true }] }),
+    db: (m, p) => Promise.resolve(m !== 'GET' ? null : /^preq/.test(p) ? db.reqs : /asked$/.test(p) ? Object.assign({}, db.asked) : /^people/.test(p) ? db.people.n1 : null) };
+  const x = P.create({ app: 'cpm', cloud }); await x.load(); assert.strictEqual(x.news().length, 0);
+  db.people.n1 = { o1: { name: 'Omar', email: 'O@x.com' } }; db.reqs = { z: { name: 'Zed', email: 'z@x.com' } }; await x.poll();
+  assert.strictEqual(x.news()[0].k + x.news()[0].who, 'accOmar'); assert.ok(x.state().reqs.z); db.asked = {}; await x.poll(); assert.strictEqual(x.news().length, 1, 'told once');
+  x.seen(); assert.ok(!x.news()[0].n); assert.strictEqual(P.create({ app: 'cpm', cloud }).news().length, 1, 'kept on this device');
+  cfg.uid = 'n2'; assert.strictEqual(x.news().length, 0, 'not shown to another account');
+  console.log('ok   news under the bell');
+})().catch(e => { console.error(e); process.exit(1); });

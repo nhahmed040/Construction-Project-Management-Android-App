@@ -14,6 +14,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
+app.setAppUserModelId('com.nhahmed.constructionpm');   // Windows shows notifications only for an app with a name
+
 let win = null;
 function create() {
   win = new BrowserWindow({
