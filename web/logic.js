@@ -2707,7 +2707,7 @@
       var clean = sanitizeBoqItem(it);
       if (!clean) { skipped++; continue; }
       counts[kind]++;
-      items.push({ item: clean, type: kind });
+      items.push({ item: clean, type: kind, row: r + 1 });   // row = the sheet row, so a take-off can point back to it
     }
     return { items: items.slice(0, 3000), counts: counts, skipped: skipped, headerRow: head + 1, withDone: withDone, hasDoneCol: doneCol >= 0 };
   }

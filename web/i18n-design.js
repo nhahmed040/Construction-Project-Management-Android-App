@@ -426,6 +426,9 @@
   Object.assign(en, {"dz_f_local": "Local name / brand", "dz_local_hint": "e.g. the name used on your site", "dz_local_hint_stone": "e.g. Mieso, Ambo, Bililo, Husee", "dz_local_hint_cement": "e.g. National, Derba, Mugher, Dangote"});
   Object.assign(om, {"dz_f_local": "Maqaa naannoo / mallattoo", "dz_local_hint": "fkn maqaa iddoo hojii keessanitti", "dz_local_hint_stone": "fkn Mieso, Ambo, Bililo, Husee", "dz_local_hint_cement": "fkn National, Derba, Mugher, Dangote"});
   Object.assign(am, {"dz_f_local": "የአካባቢ ስም / ብራንድ", "dz_local_hint": "ለምሳሌ በጣቢያዎ የሚጠራበት ስም", "dz_local_hint_stone": "ለምሳሌ Mieso, Ambo, Bililo, Husee", "dz_local_hint_cement": "ለምሳሌ National, Derba, Mugher, Dangote"});
+  Object.assign(en, {"about_new_d61": "Takeoff and Bar schedule: Import Excel reads a take-off or bar schedule workbook, links it to the BoQ items and shows the differences before saving. In design documents the BoQ quantities follow the takeoff.", "rp_import_take": "Before takeoff / bar schedule import"});
+  Object.assign(om, {"about_new_d61": "Takeoff fi Bar schedule: Import Excel faayila takeoff ykn bar schedule dubbisee, wantoota BoQ waliin wal qabsiisa, garaagarummaas osoo hin kuusin dura agarsiisa.", "rp_import_take": "Takeoff / bar schedule galchuun dura"});
+  Object.assign(am, {"about_new_d61": "Takeoff እና Bar schedule፦ Import Excel የልኬት ወይም የብረት ሰሌዳ ፋይልን አንብቦ ከ BoQ ሥራዎች ጋር ያገናኛል፣ ልዩነቶችንም ከማስቀመጡ በፊት ያሳያል።", "rp_import_take": "የልኬት / የብረት ሰሌዳ ከማስገባት በፊት"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });

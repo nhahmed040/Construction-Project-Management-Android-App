@@ -59,3 +59,6 @@
 .qto-only{align-items:center;gap:8px;margin:6px 0}
 .qto-only[hidden]{display:none}
 .qto-rule{margin:6px 0 0;padding:8px 10px;border-left:3px solid var(--accent,#2f6f4e);background:rgba(47,111,78,.08);font-size:.82rem;line-height:1.35;border-radius:4px}
+
+/* long notes (imported take-offs) stay readable on a phone: the note keeps a usable width, the table scrolls sideways */
+.qtocompact td.qto-nt{min-width:190px;overflow-wrap:break-word}
