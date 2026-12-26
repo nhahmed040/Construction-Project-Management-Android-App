@@ -12,6 +12,17 @@
 })(this, function () {
   'use strict';
 
+  /* The signature line in the printed footer. scaleWithDoc="0": a wide sheet is shrunk to the page width, but its signature line is not,
+     so it is as easy to read and to write on as on the other sheets. The lengths are made for A4 with 0.5 inch margins. */
+  function footerXml(sh) {
+    if (!sh.sign || signOff()) return sh.footer ? '<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>' : '';
+    function u(n) { return new Array(n + 1).join('_'); }
+    function part(who, a, b, c) { return who + ' By :- ' + u(a) + ' Signature :- ' + u(b) + ' Date :- ' + u(c); }
+    var land = sh.landscape, len = land ? [28, 14, 9] : [20, 11, 7], sz = '&amp;' + (land ? 6 : 5), foot;
+    if (sh.sign === 'line') foot = '&amp;L&amp;7' + part('Prepared', 84, 40, 32).replace(' Signature', '   Signature').replace(' Date', '   Date');
+    else foot = [['&amp;L', 'Prepared'], ['&amp;C', 'Checked'], ['&amp;R', 'Approved']].map(function (x) { return x[0] + sz + part.apply(null, [x[1]].concat(len)); }).join('');
+    return '<headerFooter scaleWithDoc="0"><oddHeader>&amp;R&amp;7Page &amp;P of &amp;N</oddHeader><oddFooter>' + foot + '</oddFooter></headerFooter>';
+  }
   function signOff() { return typeof window !== 'undefined' && window.CBSignOn === false; }   // Settings: print the signature line
   function esc(v) {
     return String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
@@ -173,7 +184,7 @@
       '<sheetData>' + rows + '</sheetData>' + merges +
       '<pageMargins left="' + ((sh.margins || {}).l || 0.5) + '" right="' + ((sh.margins || {}).r || 0.5) + '" top="' + ((sh.margins || {}).t || 0.6) + '" bottom="' + (sh.sign && !signOff() ? Math.max(0.7, (sh.margins || {}).b || 0) : ((sh.margins || {}).b || 0.6)) + '" header="0.3" footer="0.3"/>' +
       '<pageSetup paperSize="9" orientation="' + (sh.landscape ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/>' +
-      (sh.sign && !signOff() ? (sh.sign === 'line' ? '<headerFooter><oddHeader>&amp;7&amp;RPage &amp;P of &amp;N</oddHeader><oddFooter>&amp;L&amp;7Prepared By :- ____________________________________________________________________________________   Signature :- ________________________________________   Date :- ________________________________</oddFooter></headerFooter>' :  '<headerFooter><oddHeader>&amp;7&amp;RPage &amp;P of &amp;N</oddHeader><oddFooter>&amp;L&amp;6Prepared By :- _________________________ Signature :- ___________ Date :- ______&amp;C&amp;6Checked By :- _________________________ Signature :- ___________ Date :- ______&amp;R&amp;6Approved By :- _________________________ Signature :- ___________ Date :- ______</oddFooter></headerFooter>') : sh.footer ? '<headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter>' : '') +
+      footerXml(sh) +
       ((sh.rowBreaks || []).length ? '<rowBreaks count="' + sh.rowBreaks.length + '" manualBreakCount="' + sh.rowBreaks.length + '">' + sh.rowBreaks.map(function (b) { return '<brk id="' + b + '" max="16383" man="1"/>'; }).join('') + '</rowBreaks>' : '') +
       '</worksheet>';
   }
