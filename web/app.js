@@ -225,6 +225,9 @@
     qh.onChange = function () { save(); };
     qh.newId = L.newId;
     qh.canWrite = function (p) { return p.isDesign ? canDesign(p.real) && !L.designLocked(p.real, 'takeoff') : canWrite(p, 't'); };
+    qh.canQty = function (p) { return p.isDesign ? canDesign(p.real) && !L.designLocked(p.real, 'boq') : canWrite(p, 'b'); };
+    qh.restorePoint = function (p) { return rpTake(p, t('rp_import_take'), 'auto'); };
+    qh.redraw = function () { renderAll(); };
     qh.canProgress = function (p) { return canWrite(p, 'g'); };
     qh.addProgress = function () { toast(t('qto_added')); };
     Object.defineProperty(qh, 'me', { get: function () { try { return window.__cloudCfg().uid || ''; } catch (e) { return ''; } } });
@@ -3791,7 +3794,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.99.13', APP_BUILD = 153;
+  var APP_VERSION = '2.100.0', APP_BUILD = 154;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

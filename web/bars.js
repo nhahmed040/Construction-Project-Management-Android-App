@@ -25,7 +25,7 @@
     var diaOpts = C.DIAS.map(function (d) { return '<option value="' + d + '">ø' + d + ' mm</option>'; }).join('');
     modal.innerHTML =
       '<div class="qtobar"><div><h2>Bar schedule</h2><small>' + esc(p.name) + '</small></div><button class="bar-close">Close</button></div>' +
-      '<div class="btnrow qto-top"><button class="primary bar-add">+ Add bar line</button><button class="bar-export">Export Excel</button></div>' +
+      '<div class="btnrow qto-top"><button class="primary bar-add">+ Add bar line</button><button class="bar-export">Export Excel</button><button class="bar-import">📥 Import Excel</button></div>' +
       '<div class="btnrow bar-progrow"><button class="bar-toprog">Add new bars to progress</button></div><p class="qto-foot bar-progmsg"></p>' +
       '<label class="bar-payrow">Show payment <select class="bar-pay"></select></label>' +
       '<div class="qtoregister"><div class="qtoregisterhead"><h3>Bar schedule register</h3><small>Weights by diameter use the standard kg per metre</small></div>' +
@@ -201,6 +201,7 @@
       save(); draw();
     };
 
+    q('.bar-import').onclick = function () { if (!mayWrite()) return; window.CPMIUI.open(p, function () { ix = C.index(p); draw(); var rd = window.CPQTO && window.CPQTO.hooks.redraw; if (rd) rd(); }); };
     q('.bar-export').onclick = function () {
       try {
         if (!recs.length) { alert('There are no bar lines to export. Add bar lines first.'); return; }
