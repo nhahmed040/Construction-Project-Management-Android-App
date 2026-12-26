@@ -355,7 +355,7 @@
         var role = copy.sched.roles.filter(function (q) { return String(q.id) === rid; })[0];
         return role ? role.name + ' ' + tk.mp[rid] : '';
       }).filter(Boolean);
-      var row = { id: r.id, before: pendingHeads.splice(0), blk: r.blk || '', n: r.n, no: r.no, desc: r.desc, unit: r.unit, qty: r.qty, planned: !!x, kept: keptWhy[key] || '', type: x ? x.type : (tk.tpl || ''), label: x ? x.label : '',
+      var row = { hand: !!tk.hand, id: r.id, before: pendingHeads.splice(0), blk: r.blk || '', n: r.n, no: r.no, desc: r.desc, unit: r.unit, qty: r.qty, planned: !!x, kept: keptWhy[key] || '', type: x ? x.type : (tk.tpl || ''), label: x ? x.label : '',
         matched: x ? x.matched : true, unitWarn: !!(x && x.unitWarn), areaWarn: !!(x && x.areaWarn), normUnit: x ? x.normUnit || '' : '', per: x ? x.per : 0, gangs: tk.gangs || 0, grade: x && templateById(x.type) ? templateById(x.type).grade || '' : '', dur: r.dur, start: r.start, finish: r.finish, crew: crew,
         links: formatLinks(r.sched ? r.preds : tk.pred || [], sc), split: tk.split || null };
       if (x && was[key] !== (r.dur || 0) + '|' + (r.start || '') + '|' + formatLinks(r.sched ? r.preds : tk.pred || [], sc)) changed += 1;
@@ -1471,11 +1471,16 @@
     return true;
   }
   /* change the productivity norm of one task: its duration, crew and equipment are worked out again from the chosen norm (typeId = a norm id or 'ra') */
+  function handNorm(t) { return t && t.hand && t.tpl && (t.tpl === 'ra' || templateById(t.tpl)) ? t.tpl : ''; }
+  /* the norm the app finds by itself for an item */
+  function autoNorm(p, it) { return planOf(p, it, headsOf(p), it.norm && templateById(it.norm) ? it.norm : undefined).base; }
   function setNorm(p, id, typeId) {
     var s = p.sched, t = s.tasks[String(id)], it = p.boq.filter(function (i) { return String(i.id) === String(id); })[0];
     if (!it) return false;
     if (!t) t = s.tasks[String(id)] = { dur: 0, start: '', par: false, mp: {}, eq: {} };
+    var auto = typeId === 'auto'; if (auto) typeId = autoNorm(p, it).id;
     var x = planOf(p, it, headsOf(p), typeId), cp = crewPlan(x, x.tpl.gangs || t.gangs || autoGangs(p, x));
+    if (auto) delete t.hand; else t.hand = 1;
     t.tpl = x.base.id; t.gangs = cp.gangs; t.dur = cp.dur; t.mp = {}; t.eq = {};
     Object.keys(cp.crew).forEach(function (n) {
       var perm = STD_ROLES.filter(function (r) { return r[0] === n; })[0];
@@ -1529,12 +1534,12 @@
     return { name: String(trade).trim(), ok: false };
   }
   /* trades of the analyses (of items with a quantity) that match no role of the schedule yet */
-  function raUnmatched(p) {
-    var seen = {}, out = [];
+  function raUnmatched(p, all) {   // all = also the trades that were matched by hand before
+    var seen = {}, out = [], map = prodOf(p).roleMap || {};
     (p.boq || []).forEach(function (it) {
       if (!L.isItemRow(it) || L.isHeading(it)) return;
       var a = analysisFor(p, it); if (!raUsable(a)) return;
-      a.labs.forEach(function (l) { if (l.no > 0 && !roleFor(p, l.trade).ok && !seen[l.trade.toLowerCase()]) { seen[l.trade.toLowerCase()] = 1; out.push(l.trade); } });
+      a.labs.forEach(function (l) { if (l.no > 0 && (!roleFor(p, l.trade).ok || all && map[l.trade.toLowerCase().trim()] != null) && !seen[l.trade.toLowerCase()]) { seen[l.trade.toLowerCase()] = 1; out.push(l.trade); } });
     });
     return out;
   }
@@ -1600,7 +1605,9 @@
       var forced = opts.force && opts.force[key];
       if (cur && cur.dur > 0 && cur.start && !forced) { kept.push({ id: it.id, why: 'manual' }); return; }   // a manual date is not overwritten
       if (only === 'empty' && cur && cur.dur > 0 && !forced) { kept.push({ id: it.id, why: 'has' }); return; }
-      var x0 = planOf(p, it, heads, types[key] || (it.norm && templateById(it.norm) ? it.norm : undefined)), tpl = x0.base;
+      var hand = types[key] ? types[key] !== 'auto' : !!handNorm(cur);
+      var x0 = planOf(p, it, heads, hand ? types[key] || cur.tpl : it.norm && templateById(it.norm) ? it.norm : undefined), tpl = x0.base;
+      x0.hand = hand;
       if (!x0.matched) { general += 1; if (general_names.length < 5) general_names.push((it.no ? it.no + ' ' : '') + it.desc.slice(0, 40)); } else matched += 1;
       plan.push(x0);
     });
@@ -1619,7 +1626,7 @@
       plan.forEach(function (x) {
         var key = String(x.it.id), t = s.tasks[key] || (s.tasks[key] = { dur: 0, start: '', par: false, mp: {}, eq: {} });
         var cp = crewPlan(x, (x.tpl.gangs || autoGangs(p, x)) * m);
-        t.dur = cp.dur; t.start = ''; t.par = false; t.tpl = x.base.id; t.gangs = cp.gangs;
+        t.dur = cp.dur; t.start = ''; t.par = false; t.tpl = x.base.id; t.gangs = cp.gangs; if (x.hand) t.hand = 1; else delete t.hand;
         t.mp = {}; t.eq = {};
         Object.keys(cp.crew).forEach(function (n) {
           var perm = STD_ROLES.filter(function (r) { return r[0] === n; })[0];
@@ -1975,7 +1982,7 @@
     toDays: toDays, fromDays: fromDays, dow: dow, isOff: isOff, holidaysEthiopia: holidaysEthiopia, nextWork: nextWork, finishOf: finishOf, workList: workList, workCount: workCount, offMap: offMap,
     normOf: function (item, head) { var t = templateOf(item, head) || DEFAULT_TPL; return { id: t.id, label: t.label, unit: t.unit || item.unit, out: (t.per && (t.per[item.unit] || t.per.def)) || 0, crew: t.crew || {}, eq: t.eq || {} }; },
     budget: budget, analysisFor: analysisFor, raUsable: raUsable, raUnmatched: raUnmatched, roleNames: roleNames, roleFor: roleFor, NAT_LIST: NAT_LIST, natPair: natPair, canonUnit: canon, NAT_REGIONS: NAT_REGIONS, natOutput: natOutput,
-    compute: compute, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, setNorm: setNorm, withBlocks: withBlocks, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, actualOutput: actualOutput, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
+    compute: compute, autoNorm: autoNorm, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, setNorm: setNorm, withBlocks: withBlocks, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, actualOutput: actualOutput, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
     PRESETS: PRESETS, presetList: presetList, presetSplit: presetSplit, fitSplit: fitSplit, poolOf: poolOf, splitOf: splitOf, anShares: anShares, indirectPct: indirectPct, cashflow: cashflow, earnedBy: earnedBy, payments: payments, monthlyValue: monthlyValue,
     parseWorkbook: parseWorkbook, applyImport: applyImport, parseDate: parseDate, parseDur: parseDur, fmtNum: fmtNum
   };

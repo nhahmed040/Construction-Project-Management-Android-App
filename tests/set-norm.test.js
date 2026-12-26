@@ -16,3 +16,19 @@ S.setNorm(q, 1, tpl1);
 assert.strictEqual(q.sched.tasks['1'].dur, d1, 'going back gives the first duration');
 assert.ok(S.compute(q).fd, 'schedule still computes');
 console.log('set norm ok');
+
+/* a norm chosen by hand is remembered when the schedule is generated again, and through save and sync */
+var auto = S.autoNorm(q, q.boq[0]).id;
+S.generate(q, { types: { 1: other.id } });
+assert.strictEqual(q.sched.tasks['1'].hand, 1); assert.ok(!q.sched.tasks['2'].hand);
+q = L.sanitizeProject(JSON.parse(JSON.stringify(q)), 1);
+S.generate(q, {});
+assert.strictEqual(q.sched.tasks['1'].tpl, other.id, 'the choice survives');
+assert.ok(S.preview(q, { force: { 1: true } }).rows[0].hand);
+S.generate(q, { types: { 1: 'auto' } });
+assert.strictEqual(q.sched.tasks['1'].tpl, auto); assert.ok(!q.sched.tasks['1'].hand, 'back to automatic');
+S.setNorm(q, 1, other.id); S.generate(q, {}); assert.strictEqual(q.sched.tasks['1'].tpl, other.id, 'a change on the task itself is remembered too');
+S.setNorm(q, 1, 'auto'); assert.strictEqual(q.sched.tasks['1'].tpl, auto); assert.ok(!q.sched.tasks['1'].hand);
+var r2 = L.sanitizeProject({ name: 'X', boqLines: 2, boq: [] }, 1); S.setNorm(q, 1, other.id); L.applyProjectRecords(r2, L.projectRecords(q));
+assert.strictEqual(r2.sched.tasks['1'].hand, 1, 'synced');
+console.log('hand norms ok');

@@ -625,72 +625,102 @@
 
   /* trades of the rate analyses that match no role of the schedule: choose the role of each once, it is remembered */
   function matchTrades(c, after) {
-    var p = c.p, t = c.t, list = S.raUnmatched(p), pr = S.prodOf(p);
+    var p = c.p, t = c.t, list = S.raUnmatched(p, true), pr = S.prodOf(p), was = pr.roleMap || {};
     if (!list.length) { c.A.toast(t('ra_match_none')); if (after) after(); return; }
     var roles = S.roleNames(p);
     c.A.openForm({
       title: t('ra_match_title'),
-      fields: [{ type: 'note', text: t('ra_match_note') }].concat(list.slice(0, 30).map(function (n, i) {
-        return { key: 'r' + i, label: n, type: 'select', value: '', options: [{ value: '', label: t('ra_keep') }].concat(roles.map(function (r) { return { value: r, label: r }; })) };
+      fields: [{ type: 'note', text: t('ra_match_note') }].concat(list.slice(0, 60).map(function (n, i) {
+        return { key: 'r' + i, label: n, type: 'select', value: was[n.toLowerCase().trim()] || '', options: [{ value: '', label: t('ra_keep') }].concat(roles.map(function (r) { return { value: r, label: r }; })) };
       })),
       onSubmit: function (v) {
         if (!p.sched.prod) p.sched.prod = pr;
         pr.roleMap = pr.roleMap || {};
-        list.slice(0, 30).forEach(function (n, i) { pr.roleMap[n.toLowerCase().trim()] = v['r' + i] || ''; });
+        list.slice(0, 60).forEach(function (n, i) { pr.roleMap[n.toLowerCase().trim()] = v['r' + i] || ''; });
         c.A.save(); if (after) after(); return null;
       }
     });
     [].slice.call(document.querySelectorAll('.overlay.open')).forEach(function (o) { if (!o.classList.contains('sheetov')) document.body.appendChild(o); });   // above the preview it was opened from
   }
 
-  /* national norms: search the national table, see the suggestion for the line's own norm, pick one for this task */
-  function pickNational(c, o) {
-    var t = c.t, p = c.p, region = (S.prodOf(p).region == null ? '' : S.prodOf(p).region);
-    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal prevmodal');
+  function itemOf(p, id) { return p.boq.filter(function (z) { return String(z.id) === String(id); })[0]; }
+  function toCheck(r) { return !!(r.planned && (!r.matched || r.areaWarn || r.unitWarn)); }
+  function normName(c, id) {
+    if (id === 'ra') return '📊 ' + c.t('ra_opt');
+    var tp = id && id !== 'general' ? S.templateById(id) : null;
+    return tp ? (tp.nat ? '🇪🇹 ' : '') + (tp.code ? tp.code + ' ' : '') + tp.label : c.t('sch_gen_general_type');
+  }
+  /* one searchable list of all norms (the library, my norms, the national norms, the rate analysis) for one item, or for several like it.
+     o: item, cur, hand, same / group (ids of the items like it), onPick(typeId, moreIds); typeId 'auto' = let the app choose */
+  function pickNorm(c, o) {
+    var t = c.t, p = c.p, it = o.item, unit = S.canonUnit(it.unit), region = (S.prodOf(p).region == null ? '' : S.prodOf(p).region), src = '', more = {};
+    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal prevmodal normpick');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
-    m.appendChild(c.el('h2', null, t('nn_title')));
-    m.appendChild(c.el('p', 'muted small', t('nn_note', { r: region === '' ? t('nn_region_nat') : S.NAT_REGIONS[region] })));
-    var q = c.el('input'); q.type = 'search'; q.placeholder = t('nn_search'); q.value = o.query || '';
-    m.appendChild(q);
-    var box = c.el('div', 'panel pickbox');
-    m.appendChild(box);
-    function row(tp, tag) {
-      var it = c.el('div', 'improw weekrow'), tx = c.el('span', 'stext');
-      tx.appendChild(c.el('b', null, tp.label));
-      var crew = Object.keys(tp.crew).filter(function (k) { return k !== 'Foreman'; }).map(function (k) { return tp.crew[k] + ' ' + k; }).concat(Object.keys(tp.eq || {}).map(function (k) { return tp.eq[k] + ' ' + k; })).join(', ');
-      tx.appendChild(c.el('small', 'muted', (tag ? tag + ' · ' : '') + tp.cat + ' · ' + S.fmtNum(S.natOutput(tp, region)) + ' ' + tp.unit + ' ' + t('sch_per_day') + (tp.id === o.cur ? ' · ✓' : '') + (crew ? ' · ' + crew : '')));
-      if (o.unit && S.canonUnit(o.unit) !== tp.unit) tx.appendChild(c.el('small', 'warn', t('sch_unit_row', { a: tp.unit, b: o.unit })));
-      it.appendChild(tx);
-      it.addEventListener('click', function () { close(); o.onPick(tp.id); });
-      return it;
+    function take(id) {
+      var ids = {}; ['same', 'group'].forEach(function (k) { if (more[k]) o[k].forEach(function (x) { ids[x] = 1; }); });
+      close(); o.onPick(id, Object.keys(ids));
     }
-    function words(x) { return String(x).toLowerCase().split(/[^a-z0-9²³º.]+/).filter(function (w) { return w.length > 1; }); }
+    m.appendChild(c.el('h2', null, t('sch_norm_pick')));
+    m.appendChild(c.el('p', 'small', (it.no ? it.no + ' ' : '') + it.desc.slice(0, 140) + ' (' + it.unit + ')'));
+    [['same', t('pv_same', { n: (o.same || []).length })], ['group', t('pv_group', { n: (o.group || []).length, x: String(o.groupName || '').slice(0, 50) })]].forEach(function (x) {
+      if (!(o[x[0]] || []).length) return;
+      var l = c.el('label', 'check normmore'), b = c.el('input'); b.type = 'checkbox'; b.addEventListener('change', function () { more[x[0]] = b.checked; });
+      l.appendChild(b); l.appendChild(c.el('span', null, x[1])); m.appendChild(l);
+    });
+    var q = c.el('input'); q.type = 'search'; q.placeholder = t('nn_search'); m.appendChild(q);
+    var tabs = c.el('div', 'btnrow normtabs'); m.appendChild(tabs);
+    [['', t('pv_src_all')], ['own', t('pv_src_own')], ['nat', '🇪🇹 ' + t('pv_src_nat')]].forEach(function (x) {
+      var b = c.btn(x[1], 'small' + (src === x[0] ? ' primary' : ''), function () { src = x[0]; [].forEach.call(tabs.children, function (z) { z.classList.toggle('primary', z === b); }); draw(); }); tabs.appendChild(b);
+    });
+    var box = c.el('div', 'panel pickbox'); m.appendChild(box);
+    function row(id, name, small, warn) {
+      var r = c.el('div', 'improw weekrow'), tx = c.el('span', 'stext');
+      tx.appendChild(c.el('b', null, (id === o.cur ? '✓ ' : '') + name));
+      if (small) tx.appendChild(c.el('small', 'muted', small));
+      if (warn) tx.appendChild(c.el('small', 'warn', warn));
+      r.appendChild(tx); r.addEventListener('click', function () { take(id); }); box.appendChild(r);
+    }
+    function normRow(tp) {
+      var out = tp.nat ? S.natOutput(tp, region) : (S.effTpl(p, tp).per || {})[tp.unit], crew = S.effTpl(p, tp).crew || {};
+      var who = Object.keys(crew).filter(function (k) { return k !== 'Foreman'; }).map(function (k) { return crew[k] + ' ' + k; }).join(', ');
+      row(tp.id, normName(c, tp.id), [tp.cat, out > 0 ? S.fmtNum(out) + ' ' + tp.unit + ' ' + t('sch_per_day') : '', who].filter(Boolean).join(' · '), tp.unit && tp.unit !== unit ? t('sch_unit_row', { a: tp.unit, b: it.unit }) : '');
+    }
+    function head(x) { box.appendChild(c.el('div', 'muted small', x)); }
+    function words(x) { return String(x).toLowerCase().split(/[^\p{L}\p{N}²³º.]+/u).filter(function (w) { return w.length > 1; }); }
+    var auto = S.autoNorm(p, it), curT = S.templateById(o.cur), pool = S.NORM_TEMPLATES.concat(S.OTHER_TEMPLATES);
     function draw() {
-      box.textContent = '';
-      var sug = o.own ? S.natPair(o.own) : [], ws = words(q.value), shown = 0;
-      if (sug.length && !ws.length) {
-        box.appendChild(c.el('div', 'muted small', t('nn_suggest')));
-        sug.forEach(function (tp) { box.appendChild(row(tp, '★')); });
-        box.appendChild(c.el('div', 'muted small', t('nn_all')));
+      box.textContent = ''; box.scrollTop = 0;
+      var ws = words(q.value), shown = {};
+      if (!ws.length) {
+        if (!src) {
+          row('auto', '↺ ' + t('pv_auto'), normName(c, auto.id), '');
+          if (S.raUsable(S.analysisFor(p, it))) row('ra', normName(c, 'ra'), '', '');
+          row('general', normName(c, 'general'), '', '');
+        }
+        var trade = [auto, curT].map(function (x) { return x && x.id !== 'general' ? x.trade || x.id : ''; }).filter(Boolean);
+        var sug = [curT, auto].filter(function (x) { return x && !x.ra && x.id !== 'general'; });
+        if (src !== 'own') [auto, curT].forEach(function (x) { if (x && !x.nat && !x.ra) sug = sug.concat(S.natPair(x.id)); });
+        if (src !== 'nat') sug = sug.concat(pool.filter(function (x) { return trade.indexOf(x.trade || x.id) >= 0 && x.unit === unit; }));
+        sug = sug.filter(function (x) { if (shown[x.id] || (src === 'own' && x.nat) || (src === 'nat' && !x.nat)) return false; shown[x.id] = 1; return true; }).slice(0, 8);
+        if (sug.length) { head('★ ' + t('nn_suggest')); sug.forEach(normRow); }
+        head(t('nn_all'));
       }
-      var all = S.NAT_LIST.filter(function (tp) { var h = (tp.cat + ' ' + tp.label + ' ' + tp.unit).toLowerCase(); return ws.every(function (w) { return h.indexOf(w) >= 0; }); });
-      if (o.unit) all.sort(function (a, b) { return (S.canonUnit(o.unit) === b.unit ? 1 : 0) - (S.canonUnit(o.unit) === a.unit ? 1 : 0); });
-      all.slice(0, 40).forEach(function (tp) { box.appendChild(row(tp)); shown++; });
+      var all = (src === 'nat' ? [] : pool).concat(src === 'own' ? [] : S.NAT_LIST).filter(function (x) {
+        if (shown[x.id]) return false;
+        var h = ((x.code || '') + ' ' + (x.cat || '') + ' ' + x.label + ' ' + (x.unit || '')).toLowerCase(); return ws.every(function (w) { return h.indexOf(w) >= 0; });
+      }).map(function (x, i) { return [x.unit === unit ? 0 : 1, i, x]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+      all.slice(0, 60).forEach(function (x) { normRow(x[2]); });
       if (!all.length) box.appendChild(c.el('p', 'muted', t('nn_none')));
-      else if (all.length > shown) box.appendChild(c.el('p', 'muted small', t('nn_more', { n: all.length - shown })));
+      else if (all.length > 60) box.appendChild(c.el('p', 'muted small', t('nn_more', { n: all.length - 60 })));
     }
     q.addEventListener('input', draw);
-    var br = c.el('div', 'btnrow');
-    br.appendChild(c.btn(t('cancel'), '', close));
-    m.appendChild(br);
-    ov.appendChild(m);
-    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
-    document.body.appendChild(ov);
-    draw();
+    var br = c.el('div', 'btnrow stickybar'); br.appendChild(c.btn(t('cancel'), '', close)); m.appendChild(br);
+    ov.appendChild(m); ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    document.body.appendChild(ov); draw();
   }
 
   function openPreview(c, base) {
-    var p = c.p, t = c.t, A = c.A, sel = {}, types = {};
+    var p = c.p, t = c.t, A = c.A, sel = base.sel || (base.sel = {}), types = base.types || (base.types = {}), flt = { q: '', chk: false };
     var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal prevmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
     function opts() {
@@ -699,7 +729,7 @@
       return { only: base.only, strategy: base.strategy, end: base.end, skip: skip, force: force, types: types };
     }
     function draw() {
-      var pv = S.preview(p, opts());
+      var pv = S.preview(p, opts()), at = m.scrollTop;
       m.textContent = '';
       m.appendChild(c.el('h2', null, t('sch_gen_preview')));
       if (!pv.tasks) {
@@ -723,8 +753,19 @@
       if (uw) pn.appendChild(c.el('div', 'warn wide', t('sch_unit_check', { n: uw })));
       var raUsed = pv.rows.some(function (r) { return r.planned && r.type === 'ra'; }), um = raUsed ? S.raUnmatched(p) : [];
       if (um.length) { var nb = c.el('div', 'warn wide', t('ra_unmatched', { n: um.length })); nb.appendChild(c.btn(t('ra_match_btn'), 'small', function () { matchTrades(c, function () { draw(true); }); })); pn.appendChild(nb); }
+      else if (raUsed && S.raUnmatched(p, true).length) pn.appendChild(c.btn(t('ra_match_change'), 'small', function () { matchTrades(c, function () { draw(true); }); }));
       m.appendChild(pn);
-      var list = c.el('div', 'panel');
+      var list = c.el('div', 'panel prevlist'), nChk = pv.rows.filter(toCheck).length;
+      var fb = c.el('div', 'prevfilter'), fq = c.el('input'); fq.type = 'search'; fq.placeholder = t('pv_search'); fq.value = flt.q;
+      fq.addEventListener('input', function () { flt.q = fq.value; filter(); });
+      fb.appendChild(fq);
+      if (!nChk) flt.chk = false;
+      if (nChk) { var fc = c.btn('⚠ ' + t('pv_check', { n: nChk }), 'small' + (flt.chk ? ' primary' : ''), function () { flt.chk = !flt.chk; fc.classList.toggle('primary', flt.chk); filter(); }); fb.appendChild(fc); }
+      m.appendChild(fb);
+      function filter() {
+        var ws = flt.q.toLowerCase().split(/\s+/).filter(Boolean), on = !!(ws.length || flt.chk);
+        [].forEach.call(list.children, function (e) { e.hidden = on && (!e.pvText || (flt.chk && !e.pvCheck) || !ws.every(function (w) { return e.pvText.indexOf(w) >= 0; })); });
+      }
       var lastPb = '';
       pv.rows.forEach(function (r) {
         if (pv.blocks && pv.blocks.length && r.blk && r.blk !== lastPb) {
@@ -740,6 +781,7 @@
           list.appendChild(hd);
         });
         var key = String(r.id), row = c.el('div', 'improw prow');
+        row.pvText = ((r.no || '') + ' ' + r.desc + ' ' + (r.planned ? r.label : '')).toLowerCase(); row.pvCheck = toCheck(r);
         var cb = c.el('input'); cb.type = 'checkbox'; cb.checked = r.planned;
         cb.addEventListener('change', function () { sel[key] = cb.checked; draw(); });
         row.appendChild(cb);
@@ -753,25 +795,23 @@
         else if (r.planned && r.areaWarn) tx.appendChild(c.el('small', 'warn', t('sch_area_row')));
         else if (r.planned && r.unitWarn) tx.appendChild(c.el('small', 'warn', t('sch_unit_row', { a: r.normUnit, b: r.unit || '?' })));
         if (r.planned) {
-          var sl = c.el('select', 'tsel');
           var curType = r.matched ? r.type : 'general';
-          function opt(parent, tp) { var o = c.el('option', null, (tp.code ? tp.code + ' ' : '') + tp.label); o.value = tp.id; if (tp.id === curType) o.selected = true; parent.appendChild(o); }
-          opt(sl, { id: 'general', label: t('sch_gen_general_type') });
-          var itm = p.boq.filter(function (z) { return String(z.id) === String(r.id); })[0];
-          if (curType === 'ra' || (itm && S.raUsable(S.analysisFor(p, itm)))) opt(sl, { id: 'ra', label: '📊 ' + t('ra_opt') });
-          S.NORM_CATS.concat(['My norms']).forEach(function (cat) { var lst = S.NORM_TEMPLATES.filter(function (tp) { return tp.cat === cat; }); if (!lst.length) return; var g = c.el('optgroup'); g.label = cat; lst.forEach(function (tp) { opt(g, tp); }); sl.appendChild(g); });
-          if (curType && S.templateById(curType) && S.templateById(curType).nat) { var nt = S.templateById(curType); opt(sl, nt); }
-          var go = c.el('optgroup'); go.label = t('sch_cat_other'); S.OTHER_TEMPLATES.forEach(function (tp) { opt(go, tp); }); sl.appendChild(go);
-          sl.addEventListener('change', function () { types[key] = sl.value; draw(); });
-          tx.appendChild(sl);
-          tx.appendChild(c.btn('🇪🇹 ' + t('nn_pick'), 'small', function () {
-            pickNational(c, { unit: r.unit, own: S.templateById(curType) && !S.templateById(curType).nat ? curType : '', cur: curType, query: '', onPick: function (id) { types[key] = id; draw(); } });
-          }));
+          var nb2 = c.btn('', 'normbtn', function () {
+            var itm = itemOf(p, r.id), like = String(r.desc || '').toLowerCase().replace(/\s+/g, ' ').trim();
+            pickNorm(c, { item: itm, cur: curType, hand: r.hand,
+              same: pv.rows.filter(function (x) { return x !== r && x.planned && x.unit === r.unit && String(x.desc || '').toLowerCase().replace(/\s+/g, ' ').trim() === like; }).map(function (x) { return x.id; }),
+              group: pv.rows.filter(function (x) { return x !== r && x.planned && x.unit === r.unit && (x.matched ? x.type : 'general') === curType; }).map(function (x) { return x.id; }),
+              groupName: normName(c, curType),
+              onPick: function (id, more) { [r.id].concat(more).forEach(function (k) { types[String(k)] = id; }); draw(); } });
+          });
+          nb2.appendChild(c.el('span', null, normName(c, curType)));
+          nb2.appendChild(c.el('small', 'muted', (r.hand ? '✎ ' + t('pv_hand') + ' · ' : '') + t('sch_norm_change') + ' ▾'));
+          tx.appendChild(nb2);
         }
         row.appendChild(tx);
         list.appendChild(row);
       });
-      m.appendChild(list);
+      m.appendChild(list); filter();
       var br = c.el('div', 'btnrow stickybar');
       var ap = c.btn(t('sch_gen_apply'), 'primary', function () {
         var snap = snapOf(c), r = S.generate(p, opts());
@@ -786,6 +826,7 @@
       br.appendChild(c.btn(t('sch_prod'), '', function () { close(); openProductivity(c, function () { openPreview(c, base); }); }));
       m.appendChild(br);
       br.appendChild(c.btn(t('cancel'), '', close));
+      m.scrollTop = at;
     }
     ov.appendChild(m);
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
@@ -1534,28 +1575,6 @@
 
   /* ---------- quick edit sheet: days, delay, links as chips ---------- */
   /* choose the productivity norm of one item: the same list as in the generator preview, plus the national norms */
-  function chooseNorm(c, itm, curType, onPick) {
-    var t = c.t, p = c.p;
-    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal importmodal');
-    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
-    m.appendChild(c.el('h2', null, t('sch_norm_pick')));
-    m.appendChild(c.el('p', 'muted small', (itm.no ? itm.no + ' ' : '') + itm.desc.slice(0, 90)));
-    var sl = c.el('select', 'tsel');
-    function opt(parent, tp) { var o = c.el('option', null, (tp.code ? tp.code + ' ' : '') + tp.label); o.value = tp.id; if (tp.id === curType) o.selected = true; parent.appendChild(o); }
-    opt(sl, { id: 'general', label: t('sch_gen_general_type') });
-    if (curType === 'ra' || S.raUsable(S.analysisFor(p, itm))) opt(sl, { id: 'ra', label: '📊 ' + t('ra_opt') });
-    S.NORM_CATS.concat(['My norms']).forEach(function (cat) { var lst = S.NORM_TEMPLATES.filter(function (tp) { return tp.cat === cat; }); if (!lst.length) return; var g = c.el('optgroup'); g.label = cat; lst.forEach(function (tp) { opt(g, tp); }); sl.appendChild(g); });
-    if (curType && S.templateById(curType) && S.templateById(curType).nat) opt(sl, S.templateById(curType));
-    var go = c.el('optgroup'); go.label = t('sch_cat_other'); S.OTHER_TEMPLATES.forEach(function (tp) { opt(go, tp); }); sl.appendChild(go);
-    m.appendChild(sl);
-    var br = c.el('div', 'btnrow');
-    br.appendChild(c.btn('🇪🇹 ' + t('nn_pick'), '', function () {
-      pickNational(c, { unit: itm.unit, own: S.templateById(curType) && !S.templateById(curType).nat ? curType : '', cur: curType, query: '', onPick: function (id) { close(); onPick(id); } });
-    }));
-    br.appendChild(c.btn(t('cancel'), '', close));
-    br.appendChild(c.btn(t('sch_norm_apply'), 'primary', function () { close(); onPick(sl.value); }));
-    m.appendChild(br); ov.appendChild(m); document.body.appendChild(ov);
-  }
   function quickEdit(c0, r0) {
     var p = c0.p, t = c0.t, A = c0.A, id = String(r0.id), snap = snapOf(c0), touched = false;
     var task = p.sched.tasks[id] || (p.sched.tasks[id] = { dur: 0, start: '', par: false, mp: {}, eq: {} });
@@ -1592,11 +1611,11 @@
         nr.appendChild(c0.el('span', 'muted', t('sch_norm')));
         var nb = c0.el('span', 'stepbox');
         nb.appendChild(c0.el('b', null, task.tpl === 'ra' ? '📊 ' + t('ra_opt') : tp ? (tp.code ? tp.code + ' ' : '') + tp.label : t('sch_norm_none')));
-        nb.appendChild(c0.btn(t('sch_norm_change'), '', function () { chooseNorm(c0, itm, task.tpl || 'general', function (typeId) {
+        nb.appendChild(c0.btn(t('sch_norm_change'), '', function () { pickNorm(c0, { item: itm, cur: task.tpl || 'general', hand: task.hand, onPick: function (typeId) {
           if (task.tpl && !S.crewIsAuto(p, id) && !window.confirm(t('sch_gangs_overwrite'))) return;
           if (task.start && !window.confirm(t('sch_norm_keepdate'))) return;
           S.setNorm(p, id, typeId); touched = true; draw();
-        }); }));
+        } }); }));
         nr.appendChild(nb); m.appendChild(nr);
       })();
       if (!task.start) m.appendChild(stepper(t('sch_delay'), String(task.delay || 0), function () { var d = Math.max(0, (task.delay || 0) - 1); if (d) task.delay = d; else delete task.delay; },
