@@ -83,9 +83,36 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** A notification about people was tapped: the page asks for it with takePeopleOpen() and shows the news. */
+    private volatile boolean peopleOpen;
+
+    private void noteIntent(Intent i) {
+        if (i != null && i.getBooleanExtra(PeopleJob.EXTRA, false)) peopleOpen = true;
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        noteIntent(i);
+        if (web != null) web.evaluateJavascript("window.__peopleOpened && window.__peopleOpened()", null);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        PeopleJob.visible = true;
+    }
+
+    @Override
+    protected void onStop() {
+        PeopleJob.visible = false;
+        super.onStop();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState == null) noteIntent(getIntent());
 
         web = new WebView(this);
         setContentView(web);
@@ -308,6 +335,22 @@ public class MainActivity extends Activity {
 
     /** Exposed to the page as window.AndroidBridge. */
     private class Bridge {
+        /** What to look for while the app is closed (people.js, watch()), or "" to stop. */
+        @android.webkit.JavascriptInterface
+        public void setPeopleWatch(String json) {
+            try { PeopleJob.watch(getApplicationContext(), json); } catch (Exception ignored) { /* then only the bell */ }
+        }
+
+        @android.webkit.JavascriptInterface
+        public String peopleDevice() { return PeopleJob.phone(); }
+
+        @android.webkit.JavascriptInterface
+        public boolean takePeopleOpen() {
+            boolean o = peopleOpen;
+            peopleOpen = false;
+            return o;
+        }
+
         /**
          * Saves a text file to the phone.
          * Returns a short description of where it went, or "" if saving failed.
