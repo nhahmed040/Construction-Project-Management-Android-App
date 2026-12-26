@@ -348,6 +348,7 @@
       var mt = x.mats.map(function (m) { return m.desc + ' ' + Math.round(m.qty * 100) / 100 + ' ' + m.unit; }).join('; ');
       [[x.no, CEN], [x.desc, TXT], [x.unit, CEN], [x.qty, QT], [x.dur, QT], [x.days, QT], [x.eqDays, QT], [lab + (eq ? ' | ' + eq : ''), TXT], [mt, TXT]].forEach(function (z, i) { s2.put(q, i, { v: z[0], s: z[1] }); });
     });
+    wb.sheets.forEach(function (x) { x.sign = true; });
     return wb;
   }
 

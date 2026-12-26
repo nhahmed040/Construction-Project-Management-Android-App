@@ -1163,7 +1163,7 @@
     m.appendChild(pn);
     var br = el('div', 'btnrow');
     br.appendChild(btn(t('stmt_print'), 'primary', function () {
-      printDoc(o.title, window.CBPrint.tableHtml({ title: o.title, lang: state.settings.lang, sub: o.sub, meta: o.meta, blocks: o.blocks, note: '' }));
+      printDoc(o.title, window.CBPrint.tableHtml({ title: o.title, lang: state.settings.lang, sub: o.sub, meta: o.meta, blocks: o.blocks, note: '', sign: true }));
     }));
     br.appendChild(btn(t('stmt_csv'), '', function () { saveFile(o.file + '-' + L.todayStr() + '.csv', 'text/csv', L.rowsToCsv(o.csv)); }));
     m.appendChild(br);
@@ -1278,7 +1278,7 @@
       var head = [{ h: t('date') }, { h: t('diary_weather') }, { h: t('diary_workers_short'), n: 1 }, { h: t('diary_work') }, { h: t('diary_problems') }];
       var rows = list.map(function (x) { return [fmtDate(x.date), x.weather ? t('wx_' + x.weather) : '', String(x.workers || ''), x.work, x.problems]; });
       var title = t('diary_report') + ': ' + p.name;
-      printDoc(title, window.CBPrint.tableHtml({ title: title, lang: state.settings.lang, sub: label + ' · ' + fmtDate(from) + ' – ' + fmtDate(to), meta: [[t('project'), p.name], [t('client'), p.client]], blocks: [{ head: head, rows: rows }], note: '' }));
+      printDoc(title, window.CBPrint.tableHtml({ title: title, lang: state.settings.lang, sub: label + ' · ' + fmtDate(from) + ' – ' + fmtDate(to), meta: [[t('project'), p.name], [t('client'), p.client]], blocks: [{ head: head, rows: rows }], note: '', sign: true }));
     }
     var wk = L.weekRange(d);
     actionSheet(t('diary_report'), [
@@ -3795,7 +3795,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.102.0', APP_BUILD = 159;
+  var APP_VERSION = '2.102.1', APP_BUILD = 160;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
