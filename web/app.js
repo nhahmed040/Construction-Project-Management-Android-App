@@ -3791,7 +3791,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.99.12', APP_BUILD = 152;
+  var APP_VERSION = '2.99.13', APP_BUILD = 153;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -4783,8 +4783,9 @@
           profileFields(P, draft);
         }
         P.appendChild(btn(authMode === 'signup' ? t('sign_up') : t('sign_in'), 'primary block', submitAuth));
-        P.appendChild(btn(t('advanced'), 'block', function () { advanced = !advanced; renderCloud(); }));
-        if (advanced) {
+        var builtIn = !!(D.dbUrl && D.apiKey);   // the connection is part of the app: nothing to type or change
+        if (!builtIn) P.appendChild(btn(t('advanced'), 'block', function () { advanced = !advanced; renderCloud(); }));
+        if (!builtIn && advanced) {
           P.appendChild(field(t('db_url'), 'url', c.dbUrl, 'cDb'));
           P.appendChild(field(t('api_key'), 'text', c.apiKey, 'cKey'));
         }

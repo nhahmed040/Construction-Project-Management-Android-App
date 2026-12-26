@@ -144,6 +144,7 @@ When you share a project (Project overview → *Share this project online*) you 
 
 - Progress is its own record per BoQ row, so site staff enter progress without touching rates, and an engineer editing a rate does not clash with it. Projects shared before this change are converted the first time they sync.
 - Hiding costs is done in the app, not in the database: a technical person with the Firebase login could still read the rates. If that matters, ask for the cost records to be split out.
+- The Firebase connection is fixed in `web/cloud-config.js` (since 2.99.13 it can no longer be changed in the app; a URL or key typed in an older version is ignored).
 - **After updating the app, publish `firebase-rules.json`** (Firebase → Realtime Database → Rules). The old rules reject the new roles. The file holds the rules of all three apps on this Firebase project (Construction PM, CashBook and TruckBook, which keeps its data under `truckbook/`). The same file is in all three repos: when a rule changes here, copy the file to the other two.
 
 ### Flexible sharing
