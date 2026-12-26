@@ -441,6 +441,9 @@
   Object.assign(en, {"about_new_d65": "Excel exports: one clean design for all sheets (soft lines, navy groups, a small project box), and long bar descriptions are shown in full."});
   Object.assign(om, {"about_new_d65": "Excel: xalayaan hundi bifa tokko qabu (sarara salphaa, garee cuquliisa dukkanaa’aa, saanduqa pirojektii xiqqaa); ibsi sibiilaa dheeraan guutuutti ni mul’ata."});
   Object.assign(am, {"about_new_d65": "ኤክሴል፦ ለሁሉም ሉሆች አንድ ንጹህ ንድፍ (ቀላል መስመሮች፣ ጥቁር ሰማያዊ ቡድኖች፣ ትንሽ የፕሮጀክት ሳጥን)፤ ረጅም የብረት መግለጫዎች ሙሉ በሙሉ ይታያሉ።"});
+  Object.assign(en, {"about_new_d66": "Payment certificate Excel: its Summary, BoQ, Take Off, Bar Schedule and Variation Order now have the same new design, repeated project rows and signature line."});
+  Object.assign(om, {"about_new_d66": "Excel ragaa kaffaltii: Summary, BoQ, Take Off, Bar Schedule fi Variation Order isaa amma bifa haaraa, sarara pirojektii fi mallattoo wal fakkaatu qabu."});
+  Object.assign(am, {"about_new_d66": "የክፍያ ሰርተፊኬት ኤክሴል፦ Summary፣ BoQ፣ Take Off፣ Bar Schedule እና Variation Order አሁን ተመሳሳይ አዲስ ንድፍ፣ የፕሮጀክት ረድፎች እና የፊርማ መስመር አላቸው።"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });

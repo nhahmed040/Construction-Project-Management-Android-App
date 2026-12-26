@@ -68,3 +68,7 @@ var hd2 = [[null, { v: 'Project :- A long project name here', s: { bd: { l: 'thi
 var hx = Buffer.from(E.toBytes({ sheets: [{ name: 'S', sign: true, printTitles: [1, 3], cols: [4, 60, 9, 9], rows: hd2 }] })).toString('utf8');
 assert.ok(/mergeCell ref="B1:B1"/.test(hx) || !/mergeCell ref="C1/.test(hx), 'a heading of two rows does not move the box');
 console.log('bar project box ok');
+/* the BoQ, Summary and the other sheets inside a payment certificate look like the same sheets elsewhere */
+var cq = L.sanitizeProject({ name: 'Cert', boqLines: 2, contractSum: 1000, certs: [{ id: 7, no: '1', date: '2027-03-01', gross: 500 }], boq: [{ id: 1, desc: 'Plastering', unit: 'M²', qty: 10, rate: 100, done: 5 }] }, 1);
+E.certificateWorkbook(cq, 7).sheets.forEach(function (s) { assert.strictEqual(!!s.sign, s.name !== 'Certificate', s.name); if (s.sign) assert.strictEqual(s.printTitles[0], 1, s.name); });
+console.log('certificate workbook ok');

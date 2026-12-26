@@ -569,7 +569,7 @@
     bs.forEach(function (b) { sheets.push(b.def); });
     var vNo = L.variationOrderNo(p, certId);
     if (vNo > 0) sheets.push(variationOrderSheet(p, cert, vNo));
-    return { sheets: sheets };
+    return signAll({ sheets: sheets });   // the certificate itself keeps its own form
   }
 
   /* keep the first n columns of a sheet definition (used for the contract-only export) */
