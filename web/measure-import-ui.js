@@ -120,7 +120,7 @@
         var res = M.apply(p, C, b, { lines: o.lines, qty: o.qty, mode: o.mode, newId: QH.newId, me: QH.me, name: QH.name, refresh: window.CPQTO.refresh, total: window.CPQTO.totalFor });
         if (QH.onChange) QH.onChange(p);
         close(); if (done) done(res);
-        alert((o.lines ? res.lines + ' takeoff lines and ' + res.bars + ' bar lines imported.' + (res.removed ? ' ' + res.removed + ' old lines replaced.' : '') : '') + (o.qty ? (o.lines ? '\n' : '') + res.qty + ' BoQ quantities changed.' : '') + (saved ? '\nTo undo: More, then Undo last action.' : ''));
+        alert((o.lines ? [res.lines ? res.lines + ' takeoff lines' : '', res.bars ? res.bars + ' bar lines' : ''].filter(Boolean).join(' and ') + ' imported.' + (res.removed ? ' ' + res.removed + ' old lines replaced.' : '') : '') + (o.qty ? (o.lines ? '\n' : '') + res.qty + ' BoQ quantities changed.' : '') + (saved ? '\nTo undo: More, then Undo last action.' : ''));
       });
       go.disabled = !b.items.length && !b.bars.length || !o.lines && !o.qty; m.appendChild(go);
       m.appendChild(btn('Cancel', 'block', close));
