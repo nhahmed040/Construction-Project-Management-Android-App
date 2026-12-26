@@ -100,9 +100,11 @@
     });
     var cls = 'sheet' + (first ? '' : ' pb') + (sh.name === 'Gantt' ? ' gantt' : '');
     var h = '<section class="' + cls + '" style="font-size:' + fs.toFixed(2) + 'pt">';
-    if (sh.banner) h += bannerHtml(sh.banner);
-    if (top) h += '<table class="top">' + colgroup + '<tbody>' + top + '</tbody></table>';
-    h += '<table class="grid">' + colgroup + (head ? '<thead>' + head + '</thead>' : '') + '<tbody>' + body + '</tbody></table></section>';
+    /* the title, the project information and the headings are the table head, so they come back on every page */
+    if (top) top = '<table class="top">' + colgroup + '<tbody>' + top + '</tbody></table>';
+    var each = (sh.banner ? bannerHtml(sh.banner) : '') + (sh.banner ? top : '');
+    if (!sh.banner && top) h += top;
+    h += '<table class="grid">' + colgroup + (head || each ? '<thead>' + (each ? '<tr><td class="each" colspan="' + ncol + '">' + each + '</td></tr>' : '') + head + '</thead>' : '') + '<tbody>' + body + '</tbody></table></section>';
     return h;
   }
 
@@ -118,8 +120,8 @@
     'thead { display: table-header-group; } tr { page-break-inside: avoid; }' +
     'td, th { padding: 1pt 2pt; overflow: hidden; line-height: 1.15; font-weight: normal; }' +
     'th { font-weight: 700; } .c { overflow: hidden; word-break: break-word; }' +
-    'tr.gap td { height: 6pt; } .top td { white-space: nowrap; overflow: visible; } .pb { page-break-before: always; }' +
-    '.grid tbody td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; } .grid tbody td > .c { height: 1.25em !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .grid thead th > .c { height: auto !important; }' +
+    'td.each { border: 0; padding: 0; overflow: visible; } tr.gap td { height: 6pt; } .top td { white-space: nowrap; overflow: visible; } .pb { page-break-before: always; }' +
+    '.grid tbody td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; } .grid tbody td > .c { height: 1.25em !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .grid thead th > .c { height: auto !important; } .grid .top td { overflow: visible; max-width: none; text-overflow: clip; } .grid .top td > .c { height: auto !important; overflow: visible; text-overflow: clip; }' +
     '.vt { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; margin: 0 auto; max-height: 120pt; text-align: left; } th.vh { padding: 2pt 0; vertical-align: bottom; }' +
     '.ban { margin: 0 0 4pt; } .ban .bt { background: #1f3864; color: #fff; font: 700 12pt Calibri, Arial, sans-serif; padding: 3pt 5pt; text-align: center; } .ban .bd { font: 700 9.5pt Calibri, Arial, sans-serif; text-align: center; padding: 3pt 0 2pt; }' +
     '.ban .bc { font-weight: 400; font-size: 9pt; } .ban .bi { font: 700 9pt Calibri, Arial, sans-serif; padding: 2pt 5pt; background: #d9e1f2; } .ban .bi span { margin-right: 16px; }' +

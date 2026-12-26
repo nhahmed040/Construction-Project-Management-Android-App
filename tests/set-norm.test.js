@@ -39,3 +39,18 @@ bw.sheets.forEach(function (s) { assert.ok(s.printTitles && s.sign, s.name + ': 
 var bq = bw.sheets.filter(function (s) { return s.name === 'BOQ'; })[0];
 assert.strictEqual(bq.rows[bq.printTitles[1] - 1][1].v, 'Description');
 console.log('print titles ok');
+/* Excel refuses a header or footer of more than 255 characters */
+var bytes = Buffer.from(E.toBytes({ sheets: [true, 'line', true].map(function (g, i) { return { name: 'S' + i, cols: [9], rows: [[{ v: 1 }]], sign: g, landscape: i < 2, info: { project: 'P & Q <'.repeat(30), client: 'C'.repeat(90), location: 'L'.repeat(90), contractor: 'K'.repeat(90) } }; }) })).toString('utf8');
+var hf = bytes.match(/<odd(Header|Footer)>[^<]*/g);
+assert.strictEqual(hf.length, 6);
+hf.forEach(function (x) { var y = x.replace(/<[^>]*>/, '').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&amp;/g, '&'); assert.ok(y.length <= 255, y.length + ' characters'); });
+console.log('header and footer length ok');
+
+/* a workbook with blocks: the grand total adds the amounts; a rate analysis file on its own points to no other sheet */
+var pb = L.sanitizeProject({ name: 'B', boqLines: 2, blocks: [{ id: 'a', name: 'Main' }, { id: 'b', name: 'Guard' }], boq: [{ id: 2, desc: 'Wall', unit: 'M²', qty: 10, rate: 100, blk: 'a' }, { id: 4, desc: 'Wall', unit: 'M²', qty: 5, rate: 100, blk: 'b' }] }, 1);
+var gs = E.boqWorkbook(pb).sheets[0], tr = gs.rows.filter(function (r) { return r && r[2] && r[2].v === 'TOTAL'; })[0];
+assert.strictEqual(tr[3].f, 'SUM(D9:D10)');
+pb.analyses = [{ id: 'x', itemId: 2, output: 5, overhead: 0.1, profit: 0.1, mats: [{ desc: 'Cement', unit: 'qtl', qty: 1, price: 10 }], labs: [], eqps: [] }];
+var aw = E.analysisWorkbook(pb, L.sanitizePriceLib({}), []);
+assert.ok(aw && !/BOQ!|'BOQ'!/.test(JSON.stringify(aw.sheets)), 'no link to a missing BOQ sheet');
+console.log('workbook totals and links ok');

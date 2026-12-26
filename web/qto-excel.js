@@ -176,7 +176,7 @@
     var def = {
       name: 'Take Off Sheet', cols: COLS, landscape: false, project: { decimals: p && p.decimals },
       zoom: 93, margins: MARGIN, footer: true,
-      _lin: { rows: rows, heights: heights, chunks: chunks, merges: lmerges, totals: totalRows, head: [p.name, p.location, p.client] }
+      _lin: { rows: rows, heights: heights, chunks: chunks, merges: lmerges, totals: totalRows, head: [p.name, p.location, p.client, p.noContractor ? '' : p.contractor] }
     };
     return layout(def);
   }
@@ -185,7 +185,7 @@
      The measurements are first built as one long column (rows, formulas with those row numbers, chunks that must not be split).
      layout() then flows the chunks into the left group and the right group of each page, with the title block repeated on every page,
      and rewrites every formula to the new cell addresses (a total that continues in the next column sums several ranges). */
-  var HEAD_ROWS = 6, PAGE_W_IN = 8.27, PAGE_H_IN = 11.69;
+  var PAGE_W_IN = 8.27, PAGE_H_IN = 11.69;
   function colLetter(i) { return String.fromCharCode(65 + i); }
   function emptyRow() { return [null, null, null, null, null, null, null, null, null, null, null, null]; }
 
@@ -197,8 +197,10 @@
     /* title block and the column header, once, repeated on every printed page (print titles) */
     var r1 = emptyRow(); r1[1] = { v: 'TAKE OFF SHEET', s: { font: FONT, sz: 12, b: true, h: 'left' } };
     push(r1, 15.75); merges.push('B1:L1');
-    [['Project :- ', lin.head[0]], ['Location :- ', lin.head[1]], ['Client :- ', lin.head[2]]].forEach(function (kv, i) {
-      var r = emptyRow(), top = i === 0 ? 'medium' : 'thin', bot = i === 2 ? 'medium' : 'thin';
+    var HEAD_ROWS = lin.head[3] ? 7 : 6;   // the title, the project rows, an empty row and the column heading
+    var infos = [['Project :- ', lin.head[0]], ['Location :- ', lin.head[1]], ['Client :- ', lin.head[2]]]; if (lin.head[3]) infos.push(['Contractor :- ', lin.head[3]]);
+    infos.forEach(function (kv, i) {
+      var r = emptyRow(), top = i === 0 ? 'medium' : 'thin', bot = i === infos.length - 1 ? 'medium' : 'thin';
       for (var c = 1; c <= 11; c++) r[c] = { v: c === 1 ? kv[0] + (kv[1] || '') : null, s: { font: 'Calibri', sz: 12, b: true, h: 'left', v: 'center', bd: { l: c === 1 ? 'medium' : null, r: c === 11 ? 'medium' : null, t: top, b: bot } } };
       var n = push(r, 19.5); merges.push('B' + n + ':L' + n);
     });

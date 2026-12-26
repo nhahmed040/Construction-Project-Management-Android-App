@@ -44,7 +44,7 @@
     '.sign { display: flex; gap: 24pt; margin-top: 36pt; }',
     '.sign div { flex: 1; border-top: 1px solid #111; padding-top: 3pt; font-size: 10pt; }',
     '.note { color: #555; font-size: 9pt; margin-top: 8pt; }',
-    'table.wrap, table.wrap > tbody > tr > td, table.wrap > tfoot > tr > td { border: 0; padding: 0; } table.wrap { width: 100%; } .wf { height: 9mm; }',
+    'table.wrap, table.wrap > tbody > tr > td, table.wrap > tfoot > tr > td, table.wrap > thead > tr > td { border: 0; padding: 0; } table.wrap { width: 100%; } .wf { height: 9mm; }',
     '.sigfix { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; font-size: 6pt; white-space: nowrap; }',
     '.pb { page-break-before: always; }'
   ].join('\n');
@@ -254,10 +254,17 @@
 
 
   /* generic printable table: statements and diary reports */
+  /* a print of several pages: the title and the project information come back at the top of every page, the signature line at the foot */
+  function everyPage(top, body, sign) {
+    var g = ['Prepared', 'Checked', 'Approved'].map(function (x) { return '<span>' + x + ' By :- _____________ Signature :- ______ Date :- ___</span>'; }).join('');
+    return '<table class="wrap"><thead><tr><td>' + top + '</td></tr></thead><tbody><tr><td>' + body + '</td></tr></tbody>' + (sign ? '<tfoot><tr><td class="wf"></td></tr></tfoot></table><div class="sigfix">' + g + '</div>' : '</table>');
+  }
+
   function tableHtml(d) {
     var h = '<h1>' + esc(d.title) + '</h1>';
     if (d.sub) h += '<p class="sub">' + esc(d.sub) + '</p>';
     if (d.meta) h += metaRows(d.meta);
+    var top = h; h = '';
     (d.blocks || []).forEach(function (b) {
       if (b.title) h += '<h2>' + esc(b.title) + '</h2>';
       h += '<table><thead><tr>' + b.head.map(function (c) { return '<th' + (c.n ? ' class="n"' : '') + '>' + esc(c.h) + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -268,11 +275,7 @@
       if (b.totals) { h += '<table>'; b.totals.forEach(function (r) { h += row(r[0], r[1], r[2] || ''); }); h += '</table>'; }
     });
     if (d.note) h += '<p class="note">' + esc(d.note) + '</p>';
-    if (d.sign) {
-      // the signature line at the foot of every printed page: a fixed line, and an empty table footer that keeps the text clear of it
-      var g = ['Prepared', 'Checked', 'Approved'].map(function (x) { return '<span>' + x + ' By :- _____________ Signature :- ______ Date :- ___</span>'; }).join('');
-      h = '<table class="wrap"><tbody><tr><td>' + h + '</td></tr></tbody><tfoot><tr><td class="wf"></td></tr></tfoot></table><div class="sigfix">' + g + '</div>';
-    }
+    h = everyPage(top, h, d.sign);
     return page(d.title, d.lang, h);
   }
 
@@ -282,6 +285,7 @@
     var L = d.labels, m = d.money, h = '<h1>' + esc(d.title) + '</h1>';
     if (d.sub) h += '<p class="sub">' + esc(d.sub) + '</p>';
     if (d.meta) h += metaRows(d.meta);
+    var top = h; h = '';
     function tbl(head, rows, foot) {
       var s = '<table class="anl"><thead><tr>' + head.map(function (c) { return '<th' + (c.n ? ' class="n"' : '') + '>' + esc(c.h) + '</th>'; }).join('') + '</tr></thead><tbody>';
       rows.forEach(function (r) { s += '<tr>' + r.map(function (v, i) { return '<td' + (head[i] && head[i].n ? ' class="n"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>'; });
@@ -298,10 +302,7 @@
       if (an.eqps.length) h += tbl([{ h: 'c) ' + L.eqp }, { h: L.no, n: 1 }, { h: 'UF', n: 1 }, { h: L.rental, n: 1 }, { h: L.daily, n: 1 }], an.eqps.map(function (r) { return [r.name, q(r.no), q(r.uf), m(r.rental), m(r.no * r.uf * r.rental)]; }), [L.sub_c + ' (' + m(c.eqpDaily) + ' / ' + q(an.output) + ')', m(c.c)]);
       h += '<table class="anl sum"><tbody>' + row(L.direct, m(c.direct), '') + row(L.oh + ' ' + (an.overhead * 100) + '%', m(c.oh), '') + row(L.pf + ' ' + (an.profit * 100) + '%', m(c.pf), '') + row(L.total, m(c.total), 'b') + '</tbody></table></div>';
     });
-    if (d.sign) {
-      var g = ['Prepared', 'Checked', 'Approved'].map(function (z) { return '<span>' + z + ' By :- _____________ Signature :- ______ Date :- ___</span>'; }).join('');
-      h = '<table class="wrap"><tbody><tr><td>' + h + '</td></tr></tbody><tfoot><tr><td class="wf"></td></tr></tfoot></table><div class="sigfix">' + g + '</div>';
-    }
+    h = everyPage(top, h, d.sign);
     return pageHtml(d.title, d.lang, h, '.an{page-break-inside:avoid;margin:0 0 14px}.anl{width:100%;border-collapse:collapse;margin:4px 0}.anl th,.anl td{font-size:10px;padding:2px 4px;border-bottom:1px solid #ddd}.anl .ft td{font-weight:700;border-top:1px solid #999}.anl.sum{width:60%;margin-left:40%}');
   }
 

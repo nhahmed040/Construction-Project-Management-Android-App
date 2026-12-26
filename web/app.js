@@ -1145,6 +1145,10 @@
   }
 
   /* ---------- statements ---------- */
+  /* the project information on top of every printed page (a design document names no contractor) */
+  function projInfo(p, design) {
+    return [[t('project'), p.name], [t('client'), p.client], [t('location'), p.location], [t('contractor_name'), design ? '' : p.contractor]].filter(function (x) { return x[1]; });
+  }
   function statementModal(o) {
     var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal importmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
@@ -1162,7 +1166,7 @@
     m.appendChild(pn);
     var br = el('div', 'btnrow');
     br.appendChild(btn(t('stmt_print'), 'primary', function () {
-      printDoc(o.title, window.CBPrint.tableHtml({ title: o.title, lang: state.settings.lang, sub: o.sub, meta: o.meta, blocks: o.blocks, note: '', sign: true }));
+      printDoc(o.title, window.CBPrint.tableHtml({ title: o.title, lang: state.settings.lang, sub: o.sub, meta: o.info.concat(o.meta.slice(1)), blocks: o.blocks, note: '', sign: true }));
     }));
     br.appendChild(btn(t('stmt_csv'), '', function () { saveFile(o.file + '-' + L.todayStr() + '.csv', 'text/csv', L.rowsToCsv(o.csv)); }));
     m.appendChild(br);
@@ -1183,7 +1187,7 @@
         title: t('supplier_stmt') + ': ' + label, sub: p.name + ' · ' + fmtDate(L.todayStr()),
         rows: s.rows.map(function (r) { return { a: (r.kind === 'pay' ? t('paid') + ' · ' : '') + (r.text || label), b: fmtDate(r.date) + ' · ' + t('balance_due') + ' ' + money(r.balance), c: money(r.amount), cls: r.kind === 'pay' ? 'pos' : 'neg' }; }),
         totals: [[t('stmt_billed'), money(s.billed)], [t('paid'), money(s.paid)], [t('balance_due'), money(s.balance), s.balance > 0 ? 'neg' : 'pos']],
-        meta: [[t('project'), p.name], [t('supplier'), label]],
+        info: projInfo(p), meta: [[t('project'), p.name], [t('supplier'), label]],
         blocks: [{ head: head, rows: rows, totals: [[t('stmt_billed'), money(s.billed)], [t('paid'), money(s.paid)], [t('balance_due'), money(s.balance), 'total']] }],
         csv: [head.map(function (h) { return h.h; })].concat(rows), file: 'statement-' + safeName(label)
       });
@@ -1201,7 +1205,7 @@
         title: t('worker_stmt') + ': ' + w.name, sub: p.name + (from ? ' · ' + fmtDate(from) + ' – ' + fmtDate(to) : ''),
         rows: s.rows.map(function (r) { return { a: fmtDate(r.date) + ' · ' + r.days + ' ' + t('days'), b: money(r.rate) + (r.paid ? ' · ✓ ' + t('paid') : ''), c: money(r.amount), cls: r.paid ? 'pos' : 'neg' }; }),
         totals: [[t('days'), String(s.days)], [t('stmt_earned'), money(s.earned)], [t('paid'), money(s.paid)], [t('stmt_unpaid'), money(s.unpaid), s.unpaid > 0 ? 'neg' : 'pos']],
-        meta: [[t('project'), p.name], [t('worker'), w.name + (w.role ? ' (' + w.role + ')' : '')]],
+        info: projInfo(p), meta: [[t('project'), p.name], [t('worker'), w.name + (w.role ? ' (' + w.role + ')' : '')]],
         blocks: [{ head: head, rows: rows, totals: [[t('days'), String(s.days)], [t('stmt_earned'), money(s.earned)], [t('paid'), money(s.paid)], [t('stmt_unpaid'), money(s.unpaid), 'total']] }],
         csv: [head.map(function (h) { return h.h; })].concat(rows), file: 'worker-' + safeName(w.name)
       });
@@ -1277,7 +1281,7 @@
       var head = [{ h: t('date') }, { h: t('diary_weather') }, { h: t('diary_workers_short'), n: 1 }, { h: t('diary_work') }, { h: t('diary_problems') }];
       var rows = list.map(function (x) { return [fmtDate(x.date), x.weather ? t('wx_' + x.weather) : '', String(x.workers || ''), x.work, x.problems]; });
       var title = t('diary_report') + ': ' + p.name;
-      printDoc(title, window.CBPrint.tableHtml({ title: title, lang: state.settings.lang, sub: label + ' · ' + fmtDate(from) + ' – ' + fmtDate(to), meta: [[t('project'), p.name], [t('client'), p.client]], blocks: [{ head: head, rows: rows }], note: '', sign: true }));
+      printDoc(title, window.CBPrint.tableHtml({ title: title, lang: state.settings.lang, sub: label + ' · ' + fmtDate(from) + ' – ' + fmtDate(to), meta: projInfo(p), blocks: [{ head: head, rows: rows }], note: '', sign: true }));
     }
     var wk = L.weekRange(d);
     actionSheet(t('diary_report'), [
@@ -2637,7 +2641,7 @@
         if (meas.length) blocks.push({ title: t('dz_measured'), head: [{ h: t('item_no') }, { h: t('item_desc') }, { h: t('unit') }, { h: t('dz_measured_col'), n: 1 }, { h: t('dz_boq_col'), n: 1 }], rows: meas });
         var ttl = t('dz_title') + ' – ' + p.name;
         printDoc(ttl, window.CBPrint.tableHtml({ title: ttl, lang: state.settings.lang, sub: [d.info.projectNo, p.client, p.location].filter(Boolean).join(' · '),
-          meta: [[t('dz_consultant'), d.info.consultant || '–'], [t('dz_description'), d.info.description || '–']], blocks: blocks, note: '', sign: true }));
+          meta: projInfo(p, true).concat([[t('dz_consultant'), d.info.consultant || '–'], [t('dz_description'), d.info.description || '–']]), blocks: blocks, note: '', sign: true }));
       },
       docOnly: isDocOnly,
       tpls: function () { if (!state.settings.analysisLib) state.settings.analysisLib = []; return state.settings.analysisLib; },

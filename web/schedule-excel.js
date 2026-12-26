@@ -94,7 +94,7 @@
   function scheduleSheet(wb, p, sc) {
     var sh = sheet('Schedule', wb, [7.5, 60, 8, 11, 14, 16, 11, 15, 15, 9, 8]);
     var r = titleBlock(sh, p, 'Construction Schedule');
-    sh.put(r, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r, 2, { v: spanText(sc), s: { b: true, font: F } });
+    sh.spanRow = r; sh.put(r, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r, 2, { v: spanText(sc), s: { b: true, font: F } });
     r += 2;
     taskColumns(sh, r, sc, true); sh.put(r, 9, { v: '% done', s: HEAD }); sh.put(r, 10, { v: 'Gangs', s: HEAD });
     if (sc.sd != null && sc.count) {   // whole project: first line, not part of the Total below
@@ -121,7 +121,7 @@
     var cols = [7.5, 60, 8, 11, 14, 16, 11, 17, 17].concat(list.map(function () { return 7; }));
     var sh = sheet(name, wb, cols);
     var r = titleBlock(sh, p, title);
-    sh.put(r - 1, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r - 1, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
+    sh.spanRow = r - 1; sh.put(r - 1, 0, { v: 'Project Time Span', s: { b: true, font: F } }); sh.put(r - 1, 2, { v: d2(sc.start) + ' - ' + d2(sc.finish), s: { b: true, font: F } });
     r += 1;
     taskColumns(sh, r, sc, true);
     list.forEach(function (x, i) { sh.put(r, 9 + i, { v: x.name, s: st({ sz: 12, rot: 90, v: 'bottom', wrap: false }, HEAD) }); });   // types read bottom to top, like the PDF
@@ -165,6 +165,7 @@
     r += 1;
     ['No', 'Task Name', 'Unit', 'QTY', 'Rate', 'Amount', 'Material Cost', 'Labor Cost', 'Equipment and tools Cost', 'Miscellaneous Expenses', 'Over head cost', 'Profit', 'Withholding Tax (deducted)', 'VAT']
       .forEach(function (x, i) { sh.put(r, i, { v: x, s: HEAD }); });
+    for (var bc = 0; bc < 14; bc++) sh.put(r - 1, bc, { v: '', s: HEAD });
     sh.put(r - 1, 6, { v: 'Direct Cost', s: HEAD }); sh.put(r - 1, 9, { v: 'Indirect Cost', s: HEAD });
     sh.merges.push('G' + (r - 1) + ':I' + (r - 1), 'J' + (r - 1) + ':L' + (r - 1));
     var first = r + 1, byId = {};
@@ -339,6 +340,7 @@
     block('Equipment (machine-days)', ['Equipment', '', 'Machine-days', ''], E1.map(function (x) { return [x.name, '', x.days, '']; }).concat([['Total', '', B.totalEqDays, '']]));
     var M1 = Object.keys(B.mats).map(function (k) { return B.mats[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     block('Materials (from the rate analyses)', ['Material', 'Unit', 'Quantity', ''], M1.map(function (x) { return [x.name, x.unit, x.qty, '']; }));
+    sh.printTitles = [1, 6];
     var s2 = sheet('Per BoQ Item', wb, [8, 52, 8, 11, 10, 12, 12, 40, 40]);
     var q = titleBlock(s2, p, 'Resource Budget per BoQ Item');
     s2.printTitles = [q, q];   // the headings on every printed page

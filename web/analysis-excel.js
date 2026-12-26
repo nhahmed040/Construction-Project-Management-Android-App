@@ -27,7 +27,7 @@
   }
 
   /* project: has design { boq, analyses }; lib: the price library. Returns { sheets, rates: { itemId: formula text }, count } */
-  function build(project, lib, tpls) {
+  function build(project, lib, tpls, alone) {   // alone: a workbook without the BOQ sheet, so nothing may point to it
     var d = project.design, boq = d.boq, ans = (d.analyses || []).filter(function (a) { return boq.some(function (i) { return i.id === a.itemId; }); });
     lib = lib || { materials: [], labour: [], equipment: [], overhead: 0.1, profit: 0.1 };
     if (!ans.length) return { sheets: [], rates: {}, count: 0 };
@@ -88,19 +88,20 @@
       function put(r, c, v) { while (rows.length < r) rows.push(null); if (!rows[r - 1]) rows[r - 1] = []; rows[r - 1][c] = v; }
       var name = names[si];
       put(1, 0, { v: ((sec.g.no ? sec.g.no + ' - ' : '') + sec.g.desc).toUpperCase(), s: st({ b: true, sz: 14 }, base) });
-      put(2, 0, { f: 'HYPERLINK("#\'BOQ\'!A1","<< Back to BOQ")', v: '<< Back to BOQ', s: st({ color: '0563C1' }, base) });
+      if (!alone) put(2, 0, { f: 'HYPERLINK("#\'BOQ\'!A1","<< Back to BOQ")', v: '<< Back to BOQ', s: st({ color: '0563C1' }, base) });
       var b = 4;
       sec.items.forEach(function (x) {
-        if (x.head) { put(b, 0, { v: x.head, s: secFill }); for (var hc = 1; hc <= 14; hc++) put(b, hc, { s: secFill }); b += 2; }
+        if (x.head) { put(b, 0, { v: x.head, s: secFill }); for (var hc = 1; hc <= 15; hc++) put(b, hc, { s: secFill }); b += 2; }
         var it = x.it, an = byItem[it.id], c = L.analysisCalc(an), n = Math.max(6, an.mats.length, an.labs.length, an.eqps.length);
         seq += 1;
         var no = ('00' + seq).slice(-3);
         put(b + 1, 0, { v: 'Work item-' + no + '   (BOQ item ' + (it.no || '-') + ', BOQ row ' + x.row + ')', s: bold });
-        put(b + 2, 0, { v: it.desc, s: boxW }); for (var k = 1; k <= 14; k++) put(b + 2, k, { s: boxW });
-        merges.push('A' + (b + 2) + ':O' + (b + 2)); heights[b + 2] = Math.min(90, 16 * Math.max(1, Math.ceil(it.desc.length / 110)));
+        put(b + 2, 0, { v: it.desc, s: boxW }); for (var k = 1; k <= 15; k++) put(b + 2, k, { s: boxW });
+        merges.push('A' + (b + 2) + ':P' + (b + 2)); heights[b + 2] = Math.min(90, 16 * Math.max(1, Math.ceil(it.desc.length / 110)));
         var out = b + 3;
+        for (var fc = 0; fc <= 15; fc++) { put(out, fc, { s: box }); put(b + 4, fc, { s: secFill }); }
         put(out, 0, { v: 'Unit of measure', s: secFill }); put(out, 1, { v: it.unit, s: box }); put(out, 2, { v: 'BOQ qty', s: secFill });
-        put(out, 3, { f: 'BOQ!$D$' + x.row, v: it.qty, s: qty });
+        put(out, 3, alone ? { v: it.qty, s: qty } : { f: 'BOQ!$D$' + x.row, v: it.qty, s: qty });
         put(out, 10, { v: 'Daily output (units/day)', s: secFill }); put(out, 13, { v: an.output || null, s: inpQty });
         put(b + 4, 0, { v: 'a) MATERIAL COST', s: secFill }); put(b + 4, 5, { v: 'b) LABOUR COST', s: secFill }); put(b + 4, 10, { v: 'c) EQUIPMENT COST', s: secFill });
         ['Description', 'Unit', 'Qty per unit', 'Unit price', 'Cost per unit', 'Trade', 'No', 'UF', 'Wage/day', 'Daily cost', 'Description', 'No', 'UF', 'Rental/day', 'Daily cost', 'Basis of quantity / note']
@@ -137,14 +138,16 @@
         put(t, 9, { f: 'SUM(J' + r0 + ':J' + r1 + ')', v: r6(c.labDaily), s: total });
         put(t, 10, { v: 'Equipment daily cost', s: secFill }); for (var z3 = 11; z3 <= 13; z3++) put(t, z3, { s: secFill });
         put(t, 14, { f: 'SUM(O' + r0 + ':O' + r1 + ')', v: r6(c.eqpDaily), s: total });
+        put(t, 15, { s: secFill });
         var pc = t + 2;
         put(pc, 0, { v: 'Price check', s: bold });
         put(pc, 1, { f: 'IF(SUMPRODUCT((C' + r0 + ':C' + r1 + '>0)*(D' + r0 + ':D' + r1 + '=0))+SUMPRODUCT((G' + r0 + ':G' + r1 + '>0)*(I' + r0 + ':I' + r1 + '=0))+SUMPRODUCT((L' + r0 + ':L' + r1 + '>0)*(N' + r0 + ':N' + r1 + '=0))>0,"INCOMPLETE - missing price","OK")', v: c.missing ? 'INCOMPLETE - missing price' : 'OK', s: bold });
         var o = '$N$' + out;
+        for (var pr = 0; pr < 6; pr++) { for (var pq = 5; pq <= 9; pq++) put(pc + pr, pq, { s: box }); merges.push('F' + (pc + pr) + ':' + (pr === 4 ? 'H' : 'I') + (pc + pr)); }
         put(pc, 5, { v: 'Material cost per unit (a)', s: box }); put(pc, 9, { f: 'E' + t, v: r6(c.a), s: num });
         put(pc + 1, 5, { v: 'Labour cost per unit (b) = daily cost / output', s: box }); put(pc + 1, 9, { f: 'IF(' + o + '>0,J' + t + '/' + o + ',0)', v: r6(c.b), s: num });
         put(pc + 2, 5, { v: 'Equipment cost per unit (c) = daily cost / output', s: box }); put(pc + 2, 9, { f: 'IF(' + o + '>0,O' + t + '/' + o + ',0)', v: r6(c.c), s: num });
-        put(pc + 3, 5, { v: 'Direct cost per unit (a+b+c)', s: bold }); put(pc + 3, 9, { f: 'SUM(J' + pc + ':J' + (pc + 2) + ')', v: r6(c.direct), s: st({ b: true }, num) });
+        put(pc + 3, 5, { v: 'Direct cost per unit (a+b+c)', s: st({ b: true }, box) }); put(pc + 3, 9, { f: 'SUM(J' + pc + ':J' + (pc + 2) + ')', v: r6(c.direct), s: st({ b: true }, num) });
         var anMk = (an.overhead || 0) + (an.profit || 0), libMk = (lib.overhead || 0) + (lib.profit || 0), useLib = Math.abs(anMk - libMk) < 1e-9;
         put(pc + 4, 5, { v: 'Overhead ' + Math.round((an.overhead || 0) * 10000) / 100 + '% + profit ' + Math.round((an.profit || 0) * 10000) / 100 + '%', s: box });
         put(pc + 4, 8, useLib ? { f: 'Rates!$C$3', v: anMk, s: st({ fmt: '0.0%', h: 'right' }, box) } : { v: anMk, s: st({ fmt: '0.0%', color: BLUE, h: 'right' }, box) });

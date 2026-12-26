@@ -146,7 +146,7 @@
     return {
       key: part.key, link: { cells: cells, kg: round(totKg, 4) },
       name: name, cols: cols, rows: rows, merges: merges, heights: heights, landscape: true,
-      printTitles: [hr1, hr2], freezeRows: hr2, zoom: 70, margins: { l: 0.7, r: 0.7, t: 0.75, b: 0.75 }
+      printTitles: [1, hr2], freezeRows: hr2, zoom: 70, margins: { l: 0.7, r: 0.7, t: 0.75, b: 0.75 }
     };
   }
 

@@ -33,11 +33,11 @@
     put(4, 1, { v: 'Client :- ' + p.client, s: info });
     if (!DESIGN_EXPORT) put(5, 1, { v: 'Contractor :- ' + p.contractor, s: info });
     var hs = { b: true, sz: 12, font: T, h: 'center', border: 'thin', fill: HEAD_FILL, wrap: true };
-    put(7, 1, { v: 'Specification and Bill of Quantity for ' + p.name, s: st({ h: 'left', border: null, fill: null }, hs) });
+    put(7, 0, { v: 'Specification and Bill of Quantity for ' + p.name, s: st({ h: 'left' }, hs) }); put(7, 1, { s: hs }); put(7, 2, { s: hs });
     put(7, 3, { v: 'Contract', s: hs }); put(7, 4, { s: hs }); put(7, 5, { s: hs });
     put(7, 6, { v: 'Executed Quantity', s: hs }); put(7, 7, { s: hs }); put(7, 8, { s: hs });
     put(7, 9, { v: 'Executed Amount', s: hs }); put(7, 10, { s: hs }); put(7, 11, { s: hs });
-    merges.push('D7:F7', 'G7:I7', 'J7:L7');
+    merges.push('A7:C7', 'D7:F7', 'G7:I7', 'J7:L7');
     ['Item', 'Description', 'Unit', 'Qty', 'Rate', 'Amount', 'Previous', 'Current', 'Total To Date', 'Previous', 'Current', 'Total To Date']
       .forEach(function (h, i) { put(8, i, { v: h, s: hs }); });
 
@@ -127,7 +127,7 @@
     SC.forEach(function (c) { leftover[c[2]] = Math.round((tot[c[2]] - lined[c[2]]) * 1e6) / 1e6; });
     if (Math.abs(leftover.amt) > 0.005 || Math.abs(leftover.to) > 0.005) sectionRows.push({ type: 'rest', title: 'Items not in a summary line', sum: leftover });
     return {
-      sheet: { name: sheetName, cols: [9, 56, 8, 12, 14, 17, 12, 12, 14, 16, 16, 17], rows: rows, merges: merges, heights: heights, landscape: true, printTitles: [7, 8] },
+      sheet: { name: sheetName, cols: [9, 56, 8, 12, 14, 17, 12, 12, 14, 16, 16, 17], rows: rows, merges: merges, heights: heights, landscape: true, printTitles: [1, 8] },
       sectionRows: sectionRows, totals: tot
     };
   }
@@ -177,7 +177,7 @@
     put(r, 1, { v: 'Total', s: st({ b: true }, cell) });
     put(r, cAm, { f: 'SUM(' + col(cAm) + '10:' + col(cAm) + (r - 1) + ')', v: total, s: st({ fmt: MONEY, h: 'right', b: true }, cell) });
     var cols = [5, 52, 8, 12, 14, 16, 16].concat(hasPrev ? [16] : []).concat([14, 20]);
-    return { name: 'Variation Order', printTitles: [8, 9], cols: cols, rows: rows, merges: merges, heights: heights, landscape: true };
+    return { name: 'Variation Order', printTitles: [1, 9], cols: cols, rows: rows, merges: merges, heights: heights, landscape: true };
   }
 
   /* ---------- Summary sheet ---------- */
@@ -189,8 +189,8 @@
     put(3, 2, { v: 'Location :- ' + p.location, s: info });
     put(4, 2, { v: 'Client :- ' + p.client, s: info });
     if (!DESIGN_EXPORT) put(5, 2, { v: 'Contractor :- ' + p.contractor, s: info });
-    var hs = { b: true, sz: 14, border: 'medium', fill: HEAD_FILL, h: 'center' };
-    put(7, 2, { v: 'SUMMARY', s: hs });
+    var hs = { b: true, sz: 14, border: 'thin', fill: HEAD_FILL, h: 'center' };
+    put(7, 1, { v: 'No', s: hs }); put(7, 2, { v: 'SUMMARY', s: hs });
     ['AMOUNT', 'Previous', 'Current', 'Total To Date'].forEach(function (h, i) { put(7, 3 + i, { v: h, s: hs }); });
     var cell = { b: true, sz: 14, border: 'thin' };
     var cellN = st({ fmt: MONEY, h: 'right' }, cell);
@@ -249,7 +249,7 @@
     cols.forEach(function (c, k) { put(r, 3 + k, { f: c[0] + totRow + '+' + c[0] + (r - 1), v: grand[c[2]] * (1 + vat / 100), s: st({ fill: HEAD_FILL }, cellN) }); });
     }
     return {
-      sheet: { name: sheetName, cols: [2, 6, 56, 20, 20, 20, 20], printTitles: [7, 7], rows: rows, landscape: true },
+      sheet: { name: sheetName, cols: [2, 6, 56, 20, 20, 20, 20], printTitles: [1, 7], rows: rows, landscape: true },
       totalRow: totRow, totals: grand
     };
   }
@@ -615,7 +615,7 @@
     put(3, 1, { v: 'Location :- ' + p.location, s: big });
     put(4, 1, { v: 'Client :- ' + p.client, s: big });
     put(5, 1, { v: 'Contractor :- ' + p.contractor, s: big });
-    var hs = { b: true, sz: 14, border: 'medium', fill: HEAD_FILL, h: 'center' }, cell = { b: true, sz: 14, border: 'thin' }, cellN = st({ fmt: MONEY, h: 'right' }, cell);
+    var hs = { b: true, sz: 14, border: 'thin', fill: HEAD_FILL, h: 'center' }, cell = { b: true, sz: 14, border: 'thin' }, cellN = st({ fmt: MONEY, h: 'right' }, cell);
     put(7, 1, { v: 'GRAND SUMMARY', s: hs }); put(7, 2, { s: hs }); put(7, 3, { s: hs });
     put(8, 1, { v: 'No.', s: hs }); put(8, 2, { v: 'DESCRIPTION OF BLOCKS', s: hs }); put(8, 3, { v: 'AMOUNT IN BIRR', s: hs });
     var r = 9, tot = 0;
@@ -625,11 +625,11 @@
     });
     var first = 9, last = r - 1, totRow = r;
     put(r, 1, { s: cell }); put(r, 2, { v: 'TOTAL', s: st({ fill: HEAD_FILL, h: 'center' }, cell) });
-    put(r, 3, { f: last >= first ? 'SUM(C' + first + ':C' + last + ')' : '0', v: tot, s: st({ fill: HEAD_FILL }, cellN) }); r++;
-    put(r, 1, { s: cell }); put(r, 2, { v: 'VAT (' + vat + '%)', s: cell }); put(r, 3, { f: 'C' + totRow + '*' + (vat / 100), v: tot * vat / 100, s: cellN }); r++;
+    put(r, 3, { f: last >= first ? 'SUM(D' + first + ':D' + last + ')' : '0', v: tot, s: st({ fill: HEAD_FILL }, cellN) }); r++;
+    put(r, 1, { s: cell }); put(r, 2, { v: 'VAT (' + vat + '%)', s: cell }); put(r, 3, { f: 'D' + totRow + '*' + (vat / 100), v: tot * vat / 100, s: cellN }); r++;
     put(r, 1, { s: cell }); put(r, 2, { v: 'GRAND TOTAL WITH VAT', s: st({ fill: HEAD_FILL }, cell) });
-    put(r, 3, { f: 'C' + totRow + '+C' + (r - 1), v: tot * (1 + vat / 100), s: st({ fill: HEAD_FILL }, cellN) });
-    var grand = { name: 'Grand Summary', cols: [2, 8, 56, 24], rows: rows, landscape: true };
+    put(r, 3, { f: 'D' + totRow + '+D' + (r - 1), v: tot * (1 + vat / 100), s: st({ fill: HEAD_FILL }, cellN) });
+    var grand = { name: 'Grand Summary', merges: ['B7:D7'], printTitles: [1, 8], cols: [2, 8, 56, 24], rows: rows, landscape: true };
     return { sheets: [grand].concat(sheets) };
   }
   /* the authority / signature line in the printed page footer of every sheet that is not a certificate, the cover or the take-off
@@ -640,7 +640,7 @@
   }
   function boqWorkbook(project) { return signAll(boqWorkbook0(project)); }
   function boqWorkbook0(project) {
-    var p = prep(project);
+    var p = prep(project); p.noContractor = DESIGN_EXPORT;
     if ((p.blocks || []).length && p.boq.some(function (i) { return i.blk; })) {
       var bw = blocksWorkbook(p);
       if ((p.takeoff || []).length) bw.sheets.push(QX.sheet(p, p.takeoff));
@@ -696,11 +696,12 @@
     return { name: 'Cover', cols: [3, 22, 18, 18, 14, 14, 28], rows: rows, merges: merges };
   }
   /* the rate analyses of a contract made without a design document: the same analysis sheets, on the contract's own BoQ */
+  function infoOf(p, design) { return { project: p.name, client: p.client, location: p.location, contractor: design ? '' : p.contractor }; }
   function analysisWorkbook(project, lib, tpls) {
     if (!ANX) return null;
-    var an = ANX.build({ design: { boq: project.boq || [], analyses: project.analyses || [] } }, lib, tpls);
+    var an = ANX.build({ design: { boq: project.boq || [], analyses: project.analyses || [] } }, lib, tpls, true);
     if (!an.sheets.length) return null;
-    an.sheets.forEach(function (s) { s.sign = true; });
+    an.sheets.forEach(function (s) { s.sign = true; s.info = infoOf(project); });
     return { sheets: an.sheets };
   }
   var ANALYSIS_RATES = null;   // item id -> formula that links a BOQ rate to its analysis block
@@ -713,7 +714,7 @@
     DESIGN_EXPORT = true; ANALYSIS_RATES = an ? an.rates : null;
     try {
       var wb = boqWorkbook(v); wb.sheets.unshift(coverSheet(prep(project)));
-      if (an) an.sheets.forEach(function (s) { s.sign = true; wb.sheets.push(s); });
+      if (an) an.sheets.forEach(function (s) { s.sign = true; s.info = infoOf(project, true); wb.sheets.push(s); });
       return wb;
     } finally { DESIGN_EXPORT = false; ANALYSIS_RATES = null; }
   }
