@@ -121,17 +121,20 @@
     /* blocks (sub-projects) run side by side: each one starts its own chain on its own start date (or the project start) */
     var blockDef = {}, lastBlk = null;
     (p.blocks || []).forEach(function (b) { blockDef[b.id] = b; });
-    p.boq.forEach(function (i) {
+    /* tasks that are not in the BoQ stand before the first or after the last BoQ row and join the same chain */
+    var ex = (s.extra || []).map(function (x) { return { id: x.id, desc: x.desc, at: x.at, qty: 0, rate: 0, done: 0, extra: true, fin: x.done, blk: '' }; });
+    ex.filter(function (x) { return x.at === 'start'; }).concat(p.boq, ex.filter(function (x) { return x.at !== 'start'; })).forEach(function (i) {
       if (i.kind === 'sum') { curHead = lastHead = null; return; }
       var blkId = blockDef[i.blk] ? i.blk : '';
-      if (blkId !== lastBlk) { if (lastBlk !== null && (p.blocks || []).length) prevId = null; lastBlk = blkId; }
+      if (blkId !== lastBlk && !i.extra) { if (lastBlk !== null && (p.blocks || []).length) prevId = null; lastBlk = blkId; }
       var lvl = levelOf(i), amount = lvl === 2 ? i.qty * i.rate : 0;
-      if (lvl < 2) curHead = lastHead = null;
+      if (lvl < 2 || i.extra) curHead = lastHead = null;
       var row = { blk: blkId, id: i.id, level: lvl, kind: i.kind || (amount > 0 ? 'item' : 'plain'), no: i.no || '', desc: i.desc, unit: i.unit || '', qty: i.qty, rate: i.rate, amount: amount, done: i.done || 0, dur: 0, sd: null, fd: null, start: '', finish: '', pct: 0, earned: 0 };
       if (lvl === 2) {
         var t = s.tasks[String(i.id)] || { dur: 0, mp: {}, eq: {} };
         row.task = t; row.dur = t.dur; row.earned = i.done * i.rate;
-        row.pct = i.qty > 0 ? Math.min(100, i.done / i.qty * 100) : 0;
+        if (i.extra) row.extra = true;
+        row.pct = i.extra ? (i.fin ? 100 : 0) : i.qty > 0 ? Math.min(100, i.done / i.qty * 100) : 0;
         if (t.dur > 0) {
           row.manual = !!t.start; row.sched = true; row.preds = []; row.seq = prevId;
           byId[String(i.id)] = row; prevId = String(i.id);
@@ -140,7 +143,7 @@
       // the four levels: group 0, line 1, heading-type item 2, item 3 under a heading (or 2 straight under a line)
       row.depth = lvl;
       if (lvl === 2) {
-        if (L.isHeading(i)) { row.head = true; row.children = []; row.depth = 2; curHead = lastHead = row; }
+        if (!i.extra && L.isHeading(i)) { row.head = true; row.children = []; row.depth = 2; curHead = lastHead = row; }
         else {
           var nv = nest[String(i.id)], par = nv === 'in' ? lastHead : nv === 'out' ? null : (curHead && (!i.no || /^[a-z]\s?[.)]?$/.test(String(i.no).trim())) ? curHead : null);
           if (par) { row.parent = par.id; row.depth = 3; par.children.push(row); }

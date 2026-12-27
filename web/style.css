@@ -1383,3 +1383,6 @@ input.lkd { background: var(--bg); color: var(--muted); cursor: pointer; }
   .progpage .progfoot button { flex: 1 1 0; min-width: 0; padding: 4px; font-size: .84rem; line-height: 1.2; white-space: normal; } .progpage .progfoot .primary { flex: 1.4 1 0; }
 }
 @media (min-width: 900px) { .progpage .progfoot { bottom: 0; } .progpage .progfoot button { flex: 0 1 220px; } .progpage .progfoot .primary { flex-basis: 260px; } .pfil button { flex: 0 1 auto; padding: 4px 16px; } .lockline button { min-height: 38px; } }
+
+.steps .bad i { background: var(--out); border-color: var(--out); color: #fff; } .steps .bad { color: var(--out); font-weight: 700; }
+.cmpmodal .improw .stext { display: flex; flex-direction: column; min-width: 0; } .cmpmodal .improw b { font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; } .cmpmodal small.pos { color: var(--in); } .cmpmodal small.neg { color: var(--out); }

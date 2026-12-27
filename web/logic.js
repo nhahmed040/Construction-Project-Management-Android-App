@@ -9,7 +9,7 @@
   var CURRENCIES = ['ETB', 'USD', 'EUR', 'GBP', 'KES', 'SAR', 'AED', 'none'];
   var THEMES = ['system', 'light', 'dark'];
   var CALENDARS = ['gregorian', 'ethiopian'];
-  var CODES = ['materials', 'labour', 'equipment', 'subcontract', 'transport', 'fuel', 'permits', 'overhead', 'other'];
+  var CODES = ['materials', 'labour', 'equipment', 'subcontract', 'transport', 'fuel', 'permits', 'overhead', 'bid', 'other'];   // bid = what it cost to prepare a bid
 
   /* Always larger than the id before it, so a big import never gives two rows the same id, however many are made in one millisecond.
      The random part keeps two phones that add something in the same millisecond apart. */
@@ -629,8 +629,12 @@
       Object.keys(prodOut.types || {}).forEach(function (k) { var nk = migrateNormId(k); if (!nt[nk]) nt[nk] = prodOut.types[k]; });
       prodOut.types = nt;
     }
+    /* tasks that are not in the BoQ (mobilization, curing, handover): shown before or after the BoQ rows, with dates and no money.
+       Always written, also when empty: a missing list means an older app sent the project. */
+    var extra = [];
+    (Array.isArray(s.extra) ? s.extra : []).slice(0, 200).forEach(function (x) { if (x && validId(x.id) && str(x.desc, 80)) extra.push({ id: x.id, desc: str(x.desc, 80), at: x.at === 'start' ? 'start' : 'end', done: x.done === true }); });
     return {
-      nv: 2,
+      nv: 2, extra: extra,
       start: isDate(s.start) ? s.start : '',
       off: Array.isArray(s.off) ? s.off.map(function (d) { return schedInt(d, 0, 6); }).filter(function (d, i, a) { return a.indexOf(d) === i; }).slice(0, 3) : SCHED_OFF.slice(),
       roles: mapList(s.roles, sanitizeRole, 80),
@@ -1699,6 +1703,13 @@
     });
     var out = { type: d.type === 'bid' ? 'bid' : 'fixed', stage: d.stage, open: Number(d.open) > 0 ? Number(d.open) : 0, n: Math.max(0, Math.round(Number(d.n) || 0)) };
     if (log.length) out.log = log;
+    /* the submitted offer: date, total and (least bidder) the rate of every item, to compare with what is agreed later */
+    if (d.sub && typeof d.sub === 'object') {
+      out.sub = { date: isDate(d.sub.date) ? d.sub.date : '', sum: num(d.sub.sum, 0), rates: {} };
+      if (d.sub.rates && typeof d.sub.rates === 'object') Object.keys(d.sub.rates).slice(0, 3000).forEach(function (k) { if (/^\d{1,20}$/.test(k)) out.sub.rates[k] = num(d.sub.rates[k], 0); });
+    }
+    if (d.stage === 'bid' && Number(d.won) > 0) out.won = Number(d.won);
+    if (d.stage === 'lost') { var lo = d.lost && typeof d.lost === 'object' ? d.lost : {}; out.lost = { date: isDate(lo.date) ? lo.date : '', why: str(lo.why, 200), sum: num(lo.sum, 0) }; }
     return out;
   }
   function dealStage(p) {
@@ -1711,7 +1722,7 @@
   /* may BoQ items be added, changed or removed? */
   function itemsOpen(p) { var s = dealStage(p); return s === 'design' || s === 'boq' || (s !== 'lost' && dealOpen(p)); }
   /* may BoQ rates be changed? A least bidder fills them in while bidding. */
-  function ratesOpen(p) { return itemsOpen(p) || (dealStage(p) === 'bid' && dealType(p) === 'bid'); }
+  function ratesOpen(p) { return itemsOpen(p) || (dealStage(p) === 'bid' && dealType(p) === 'bid' && (!p.deal.sub || !!p.deal.won)); }   // closed once the bid is submitted; open again for corrections after it is won
   /* progress, advance and certificates start with the contract */
   function workOpen(p) { var s = dealStage(p); return s === 'design' || s === 'contract'; }
   function certOpen(p) { return workOpen(p) && !dealOpen(p); }
@@ -1727,10 +1738,70 @@
     else if (act === 'contract') { d.stage = 'contract'; d.open = 0; }
     else if (act === 'unlock') { d.open = now; e.was = round2(boqTotalOf(p)); }
     else if (act === 'relock') { d.open = 0; var u = (d.log || []).filter(function (l) { return l.act === 'unlock'; }).slice(-1)[0]; e.was = u ? u.was : 0; e.now = round2(boqTotalOf(p)); }
+    else if (act === 'submit') { d.sub = { date: x.date, sum: round2(boqTotalOf(p) * (1 - (p.rebate || 0) / 100)), rates: {} }; if (d.type === 'bid') (p.boq || []).forEach(function (i) { if (isItemRow(i)) d.sub.rates[i.id] = i.rate; }); e.now = d.sub.sum; }
+    else if (act === 'unsubmit') { e.was = d.sub ? d.sub.sum : 0; delete d.sub; delete d.won; }
+    else if (act === 'won') d.won = now;
+    else if (act === 'lost') { d.stage = 'lost'; d.open = 0; delete d.won; d.lost = { date: x.date, why: x.why, sum: x.sum }; }
+    else if (act === 'reopen') { d.stage = 'bid'; delete d.lost; }
+    else if (act === 'addendum') { delete d.sub; delete d.won; }
     d.n = (d.n || 0) + 1;
     d.log = (d.log || []).concat([e]);
     p.deal = sanitizeDeal(d);
     return p.deal;
+  }
+  /* items whose rate is not the one that was offered */
+  function rateChanges(p) {
+    var r = p.deal && p.deal.sub && p.deal.sub.rates || {};
+    return (p.boq || []).filter(function (i) { return isItemRow(i) && r[i.id] !== undefined && Math.abs(r[i.id] - i.rate) > 1e-9; }).map(function (i) { return { item: i, was: r[i.id] }; });
+  }
+  function bidCosts(p) { return sum((p.bills || []).filter(function (b) { return b.code === 'bid'; }), function (b) { return b.amount; }); }
+  /* the client sent a new BoQ while bidding: match it with the one we have. A matched item keeps its id, so its rate analysis, take-off, schedule and
+     (keepRates: least bidder) its rate stay. Returns { rows, added, removed, changed, same }; rows is the new BoQ, ready to be put in. */
+  function compareBoq(oldRows, newRows, keepRates) {
+    function n(s) { return String(s || '').toLowerCase().replace(/²/g, '2').replace(/³/g, '3').replace(/[^a-z0-9\u1200-\u137f]+/g, ' ').trim(); }
+    function words(s) { return n(s).split(' ').filter(function (w) { return w.length > 2; }); }
+    function alike(a, b) { var x = words(a), y = words(b), k = x.filter(function (w) { return y.indexOf(w) >= 0; }).length; return x.length && y.length ? k / Math.max(x.length, y.length) : 0; }
+    function kind(i) { return isItemRow(i) ? 'item' : i.kind || 'note'; }
+    var used = {}, hit = {}, out = { rows: [], added: [], removed: [], changed: [], same: 0 };
+    function pass(test) {
+      newRows.forEach(function (w, k) {
+        if (hit[k]) return;
+        for (var j = 0; j < oldRows.length; j++) { var o = oldRows[j]; if (!used[o.id] && kind(o) === kind(w) && test(o, w)) { used[o.id] = 1; hit[k] = o; return; } }
+      });
+    }
+    pass(function (o, w) { return n(o.no) === n(w.no) && n(o.desc) === n(w.desc) && Math.abs(o.qty - w.qty) < 1e-9; });
+    pass(function (o, w) { return n(o.no) === n(w.no) && n(o.desc) === n(w.desc); });
+    pass(function (o, w) { return n(o.desc) === n(w.desc) && n(o.unit) === n(w.unit); });
+    pass(function (o, w) { return n(o.no) && n(o.no) === n(w.no) && alike(o.desc, w.desc) >= 0.6; });
+    newRows.forEach(function (w, k) {
+      var o = hit[k], r = JSON.parse(JSON.stringify(w)), item = kind(w) === 'item';
+      r.done = 0;
+      if (!o) { if (item) { if (keepRates) r.rate = r.rate || 0; out.added.push(r); } out.rows.push(r); return; }
+      r.id = o.id;
+      ['ref', 'norm', 'dref'].forEach(function (f) { if (o[f] !== undefined && r[f] === undefined) r[f] = o[f]; });
+      if (item) {
+        if (keepRates) r.rate = o.rate;
+        var ch = [];
+        if (Math.abs(o.qty - r.qty) > 1e-9) ch.push('qty');
+        if (n(o.unit) !== n(r.unit)) ch.push('unit');
+        if (n(o.desc) !== n(r.desc)) ch.push('desc');
+        if (Math.abs(o.rate - r.rate) > 1e-9) ch.push('rate');
+        if (ch.length) out.changed.push({ was: o, now: r, what: ch }); else out.same++;
+      }
+      out.rows.push(r);
+    });
+    oldRows.forEach(function (o) { if (!used[o.id] && kind(o) === 'item') out.removed.push(o); });
+    return out;
+  }
+  /* a lost (or any) bid as the start of a new one: BoQ, rate analyses, take-off and plan; no bills, certificates, people or progress */
+  function copyAsBid(p, name) {
+    var c = JSON.parse(JSON.stringify(p));
+    ['sync', 'pend', 'deal', 'bills', 'certs', 'diary', 'photos', 'attendance', 'workers', 'advRecv', 'retRecv', 'nosync', 'edited', 'completionDate', 'defectsEnd', 'design', 'docOnly', 'contractSum', 'startDate', 'endDate', 'variation', 'supplementary'].forEach(function (k) { delete c[k]; });
+    c.id = 'p' + newId(); c.name = name; c.status = 'active'; c.advance = 0;
+    (c.boq || []).forEach(function (i) { i.done = 0; delete i.hist; });
+    (c.takeoff || []).concat(c.bars || []).forEach(function (l) { delete l.cert; delete l.applied; });
+    if (c.sched) { c.sched.start = ''; Object.keys(c.sched.tasks || {}).forEach(function (k) { c.sched.tasks[k].start = ''; delete c.sched.tasks[k].snet; }); (c.sched.extra || []).forEach(function (x) { x.done = false; }); if (c.sched.cf) c.sched.cf.cuts = []; }
+    return sanitizeProject(c, 1);
   }
   function boqTotalOf(p) { return rawSum((p.boq || []).filter(isItemRow), function (i) { return i.qty * i.rate; }); }
   /* what to look at before a BoQ is locked */
@@ -1985,6 +2056,7 @@
     if (p.deal && (!inf.deal || (Number(inf.deal.n) || 0) < (p.deal.n || 0))) inf.deal = p.deal;   // an older app dropped it, or an older step came back: the newest step stays
     try { xl = typeof inf.xl === 'string' ? JSON.parse(inf.xl) : null; } catch (e) { xl = null; }
     delete inf.xl;
+    if (inf.sched && inf.sched.extra === undefined && p.sched && p.sched.extra && p.sched.extra.length) { inf.sched = JSON.parse(JSON.stringify(inf.sched)); inf.sched.extra = p.sched.extra; }
     if (!xl || typeof xl !== 'object') xl = { blocks: p.blocks, analyses: p.analyses };   // written by an older app: this device keeps its own
     var raw = Object.assign({}, inf, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync, pend: pend, edited: p.edited, nosync: p.nosync, blocks: xl.blocks, analyses: xl.analyses });
     var clean = sanitizeProject(raw, 1);
@@ -3067,7 +3139,7 @@
     billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
     projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
-    daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck,
+    daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck, rateChanges: rateChanges, bidCosts: bidCosts, compareBoq: compareBoq, copyAsBid: copyAsBid,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certifiedWork: certifiedWork, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
