@@ -31,6 +31,8 @@ BoQ with progress and variation orders, interim payment certificates (VAT, reten
 ```bash
 node tests/schedule.test.js
 node tests/payments.test.js
+node tests/bug-fixes.test.js
+node tests/bug-fixes-screen.test.js   # real screens; needs Playwright, skipped without it
 ```
 
 ## Build

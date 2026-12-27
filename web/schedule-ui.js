@@ -1394,10 +1394,11 @@
         { type: 'note', text: t('sch_start_note') }
       ],
       onSubmit: function (v) {
+        var snap = snapOf(c), startWas = p.startDate;
         s.start = L.isDate(v.start) ? v.start : '';
         if (s.start) p.startDate = s.start;   // one start date for the project and its schedule
         s.off = v.rest === 'none' ? [] : v.rest === 'satsun' ? [0, 6] : [0];
-        c.A.save(); c.A.rerender(); undoToast(c, snap, t('sch_saved'));
+        c.A.save(); c.A.rerender(); undoToast(c, snap, t('sch_saved'), function () { p.startDate = startWas; });
         return null;
       }
     });
@@ -1562,12 +1563,13 @@
 
   /* ---------- undo ---------- */
   function snapOf(c) { return JSON.stringify(c.p.sched); }
-  function undoToast(c, snap, msg) {
+  function undoToast(c, snap, msg, also) {
     window.setTimeout(function () {
       c.A.toast(msg, { label: c.t('undo'), run: function () {
         var o = JSON.parse(snap), s = c.p.sched;
         Object.keys(s).forEach(function (k) { delete s[k]; });
         Object.keys(o).forEach(function (k) { s[k] = o[k]; });
+        if (also) also();
         c.A.save(); c.A.rerender();
       } });
     }, 60);
