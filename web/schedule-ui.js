@@ -503,6 +503,7 @@
           line.appendChild(c.el('div', 'slinks' + (r.conflict ? ' bad' : ''), extra.join(' · ')));
         }
         var gi = g.by[r.id];
+        if (r.extra) { if (r.pct >= 100) line.classList.add('st-done'); title.insertBefore(document.createTextNode((r.pct >= 100 ? '✅' : '◇') + ' '), title.firstChild); }
         if (gi) { line.classList.add('st-' + gi.status); title.insertBefore(document.createTextNode((STATUS_ICON[gi.status] || '') + ' '), title.firstChild); }
         if (gi && gi.status === 'late') { var lk = line.querySelector('.slinks'); if (lk) lk.insertBefore(c.el('span', 'bdg late', gi.daysLate ? t('bd_late_n', { n: gi.daysLate }) : t('sch_legend_late')), lk.firstChild); }
         if (r.amount > 0) {
@@ -1629,6 +1630,8 @@
         } }); }));
         nr.appendChild(nb); m.appendChild(nr);
       })();
+      var xt = extraOf(p, id);
+      if (xt) { var xr = c0.el('div', 'btnrow'); xr.appendChild(c0.btn((xt.done ? '☑ ' : '☐ ') + t('xt_done'), '', function () { xt.done = !xt.done; touched = true; draw(); })); xr.appendChild(c0.btn('✎ ' + t('xt_edit'), '', function () { close(); window.setTimeout(function () { extraForm(cur().c, extraOf(p, id)); }, 30); })); m.appendChild(xr); }
       if (!task.start) m.appendChild(stepper(t('sch_delay'), String(task.delay || 0), function () { var d = Math.max(0, (task.delay || 0) - 1); if (d) task.delay = d; else delete task.delay; },
         function () { task.delay = Math.min(999, (task.delay || 0) + 1); }, t('sch_days_short')));
       else {
@@ -2356,6 +2359,7 @@
           if (gi.status === 'late') { bx.classList.add('late'); lb.classList.add('late'); }
           bx.title += '\n' + t('sch_planned') + ' ' + pct(gi.planned) + ' · ' + t('sch_actual') + ' ' + pct(gi.actual);
         }
+        if (r.extra && r.pct >= 100) { var xd = c.el('i', 'gb-done'); xd.style.width = '100%'; bx.appendChild(xd); }
         if (isTask(r) && gw >= 9) {
           var btx = (gi && gi.actual > 0 ? pct(gi.actual) + ' · ' : '') + days(r.dur);
           if ((r.fd - r.sd + 1) * gw < btx.length * 6.6 + 14) bx.classList.add('outt');   // too short for its text: the text goes beside the bar
@@ -2404,7 +2408,37 @@
   }
 
   /* ---------- entry points ---------- */
+  /* a task that is not in the BoQ: mobilization, curing, handover ... It has dates and no money. */
+  var XT = ['xt_mob', 'xt_store', 'xt_cure', 'xt_test', 'xt_clean', 'xt_hand', 'xt_other'];
+  function extraOf(p, id) { return (p.sched.extra || []).filter(function (x) { return String(x.id) === String(id); })[0] || null; }
+  function extraForm(c, x) {
+    var t = c.t, A = c.A, p = c.p, task = x ? p.sched.tasks[String(x.id)] || {} : {};
+    A.openForm({
+      title: x ? t('xt_edit') : t('xt_add'),
+      fields: [{ type: 'note', text: t('xt_note') }].concat(x ? [] : [{ key: 'kind', label: t('xt_kind'), type: 'select', value: XT[0], options: XT.map(function (k) { return { value: k, label: t(k) }; }) }], [
+        { key: 'desc', label: t('xt_name'), type: 'text', value: x ? x.desc : '', max: 80, showFor: x ? undefined : { key: 'kind', values: ['xt_other'] } },
+        { key: 'dur', label: t('sch_duration'), type: 'number', min: 0, step: '0.25', value: task.dur || '' },
+        { key: 'at', label: t('xt_at'), type: 'select', value: x ? x.at : 'auto', options: (x ? [] : [{ value: 'auto', label: t('xt_auto') }]).concat([{ value: 'start', label: t('xt_start') }, { value: 'end', label: t('xt_end') }]) }], x ? [{ key: 'done', label: t('xt_done'), type: 'select', value: x.done ? '1' : '0', options: [{ value: '0', label: t('xt_no') }, { value: '1', label: t('xt_yes') }] }] : []),
+      onSubmit: function (v) {
+        var name = x || v.kind === 'xt_other' ? String(v.desc || '').trim() : t(v.kind);
+        if (!name) return t('required');
+        var at = v.at === 'auto' ? (v.kind === 'xt_mob' || v.kind === 'xt_store' ? 'start' : 'end') : v.at;
+        if (!p.sched.extra) p.sched.extra = [];
+        if (!x) { x = { id: L.newId(), desc: '', at: at, done: false }; p.sched.extra.push(x); }
+        x.desc = name.slice(0, 80); x.at = at; if (v.done !== undefined) x.done = v.done === '1';
+        var tk = newTask(p, String(x.id)); tk.dur = Math.min(9999, Math.max(0, Math.round((v.dur || 0) * 100) / 100));
+        A.save(); A.rerender(); return null;
+      },
+      onDelete: x ? function () {
+        if (!window.confirm(t('xt_del', { name: x.desc }))) return false;
+        p.sched.extra = p.sched.extra.filter(function (y) { return y !== x; }); delete p.sched.tasks[String(x.id)];
+        Object.keys(p.sched.tasks).forEach(function (k) { var tk = p.sched.tasks[k]; if (Array.isArray(tk.pred)) { tk.pred = tk.pred.filter(function (q) { return String(q.id) !== String(x.id); }); if (!tk.pred.length) delete tk.pred; } });
+        A.save(); A.rerender(); return true;
+      } : null
+    });
+  }
   window.CBSchedUI = {
+    addTask: function (p, A) { if (!p.boq.length) { A.toast(A.t('sch_no_tasks')); return; } extraForm(ctx(p, A), null); },
     sections: ['schedule', 'manpower', 'equipment', 'cashflow', 'gantt'],
     render: function (sec, body, p, A) {
       NOCOST = !!(A.noCost && A.noCost(p));
