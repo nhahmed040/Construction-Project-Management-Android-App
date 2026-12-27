@@ -79,6 +79,7 @@
     var msg = t('sch_import_ask', { tasks: tasks, roles: d.roles.length, equip: d.equip.length, name: d.info.name || '' });
     if (d.notes.length) msg += '\n\n' + d.notes.join('\n');
     if (!asNew) {
+      if (c.p.boq.length && A.itemsGate && !A.itemsGate(c.p)) return;
       if (c.p.certs.length) { A.toast(t('sch_import_certs')); return; }
       if (c.p.boq.length) msg += '\n\n' + t('sch_import_replace');
     }

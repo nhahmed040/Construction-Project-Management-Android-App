@@ -1237,7 +1237,7 @@
     (projects || []).forEach(function (p) {
       var d = p.design ? p.design : (p.analyses && p.analyses.length ? { boq: p.boq, analyses: p.analyses } : null);
       if (!d) return;
-      var locked = p.design ? designLocked(p, 'boq') : !!(p.certs && p.certs.length);
+      var locked = p.design ? designLocked(p, 'boq') : !ratesOpen(p);
       (d.analyses || []).forEach(function (an) {
         if (!an.apu) return;
         var it = (d.boq || []).filter(function (i) { return i.id === an.itemId; })[0];
@@ -1652,6 +1652,7 @@
     if (!b || typeof b !== 'object' || !validId(b.id) && !(typeof b.id === 'string' && /^[A-Za-z0-9_-]{1,12}$/.test(b.id))) return null;
     var nm = str(b.name, 60); if (!nm) return null;
     var ob = { id: String(b.id).slice(0, 12), name: nm, start: isDate(b.start) ? b.start : '', end: isDate(b.end) ? b.end : '' };
+    if (b.supp && b.lk) ob.lk = 1;   // the supplementary contract is signed: its items are locked
     if (b.supp) ob.supp = true;   // a supplementary contract: its items are measured and certified like the rest, but shown apart from the main contract
     return ob;
   }
@@ -1682,6 +1683,73 @@
       b.progress = b.total > 0 ? b.pct : b.pctItems;
     });
     return list;
+  }
+  /* ---------- from the BoQ to the contract ----------
+     deal = { type, stage, open, n, log }.  type: 'fixed' = the client gives the rates, 'bid' = the contractor fills them in (least bidder).
+     stage: 'boq' (being entered) -> 'bid' (items and quantities are the client's: locked) -> 'contract' (signed: everything locked, work and payments open).
+     open: when the owner opened a locked BoQ to correct a mistake.  n goes up with every step, so the newest one wins when two phones meet.
+     A project without a deal was made before this existed: with a certificate or a received advance it is a contract, otherwise its BoQ is still being entered. */
+  var DEAL_STAGES = ['boq', 'bid', 'contract', 'lost'];
+  function sanitizeDeal(d) {
+    if (!d || typeof d !== 'object' || DEAL_STAGES.indexOf(d.stage) < 0) return undefined;
+    var log = [];
+    (Array.isArray(d.log) ? d.log : []).slice(-40).forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      log.push({ at: isFinite(Number(x.at)) ? Number(x.at) : 0, by: str(x.by, 60), act: str(x.act, 12), why: str(x.why, 200), was: num(x.was, 0), now: num(x.now, 0) });
+    });
+    var out = { type: d.type === 'bid' ? 'bid' : 'fixed', stage: d.stage, open: Number(d.open) > 0 ? Number(d.open) : 0, n: Math.max(0, Math.round(Number(d.n) || 0)) };
+    if (log.length) out.log = log;
+    return out;
+  }
+  function dealStage(p) {
+    if (!p || p.isDesign || (p.design && p.docOnly)) return 'design';
+    if (p.deal && p.deal.stage) return p.deal.stage;
+    return (p.certs && p.certs.length) || (p.advRecv && p.advRecv.receipts && p.advRecv.receipts.length) ? 'contract' : 'boq';
+  }
+  function dealType(p) { return p && p.deal && p.deal.type === 'bid' ? 'bid' : 'fixed'; }
+  function dealOpen(p) { return !!(p && p.deal && p.deal.open); }
+  /* may BoQ items be added, changed or removed? */
+  function itemsOpen(p) { var s = dealStage(p); return s === 'design' || s === 'boq' || (s !== 'lost' && dealOpen(p)); }
+  /* may BoQ rates be changed? A least bidder fills them in while bidding. */
+  function ratesOpen(p) { return itemsOpen(p) || (dealStage(p) === 'bid' && dealType(p) === 'bid'); }
+  /* progress, advance and certificates start with the contract */
+  function workOpen(p) { var s = dealStage(p); return s === 'design' || s === 'contract'; }
+  function certOpen(p) { return workOpen(p) && !dealOpen(p); }
+  /* a supplementary contract has its own lock, so its items can be entered while the main contract is locked */
+  function suppOf(p, it) { return it && it.blk ? (p.blocks || []).filter(function (b) { return b.id === it.blk && b.supp; })[0] || null : null; }
+  function rowOpen(p, it) { var b = suppOf(p, it); return b && dealStage(p) === 'contract' ? !b.lk : itemsOpen(p); }
+  /* recorded before the locks existed: work is measured but nobody said yet whether the contract is signed */
+  function dealAsk(p) { return !!p && !p.deal && dealStage(p) === 'boq' && (p.boq || []).some(function (i) { return isItemRow(i) && i.done > 0; }); }
+  function dealStep(p, act, x, now) {
+    var d = p.deal || { type: 'fixed', stage: dealStage(p), open: 0, n: 0 }, e = { at: now, by: x.by || '', act: act, why: x.why || '', was: x.was || 0, now: x.now || 0 };
+    if (x.type) d.type = x.type;
+    if (act === 'boq') { d.stage = 'bid'; d.open = 0; }
+    else if (act === 'contract') { d.stage = 'contract'; d.open = 0; }
+    else if (act === 'unlock') { d.open = now; e.was = round2(boqTotalOf(p)); }
+    else if (act === 'relock') { d.open = 0; var u = (d.log || []).filter(function (l) { return l.act === 'unlock'; }).slice(-1)[0]; e.was = u ? u.was : 0; e.now = round2(boqTotalOf(p)); }
+    d.n = (d.n || 0) + 1;
+    d.log = (d.log || []).concat([e]);
+    p.deal = sanitizeDeal(d);
+    return p.deal;
+  }
+  function boqTotalOf(p) { return rawSum((p.boq || []).filter(isItemRow), function (i) { return i.qty * i.rate; }); }
+  /* what to look at before a BoQ is locked */
+  function boqCheck(p, o) {
+    o = o || {};
+    var r = { noQty: [], noUnit: [], noRate: [], twice: [], diff: 0 }, seen = {}, part = 0;
+    (p.boq || []).forEach(function (i) {
+      if (i.kind === 'group' || i.kind === 'line') { if (!i.no) part++; return; }
+      if (!isItemRow(i)) return;
+      if (isHeading(i) && !String(i.unit || '').trim()) return;   // a plain text row
+      var nm = (i.no ? i.no + ' ' : '') + i.desc;
+      if (!(i.qty > 0)) r.noQty.push(nm);
+      if (!String(i.unit || '').trim()) r.noUnit.push(nm);
+      if (o.rates && !(i.rate > 0)) r.noRate.push(nm);
+      if (i.no) { var k = (i.blk || '') + '|' + part + '|' + String(i.no).trim().toLowerCase(); if (seen[k]) r.twice.push(nm); seen[k] = 1; }
+    });
+    if (o.sum > 0) r.diff = round2(boqTotalOf({ boq: (p.boq || []).filter(function (i) { return !suppOf(p, i); }) }) * (1 - (p.rebate || 0) / 100) - o.sum);
+    r.ok = !r.noQty.length && !r.noUnit.length && !r.noRate.length && !r.twice.length && Math.abs(r.diff) < 0.01;
+    return r;
   }
   function sanitizeProject(p, n) {
     p = p && typeof p === 'object' ? p : {};
@@ -1751,6 +1819,7 @@
     stampLegacy(out);
     var psy = sanitizeProjSync(p.sync);
     if (psy) out.sync = psy;
+    var dl = sanitizeDeal(p.deal); if (dl) out.deal = dl;
     if (p.nosync === true) out.nosync = true;   // stays on this device (left, or removed from, a shared project; restored with everything)
     return out;
   }
@@ -1795,7 +1864,7 @@
      l = bill, w = worker, a = attendance, d = site diary.  'edit' is the older "can edit" role and keeps full write access. */
   var ROLES = ['owner', 'edit', 'engineer', 'supervisor', 'site', 'accountant', 'view'];
   var ROLE_WRITE = { owner: '*', edit: '*', engineer: ['info', 'ord', 'b', 'g', 'q', 't', 'r', 'd', 'w', 'a'], supervisor: ['g', 'q', 't', 'r', 'd', 'w', 'a'], site: ['g', 'q', 't', 'r', 'd', 'w', 'a'], accountant: ['info', 'c', 'l'], view: [] };
-  var ROLE_SECTIONS = { site: ['boq', 'labour', 'diary', 'schedule', 'gantt', 'manpower', 'equipment'] };   // other roles see every section
+  var ROLE_SECTIONS = { site: ['boq', 'progress', 'labour', 'diary', 'schedule', 'gantt', 'manpower', 'equipment'] };   // other roles see every section
   var APPROVER_ROLES = ['owner', 'edit', 'engineer', 'supervisor'];                                         // may approve progress entered by others
   /* custom permissions: a string of letters, one per area. i = project details & schedule, b = BoQ (and its order), g = progress,
      d = diary, w = workers, a = attendance, c = certificates, l = bills.  A person without letters (undefined) simply gets the role's own rights. */
@@ -1913,6 +1982,7 @@
     });
     ['certs', 'bills', 'workers', 'attendance', 'diary', 'takeoff', 'bars'].forEach(function (l) { lists[l].sort(function (x, y) { return x.id - y.id; }); });
     var inf = Object.assign({}, merged.info || {}), xl = null;
+    if (p.deal && (!inf.deal || (Number(inf.deal.n) || 0) < (p.deal.n || 0))) inf.deal = p.deal;   // an older app dropped it, or an older step came back: the newest step stays
     try { xl = typeof inf.xl === 'string' ? JSON.parse(inf.xl) : null; } catch (e) { xl = null; }
     delete inf.xl;
     if (!xl || typeof xl !== 'object') xl = { blocks: p.blocks, analyses: p.analyses };   // written by an older app: this device keeps its own
@@ -2143,7 +2213,7 @@
         }
       });
       var adc = advanceCalc(p);
-      if (adc.balance > 0) out.push({ kind: 'advance', projectId: p.id, project: p.name, id: 0, who: '', desc: '', note: 'advance', due: '', amount: adc.balance, level: p.startDate && p.startDate < today && daysSince(p.startDate, today) >= 14 ? 'overdue' : 'later' });
+      if (adc.balance > 0 && !(p.deal && !workOpen(p))) out.push({ kind: 'advance', projectId: p.id, project: p.name, id: 0, who: '', desc: '', note: 'advance', due: '', amount: adc.balance, level: p.startDate && p.startDate < today && daysSince(p.startDate, today) >= 14 ? 'overdue' : 'later' });
       var un = p.attendance.filter(function (a) { return !a.paid; });
       if (un.length) {
         var oldest = un.reduce(function (m, a) { return a.date < m ? a.date : m; }, un[0].date), dw = daysSince(oldest, today);
@@ -2997,7 +3067,7 @@
     billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
     projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
-    daysSince: daysSince,
+    daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certifiedWork: certifiedWork, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,

@@ -186,6 +186,7 @@
 
     q('.bar-toprog').onclick = function () {
       if (!mayWrite()) return;
+      if (hooks.workGate && !hooks.workGate(p)) return;
       if (hooks.canProgress && !hooks.canProgress(p)) { alert('You cannot change progress.'); return; }
       var m = pending(), lines = [], txt = [];
       p.boq.forEach(function (it) {
