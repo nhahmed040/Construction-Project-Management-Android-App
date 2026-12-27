@@ -1667,7 +1667,30 @@
   function keptNewer(online, here) {
     if (!online || !here) return false;
     function n(x) { return (String(x.xl || '').match(/"sp":/g) || []).length; }
-    return !!here.deal && (Number((online.deal || {}).n) || 0) < here.deal.n || n(online) < n(here);
+    return !!here.deal && (Number((online.deal || {}).n) || 0) < here.deal.n || n(online) < n(here) || !!here.bid && !online.bid;
+  }
+  /* the words of the method statement (the numbers come from the schedule) and the company documents of the bid */
+  function sanitizeMsText(m) {
+    var o = {};
+    if (m && typeof m === 'object') Object.keys(m).slice(0, 40).forEach(function (k) {
+      var x = m[k], y = {}; if (!/^[a-z]{2,12}$/.test(k) || !x || typeof x !== 'object') return;
+      ['steps', 'quality', 'safety'].forEach(function (f) { var v = str(x[f], 1500); if (v) y[f] = v; }); if (x.off) y.off = 1;
+      if (Object.keys(y).length) o[k] = y;
+    });
+    return o;
+  }
+  function sanitizeBidDoc(d) {
+    if (!d || typeof d !== 'object') return null;
+    var nm = str(d.name, 80); if (!nm) return null;
+    var o = { id: validId(d.id) ? d.id : newId(), name: nm }; if (d.ok) o.ok = 1; if (str(d.no, 60)) o.no = str(d.no, 60); if (isDate(d.exp)) o.exp = d.exp; return o;
+  }
+  function sanitizeMethodTpl(x) { if (!x || typeof x !== 'object' || !str(x.name, 60)) return null; return { id: validId(x.id) ? x.id : newId(), name: str(x.name, 60), intro: str(x.intro, 1500), kinds: sanitizeMsText(x.kinds) }; }
+  function sanitizeBid(b) {
+    if (!b || typeof b !== 'object') return undefined;
+    var o = {};
+    if (b.ms && typeof b.ms === 'object') o.ms = { intro: str(b.ms.intro, 1500), kinds: sanitizeMsText(b.ms.kinds) };
+    if (Array.isArray(b.docs)) o.docs = mapList(b.docs, sanitizeBidDoc, 60);
+    return o;
   }
   function sanitizeSupp(x) {
     var o = {}, k;
@@ -1891,6 +1914,7 @@
     var c = JSON.parse(JSON.stringify(p));
     ['sync', 'pend', 'deal', 'bills', 'certs', 'diary', 'photos', 'attendance', 'workers', 'advRecv', 'retRecv', 'nosync', 'edited', 'completionDate', 'defectsEnd', 'design', 'docOnly', 'contractSum', 'startDate', 'endDate', 'variation', 'supplementary'].forEach(function (k) { delete c[k]; });
     c.id = 'p' + newId(); c.name = name; c.status = 'active'; c.advance = 0;
+    if (c.bid && c.bid.docs) c.bid.docs.forEach(function (d) { delete d.ok; });   // each bid collects its papers again
     (c.boq || []).forEach(function (i) { i.done = 0; delete i.hist; });
     (c.takeoff || []).concat(c.bars || []).forEach(function (l) { delete l.cert; delete l.applied; });
     if (c.sched) { c.sched.start = ''; Object.keys(c.sched.tasks || {}).forEach(function (k) { c.sched.tasks[k].start = ''; delete c.sched.tasks[k].snet; }); (c.sched.extra || []).forEach(function (x) { x.done = false; }); if (c.sched.cf) c.sched.cf.cuts = []; }
@@ -1905,7 +1929,7 @@
   }
   function boqCheck(p, o) {
     o = o || {};
-    var r = { noQty: [], noUnit: [], noRate: [], twice: [], diff: 0 }, seen = {}, part = 0, sub = 0, prev = '';
+    var r = { noQty: [], noUnit: [], noRate: [], twice: [], diff: 0, fix: [] }, seen = {}, part = 0, sub = 0, prev = '';
     (p.boq || []).forEach(function (i) {
       /* numbers start again under every heading without a number, and a), b), c) under every numbered row */
       var no = String(i.no || '').trim(), letter = no && !/\d/.test(no);
@@ -1914,10 +1938,12 @@
       if (no && !letter) { no = fullNo(prev, no); prev = no; }
       if (!isItemRow(i)) return;
       var nm = (i.no ? i.no + ' ' : '') + i.desc;
-      if (!(i.qty > 0)) r.noQty.push(nm);
-      if (!String(i.unit || '').trim()) r.noUnit.push(nm);
-      if (o.rates && !(i.rate > 0)) r.noRate.push(nm);
-      if (no) { var k = (i.blk || '') + '|' + part + '|' + (letter ? sub + '|' : '') + no.toLowerCase(); if (seen[k]) r.twice.push(nm); seen[k] = 1; }
+      var f = [];   // the boxes of this item that need a value
+      if (!String(i.unit || '').trim()) { r.noUnit.push(nm); f.push('unit'); }
+      if (!(i.qty > 0)) { r.noQty.push(nm); f.push('qty'); }
+      if (o.rates && !(i.rate > 0)) { r.noRate.push(nm); f.push('rate'); }
+      if (no) { var k = (i.blk || '') + '|' + part + '|' + (letter ? sub + '|' : '') + no.toLowerCase(); if (seen[k]) { r.twice.push(nm); f.unshift('no'); } seen[k] = 1; }
+      if (f.length) r.fix.push({ id: i.id, name: nm, f: f });
     });
     if (o.sum > 0) r.diff = round2(boqTotalOf({ boq: (p.boq || []).filter(function (i) { return !suppOf(p, i); }) }) * (1 - (p.rebate || 0) / 100) - o.sum);
     r.ok = !r.noQty.length && !r.noUnit.length && !r.noRate.length && !r.twice.length && Math.abs(r.diff) < 0.01;
@@ -1992,6 +2018,7 @@
     var psy = sanitizeProjSync(p.sync);
     if (psy) out.sync = psy;
     var dl = sanitizeDeal(p.deal); if (dl) out.deal = dl;
+    var bdd = sanitizeBid(p.bid); if (bdd) out.bid = bdd;
     if (p.nosync === true) out.nosync = true;   // stays on this device (left, or removed from, a shared project; restored with everything)
     return out;
   }
@@ -2036,7 +2063,7 @@
      l = bill, w = worker, a = attendance, d = site diary.  'edit' is the older "can edit" role and keeps full write access. */
   var ROLES = ['owner', 'edit', 'engineer', 'supervisor', 'site', 'accountant', 'view'];
   var ROLE_WRITE = { owner: '*', edit: '*', engineer: ['info', 'ord', 'b', 'g', 'q', 't', 'r', 'd', 'w', 'a'], supervisor: ['g', 'q', 't', 'r', 'd', 'w', 'a'], site: ['g', 'q', 't', 'r', 'd', 'w', 'a'], accountant: ['info', 'c', 'l'], view: [] };
-  var ROLE_SECTIONS = { site: ['boq', 'progress', 'labour', 'diary', 'schedule', 'gantt', 'manpower', 'equipment'] };   // other roles see every section
+  var ROLE_SECTIONS = { site: ['boq', 'progress', 'labour', 'diary', 'schedule', 'gantt', 'manpower', 'equipment', 'method'] };   // other roles see every section
   var APPROVER_ROLES = ['owner', 'edit', 'engineer', 'supervisor'];                                         // may approve progress entered by others
   /* custom permissions: a string of letters, one per area. i = project details & schedule, b = BoQ (and its order), g = progress,
      d = diary, w = workers, a = attendance, c = certificates, l = bills.  A person without letters (undefined) simply gets the role's own rights. */
@@ -2157,6 +2184,7 @@
     if (p.deal && (!inf.deal || (Number(inf.deal.n) || 0) < (p.deal.n || 0))) inf.deal = p.deal;   // an older app dropped it, or an older step came back: the newest step stays
     try { xl = typeof inf.xl === 'string' ? JSON.parse(inf.xl) : null; } catch (e) { xl = null; }
     delete inf.xl;
+    if (p.bid && !inf.bid) inf.bid = p.bid;   // an older app does not know the bid documents
     if (inf.sched && inf.sched.extra === undefined && p.sched && p.sched.extra && p.sched.extra.length) { inf.sched = JSON.parse(JSON.stringify(inf.sched)); inf.sched.extra = p.sched.extra; }
     if (!xl || typeof xl !== 'object') xl = { blocks: p.blocks, analyses: p.analyses };   // written by an older app: this device keeps its own
     (xl.blocks || []).forEach(function (b) {   // an older app does not know the agreement form: this device keeps it
@@ -2268,6 +2296,8 @@
     s.settings.analysisLib = mapList(rs.analysisLib, sanitizeTemplate, 3000);
     if (rs.libSync && typeof rs.libSync === 'object' && isFinite(Number(rs.libSync.at)) && Number(rs.libSync.at) > 0) s.settings.libSync = { at: Math.floor(Number(rs.libSync.at)), h: str(rs.libSync.h, 40) };   // the online copy of the price and analysis libraries this device last matched
     s.settings.userTemplates = mapList(rs.userTemplates, sanitizeUserTemplate, 20);
+    s.settings.methodTpls = mapList(rs.methodTpls, sanitizeMethodTpl, 20);   // texts of method statements, for the next bid
+    s.settings.bidDocs = mapList(rs.bidDocs, sanitizeBidDoc, 60);            // the company documents: the next bid starts with their numbers and dates
     s.settings.hiddenTypes = (Array.isArray(rs.hiddenTypes) ? rs.hiddenTypes : []).filter(function (x) { return typeof x === 'string' && /^[a-z0-9_]{1,24}$/.test(x); }).slice(0, 200);
     s.settings.hiddenPresets = (Array.isArray(rs.hiddenPresets) ? rs.hiddenPresets : []).filter(function (x) { return typeof x === 'string' && x.length < 41; }).slice(0, 30);
     if (keepPin && typeof rs.pinHash === 'string' && typeof rs.pinSalt === 'string' && rs.pinHash && rs.pinSalt) {
@@ -3246,7 +3276,7 @@
     billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
     projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
-    suppBlocks: suppBlocks, suppDraft: suppDraft, suppCounts: suppCounts, suppBlockValue: suppBlockValue, suppBlockAdvance: suppBlockAdvance, suppAdvance: suppAdvance, suppDays: suppDays, revisedEnd: revisedEnd, suppLayout: suppLayout, certSupp: certSupp, extraItems: extraItems, extrasToSupp: extrasToSupp, keptNewer: keptNewer, sanitizeSupp: sanitizeSupp,
+    suppBlocks: suppBlocks, suppDraft: suppDraft, suppCounts: suppCounts, suppBlockValue: suppBlockValue, suppBlockAdvance: suppBlockAdvance, suppAdvance: suppAdvance, suppDays: suppDays, revisedEnd: revisedEnd, suppLayout: suppLayout, certSupp: certSupp, extraItems: extraItems, extrasToSupp: extrasToSupp, keptNewer: keptNewer, sanitizeSupp: sanitizeSupp, sanitizeBid: sanitizeBid, sanitizeMethodTpl: sanitizeMethodTpl,
     daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck, rateChanges: rateChanges, bidCosts: bidCosts, compareBoq: compareBoq, copyAsBid: copyAsBid,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certifiedWork: certifiedWork, certCumulative: certCumulative,

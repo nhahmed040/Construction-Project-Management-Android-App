@@ -409,7 +409,8 @@ public class MainActivity extends Activity {
 
         @android.webkit.JavascriptInterface
         public String saveFileB64(String name, String mime, String base64) {
-            String type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(mime) ? mime : "application/octet-stream";
+            String type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(mime)
+                    || "application/vnd.openxmlformats-officedocument.wordprocessingml.document".equals(mime) ? mime : "application/octet-stream";
             try {
                 byte[] data = android.util.Base64.decode(base64 == null ? "" : base64, android.util.Base64.DEFAULT);
                 return writeDownload(name, type, data, "construction-pm.xlsx");

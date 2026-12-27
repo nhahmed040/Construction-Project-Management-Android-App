@@ -4,7 +4,7 @@
   var L = window.CBLogic;
   var STORAGE_KEY = 'cpm.data.v1';
   var SCHED_SECTIONS = ['schedule', 'manpower', 'equipment', 'cashflow', 'gantt'];
-  var SECTIONS = ['overview', 'schedule', 'gantt', 'manpower', 'equipment', 'cashflow', 'boq', 'budget', 'bills', 'client', 'labour', 'diary'];
+  var SECTIONS = ['overview', 'schedule', 'gantt', 'manpower', 'equipment', 'cashflow', 'method', 'boq', 'budget', 'bills', 'client', 'labour', 'diary'];
 
   var $ = function (id) { return document.getElementById(id); };
   var CAL = window.CBCal;
@@ -726,7 +726,7 @@
     function setVal(k, v) { if (inputs[k]) { inputs[k].input.value = v; inputs[k].input.dispatchEvent(new Event('input')); } }
     function refresh() { lives.forEach(function (x) { x.node.textContent = ''; x.f.render(x.node, getVal, setVal); }); }
     (opts.fields || []).forEach(function (f) {
-      if (f.type === 'note') { var np = el('p', 'note', f.text); body.appendChild(np); if (f.showFor) toggles.push({ node: np, f: f }); return; }
+      if (f.type === 'note') { var np = el('p', 'note', f.text); if (f.total) np.setAttribute('data-total', '1'); body.appendChild(np); if (f.showFor) toggles.push({ node: np, f: f }); return; }
       if (f.type === 'action') {
         var awrap = el('div', 'field');
         awrap.appendChild(btn(f.label, f.cls || '', function () {
@@ -750,8 +750,9 @@
         f.options.forEach(function (o) { input.appendChild(option(o.value, o.label)); });
         input.value = f.value != null ? String(f.value) : (f.options.length ? f.options[0].value : '');
       } else {
-        input = document.createElement('input');
-        input.type = f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text';
+        input = document.createElement(f.type === 'area' ? 'textarea' : 'input');
+        if (f.type === 'area') { input.rows = f.rows || 4; input.className = 'farea'; }
+        else input.type = f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text';
         if (f.type === 'number') {
           input.step = f.step || 'any';
           input.inputMode = 'decimal';
@@ -1462,7 +1463,7 @@
   var GROUPS = [
     { id: 'overview', icon: '📊', secs: ['overview', 'design'] },
     { id: 'admin', icon: '🗂️', secs: ['boq', 'rates', 'client', 'budget', 'bills'] },
-    { id: 'pm', icon: '🗓️', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] },
+    { id: 'pm', icon: '🗓️', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow', 'method'] },
     { id: 'site', icon: '⛑️', secs: ['progress', 'labour', 'diary'] }
   ];
   function groupOf(sec) {
@@ -1516,7 +1517,7 @@
     if (gsecs.length > 1) {
       var seg = el('div', 'seg subseg');
       gsecs.forEach(function (sec) {
-        var label = SCHED_SECTIONS.indexOf(sec) >= 0 ? t('sec_' + sec) : sec === 'progress' ? t('progress_short') : t(sec);
+        var label = SCHED_SECTIONS.indexOf(sec) >= 0 ? t('sec_' + sec) : sec === 'progress' ? t('progress_short') : sec === 'method' ? t('ms_short') : t(sec);
         seg.appendChild(btn(label, ui.section === sec ? 'active' : '', function () { ui.section = sec; renderProjects(); }));
       });
       var bar = el('div', 'subbar'), wrapS = el('div', 'subwrap'), fade = el('span', 'subfade'), addFn = addAction(p);
@@ -1534,7 +1535,7 @@
     var body = el('div', 'stack');
     root.appendChild(body);
     if (SCHED_SECTIONS.indexOf(ui.section) >= 0) { window.CBSchedUI.render(ui.section, body, p, schedHelpers()); foldAllBar(body); return; }
-    ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, progress: secProgress, labour: secLabour, diary: secDiary, design: secDesign, rates: secRates })[ui.section](body, p);
+    ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, progress: secProgress, labour: secLabour, diary: secDiary, design: secDesign, rates: secRates, method: secMethod })[ui.section](body, p);
     foldAllBar(body);
   }
 
@@ -1687,11 +1688,164 @@
     if (step.btn2) { var b2 = btn(step.btn2, 'block', step.run2); b2.setAttribute('data-ro', '1'); b2.style.marginTop = '8px'; c.appendChild(b2); }
     return c;
   }
+  /* ---------- method statement: the numbers come from the schedule, the words are written here ---------- */
+  var MS = window.CBMethod, DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  function msWrite(p) { return canWrite(p, 'info') && L.dealStage(p) !== 'lost'; }
+  function msExport(p, word) {
+    var pl = MS.plan(p), miss = MS.missing(p, pl);
+    if (!pl.kinds.length) { toast(t('ms_no_plan')); return; }
+    if (miss.length && !window.confirm(t('ms_ask_empty', { n: miss.length, x: miss.slice(0, 3).map(function (k) { return k.name; }).join(', ') + (miss.length > 3 ? ' \u2026' : '') }))) return;
+    if (word) saveBinary('Method-Statement-' + safeName(p.name) + '-' + L.todayStr() + '.docx', DOCX_MIME, MS.docx(p)); else printDoc('Method Statement', MS.html(p));
+  }
+  function secMethod(body, p) {
+    var pl = MS.plan(p), ed = msWrite(p), pn = panel(t('ms_title'));
+    if (!pl.kinds.length) {
+      pn.appendChild(el('p', 'muted', t('ms_no_plan'))); pn.appendChild(btn(t('nx_sched_b'), 'primary', function () { ui.section = 'schedule'; renderProjects(); })); body.appendChild(pn); return;
+    }
+    var use = MS.shown(p, pl), miss = MS.missing(p, pl);
+    pn.appendChild(kv(t('ms_ready'), (use.length - miss.length) + ' / ' + use.length));
+    pn.appendChild(budgetBar(use.length - miss.length, use.length || 1));
+    pn.appendChild(el('p', 'muted small', t('ms_note')));
+    if (pl.unplanned) pn.appendChild(el('div', 'warn', t('ms_unplanned', { n: pl.unplanned })));
+    var r1 = el('div', 'btnrow'), w = btn('📄 Word', 'primary', function () { msExport(p, true); }), pr = btn('🖨 ' + t('print'), '', function () { msExport(p, false); });
+    w.setAttribute('data-ro', '1'); pr.setAttribute('data-ro', '1'); r1.appendChild(w); r1.appendChild(pr);
+    r1.appendChild(btn('📁 ' + t('bdoc_title'), '', function () { bidDocs(p); })); r1.lastChild.setAttribute('data-ro', '1'); pn.appendChild(r1);
+    if (ed) {
+      var r2 = el('div', 'btnrow');
+      r2.appendChild(btn('✎ ' + t('ms_intro'), '', function () {
+        openForm({ title: t('ms_intro'), fields: [{ type: 'note', text: t('ms_intro_note') }, { key: 'intro', label: t('ms_text'), type: 'area', rows: 8, max: 1500, value: (p.bid && p.bid.ms && p.bid.ms.intro) || '' }],
+          onSubmit: function (v) { MS.bidOf(p).ms.intro = v.intro; save(); renderAll(); return null; } });
+      }));
+      r2.appendChild(btn('✨ ' + t('ms_suggest_all'), '', function () {
+        if (!window.confirm(t('ms_suggest_ask'))) return;
+        var n = MS.fill(p, pl, MS.BY); save(); renderAll(); toast(t('ms_filled', { n: n }));
+      }));
+      r2.appendChild(btn('📋 ' + t('ms_tpl'), '', function () { msTemplates(p, pl); })); pn.appendChild(r2);
+    }
+    body.appendChild(pn);
+    var list = panel(null);
+    pl.kinds.forEach(function (k, i) {
+      var x = MS.textOf(p, k.id), n = MS.filled(p, k.id), r = el('div', 'msrow' + (x.off ? ' off' : '')), hd = el('div', 'mshead');
+      hd.appendChild(el('div', 'title', (i + 1) + '. ' + k.name));
+      hd.appendChild(el('span', 'statuschip ' + (x.off ? 'st-draft' : n === 3 ? 'st-paid' : 'st-submitted'), x.off ? t('ms_off') : n === 3 ? '✓ ' + t('ms_done') : t('ms_empty', { n: 3 - n }))); r.appendChild(hd);
+      function ln(ic, v) { if (v) r.appendChild(el('div', 'detail', ic + ' ' + v)); }
+      ln('👷', k.crew.map(function (c) { return c.n + ' ' + c.name; }).join(', ')); ln('🚜', k.equip.map(function (c) { return c.n + ' ' + c.name; }).join(', '));
+      ln('📈', k.output.map(function (o) { return o.perDay.toLocaleString() + ' ' + o.unit; }).join(', ') + (k.output.length ? ' ' + t('ms_perday') : ''));
+      ln('📅', t('ms_span', { n: k.days, a: k.from, b: k.to }) + ' · ' + t('boq_items_n', { n: k.items.length }));
+      if (ed) { r.tabIndex = 0; r.setAttribute('role', 'button'); r.onclick = function () { msEdit(p, k); }; r.onkeydown = function (e) { if (e.key === 'Enter') msEdit(p, k); }; }
+      list.appendChild(r);
+    });
+    body.appendChild(list);
+  }
+  function msEdit(p, k) {
+    var x = MS.textOf(p, k.id), sg = MS.BY[k.id];
+    openForm({
+      title: k.name, focus: false,
+      fields: [{ type: 'note', text: t('ms_lines') }].concat(MS.FIELDS.map(function (f) { return { key: f, label: t('ms_' + f), type: 'area', rows: 5, max: 1500, value: x[f] || '' }; }),
+        sg.steps ? [{ type: 'action', label: '✨ ' + t('ms_suggest'), run: function (get, set) { var n = 0; MS.FIELDS.forEach(function (f) { if (!get(f).trim()) { set(f, sg[f]); n++; } }); toast(n ? t('ms_check') : t('ms_full')); } }] : [],
+        [{ key: 'off', label: t('ms_in_doc'), type: 'select', value: x.off ? '1' : '0', options: [{ value: '0', label: t('ms_yes') }, { value: '1', label: t('ms_no') }] }]),
+      onSubmit: function (v) {
+        var o = {}; MS.FIELDS.forEach(function (f) { if (v[f]) o[f] = v[f]; }); if (v.off === '1') o.off = 1;
+        MS.bidOf(p).ms.kinds[k.id] = o; save(); renderAll(); return null;
+      }
+    });
+  }
+  function msTemplates(p, pl) {
+    var list = state.settings.methodTpls || (state.settings.methodTpls = []), ms = (p.bid && p.bid.ms) || {}, any = ms.intro || Object.keys(ms.kinds || {}).length;
+    actionSheet(t('ms_tpl'), list.map(function (x) {
+      return { label: '📋 ' + x.name, run: function () {
+        function put(all) {
+          var b = MS.bidOf(p); if (all) { rpTake(p, t('ms_tpl'), 'auto'); b.ms.kinds = {}; b.ms.intro = ''; }
+          var n = MS.fill(p, pl, x.kinds); if (!b.ms.intro && x.intro) { b.ms.intro = x.intro; n++; } save(); renderAll(); toast(t('ms_filled', { n: n }));
+        }
+        actionSheet(x.name, [{ label: t('ms_tpl_fill'), run: function () { put(false); } }, any ? { label: t('ms_tpl_all'), run: function () { if (window.confirm(t('ms_tpl_all_ask'))) put(true); } } : null,
+          { label: t('delete'), danger: true, run: function () { if (!window.confirm(t('cf_delete_row', { name: x.name }))) return; state.settings.methodTpls = list.filter(function (y) { return y !== x; }); save(); } }].filter(Boolean));
+      } };
+    }).concat(any ? [{ label: '💾 ' + t('ms_tpl_save'), run: function () {
+      openForm({ title: t('ms_tpl_save'), fields: [{ key: 'name', label: t('sp_name'), type: 'text', value: '', max: 60, required: true }, { type: 'note', text: t('ms_tpl_note') }],
+        onSubmit: function (v) {
+          var same = list.filter(function (y) { return y.name.toLowerCase() === v.name.toLowerCase(); })[0]; if (same && !window.confirm(t('ms_tpl_same'))) return '\u00a0';
+          var nt = L.sanitizeMethodTpl({ name: v.name, intro: ms.intro, kinds: clone(ms.kinds || {}) }); if (!same && list.length >= 20) return t('ms_tpl_max');
+          state.settings.methodTpls = [nt].concat(list.filter(function (y) { return y !== same; })); save(); toast(t('ms_tpl_saved')); return null;
+        } });
+    } }] : []));
+    if (!list.length && !any) toast(t('ms_tpl_none'));
+  }
+
+  /* ---------- the bid documents in one place: what the app makes, and the company papers ---------- */
+  function docsOf(p) {
+    if (p.bid && p.bid.docs) return p.bid.docs;
+    var from = state.settings.bidDocs || [];
+    return from.length ? from.map(function (d) { var o = clone(d); o.id = L.newId(); delete o.ok; return o; }) : MS.DOCS.map(function (k) { return { id: L.newId(), name: t('bdoc_' + k) }; });
+  }
+  function bidParts(p) {
+    var items = p.boq.filter(L.isItemRow), pl = MS.plan(p), miss = MS.missing(p, pl), ck = L.boqCheck(p, { rates: true }), costs = seesCosts(p), an = (p.analyses || []).filter(function (a) { return items.some(function (i) { return i.id === a.itemId; }); }).length, out = [];
+    function go(tab, sec) { return function () { ui.tab = tab; ui.section = sec; renderAll(); window.scrollTo(0, 0); }; }
+    var bad = ck.noQty.length + ck.noUnit.length + ck.noRate.length;
+    if (costs) out.push({ k: 'boq', ok: items.length > 0 && !bad, line: !items.length ? t('bdoc_none') : bad ? t('bdoc_boq_bad', { n: bad }) : money(L.boqSummary(p).total), open: go('admin', 'boq'), file: items.length ? function () { saveWorkbook('BoQ-' + safeName(p.name), window.CBExcel.boqWorkbook(p)); } : null });
+    out.push({ k: 'sched', ok: pl.kinds.length > 0 && !pl.unplanned, line: !pl.kinds.length ? t('bdoc_none') : pl.unplanned ? t('ms_unplanned', { n: pl.unplanned }) : t('bdoc_days', { n: pl.workDays }), open: go('pm', 'schedule') });
+    out.push({ k: 'method', ok: pl.kinds.length > 0 && !miss.length, line: !pl.kinds.length ? t('bdoc_none') : miss.length ? t('bdoc_ms_bad', { n: miss.length }) : t('ms_done'), open: go('pm', 'method'), file: pl.kinds.length ? function () { msExport(p, true); } : null });
+    if (costs && (L.dealType(p) === 'bid' || an)) out.push({ k: 'rates', ok: an > 0 && an >= items.length, line: an + ' / ' + items.length, open: go('admin', p.design ? 'boq' : 'rates') });
+    return out;
+  }
+  function bidCount(p) { var a = bidParts(p), d = docsOf(p), td = L.todayStr(); return { n: a.length + d.length, ok: a.filter(function (x) { return x.ok; }).length + d.filter(function (x) { return /ok|soon/.test(MS.docState(x, td)); }).length, bad: d.filter(function (x) { return MS.docState(x, td) === 'expired'; }).length }; }
+  function bidDocs(p) {
+    var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal importmodal biddocs'), ed = msWrite(p), docs = docsOf(p), td = L.todayStr();
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); renderAll(); }
+    function keep() { MS.bidOf(p).docs = docs; state.settings.bidDocs = docs.map(function (d) { var o = clone(d); delete o.ok; return o; }); save(); draw(); }
+    function editDoc(d) {
+      ov.style.zIndex = '19';   // the form opens in front of the list
+      openForm({ title: d ? d.name : t('bdoc_add'), focus: !d,
+        fields: [{ key: 'name', label: t('sp_name'), type: 'text', value: d ? d.name : '', max: 80, required: true }, { key: 'no', label: t('bdoc_no'), type: 'text', value: d && d.no || '', max: 60 }, { key: 'exp', label: t('bdoc_exp'), type: 'date', value: d && d.exp || '' }],
+        onSubmit: function (v) { if (!d) { d = { id: L.newId() }; docs.push(d); } d.name = v.name; d.no = v.no; d.exp = L.isDate(v.exp) ? v.exp : ''; keep(); return null; },
+        onDelete: d ? function () { if (!window.confirm(t('cf_delete_row', { name: d.name }))) return false; docs.splice(docs.indexOf(d), 1); keep(); return true; } : null });
+    }
+    function draw() {
+      var c, parts = bidParts(p); m.textContent = ''; if (p.bid && p.bid.docs) docs = p.bid.docs;
+      c = parts.filter(function (x) { return x.ok; }).length + docs.filter(function (x) { return /ok|soon/.test(MS.docState(x, td)); }).length;
+      m.appendChild(el('h2', null, '📁 ' + t('bdoc_title'))); m.appendChild(kv(t('bdoc_ready'), c + ' / ' + (parts.length + docs.length))); m.appendChild(budgetBar(c, parts.length + docs.length || 1));
+      var box = el('div', 'importlist');
+      box.appendChild(el('div', 'progHead', t('bdoc_app')));
+      parts.forEach(function (x) {
+        var r = el('div', 'bdrow'), tx = el('div', 'meta'); r.appendChild(el('span', 'bdok' + (x.ok ? ' yes' : ''), x.ok ? '✓' : '○'));
+        tx.appendChild(el('b', null, t('bdoc_p_' + x.k))); tx.appendChild(el('small', x.ok ? 'muted' : 'neg', x.line)); r.appendChild(tx);
+        var br = el('div', 'bdbtn'); br.appendChild(btn(t('bdoc_open'), '', function () { close(); x.open(); })); if (x.file) br.appendChild(btn('⬇', '', x.file)); if (x.file) br.lastChild.setAttribute('aria-label', t('bdoc_save') + ' ' + t('bdoc_p_' + x.k)); r.appendChild(br); box.appendChild(r);
+      });
+      box.appendChild(el('div', 'progHead', t('bdoc_company')));
+      docs.forEach(function (d) {
+        var st = MS.docState(d, td), r = el('label', 'bdrow'), cb = el('input'), tx = el('div', 'meta'); cb.type = 'checkbox'; cb.checked = !!d.ok; cb.disabled = !ed; cb.setAttribute('aria-label', d.name);
+        cb.addEventListener('change', function () { if (cb.checked) d.ok = 1; else delete d.ok; keep(); }); r.appendChild(cb);
+        tx.appendChild(el('b', null, d.name)); var ln = [d.no, d.exp ? t(st === 'expired' ? 'bdoc_expired' : 'bdoc_until', { d: fmtDate(d.exp) }) : ''].filter(Boolean).join(' · ');
+        if (ln) tx.appendChild(el('small', st === 'expired' || st === 'soon' ? 'neg' : 'muted', ln)); r.appendChild(tx);
+        if (ed) { var bb = el('div', 'bdbtn'), eb = btn('✎', '', function (e) { if (e) e.preventDefault(); editDoc(d); }); eb.setAttribute('aria-label', t('edit') + ' ' + d.name); bb.appendChild(eb); r.appendChild(bb); }
+        box.appendChild(r);
+      });
+      m.appendChild(box); m.appendChild(el('p', 'muted small', t('bdoc_note')));
+      if (ed) m.appendChild(btn('＋ ' + t('bdoc_add'), 'block', function () { editDoc(null); }));
+      m.appendChild(btn('🖨 ' + t('bdoc_print'), 'block', function () { printBidList(p, parts, docs, td); }));
+      m.appendChild(btn(t('close'), 'primary block', close));
+    }
+    draw(); ov.appendChild(m); ov.addEventListener('click', function (e) { if (e.target === ov) close(); }); document.body.appendChild(ov);
+  }
+  /* the list that goes in front of the bid: only what is ready, in English like the other documents */
+  function printBidList(p, parts, docs, td) {
+    var N = { boq: 'Priced Bill of Quantities', sched: 'Work Schedule, Manpower and Equipment Schedule', method: 'Method Statement', rates: 'Rate Analysis' }, rows = [];
+    parts.forEach(function (x) { if (x.ok) rows.push([N[x.k], '', '']); }); docs.forEach(function (d) { if (/ok|soon/.test(MS.docState(d, td))) rows.push([d.name, d.no || '', d.exp || '']); });
+    if (!rows.length) { toast(t('bdoc_empty')); return; }
+    printDoc('List of Bid Documents', window.CBPrint.tableHtml({ title: 'List of Bid Documents', lang: 'en', meta: [['Project', p.name], ['Client', p.client], ['Location', p.location], ['Contractor', p.contractor]].filter(function (x) { return x[1]; }),
+      blocks: [{ head: [{ h: 'No' }, { h: 'Document' }, { h: 'Number' }, { h: 'Valid until' }], rows: rows.map(function (r, i) { return [String(i + 1)].concat(r); }) }], note: '', sign: true }));
+  }
+  function bidDocsCard(p) {
+    var st = L.dealStage(p); if (isDocOnly(p) || (st !== 'boq' && st !== 'bid') || !p.boq.length || L.dealAsk(p)) return null;
+    var c = bidCount(p), b = btn('', 'block bdcard', function () { bidDocs(p); }); b.setAttribute('data-ro', '1');
+    b.appendChild(el('span', null, '📁 ' + t('bdoc_title'))); b.appendChild(el('small', c.bad ? 'neg' : 'muted', c.bad ? t('bdoc_bad', { n: c.bad }) : t('bdoc_n', { a: c.ok, b: c.n }))); return b;
+  }
   function secOverview(body, p) {
     var s = L.projectSummary(state, p.id);
     if (canEdit(p) && (curRole(p) === 'owner' || curRole(p) === 'edit')) body.appendChild(moreBar(p));
     if (!isDocOnly(p)) body.appendChild(stageSteps(p));
     var nxc = nextStepCard(p); if (nxc) body.appendChild(nxc);
+    var bdc = bidDocsCard(p); if (bdc) body.appendChild(bdc);
     body.appendChild(keyFigures(p, s));
     body.appendChild(attentionPanel(p, s));
     body.appendChild(btn('📥 ' + t('new_from_boq'), 'primary', newProjectFromBoq));
@@ -2102,6 +2256,45 @@
   function itemsGate(p, it) { if (it ? L.rowOpen(p, it) : L.itemsOpen(p)) return true; lockSheet(p, 'items', it); return false; }
   function pickBoqFile(p) { if (!p.isDesign && p.boq.length && !itemsGate(p)) return; boqNew = null; boqTarget = p; $('boqFile').click(); }
 
+  function fixItem(p, id) { return p.boq.filter(function (i) { return i.id === id; })[0]; }   // by id: a sync can replace the rows while the form is open
+  function fixable(p, id, f) { var it = fixItem(p, id); return !!it && canWrite(p, 'b') && (L.rowOpen(p, it) || (f === 'rate' && L.ratesOpen(p))); }
+  /* the missing unit, quantity, rate or number is typed right here. The box is not redrawn while typing, so a tap on the button below is not lost. */
+  function fixBox(node, p, list, o) {
+    var box = el('div', 'fixbox'), hd = el('div', 'fixhd'), LB = { no: 'item_no', unit: 'unit', qty: 'qty', rate: 'rate' }, all = list.length <= 5, heads = {};
+    try { heads = window.CBSched.headsOf(p); } catch (e) { heads = {}; }   // "a) Foundation" says little without the item above it
+    function head() {
+      var left = list.filter(function (x) { return !x.ok; }).length; box.classList.toggle('done', !left);
+      hd.textContent = left ? t('fx_left', { n: left }) : '✓ ' + t('lk_ok');
+    }
+    function row(x) {
+      var r = el('div', 'fixrow'), g = el('div', 'fixin'), it = fixItem(p, x.id); r.appendChild(el('b', null, x.name.slice(0, 90))); if (heads[String(x.id)]) r.appendChild(el('small', null, heads[String(x.id)].slice(0, 110)));
+      if (x.f.indexOf('no') >= 0) r.appendChild(el('small', null, t('fx_twice')));
+      x.f.forEach(function (f) {
+        var lb = el('label'), inp = document.createElement('input'), num = f === 'qty' || f === 'rate'; lb.appendChild(el('span', null, t(LB[f])));
+        inp.type = num ? 'number' : 'text'; if (num) { inp.inputMode = 'decimal'; inp.step = 'any'; inp.min = 0; } else inp.maxLength = f === 'unit' ? 12 : 20;
+        if (f === 'unit') inp.setAttribute('list', 'fxUnits'); if (f === 'no') inp.value = it.no;
+        inp.setAttribute('data-fix', f);
+        function put(last) {
+          var i = fixItem(p, x.id); if (!i || !fixable(p, x.id, f)) return;
+          var v = inp.value.trim(), n = {}; n[f] = num ? Math.max(0, parseFloat(v) || 0) : v;
+          var s = L.sanitizeBoqItem(Object.assign({}, i, n)); if (s) i[f] = s[f];
+          if (last && !num && s) inp.value = s[f];
+          x.ok = !L.boqCheck(p, { rates: o.rates }).fix.some(function (y) { return y.id === x.id; }); r.classList.toggle('ok', x.ok); head();
+          var tot = document.querySelector('#formBody .note'); if (tot && tot.getAttribute('data-total')) tot.textContent = boqTotalLine(p);
+          if (last) { save(); renderAll(); }
+        }
+        inp.addEventListener('input', function (e) { e.stopPropagation(); put(false); }); inp.addEventListener('change', function () { put(true); });
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });   // Enter saves the box, it does not lock the BoQ
+        lb.appendChild(inp); g.appendChild(lb);
+      });
+      r.appendChild(g); return r;
+    }
+    var dl = document.createElement('datalist'); dl.id = 'fxUnits'; ['M²', 'M³', 'M', 'KG', 'Nº', 'PCS', 'SET', 'LS'].forEach(function (u) { var op = document.createElement('option'); op.value = u; dl.appendChild(op); });
+    box.appendChild(hd); box.appendChild(dl); head();
+    (all ? list : list.slice(0, 5)).forEach(function (x) { box.appendChild(row(x)); });
+    if (!all) { var mb = btn(t('fx_more', { n: list.length - 5 }) + ' ▾', 'block', function () { box.removeChild(mb); list.slice(5).forEach(function (x) { box.appendChild(row(x)); }); }); box.appendChild(mb); }
+    node.appendChild(box);
+  }
   /* the points to look at, as short lines */
   function checkLines(node, p, o) {
     var c = L.boqCheck(p, o);
@@ -2112,7 +2305,9 @@
       if (more) { w.type = 'button'; w.onclick = function () { open = !open; w.setAttribute('aria-expanded', open); show(); }; w.setAttribute('aria-expanded', 'false'); }
       show(); node.appendChild(w);
     }
-    line('lk_no_qty', c.noQty); line('lk_no_unit', c.noUnit); line('lk_no_rate', c.noRate); line('lk_twice', c.twice);
+    var real = o.real || p, open = c.fix.filter(function (x) { return x.f.every(function (f) { return fixable(real, x.id, f); }); });
+    if (open.length === c.fix.length && open.length) fixBox(node, real, open, o);
+    else { line('lk_no_qty', c.noQty); line('lk_no_unit', c.noUnit); line('lk_no_rate', c.noRate); line('lk_twice', c.twice); }
     if (Math.abs(c.diff) >= 0.01) node.appendChild(el('div', 'warn', t('lk_diff', { n: money(Math.abs(c.diff)) })));
     if (c.ok) node.appendChild(el('div', 'okline', '✓ ' + t('lk_ok')));
     return c;
@@ -2123,7 +2318,7 @@
   function confirmBoq(p) {
     openForm({
       title: t('lk1_title'), submitLabel: '🔒 ' + t('lk1_btn'),
-      fields: [{ type: 'note', text: boqTotalLine(p) }, { type: 'note', text: t('lk1_note') }, typeField(p),
+      fields: [{ type: 'note', total: 1, text: boqTotalLine(p) }, { type: 'note', text: t('lk1_note') }, typeField(p),
         { type: 'live', render: function (node, get) { checkLines(node, p, { rates: get('type') !== 'bid' }); node.appendChild(el('p', 'note', t(get('type') === 'bid' ? 'lk1_bid' : 'lk1_fixed'))); } }],
       onSubmit: function (v) {
         if (!L.boqCheck(p, { rates: v.type !== 'bid' }).ok && !window.confirm(t('lk_anyway'))) return '\u00a0';
@@ -2140,7 +2335,7 @@
     var sum = p.contractSum > 0 ? p.contractSum : L.round2(main * (1 - (p.rebate || 0) / 100));
     openForm({
       title: t('lk2_title'), submitLabel: '🔒 ' + t('lk2_btn'),
-      fields: [{ type: 'note', text: boqTotalLine(p) }].concat(p.deal && p.deal.sub ? [{ type: 'live', render: function (node, get) {
+      fields: [{ type: 'note', total: 1, text: boqTotalLine(p) }].concat(p.deal && p.deal.sub ? [{ type: 'live', render: function (node, get) {
         var s0 = p.deal.sub.sum, s1 = Number(get('sum')) || 0, ch = L.rateChanges(p);   // the offer and what is agreed, side by side
         node.appendChild(kv(t('bd_offer') + (p.deal.sub.date ? ' ' + fmtDate(p.deal.sub.date) : ''), money(s0))); node.appendChild(kv(t('bd_agreed'), money(s1), Math.abs(s1 - s0) < 0.01 ? '' : s1 < s0 ? 'neg' : 'pos'));
         ch.slice(0, 5).forEach(function (x) { node.appendChild(el('div', 'muted small', (x.item.no ? x.item.no + ' ' : '') + x.item.desc.slice(0, 40) + ': ' + L.rateStr(x.was) + ' → ' + L.rateStr(x.item.rate))); });
@@ -2238,7 +2433,7 @@
             if (Number(get('adv')) > 0) node.appendChild(kv(t('sp_adv_amt'), money(L.round2(v * (1 + p.vat / 100) * Math.min(100, Number(get('adv'))) / 100))));
             if (p.contractSum > 0) node.appendChild(kv(t('sp_revised'), money(L.round2(others + v)), 'total'));
           }
-          if (lock) { checkLines(node, { boq: p.boq.filter(function (i) { return i.blk === b.id; }) }, { rates: true }); node.appendChild(el('p', 'note', t('sp_lock_after'))); }
+          if (lock) { checkLines(node, { boq: p.boq.filter(function (i) { return i.blk === b.id; }) }, { rates: true, real: p }); node.appendChild(el('p', 'note', t('sp_lock_after'))); }
         } }
       ].filter(Boolean),
       onSubmit: function (v) {
@@ -4425,7 +4620,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.109.0', APP_BUILD = 173;
+  var APP_VERSION = '2.110.0', APP_BUILD = 174;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
