@@ -11,10 +11,12 @@
   var CALENDARS = ['gregorian', 'ethiopian'];
   var CODES = ['materials', 'labour', 'equipment', 'subcontract', 'transport', 'fuel', 'permits', 'overhead', 'other'];
 
-  var idCounter = 0;
+  /* Always larger than the id before it, so a big import never gives two rows the same id, however many are made in one millisecond.
+     The random part keeps two phones that add something in the same millisecond apart. */
+  var lastId = 0;
   function newId() {
-    idCounter += 1;
-    return Date.now() * 1000 + (idCounter % 1000);
+    lastId = Math.max(lastId + 1, Date.now() * 1000 + Math.floor(Math.random() * 1000));
+    return lastId;
   }
 
   function round2(n) { return Math.round(n * 100) / 100; }
@@ -1954,11 +1956,39 @@
     out.sort(function (a, b) { return b.deletedAt - a.deletedAt; });
     return out.slice(0, TRASH_MAX);
   }
-  /* Photos still needed by items in the trash (so they are not removed early). */
+  /* Every photo of a project: its own, those of the bills and those of the site diary. */
+  function projectPhotoIds(p) {
+    var ids = (p.photos || []).slice();
+    [p.bills, p.diary].forEach(function (list) {
+      (Array.isArray(list) ? list : []).forEach(function (x) { if (x && Array.isArray(x.photos)) ids = ids.concat(x.photos); });
+    });
+    return ids.filter(function (id, i) { return validId(id) && ids.indexOf(id) === i; });
+  }
+  /* Photos still needed by items in the trash (so they are not removed early).
+     For a project they are also read from the project itself: older trash records do not list the diary photos. */
   function trashPhotoIds(trash) {
     var ids = [];
-    (trash || []).forEach(function (r) { ids = ids.concat(r.photos || []); });
+    (trash || []).forEach(function (r) {
+      ids = ids.concat(r.photos || []);
+      if (r.kind === 'project' && r.payload) ids = ids.concat(projectPhotoIds(r.payload));
+    });
     return ids;
+  }
+
+  /* ---------- saving when the storage is full ---------- */
+  /* Writes text under key. When there is no room, the oldest restore points that were not made by hand are given up one by one
+     (rpKey: { projectId: [ { ts, kind } ] }), because the live data matters more. Returns false when it still does not fit. */
+  function storeWithRoom(storage, key, text, rpKey) {
+    for (;;) {
+      try { storage.setItem(key, text); return true; } catch (e) { /* no room: try to make some */ }
+      try {
+        var all = JSON.parse(storage.getItem(rpKey) || '{}') || {}, worst = null;
+        Object.keys(all).forEach(function (k) { all[k].forEach(function (r, i) { if (r.kind !== 'manual' && (!worst || r.ts < worst.ts)) worst = { k: k, i: i, ts: r.ts }; }); });
+        if (!worst) return false;
+        all[worst.k].splice(worst.i, 1);
+        storage.setItem(rpKey, JSON.stringify(all));
+      } catch (e2) { return false; }
+    }
   }
   /* Clean copy of a trashed payload, ready to be put back (null if unusable). */
   function trashRestoreItem(rec) {
@@ -2346,11 +2376,14 @@
     };
   }
 
+  /* BoQ work in the certificates (all but `except`). The extra items of a certificate are not in the BoQ, so they are
+     left out: they must not be taken off the BoQ work that is still to be certified. */
+  function certifiedWork(project, except) {
+    return sum(project.certs, function (c) { return c === except ? 0 : c.gross - certVariation(c); });
+  }
   /* Gross value of work done that has not been certified yet. */
   function proposeCertGross(project) {
-    var earned = boqSummary(project).earned;
-    var certified = sum(project.certs, function (c) { return c.gross; });
-    return Math.max(0, round2(earned - certified));
+    return Math.max(0, round2(boqSummary(project).earned - certifiedWork(project)));
   }
 
   /* ---------- certificate lock ----------
@@ -2378,8 +2411,7 @@
   }
   /* Bring a draft certificate up to date with the live progress. Returns the new gross, or 0 if nothing to certify. */
   function refreshDraft(project, cert) {
-    var others = sum(project.certs, function (c) { return c === cert ? 0 : c.gross; });
-    var work = Math.max(0, round2(boqSummary(project).earned - others));
+    var work = Math.max(0, round2(boqSummary(project).earned - certifiedWork(project, cert)));
     cert.snap = boqSnapshot(project);
     if (work <= 0) return 0;
     cert.gross = round2(work + certVariation(cert));
@@ -2624,7 +2656,9 @@
     }
     function cell(r, k) { return idx[k] >= 0 && r[idx[k]] != null ? r[idx[k]] : ''; }
     function number(v) { return parseFloat(String(v).replace(/,/g, '')) || 0; }
-    var items = [], skipped = 0;
+    var items = [], skipped = 0, last = rows[rows.length - 1];
+    /* the closing TOTAL row that boqCsv writes is not a row of the BoQ */
+    if (last && !String(cell(last, 'no')).trim() && String(cell(last, 'desc')).trim() === 'TOTAL' && !String(cell(last, 'unit')).trim() && !number(cell(last, 'qty')) && !number(cell(last, 'rate'))) rows.pop();
     rows.forEach(function (r) {
       var mark = String(cell(r, 'no')).trim().toUpperCase(), isSum = mark === 'SUM';
       var it = sanitizeBoqItem({
@@ -2964,11 +2998,11 @@
     projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
-    suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certCumulative: certCumulative,
+    suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certifiedWork: certifiedWork, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
     priceSnap: priceSnap, recordPriceHistory: recordPriceHistory, pushPreview: pushPreview, auditRates: auditRates, noteTotal: noteTotal,
     boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, rateState: rateState, pieceArea: pieceArea, sizeArea: sizeArea, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, libDivision: libDivision, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
-    TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, trashRestoreItem: trashRestoreItem
+    TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, projectPhotoIds: projectPhotoIds, storeWithRoom: storeWithRoom, trashRestoreItem: trashRestoreItem
   };
 });

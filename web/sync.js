@@ -60,7 +60,9 @@
       var has = Object.prototype.hasOwnProperty.call(S0, key), base = has ? S0[key] : (L === undefined ? '-' : null);
       var localChanged = ls !== base;
       var R = remote[key], ru = R ? Number(R.u) || 0 : 0, lu = U0[key] || 0;
-      var remoteNew = !!R && ru > lu;
+      // lu is the exact online time seen last, so any other time means a new edit, also an earlier one: it came from a phone whose clock is behind
+      var remoteNew = !!R && ru !== lu;
+      var stampAt = Math.max(a.now, ru + 1, lu + 1);   // never earlier than the edit it replaces, even when this phone's clock is behind
       function takeRemote() {
         var rec;
         if (R && !R.x) { try { rec = JSON.parse(R.d); } catch (e) { rec = undefined; } }
@@ -76,9 +78,9 @@
       if (localChanged && !may) { takeRemote(); return; }                 // view only: this phone's edits are dropped
       if (localChanged) {
         if (remoteNew) conflicts++;
-        push[key] = L === undefined ? { u: a.now, x: 1 } : { u: a.now, d: JSON.stringify(L) };
+        push[key] = L === undefined ? { u: stampAt, x: 1 } : { u: stampAt, d: JSON.stringify(L) };
         if (L !== undefined) merged[key] = L;
-        U[key] = a.now;
+        U[key] = stampAt;
         return;
       }
       if (remoteNew) { takeRemote(); return; }

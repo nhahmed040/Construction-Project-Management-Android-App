@@ -40,7 +40,19 @@
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { /* ignore */ } }
   var rev = 0;                       // bumps on every local change (sync checks it)
   function saveRaw() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+    var ok = L.storeWithRoom(localStorage, STORAGE_KEY, JSON.stringify(state), RP_KEY);
+    showUnsaved(!ok);
+    return ok;
+  }
+  /* stays on the screen until a save works again: without it the change would be lost without a word when the app closes */
+  function showUnsaved(on) {
+    var b = $('unsavedBar');
+    if (!on) { if (b) b.parentNode.removeChild(b); return; }
+    if (b) return;
+    b = el('div', 'unsavedbar'); b.id = 'unsavedBar'; b.setAttribute('role', 'alert');
+    b.appendChild(el('span', 'bktext', t('save_failed')));
+    b.appendChild(btn(t('backup'), '', function () { doBackup(); }));
+    document.body.insertBefore(b, document.body.firstChild);   // above the page, so the top bar (Settings) can still be reached
   }
   /* each project remembers when it last changed (the fingerprint leaves out sync bookkeeping and this stamp), so the list can show the latest first */
   var projFp = {}, projInit = false;
@@ -466,12 +478,7 @@
   function commitPhotos(st) { deletePhotoIds(st.removed); st.removed = []; st.added = []; }
   function rollbackPhotos(st) { deletePhotoIds(st.added); st.added = []; st.removed = []; }
   function allPhotoIds() {
-    var ids = [];
-    state.projects.forEach(function (p) {
-      ids = ids.concat(p.photos);
-      p.bills.forEach(function (b) { ids = ids.concat(b.photos); });
-    });
-    ids = ids.concat(L.trashPhotoIds(state.trash));
+    var ids = allPhotoIdsNoTrash().concat(L.trashPhotoIds(state.trash));
     return ids.filter(function (id, i) { return ids.indexOf(id) === i; });
   }
 
@@ -496,11 +503,11 @@
     state.trash = state.trash.filter(function (r) { return r.id !== rec.id; });
     var keep = {};
     L.trashPhotoIds(state.trash).concat(allPhotoIdsNoTrash()).forEach(function (id) { keep[id] = 1; });
-    deletePhotoIds((rec.photos || []).filter(function (id) { return !keep[id]; }));
+    deletePhotoIds(L.trashPhotoIds([rec]).filter(function (id) { return !keep[id]; }));
   }
   function allPhotoIdsNoTrash() {
     var ids = [];
-    state.projects.forEach(function (p) { ids = ids.concat(p.photos); p.bills.forEach(function (b) { ids = ids.concat(b.photos); }); });
+    state.projects.forEach(function (p) { ids = ids.concat(L.projectPhotoIds(p)); });
     return ids;
   }
   /* returns true when the item is back; the caller saves and redraws */
@@ -533,7 +540,7 @@
       var raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (!raw || !Array.isArray(raw.trash)) return;
       var gone = {};
-      raw.trash.forEach(function (r) { if (r && Array.isArray(r.photos) && Date.now() - Number(r.deletedAt) > L.TRASH_DAYS * 86400000) r.photos.forEach(function (id) { gone[id] = 1; }); });
+      raw.trash.forEach(function (r) { if (r && Array.isArray(r.photos) && Date.now() - Number(r.deletedAt) > L.TRASH_DAYS * 86400000) L.trashPhotoIds([r]).forEach(function (id) { gone[id] = 1; }); });
       var keep = {};
       allPhotoIds().forEach(function (id) { keep[id] = 1; });
       deletePhotoIds(Object.keys(gone).map(Number).filter(function (id) { return !keep[id]; }));
@@ -1013,7 +1020,7 @@
     function totals() {
       var period = 0, toDate = 0, total = 0;
       rows.forEach(function (r) { period += todayVal(r.it) * r.it.rate; toDate += (prevOf(r.it) + todayVal(r.it)) * r.it.rate; total += r.it.qty * r.it.rate; });
-      var certified = L.round2(p.certs.reduce(function (a, c) { return a + c.gross; }, 0));
+      var certified = L.certifiedWork(p);   // without the extra items: this sheet compares it with the BoQ work
       return { period: L.round2(period), toDate: L.round2(toDate), total: L.round2(total), certified: certified };
     }
     var noCost = !seesCosts(p), canCert = canWrite(p, 'c');
@@ -1300,6 +1307,10 @@
         if (!window.confirm(t('diary_confirm_delete'))) return false;
         p.diary = p.diary.filter(function (x) { return x.id !== d.id; });
         save(); renderAll();
+        /* its photos go too, except those still used elsewhere (a restored copy of the project, a restore point) */
+        var used = allPhotoIds(), points = rpAll();
+        Object.keys(points).forEach(function (k) { points[k].forEach(function (r) { try { used = used.concat(L.projectPhotoIds(JSON.parse(r.json))); } catch (e) { /* unreadable copy */ } }); });
+        deletePhotoIds((d.photos || []).filter(function (id) { return used.indexOf(id) < 0; }));
         return true;
       }
     });
@@ -1696,9 +1707,7 @@
   /* delete a project (to the trash, with undo). note = extra text for the confirmation */
   function deleteProject(p, note) {
     function proceed() {
-      var pph = p.photos.slice();
-      p.bills.forEach(function (b) { pph = pph.concat(b.photos); });
-      var rec = trashPut('project', p.name, p, {}, pph);
+      var rec = trashPut('project', p.name, p, {}, L.projectPhotoIds(p));
       delete rec.payload.sync;
       state.projects = state.projects.filter(function (x) { return x.id !== p.id; });
       ui.projectId = '';
@@ -4278,7 +4287,7 @@
       asking = true;
       function next() { asking = false; syncAll(false); }
       function keepBoth() { (clashOk[c.id] = clashOk[c.id] || {})[pid] = 1; delete clash[pid]; next(); }
-      function toTrash() { trashPut('project', p.name, p, {}, p.photos.slice(), true); state.projects = state.projects.filter(function (x) { return x !== p; }); if (ui.projectId === p.id) ui.projectId = ''; delete clash[pid]; save(); renderAll(); }
+      function toTrash() { trashPut('project', p.name, p, {}, L.projectPhotoIds(p), true); state.projects = state.projects.filter(function (x) { return x !== p; }); if (ui.projectId === p.id) ui.projectId = ''; delete clash[pid]; save(); renderAll(); }
       var opts = [{ label: t('clash_online'), run: function () { toTrash(); toast(t('clash_in_trash')); next(); } }];
       if (c.role === 'owner') opts.push({ label: t('clash_mine'), run: function () {
         if (!window.confirm(t('clash_mine_ask', { n: p.name }))) { asking = false; clashLater = true; return; }
@@ -4466,7 +4475,7 @@
             if (r.gone) {
               var gid = p.sync.id; changed = true;
               if (p.sync.role === 'owner' && p.sync.uid === cloud.cfg().uid) {      // deleted on another device of mine: to Recently deleted here too
-                delete p.sync; trashPut('project', p.name, p, {}, p.photos.slice(), true);
+                delete p.sync; trashPut('project', p.name, p, {}, L.projectPhotoIds(p), true);
                 state.projects = state.projects.filter(function (x) { return x !== p; });
                 if (ui.projectId === p.id) ui.projectId = '';
                 toast(t('gone_trash', { n: p.name }));

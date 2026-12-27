@@ -78,6 +78,9 @@
     om: { today: 'Har\'a', about: 'Waa\'ee', app_version: 'Gosa', created_by: 'Kan hojjete' }, am: { today: 'ዛሬ', about: 'ስለ መተግበሪያው', app_version: 'ስሪት', created_by: 'የፈጠረው' }
   };
   Object.keys(share).forEach(function (l) { Object.keys(share[l]).forEach(function (k) { add[l][k] = share[l][k]; }); });
+  add.en.save_failed = 'NOT SAVED: the storage is full. Your last changes will be lost when the app closes. Make a backup now, then delete old projects, restore points or items in Recently deleted.';
+  add.om.save_failed = "HIN OLKAA'AMNE: kuusaan guuteera. Yoo appiin cufame jijjiiramni dhumaa ni bada. Amma backup godhi, sana booda pirojektoota moofaa ykn qabxiiwwan deebisuu haqi.";
+  add.am.save_failed = 'አልተቀመጠም፦ ማከማቻው ሞልቷል። መተግበሪያው ሲዘጋ የመጨረሻ ለውጦችዎ ይጠፋሉ። አሁን ምትኬ ያስቀምጡ፣ ከዚያ የቆዩ ፕሮጀክቶችን ወይም የመመለሻ ነጥቦችን ይሰርዙ።';
   Object.keys(add).forEach(function (lang) {
     var d = window.CB_I18N[lang] || (window.CB_I18N[lang] = {});
     Object.keys(add[lang]).forEach(function (k) { d[k] = add[lang][k]; });
