@@ -60,6 +60,10 @@ const project = { id: 'p1', name: 'Site A', startDate: '2026-10-01', boqLines: 2
     }, v);
     await currency('none');
     assert.match(await pg.textContent('#unsavedBar'), /NOT SAVED/);
+    await pg.evaluate(() => window.scrollTo(0, 0));
+    await pg.click('#topSettings');   // the warning must not cover the way to Settings, where space is freed
+    assert.ok(await pg.isVisible('#trashBtn'));
+    await pg.evaluate(() => window.scrollTo(0, 0));
     if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT });
     await pg.evaluate(() => Object.keys(localStorage).filter(k => /^fill/.test(k)).forEach(k => localStorage.removeItem(k)));
     await currency('USD');

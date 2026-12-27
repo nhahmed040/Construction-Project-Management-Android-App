@@ -52,7 +52,7 @@
     b = el('div', 'unsavedbar'); b.id = 'unsavedBar'; b.setAttribute('role', 'alert');
     b.appendChild(el('span', 'bktext', t('save_failed')));
     b.appendChild(btn(t('backup'), '', function () { doBackup(); }));
-    document.body.appendChild(b);
+    document.body.insertBefore(b, document.body.firstChild);   // above the page, so the top bar (Settings) can still be reached
   }
   /* each project remembers when it last changed (the fingerprint leaves out sync bookkeeping and this stamp), so the list can show the latest first */
   var projFp = {}, projInit = false;
