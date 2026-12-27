@@ -45,11 +45,11 @@ const project = role => ({ id: 1, name: NAME, startDate: '2026-10-01', contractS
     assert.deepStrictEqual(await cut(pg, '.kfv, .kvrow b'), [], 'whole amounts');
     assert.ok((await lines(pg, '.kfv.amt1')).every(n => n <= 2), 'an amount is on one line');
     assert.ok(/Overdue \d+ days/.test(await pg.evaluate(() => document.querySelector('.remrow .bdg.bad').parentElement.textContent + document.body.textContent)), 'the state is written in words');
-    await press(pg, 'Cost');
+    await press(pg, 'Working'); await press(pg, 'Money'); await pg.evaluate(() => [...document.querySelectorAll('.subseg button')].find(b => b.textContent === 'BoQ').click());
     assert.deepStrictEqual(await pg.evaluate(() => [...document.querySelectorAll('.subseg button')].filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth - 50; }).length), 0, 'every section button is visible');
     assert.deepStrictEqual(await cut(pg, '.boqdone input'), [], 'whole quantities');
     assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page does not scroll sideways');
-    await press(pg, 'Planning'); await press(pg, 'Update progress');
+    await press(pg, 'Working'); await press(pg, 'Plan'); await press(pg, 'Update progress');
     assert.strictEqual(await pg.evaluate(() => document.querySelectorAll('.progmodal .progRow').length), 2, 'progress opens from the schedule');
 
     await pg.evaluate(() => document.querySelector('.overlay.open').remove());
@@ -59,24 +59,24 @@ const project = role => ({ id: 1, name: NAME, startDate: '2026-10-01', contractS
 
     /* a shared supervisor may enter progress from the schedule; a viewer still may not */
     pg = await open(390, 780, 'supervisor');
-    await press(pg, 'Planning'); await press(pg, 'Update progress');
+    await press(pg, 'Working'); await press(pg, 'Plan'); await press(pg, 'Update progress');
     assert.strictEqual(await pg.evaluate(() => document.querySelectorAll('.progmodal').length), 1, 'supervisor');
     await pg.close();
     pg = await open(390, 780, 'view');
-    await press(pg, 'Planning'); await press(pg, 'Update progress');
+    await press(pg, 'Working'); await press(pg, 'Plan'); await press(pg, 'Update progress');
     assert.strictEqual(await pg.evaluate(() => document.querySelectorAll('.progmodal').length), 0, 'viewer');
     await pg.close();
 
     /* a project with no BoQ offers the import */
     pg = await open(390, 780, '', true);
-    await press(pg, 'Cost');
+    await press(pg, 'Bidding');
     assert.ok(await pg.evaluate(() => [...document.querySelectorAll('main button.primary')].filter(e => e.offsetParent).some(e => /Import BoQ/.test(e.textContent))), 'import is the main button');
     await pg.close();
 
     /* computer */
     pg = await open(1366, 860);
     assert.ok(await pg.evaluate(() => document.querySelector('.tabs button').getBoundingClientRect().top >= document.querySelector('.top').getBoundingClientRect().bottom), 'the first menu button is not under the top bar');
-    await press(pg, 'Cost');
+    await press(pg, 'Working'); await press(pg, 'Money'); await pg.evaluate(() => [...document.querySelectorAll('.subseg button')].find(b => b.textContent === 'BoQ').click());
     assert.ok(await pg.evaluate(() => { const w = document.querySelector('.md .tblwrap'); return w.scrollWidth <= w.clientWidth + 1; }), 'all BoQ columns fit');
     assert.deepStrictEqual(await pg.evaluate(() => [...document.querySelectorAll('.boqgrid tr')].map(r => [...r.cells].reduce((n, c) => n + c.colSpan, 0)).filter(n => n !== 11)), [], 'every row has eleven columns, so totals stand under Amount');
     assert.deepStrictEqual(await cut(pg, '.boqgrid input.cell'), [], 'whole quantities in the table');

@@ -308,21 +308,22 @@
   function ratesOf(pid, blk) { var v = rv({ id: pid }); v.blk = blk; v.item = 0; v.tab = 'an'; }
   function contractRatesPage(body, p, A) {
     var v = rv(p), open = L.ratesOpen(p) ? [] : L.suppBlocks(p).filter(function (b) { return !b.lk && L.rowOpen(p, { blk: b.id }); });
-    var b = open.filter(function (x) { return x.id === v.blk; })[0]; if (!b && p.design) b = open[0];
+    var b = open.filter(function (x) { return x.id === v.blk; })[0]; 
     if (open.length) {
       var seg = A.el('div', 'seg subseg suppseg');
-      (p.design ? [] : [null]).concat(open).forEach(function (x) {
+      [null].concat(open).forEach(function (x) {
         var c = A.btn(x ? x.name : A.t('sp_main'), (x || null) === (b || null) ? 'active' : '', function () { v.blk = x ? x.id : ''; v.item = 0; A.renderAll(); }); c.setAttribute('data-ro', '1'); seg.appendChild(c);
       });
       body.appendChild(seg);
     }
+    if (!b && p.design) { body.appendChild(A.el('div', 'lockline', A.t('pt_dz_rates'))); ratesStep(body, p, A, true); return; }   // a contract made from a design keeps its rates there
     ratesStep(body, contractRates(p, b && b.id), A);
   }
-  function ratesStep(body, p, A) {
+  function ratesStep(body, p, A, noBack) {
     var t = A.t, v = rv(p);
     if (v.item && p.design.boq.some(function (i) { return i.id === v.item; })) return analysisPage(body, p, A, v);
     v.item = 0;
-    if (!p.contractRates) back(body, p, A);
+    if (!p.contractRates && !noBack) back(body, p, A);
     var tabs = A.el('div', 'seg subseg');
     [['an', 'dz_an_tab'], ['tpl', 'dz_tpl_tab'], ['lib', 'dz_lib_title']].forEach(function (x) {
       var b = A.btn(t(x[1]), v.tab === x[0] ? 'active' : '', function () { v.tab = x[0]; A.renderAll(); }); b.setAttribute('data-ro', '1'); tabs.appendChild(b);
