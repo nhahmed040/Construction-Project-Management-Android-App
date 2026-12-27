@@ -1247,7 +1247,7 @@ button.quiet { border-color: transparent; background: transparent; }
 .syncline.good i { background: var(--in); } .syncline.bad { color: var(--out); } .syncline.bad i { background: var(--out); }
 .setnote { margin: 8px 4px 0; font-size: .82rem; color: var(--muted); }
 /* short lists as tap buttons */
-.pick { display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; max-width: 100%; }
+.pick { display: flex; flex-wrap: wrap; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; max-width: 100%; }
 .pick button { flex: 1 1 auto; border: 0; background: transparent; padding: 8px 11px; min-height: 36px; font-size: .88rem; border-radius: 7px; color: var(--text); white-space: nowrap; }
 .pick button.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 /* on / off */
