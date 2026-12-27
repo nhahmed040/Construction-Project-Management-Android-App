@@ -44,6 +44,15 @@ const share = role => ({ id: 'sp1234567890', role });
       await press('Cost', true); await press('Create certificate');
       assert.ok(/Progress, advance and certificates start/.test(await sheet())); await press('Close', true);
 
+      /* a missing unit, rate or number is corrected on the lock page itself */
+      await start(proj({ boq: [item(1, { unit: '' }), item(2, { no: '1.01', rate: 0 })] })); await press('Cost', true); await press('BoQ is correct');
+      const fx = (f, v) => pg.fill('.fixbox input[data-fix=' + f + ']', v);
+      assert.ok(/2 to correct/.test(await pg.textContent('.fixhd'))); await fx('unit', 'm3'); await fx('no', '1.02'); await fx('rate', '40');
+      assert.ok(/✓/.test(await pg.textContent('.fixhd'))); assert.ok(/9,000\.00/.test(await pg.textContent('#formBody .note')), 'the total follows');
+      await pg.click('#formSubmit'); await pg.waitForFunction(() => !document.querySelector('#formModal').classList.contains('open'));
+      const fp = await saved(); assert.deepStrictEqual([fp.deal.stage, fp.boq[0].unit, fp.boq[1].no, fp.boq[1].rate], ['bid', 'M³', '1.02', 40]);
+      await start(proj()); await press('Cost', true);
+
       /* lock 1 */
       await press('BoQ is correct'); await pg.selectOption('#formBody select', 'bid'); await pg.click('#formSubmit');
       await pg.waitForFunction(() => !document.querySelector('#formModal').classList.contains('open'));

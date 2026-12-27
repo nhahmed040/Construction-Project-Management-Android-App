@@ -301,5 +301,5 @@
     return zip(files);
   }
 
-  return { build: build, colName: colName, crc32: crc32 };
+  return { zip: zip, build: build, colName: colName, crc32: crc32 };
 });

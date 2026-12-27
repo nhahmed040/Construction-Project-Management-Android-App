@@ -309,5 +309,5 @@
 
   function pageHtml(title, lang, body, css) { return page(title, lang, body).replace('</style>', (css || '') + '</style>'); }
 
-  return { esc: esc, analysisHtml: analysisHtml, pageHtml: pageHtml, certificateHtml: certificateHtml, advanceHtml: advanceHtml, retentionHtml: retentionHtml, statementHtml: statementHtml, tableHtml: tableHtml };
+  return { esc: esc, analysisHtml: analysisHtml, pageHtml: pageHtml, everyPage: everyPage, certificateHtml: certificateHtml, advanceHtml: advanceHtml, retentionHtml: retentionHtml, statementHtml: statementHtml, tableHtml: tableHtml };
 });
