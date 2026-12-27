@@ -82,12 +82,31 @@ const share = role => ({ id: 'sp1234567890', role });
 
       /* new work goes to a supplementary contract and does not change the main BoQ */
       await press('Cost', true); await top(() => document.querySelector('.subplus').click());
-      await press('Supplementary No. 1');
+      await press('Supplementary No. 1'); await pg.click('#formSubmit');            // the agreement can wait
+      await pg.waitForFunction(() => /Import items from Excel/.test((document.querySelector('.overlay.open.sheetov') || {}).textContent || '')); await press('Add one item');
       await pg.waitForFunction(() => document.querySelector('#formModal').classList.contains('open'));
       await pg.evaluate(() => { const v = ['S1', 'Fence', 'M', '10', '200']; [...document.querySelectorAll('#formBody input')].filter(e => e.offsetParent).forEach((e, i) => { e.value = v[i]; e.dispatchEvent(new Event('input')); }); });
       await pg.click('#formSubmit');
       p = await saved();
       assert.deepStrictEqual([p.boq.length, p.boq[2].desc, p.blocks[0].name, p.blocks[0].supp, p.boq[2].blk === p.blocks[0].id], [3, 'Fence', 'Supplementary No. 1', true, true]);
+
+      /* items from a file go into it as well */
+      const [sf] = await Promise.all([pg.waitForEvent('filechooser'), (async () => { await top(() => document.querySelector('.subplus').click()); await press('Add to Supplementary No. 1'); await press('Import items from Excel'); })()]);
+      await sf.setFiles({ name: 's.csv', mimeType: 'text/csv', buffer: Buffer.from('No,Description,Unit,Qty,Rate\nS2,Gate,PCS,1,5000\n') });
+      await pg.waitForFunction(k => JSON.parse(localStorage.getItem(k)).projects[0].boq.length === 4, KEY); p = await saved();
+      assert.deepStrictEqual([p.boq[3].desc, p.boq[3].blk === p.blocks[0].id, p.boq[3].done, p.contractSum], ['Gate', true, 0, 10000]);
+      /* its rates can be made from the library while those of the main contract stay locked */
+      await top(() => document.querySelector('.subplus').click()); await press('Add to Supplementary No. 1'); await press('Rates from the rate analysis');
+      assert.ok(await top(() => { const x = document.querySelector('main').textContent; return /Fence/.test(x) && /Gate/.test(x) && !/Excavation 1/.test(x); }), 'only its own items');
+      await press('Main contract', true); assert.ok(await top(() => /Excavation 1/.test(document.querySelector('main').textContent)));
+      /* draft: not in the total; signed with number, date, days and advance: value, end date and advance follow */
+      await press('Client', true); assert.ok(/A draft is not in the contract total yet/.test(await pg.textContent('main')));
+      await pg.click('.supprow'); await press('Lock as signed'); await pg.click('#formSubmit'); assert.ok(/number and date/.test(await pg.textContent('#formErr')));
+      const spf = async v => { for (const [lab, x] of v) await pg.evaluate(([l, y]) => { const g = [...document.querySelectorAll('#formBody label')].find(e => e.textContent.trim().startsWith(l)), i = g.querySelector('input') || document.getElementById(g.htmlFor) || g.parentNode.querySelector('input'); i.value = y; i.dispatchEvent(new Event('input', { bubbles: true })); }, [lab, x]); };
+      await spf([['Agreement number', 'SA/01'], ['Agreement date', '2026-12-10'], ['Extra days', '30'], ['Advance payment (%)', '10']]); await pg.click('#formSubmit');
+      await pg.waitForFunction(k => JSON.parse(localStorage.getItem(k)).projects[0].blocks[0].lk === 1, KEY); p = await saved();
+      assert.deepStrictEqual([p.blocks[0].sp, L.supplementaryValue(p), L.round2(p.advance - L.contractWithVat(p) * p.advancePct / 100), p.contractSum], [{ no: 'SA/01', date: '2026-12-10', days: 30, adv: 10 }, 7000, L.round2(7000 * (1 + p.vat / 100) * 0.1), 10000]);
+      await press('BoQ', true);
 
       /* the owner opens the BoQ for a correction: name and reason; certificates wait; locked again with both amounts */
       await tapItem(2); await press('Unlock to correct');
@@ -100,6 +119,13 @@ const share = role => ({ id: 'sp1234567890', role });
       assert.ok(/Unlocked .*Typing mistake\. Press Lock again/.test(await pg.textContent('main')), 'who, why and how to close');
       await press('Lock again'); p = await saved();
       assert.deepStrictEqual([p.deal.open, p.deal.log.slice(-1)[0].act, p.deal.log.slice(-2)[0].why], [0, 'relock', 'Typing mistake']);
+
+      /* the old extra items of a certificate move into a signed supplementary contract, and no certificate changes */
+      await start(proj({ contractSum: 10000, boq: [item(1, { done: 50 }), item(2)], certs: [{ id: 9, no: '1', date: '2026-11-01', gross: 2500 + 900, status: 'approved', snap: { 1: 50 }, variations: [{ id: 1, desc: 'Fence', unit: 'M', qty: 9, rate: 100 }] }] }));
+      const c0 = JSON.stringify((await saved()).certs.map(c => [c.gross, c.advanceRecovery]));
+      await press('Move extra items'); assert.ok(/Fence/.test(await sheet())); await press('Move them');
+      await pg.waitForFunction(() => document.querySelector('#formModal').classList.contains('open')); await pg.click('#formSubmit'); p = await saved();
+      assert.deepStrictEqual([JSON.stringify(p.certs.map(c => [c.gross, c.advanceRecovery])), p.certs[0].variations.length, p.blocks[0].lk, p.boq[2].desc, p.boq[2].done, L.supplementaryValue(p)], [c0, 0, 1, 'Fence', 9, 900]);
 
       /* another person of the project cannot unlock, and cannot get in by adding */
       await start(proj({ deal: { type: 'fixed', stage: 'contract', n: 2 }, sync: share('engineer') }));

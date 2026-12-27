@@ -146,7 +146,7 @@
     var given = p.advancePct != null && p.advancePct !== '' && isFinite(Number(p.advancePct));
     if (given) pct = Math.min(100, Math.max(0, Math.round(Number(p.advancePct) * 1e6) / 1e6));
     else pct = cs > 0 ? Math.min(100, Math.round(amount / cs * 1e8) / 1e6) : 0;
-    if (cs > 0) amount = round2(cs * pct / 100);
+    if (cs > 0) amount = round2(cs * pct / 100 + suppAdvance(p));
     return { pct: pct, amount: amount };
   }
 
@@ -1657,15 +1657,107 @@
     var nm = str(b.name, 60); if (!nm) return null;
     var ob = { id: String(b.id).slice(0, 12), name: nm, start: isDate(b.start) ? b.start : '', end: isDate(b.end) ? b.end : '' };
     if (b.supp && b.lk) ob.lk = 1;   // the supplementary contract is signed: its items are locked
+    if (b.supp && b.sp && typeof b.sp === 'object') ob.sp = sanitizeSupp(b.sp);
     if (b.supp) ob.supp = true;   // a supplementary contract: its items are measured and certified like the rest, but shown apart from the main contract
     return ob;
   }
-  /* the value (before VAT) of the supplementary contract: the items of its blocks, or the amount typed in the project when there are none */
-  function supplementaryValue(p) {
-    var ids = {}, any = false;
-    (p.blocks || []).forEach(function (b) { if (b.supp) { ids[b.id] = 1; any = true; } });
-    if (any) { var v = 0; (p.boq || []).forEach(function (i) { if (isItemRow(i) && ids[i.blk]) v += i.qty * i.rate; }); if (v > 0) return round2(v); }
+  /* the agreement of a supplementary contract: number, date, reason, extra days, the client's letter, advance %.
+     sum = an amount typed in the project before it had items; open = it was signed and is open for a correction, so it still counts */
+  /* did this device keep something newer than what is online (a lock step, an agreement)? Then it has to go online again. */
+  function keptNewer(online, here) {
+    if (!online || !here) return false;
+    function n(x) { return (String(x.xl || '').match(/"sp":/g) || []).length; }
+    return !!here.deal && (Number((online.deal || {}).n) || 0) < here.deal.n || n(online) < n(here);
+  }
+  function sanitizeSupp(x) {
+    var o = {}, k;
+    ['no', 'ltr'].forEach(function (f) { if ((k = str(x[f], 40))) o[f] = k; });
+    if ((k = str(x.why, 200))) o.why = k;
+    if (isDate(x.date)) o.date = x.date;
+    if ((k = Math.round(num(x.days, 0, 3650))) > 0) o.days = k;
+    if ((k = num(x.adv, 0, 100)) > 0) o.adv = k;
+    if ((k = round2(num(x.sum, 0))) > 0) o.sum = k;
+    if (x.open) o.open = 1;
+    return o;
+  }
+  function suppBlocks(p) { return (p.blocks || []).filter(function (b) { return b.supp; }); }
+  /* not signed yet. A block marked before the locks existed (no agreement form, no deal) counts as signed. */
+  function suppDraft(p, b) { return !!b.supp && !b.lk && !!(p.deal || b.sp); }
+  function suppCounts(p, b) { return !!b.supp && (!suppDraft(p, b) || !!(b.sp && b.sp.open)); }
+  function suppBlockValue(p, b) {
+    var v = b.sp && b.sp.sum || 0;
+    (p.boq || []).forEach(function (i) { if (i.blk === b.id && isItemRow(i)) v += (Number(i.qty) || 0) * (Number(i.rate) || 0); });
+    return round2(v);
+  }
+  /* the value (before VAT) of the signed supplementary contracts, or the amount typed in the project when there are no such blocks. all = with the drafts */
+  function supplementaryValue(p, all) {
+    var bs = suppBlocks(p), any = bs.some(function (b) { return suppBlockValue(p, b) > 0; });
+    if (any) return round2(bs.reduce(function (a, b) { return a + (all || suppCounts(p, b) ? suppBlockValue(p, b) : 0); }, 0));
     return round2(num(p.supplementary, 0));
+  }
+  /* the advance (with VAT) of one supplementary contract, and of all the signed ones */
+  function suppBlockAdvance(p, b) { return b.sp && b.sp.adv ? round2(suppBlockValue(p, b) * (1 + num(p.vat, 0, 100) / 100) * b.sp.adv / 100) : 0; }
+  function suppAdvance(p) { return round2(suppBlocks(p).reduce(function (a, b) { return a + (suppCounts(p, b) ? suppBlockAdvance(p, b) : 0); }, 0)); }
+  function suppDays(p) { return suppBlocks(p).reduce(function (a, b) { return a + (suppCounts(p, b) && b.sp && b.sp.days || 0); }, 0); }
+  /* the end date with the extra days of the signed supplementary contracts */
+  function revisedEnd(p) { var d = suppDays(p); return p.endDate && d ? new Date(Date.parse(p.endDate + 'T00:00:00Z') + d * 864e5).toISOString().slice(0, 10) : p.endDate || ''; }
+  /* the BoQ of a certificate: the main contract first, then every supplementary contract under its own title with its own total */
+  function suppLayout(p) {
+    var bs = suppBlocks(p).filter(function (b) { return (p.boq || []).some(function (i) { return i.blk === b.id; }); }), ids = {};
+    if (!bs.length) return p.boq;
+    bs.forEach(function (b) { ids[b.id] = 1; });
+    var out = p.boq.filter(function (i) { return !ids[i.blk]; }), n = 0;
+    function row(kind, desc) { return { id: 9e14 + n++, kind: kind, no: '', desc: desc, unit: '', qty: 0, rate: 0, done: 0 }; }
+    function close() { for (var k = out.length - 1; k >= 0 && !isSumRow(out[k]); k--) if (isItemRow(out[k])) { out.push(row('sum', SUM_DEFAULT)); return; } }
+    close();
+    bs.forEach(function (b) {
+      var rows = p.boq.filter(function (i) { return i.blk === b.id; }), x = b.sp || {};
+      out.push(row('group', b.name + (x.no ? ' \u2013 ' + x.no : '') + (x.date ? ' (' + x.date + ')' : '')));
+      if (!rows.some(isLineRow)) out.push(row('line', b.name));
+      out = out.concat(rows); close();
+    });
+    return out;
+  }
+  /* what a certificate holds of every supplementary contract: { b, prev, cur, total } in money before VAT */
+  function certSupp(p, certId) {
+    var pr = null;
+    return suppBlocks(p).map(function (b) {
+      pr = pr || boqProgress(p, certId);
+      var o = { b: b, prev: 0, cur: 0, total: 0 };
+      pr.forEach(function (x) { if (x.item.blk === b.id && isItemRow(x.item)) { o.prev += x.prev * x.item.rate; o.cur += x.cur * x.item.rate; } });
+      o.prev = round2(o.prev); o.cur = round2(o.cur); o.total = round2(o.prev + o.cur); return o;
+    });
+  }
+  /* the extra items written into certificates before supplementary contracts existed, the same work of several certificates together */
+  function extraItems(p) {
+    var by = {}, out = [];
+    sortedCerts(p).forEach(function (c) {
+      (c.variations || []).forEach(function (v) {
+        var k = v.desc.toLowerCase() + '|' + v.unit + '|' + v.rate, g = by[k];
+        if (!g) { g = by[k] = { desc: v.desc, unit: v.unit, rate: v.rate, qty: 0, by: {} }; out.push(g); }
+        g.qty = round6(g.qty + v.qty); g.by[c.id] = round6((g.by[c.id] || 0) + v.qty);
+      });
+    });
+    return out;
+  }
+  /* move them into a signed supplementary contract. No certificate amount changes: the work leaves "extra items" and comes back as measured
+     quantities of the new items, frozen in the same certificates. */
+  function extrasToSupp(p, name) {
+    var gs = extraItems(p), list = sortedCerts(p); if (!gs.length) return null;
+    var moved = round2(gs.reduce(function (a, g) { return a + g.qty * g.rate; }, 0)), had = suppBlocks(p).some(function (b) { return suppBlockValue(p, b) > 0; });
+    var b = { id: newBlockId(), name: name, start: '', end: '', supp: true, lk: 1, sp: {} };
+    if (!had && p.supplementary > 0) b.sp.sum = p.supplementary;   // a typed amount would be hidden by the first block that has items
+    var live = boqSnapshot(p), eff = list.map(function (c, k) { return Object.keys(c.snap || {}).length ? c.snap : k === list.length - 1 ? live : k ? list[k - 1].snap || {} : {}; });
+    list.forEach(function (c, k) { c.snap = Object.assign({}, eff[k]); });
+    p.blocks = (p.blocks || []).concat([b]);
+    gs.forEach(function (g, k) {
+      var it = { id: newId(), no: 'S' + (k + 1), desc: g.desc, unit: g.unit || 'LS', qty: g.qty, rate: g.rate, done: g.qty, blk: b.id }, cum = 0, h = [];
+      list.forEach(function (c) { if (g.by[c.id]) { cum = round6(cum + g.by[c.id]); h.push([c.date, cum]); } if (cum > 0) c.snap[it.id] = cum; });
+      it.hist = h; p.boq.push(sanitizeBoqItem(it));
+    });
+    list.forEach(function (c) { c.variations = []; });
+    if (p.variation > 0) p.variation = Math.max(0, round2(p.variation - moved));
+    return { block: b, items: gs.length, moved: moved };
   }
   function newBlockId() { return 'b' + newId().toString(36).slice(-6); }
   /* the blocks with their rows, totals and progress, in the order they appear in the BoQ; rows with no block are left out */
@@ -1732,6 +1824,7 @@
   /* recorded before the locks existed: work is measured but nobody said yet whether the contract is signed */
   function dealAsk(p) { return !!p && !p.deal && dealStage(p) === 'boq' && (p.boq || []).some(function (i) { return isItemRow(i) && i.done > 0; }); }
   function dealStep(p, act, x, now) {
+    if (!p.deal) suppBlocks(p).forEach(function (b) { if (!b.lk && !b.sp) b.sp = { open: 1 }; });   // marked before the locks existed: they counted, and go on counting
     var d = p.deal || { type: 'fixed', stage: dealStage(p), open: 0, n: 0 }, e = { at: now, by: x.by || '', act: act, why: x.why || '', was: x.was || 0, now: x.now || 0 };
     if (x.type) d.type = x.type;
     if (act === 'boq') { d.stage = 'bid'; d.open = 0; }
@@ -2066,6 +2159,9 @@
     delete inf.xl;
     if (inf.sched && inf.sched.extra === undefined && p.sched && p.sched.extra && p.sched.extra.length) { inf.sched = JSON.parse(JSON.stringify(inf.sched)); inf.sched.extra = p.sched.extra; }
     if (!xl || typeof xl !== 'object') xl = { blocks: p.blocks, analyses: p.analyses };   // written by an older app: this device keeps its own
+    (xl.blocks || []).forEach(function (b) {   // an older app does not know the agreement form: this device keeps it
+      var o = b && b.supp && !b.sp && (p.blocks || []).filter(function (z) { return z.id === b.id && z.sp; })[0]; if (o) b.sp = o.sp;
+    });
     var raw = Object.assign({}, inf, lists, { id: p.id, boqLines: 2, photos: p.photos, sync: p.sync, pend: pend, edited: p.edited, nosync: p.nosync, blocks: xl.blocks, analyses: xl.analyses });
     var clean = sanitizeProject(raw, 1);
     Object.keys(p).forEach(function (k) { delete p[k]; });
@@ -2533,7 +2629,8 @@
   }
   /* Gross value of work done that has not been certified yet. */
   function proposeCertGross(project) {
-    return Math.max(0, round2(boqSummary(project).earned - certifiedWork(project)));
+    var g = round2(boqSummary(project).earned - certifiedWork(project));
+    return g < 0.01 * project.certs.length + 0.005 ? 0 : g;   // a cent of rounding is not work
   }
 
   /* ---------- certificate lock ----------
@@ -3149,6 +3246,7 @@
     billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
     projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
+    suppBlocks: suppBlocks, suppDraft: suppDraft, suppCounts: suppCounts, suppBlockValue: suppBlockValue, suppBlockAdvance: suppBlockAdvance, suppAdvance: suppAdvance, suppDays: suppDays, revisedEnd: revisedEnd, suppLayout: suppLayout, certSupp: certSupp, extraItems: extraItems, extrasToSupp: extrasToSupp, keptNewer: keptNewer, sanitizeSupp: sanitizeSupp,
     daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck, rateChanges: rateChanges, bidCosts: bidCosts, compareBoq: compareBoq, copyAsBid: copyAsBid,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certifiedWork: certifiedWork, certCumulative: certCumulative,

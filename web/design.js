@@ -296,15 +296,28 @@
   function anOf(p, itemId) { return p.design.analyses.filter(function (z) { return z.itemId === itemId; })[0] || null; }
   /* a contract made without a design document keeps its own analyses on the project (p.analyses, item ids of the contract BoQ).
      The Rates screens are given a stand-in whose "design" is that BoQ and list; once a certificate exists the rates are locked, as for an approved design BoQ. */
-  function contractRates(p) {
+  /* blk = only the items of one supplementary contract that is not signed yet: its rates are open while those of the main contract are locked */
+  function contractRates(p, blk) {
     if (!Array.isArray(p.analyses)) p.analyses = [];
-    var d = { docs: { boq: { status: L.ratesOpen(p) ? 'draft' : 'approved' } } };
-    Object.defineProperty(d, 'boq', { get: function () { return p.boq; }, set: function (x) { p.boq = x; }, enumerable: true });
+    var d = { docs: { boq: { status: blk || L.ratesOpen(p) ? 'draft' : 'approved' } } };
+    Object.defineProperty(d, 'boq', { get: function () { return blk ? p.boq.filter(function (i) { return i.blk === blk; }) : p.boq; }, set: function (x) { if (!blk) p.boq = x; }, enumerable: true });
     Object.defineProperty(d, 'analyses', { get: function () { return p.analyses; }, set: function (x) { p.analyses = x; }, enumerable: true });
     var q = Object.create(p); q.design = d; q.contractRates = true; q.real = p;
     return q;
   }
-  function contractRatesPage(body, p, A) { ratesStep(body, contractRates(p), A); }
+  function ratesOf(pid, blk) { var v = rv({ id: pid }); v.blk = blk; v.item = 0; v.tab = 'an'; }
+  function contractRatesPage(body, p, A) {
+    var v = rv(p), open = L.ratesOpen(p) ? [] : L.suppBlocks(p).filter(function (b) { return !b.lk && L.rowOpen(p, { blk: b.id }); });
+    var b = open.filter(function (x) { return x.id === v.blk; })[0]; if (!b && p.design) b = open[0];
+    if (open.length) {
+      var seg = A.el('div', 'seg subseg suppseg');
+      (p.design ? [] : [null]).concat(open).forEach(function (x) {
+        var c = A.btn(x ? x.name : A.t('sp_main'), (x || null) === (b || null) ? 'active' : '', function () { v.blk = x ? x.id : ''; v.item = 0; A.renderAll(); }); c.setAttribute('data-ro', '1'); seg.appendChild(c);
+      });
+      body.appendChild(seg);
+    }
+    ratesStep(body, contractRates(p, b && b.id), A);
+  }
   function ratesStep(body, p, A) {
     var t = A.t, v = rv(p);
     if (v.item && p.design.boq.some(function (i) { return i.id === v.item; })) return analysisPage(body, p, A, v);
@@ -1350,5 +1363,5 @@
     });
   }
   function openStep(id, k) { view[id] = k; if (k === 'rates') rv({ id: id }).item = 0; }
-  window.CBDesignUI = { render: render, contractRates: contractRatesPage, total: total, reset: function (id) { delete view[id]; }, library: library, documents: documents, openStep: openStep };
+  window.CBDesignUI = { render: render, contractRates: contractRatesPage, ratesOf: ratesOf, total: total, reset: function (id) { delete view[id]; }, library: library, documents: documents, openStep: openStep };
 })();

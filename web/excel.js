@@ -287,7 +287,7 @@
 
     // contract value block (right)
     var suppV = L.supplementaryValue(p);
-    var contractBase = p.contractSum > 0 ? p.contractSum : r2(sum.totals.amt - ((p.blocks || []).some(function (b) { return b.supp; }) ? suppV : 0));
+    var contractBase = p.contractSum > 0 ? p.contractSum : r2(sum.totals.amt - ((p.blocks || []).some(function (b) { return b.supp; }) ? L.supplementaryValue(p, true) : 0));
     var contractCell = p.contractSum > 0 ? { v: contractBase } : (suppV > 0 && (p.blocks || []).some(function (b) { return b.supp; }) ? { v: contractBase } : { f: q(sumName) + 'D' + sum.totalRow, v: contractBase });
     var vTot = L.variationTotal(p);
     var afterRebate, rebateAmt = r2(-(contractBase + suppV + vTot) * p.rebate / 100);
@@ -445,7 +445,7 @@
     var a0 = 24;
     put(a0 - 1, B, { v: 'Advance Payment', s: head }); put(a0 - 1, Cc, { s: box }); put(a0 - 1, D, { s: box }); merges.push('B' + (a0 - 1) + ':D' + (a0 - 1));
     put(a0, B, { v: 'Description', s: box }); put(a0, Cc, { v: 'Amount (Birr)', s: box }); put(a0, D, { s: box }); merges.push('C' + a0 + ':D' + a0);
-    put(a0 + 1, B, { v: 'Advance paid (' + p.advancePct + '%)', s: box }); put(a0 + 1, Cc, p.contractSum > 0 ? { f: 'H6*' + (1 + vat) + '*' + (p.advancePct / 100), v: a.payable, s: boxNB } : { v: a.payable, s: boxNB });
+    put(a0 + 1, B, { v: 'Advance paid (' + p.advancePct + '%)', s: box }); put(a0 + 1, Cc, p.contractSum > 0 ? { f: 'H6*' + (1 + vat) + '*' + (p.advancePct / 100) + (L.suppAdvance(p) > 0 ? '+' + L.suppAdvance(p) : ''), v: a.payable, s: boxNB } : { v: a.payable, s: boxNB });
     // % of the main contract with VAT (variations and rebate do not change the advance)
     put(a0 + 1, D, { s: box }); merges.push('C' + (a0 + 1) + ':D' + (a0 + 1));
     put(a0 + 2, B, { v: 'Advance Repaid', s: box }); put(a0 + 2, Cc, { s: box }); put(a0 + 2, D, { s: box }); merges.push('C' + (a0 + 2) + ':D' + (a0 + 2));
@@ -553,6 +553,7 @@
     var cert = null;
     p.certs.forEach(function (c) { if (c.id === certId) cert = c; });
     if (!cert) return null;
+    p.boq = L.suppLayout(p);   // each supplementary contract under its own title, with its own total in the Summary
     var progress = L.boqProgress(p, certId);
     /* Take Off Sheet and Bar Schedule hold the lines locked into this certificate; the newest certificate also takes the current ones. */
     var inc = L.certIncludes(p, certId);
