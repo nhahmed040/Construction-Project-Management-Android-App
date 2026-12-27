@@ -67,3 +67,18 @@ console.log('bidding: OK');
   assert.ok(!/NaN|undefined|Infinity/.test(JSON.stringify(wb.sheets.map(s => s.rows))));
   console.log('exports: ' + has('Mobilization').join(', '));
 }
+
+/* item numbers: a) b) start again under every item, 1.10 comes from Excel as 1.1, a real repeat is still found */
+{
+  const rows = [['No', 'Description', 'Unit', 'Qty', 'Rate'], ['', 'A. SUB STRUCTURE', '', '', ''], ['', '1. EXCAVATION', '', '', '']];
+  for (let k = 1; k <= 11; k++) rows.push([k === 10 ? 1.1 : +('1.' + k), 'Work ' + k, 'M3', 5, 10]);
+  rows.push(['', 'B. SUPER STRUCTURE', '', '', ''], [1.1, 'Concrete C-25', '', '', ''], ['a)', 'To footing', 'M3', 1, 1], ['b)', 'To column', 'M3', 1, 1], [1.2, 'Formwork', '', '', ''], ['a)', 'To footing', 'M2', 1, 1], ['b)', 'To column', 'M2', 1, 1]);
+  const load = r => L.sanitizeProject({ name: 'n', boqLines: 2, boq: L.boqFromRows(r).items.map((x, i) => Object.assign({}, x.item, { id: i + 1 })) }, 1);
+  const q = load(rows);
+  assert.deepStrictEqual(q.boq.filter(i => /^Work/.test(i.desc)).map(i => i.no).slice(8), ['1.9', '1.10', '1.11']);
+  assert.strictEqual(q.boq.find(i => /^Concrete/.test(i.desc)).no, '1.1');
+  assert.deepStrictEqual(L.boqCheck(q, { rates: true }).twice, []);
+  q.boq.find(i => i.no === '1.10').no = '1.1';                       // a project imported before this version
+  assert.deepStrictEqual(L.boqCheck(q, {}).twice, []);
+  assert.deepStrictEqual(L.boqCheck(load(rows.concat([['b)', 'Again', 'M2', 1, 1], [1.3, 'Item', 'M2', 1, 1], [1.3, 'Again', 'M2', 1, 1]])), {}).twice, ['b) Again', '1.3 Again']);
+}

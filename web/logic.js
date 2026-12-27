@@ -1805,18 +1805,26 @@
   }
   function boqTotalOf(p) { return rawSum((p.boq || []).filter(isItemRow), function (i) { return i.qty * i.rate; }); }
   /* what to look at before a BoQ is locked */
+  /* Excel keeps 1.10 as the number 1.1: after 1.9 (or 1.09) a second "1.1" is item 1.10, after 1.19 "1.2" is 1.20 */
+  function fullNo(prev, no) {
+    var a = /^(\d+(?:\.\d+)*)\.(\d+)$/.exec(String(prev || '').trim()), n = a ? +a[2] + 1 : 0;
+    return n && n % 10 === 0 && String(no).trim() === a[1] + '.' + String(n).replace(/0+$/, '') ? a[1] + '.' + n : String(no);
+  }
   function boqCheck(p, o) {
     o = o || {};
-    var r = { noQty: [], noUnit: [], noRate: [], twice: [], diff: 0 }, seen = {}, part = 0;
+    var r = { noQty: [], noUnit: [], noRate: [], twice: [], diff: 0 }, seen = {}, part = 0, sub = 0, prev = '';
     (p.boq || []).forEach(function (i) {
-      if (i.kind === 'group' || i.kind === 'line') { if (!i.no) part++; return; }
+      /* numbers start again under every heading without a number, and a), b), c) under every numbered row */
+      var no = String(i.no || '').trim(), letter = no && !/\d/.test(no);
+      if (!no && !isItemRow(i)) { part++; prev = ''; }
+      if (!letter) sub++;
+      if (no && !letter) { no = fullNo(prev, no); prev = no; }
       if (!isItemRow(i)) return;
-      if (isHeading(i) && !String(i.unit || '').trim()) return;   // a plain text row
       var nm = (i.no ? i.no + ' ' : '') + i.desc;
       if (!(i.qty > 0)) r.noQty.push(nm);
       if (!String(i.unit || '').trim()) r.noUnit.push(nm);
       if (o.rates && !(i.rate > 0)) r.noRate.push(nm);
-      if (i.no) { var k = (i.blk || '') + '|' + part + '|' + String(i.no).trim().toLowerCase(); if (seen[k]) r.twice.push(nm); seen[k] = 1; }
+      if (no) { var k = (i.blk || '') + '|' + part + '|' + (letter ? sub + '|' : '') + no.toLowerCase(); if (seen[k]) r.twice.push(nm); seen[k] = 1; }
     });
     if (o.sum > 0) r.diff = round2(boqTotalOf({ boq: (p.boq || []).filter(function (i) { return !suppOf(p, i); }) }) * (1 - (p.rebate || 0) / 100) - o.sum);
     r.ok = !r.noQty.length && !r.noUnit.length && !r.noRate.length && !r.twice.length && Math.abs(r.diff) < 0.01;
@@ -2851,7 +2859,7 @@
       var n = parseFloat(String(v == null ? '' : v).replace(/,/g, ''));
       return isFinite(n) ? n : 0;
     }
-    var items = [], counts = { item: 0, row: 0, line: 0, group: 0, sum: 0 }, skipped = 0, withDone = 0, lastUnit = '';
+    var items = [], counts = { item: 0, row: 0, line: 0, group: 0, sum: 0 }, skipped = 0, withDone = 0, lastUnit = '', lastNo = '';
     for (r = head + 1; r < rows.length; r++) {
       var row = rows[r] || [];
       var rawDesc = String(row[idx.desc] == null ? '' : row[idx.desc]);
@@ -2889,6 +2897,8 @@
       }
       var clean = sanitizeBoqItem(it);
       if (!clean) { skipped++; continue; }
+      if (!clean.no && !isItemRow(clean)) lastNo = '';
+      else if (/\d/.test(clean.no || '')) { clean.no = fullNo(lastNo, clean.no); lastNo = clean.no; }
       counts[kind]++;
       items.push({ item: clean, type: kind, row: r + 1 });   // row = the sheet row, so a take-off can point back to it
     }

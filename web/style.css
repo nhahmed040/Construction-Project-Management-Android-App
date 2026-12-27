@@ -1386,3 +1386,5 @@ input.lkd { background: var(--bg); color: var(--muted); cursor: pointer; }
 
 .steps .bad i { background: var(--out); border-color: var(--out); color: #fff; } .steps .bad { color: var(--out); font-weight: 700; }
 .cmpmodal .improw .stext { display: flex; flex-direction: column; min-width: 0; } .cmpmodal .improw b { font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; } .cmpmodal small.pos { color: var(--in); } .cmpmodal small.neg { color: var(--out); }
+
+button.warnmore { display: block; width: 100%; text-align: left; white-space: pre-line; font: inherit; font-weight: 600; }

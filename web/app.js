@@ -2101,7 +2101,13 @@
   /* the points to look at, as short lines */
   function checkLines(node, p, o) {
     var c = L.boqCheck(p, o);
-    function line(k, list) { if (list.length) node.appendChild(el('div', 'warn', t(k, { n: list.length }) + ' ' + list.slice(0, 3).map(function (x) { return x.slice(0, 40); }).join(' · ') + (list.length > 3 ? ' …' : ''))); }
+    function line(k, list) {
+      if (!list.length) return;
+      var more = list.length > 3, w = el(more ? 'button' : 'div', 'warn' + (more ? ' warnmore' : '')), open = false;
+      function show() { w.textContent = t(k, { n: list.length }) + (open ? '\n' + list.map(function (x) { return x.slice(0, 70); }).join('\n') : ' ' + list.slice(0, 3).map(function (x) { return x.slice(0, 40); }).join(' \u00b7 ')) + (more ? (open ? '\n\u25b4' : ' \u2026 \u25be') : ''); }
+      if (more) { w.type = 'button'; w.onclick = function () { open = !open; w.setAttribute('aria-expanded', open); show(); }; w.setAttribute('aria-expanded', 'false'); }
+      show(); node.appendChild(w);
+    }
     line('lk_no_qty', c.noQty); line('lk_no_unit', c.noUnit); line('lk_no_rate', c.noRate); line('lk_twice', c.twice);
     if (Math.abs(c.diff) >= 0.01) node.appendChild(el('div', 'warn', t('lk_diff', { n: money(Math.abs(c.diff)) })));
     if (c.ok) node.appendChild(el('div', 'okline', '✓ ' + t('lk_ok')));
@@ -4274,7 +4280,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.108.0', APP_BUILD = 170;
+  var APP_VERSION = '2.108.1', APP_BUILD = 171;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
