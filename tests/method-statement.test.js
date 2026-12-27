@@ -57,7 +57,7 @@ let chromium; try { chromium = require('playwright').chromium; } catch (e) { con
       let st = await state(); assert.strictEqual(st.projects[0].bid.docs[0].ok, 1); assert.deepStrictEqual([st.settings.bidDocs.length, st.settings.bidDocs[0].ok], [7, undefined]);
       await pg.evaluate(() => document.querySelector('.biddocs label.bdrow button').click()); await pg.fill('#formBody input', 'Licence'); await pg.click('#formSubmit');
       assert.strictEqual((await state()).projects[0].bid.docs[0].name, 'Licence');
-      await press('Close', true); await press('Planning', true); await press('Method', true); await press('Concrete work');
+      await press('Offer', true); await press('Method', true); await press('Concrete work');
       await pg.fill('#formBody textarea >> nth=1', 'Line one\nLine two'); await press('Suggested text for'); await pg.click('#formSubmit');
       let k = (await state()).projects[0].bid.ms.kinds.concrete; assert.ok(k.quality === 'Line one\nLine two' && k.steps && k.safety);
       await press('Suggested text'); assert.strictEqual(Object.keys((await state()).projects[0].bid.ms.kinds).length, 3);
