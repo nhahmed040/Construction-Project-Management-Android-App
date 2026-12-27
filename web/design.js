@@ -298,7 +298,7 @@
      The Rates screens are given a stand-in whose "design" is that BoQ and list; once a certificate exists the rates are locked, as for an approved design BoQ. */
   function contractRates(p) {
     if (!Array.isArray(p.analyses)) p.analyses = [];
-    var d = { docs: { boq: { status: p.certs && p.certs.length ? 'approved' : 'draft' } } };
+    var d = { docs: { boq: { status: L.ratesOpen(p) ? 'draft' : 'approved' } } };
     Object.defineProperty(d, 'boq', { get: function () { return p.boq; }, set: function (x) { p.boq = x; }, enumerable: true });
     Object.defineProperty(d, 'analyses', { get: function () { return p.analyses; }, set: function (x) { p.analyses = x; }, enumerable: true });
     var q = Object.create(p); q.design = d; q.contractRates = true; q.real = p;
@@ -928,7 +928,7 @@
   function pushPrices(A, changes, why) {
     var t = A.t, groups = [], live = [];
     A.projects().forEach(function (q) { if (q.design && !L.designLocked(q, 'boq')) { groups.push({ boq: q.design.boq, analyses: q.design.analyses }); live.push(q.design.analyses); } });
-    A.projects().forEach(function (q) { if (!q.design && q.analyses && q.analyses.length && !(q.certs && q.certs.length)) { groups.push({ boq: q.boq, analyses: q.analyses }); live.push(q.analyses); } });
+    A.projects().forEach(function (q) { if (!q.design && q.analyses && q.analyses.length && L.ratesOpen(q)) { groups.push({ boq: q.boq, analyses: q.analyses }); live.push(q.analyses); } });
     function run(list) { var r = { lines: 0, skipped: 0 }; changes.forEach(function (c) { var x = L.propagatePrice(list, c.kind, c.entry, why); r.lines += x.lines; r.skipped += x.skipped; }); return r; }
     var pv = L.pushPreview(groups, run);
     if (!pv.lines) { if (pv.skipped) A.toast(t('dz_push_skipped', { n: pv.skipped })); return; }
@@ -936,7 +936,7 @@
     var msg = t('dz_push_preview', { n: pv.lines, m: pv.items }) + (pv.skipped ? '\n' + t('dz_push_skipped', { n: pv.skipped }) : '') + '\n\n' + sample + (pv.rows.length > 5 ? '\n…' : '');
     if (!window.confirm(msg)) { A.toast(t('dz_push_later')); return; }
     var tot = { lines: 0, items: 0 };
-    A.projects().forEach(function (q) { if ((q.design && !L.designLocked(q, 'boq')) || (!q.design && q.analyses && q.analyses.length && !(q.certs && q.certs.length))) A.checkpoint(q, t('rp_push')); });
+    A.projects().forEach(function (q) { if ((q.design && !L.designLocked(q, 'boq')) || (!q.design && q.analyses && q.analyses.length && L.ratesOpen(q))) A.checkpoint(q, t('rp_push')); });
     live.forEach(function (list) { var r = { lines: 0, items: 0 }; changes.forEach(function (c) { var x = L.propagatePrice(list, c.kind, c.entry, why); r.lines += x.lines; }); tot.lines += r.lines; });
     A.toast(t('dz_price_pushed', { n: tot.lines, m: pv.items }));
   }

@@ -45,7 +45,7 @@ const project = { id: 'p1', name: 'Site A', startDate: '2026-10-01', boqLines: 2
     await pg.evaluate(img => Promise.all([777, 778].map(i => window.CBPhotos.put(i, img))), IMG);
     const [file] = await Promise.all([pg.waitForEvent('download'), pg.evaluate(() => document.querySelector('#backupBtn').click())]);
     assert.deepStrictEqual(Object.keys(JSON.parse(fs.readFileSync(await file.path(), 'utf8')).photos).sort(), ['777', '778'], 'backup holds the diary photos');
-    await press('Site A'); await press('Cost'); await press('Diary'); await press('Edit');
+    await press('Site A'); await press('Site', true); await press('Diary'); await press('Edit');
     await pg.click('#formDelete');
     await pg.waitForFunction(() => window.CBPhotos.get(777).then(d => !d));
     assert.strictEqual(await pg.evaluate(() => window.CBPhotos.get(778)), IMG, 'a photo still in use stays');

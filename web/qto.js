@@ -128,7 +128,7 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
  function pending(){var m=Object.create(null);records.forEach(function(r){if(!r.applied&&Number.isFinite(Number(r.qty))){var k=String(r.itemId);m[k]=(m[k]||0)+Number(r.qty);}});return m;}
  function showPending(){var m=pending(),ks=Object.keys(m).filter(function(k){return Math.abs(m[k])>1e-9;});progBtn.disabled=!ks.length||!hooks.addProgress;progMsg.textContent=ks.length?ks.length+' item(s) have measurements not yet in progress.':'Every measurement is already in progress.';}
  progBtn.onclick=function(){
-  if(!mayWrite())return;if(hooks.canProgress&&!hooks.canProgress(p)){alert('You cannot change progress.');return;}
+  if(!mayWrite())return;if(hooks.workGate&&!hooks.workGate(p))return;if(hooks.canProgress&&!hooks.canProgress(p)){alert('You cannot change progress.');return;}
   var m=pending(),lines=[],tot=[];items.forEach(function(it){var k=itemKey(it);if(m[k]!=null&&Math.abs(m[k])>1e-9){lines.push({it:it,q:Math.round(m[k]*1e6)/1e6});tot.push((it.no?it.no+' ':'')+it.desc.slice(0,40)+': +'+(Math.round(m[k]*100)/100)+' '+it.unit);}});
   if(!lines.length){showPending();return;}
   if(!confirm('Add these measured quantities to progress?\n\n'+tot.slice(0,12).join('\n')+(tot.length>12?'\n… and '+(tot.length-12)+' more':'')))return;
