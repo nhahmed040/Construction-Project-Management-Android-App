@@ -1667,7 +1667,7 @@
       try { planned = window.CBSched ? window.CBSched.compute(p).count : 1; } catch (e) { planned = 1; }
       var la = lockAction(p), st = L.dealStage(p);
       if (L.dealAsk(p) && isOwner(p)) step = { text: t('nx_signed'), btn: t('lk_signed_yes'), run: function () { lockContract(p); }, btn2: t('lk_signed_no'), run2: function () { confirmBoq(p); } };
-      else if (la && L.dealOpen(p)) step = { text: t('lkl_open_x'), btn: la.label, run: la.run };
+      else if (la && L.dealOpen(p)) step = { text: t('lkl_open') + '. ' + openText(p), btn: la.label, run: la.run };
       else if (st === 'boq') step = la ? { text: t('nx_lock1'), btn: la.label, run: la.run } : null;
       else if (noRate && !(st === 'bid' && p.deal.sub)) step = { text: t('nx_rate', { n: noRate }), btn: t('nx_rate_b'), run: go('admin', 'boq', 'norate') };
       else if (!planned && !(st === 'bid' && p.deal.sub)) step = { text: t('nx_sched'), btn: t('nx_sched_b'), run: go('pm', 'schedule') };
@@ -2199,13 +2199,19 @@
     b.lk = 1; save(); renderAll(); toast('🔒 ' + b.name);
   }
   function unlockSupp(p, b) { askReason(p, t('lk_unlock') + ' – ' + b.name, t('lk_unlock_note'), function (why) { delete b.lk; L.dealStep(p, 'unlocksupp', { by: meName(), why: b.name + ': ' + why }, Date.now()); save(); renderAll(); }); }
+  /* who opened the locked BoQ, when and why, and the button that closes it */
+  function openText(p) {
+    var u = ((p.deal && p.deal.log) || []).filter(function (x) { return x.act === 'unlock'; }).slice(-1)[0], at = new Date((u && u.at) || p.deal.open);
+    return t('lkl_open_who', { d: at.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + (u && u.by ? ', ' + u.by : '') + (u && u.why ? ': ' + u.why : '') }) + ' ' +
+      (isOwner(p) ? t('lkl_open_do') : t('lk_owner_only')) + (L.dealStage(p) === 'contract' ? ' ' + t('lkl_open_x') : '');
+  }
   /* the line at the top of the BoQ that says what is open and what is locked */
   function lockLine(p, forWork) {
     var st = L.dealStage(p), open = L.dealOpen(p), d = el('div', 'lockline' + (open ? ' open' : '')), tx = el('div', 'lktx');
     if (st === 'design' || (st === 'boq' && !p.boq.some(L.isItemRow) && !forWork)) return null;
     var k = open ? 'open' : forWork ? (st === 'boq' ? 'wboq' : 'wbid') : st === 'boq' ? 'boq' : st === 'lost' ? 'lost' : st === 'bid' ? (p.deal.won ? (L.dealType(p) === 'bid' ? 'wonr' : 'won') : p.deal.sub ? 'sub' : L.dealType(p) === 'bid' ? 'bidr' : 'bid') : 'contract';
     d.appendChild(el('span', 'lkic', open ? '🔓' : st === 'boq' && !forWork ? '✎' : '🔒'));
-    tx.appendChild(el('b', null, t('lkl_' + k))); tx.appendChild(el('span', null, t('lkl_' + k + '_x'))); d.appendChild(tx);
+    tx.appendChild(el('b', null, t('lkl_' + k))); tx.appendChild(el('span', null, open ? openText(p) : t('lkl_' + k + '_x'))); d.appendChild(tx);
     var a = st === 'contract' && !open ? null : lockAction(p);
     if (a) { var b = btn(a.label, '', a.run); b.setAttribute('data-ro', '1'); d.appendChild(b); }
     return d;
@@ -4280,7 +4286,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.108.1', APP_BUILD = 171;
+  var APP_VERSION = '2.108.2', APP_BUILD = 172;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -4814,6 +4820,8 @@
             if (r.changed || sy.fresh) L.applyProjectRecords(p, r.merged, me);
             var after = L.projectRecords(p), S = {};
             Object.keys(after).forEach(function (k) { S[k] = CS.rsig(after[k]); });
+            /* another device sent an older lock: this one kept the newer, so it must go online again */
+            if (role === 'owner' && r.merged.info && after.info && after.info.deal && (Number((r.merged.info.deal || {}).n) || 0) < after.info.deal.n) { S.info = CS.rsig(r.merged.info); again = true; }
             Object.keys(r.U).forEach(function (k) { if (!(k in after)) S[k] = '-'; });
             var sy2 = p.sync;
             sy2.S = S; sy2.U = r.U; var rightsChanged = !sameRights(sy2, g); setRights(sy2, g); sy2.uid = me; sy2.last = Date.now(); sy2.ix = true; sy2.fresh = false;

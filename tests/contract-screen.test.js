@@ -97,6 +97,7 @@ const share = role => ({ id: 'sp1234567890', role });
       await two('site a', 'Typing mistake');
       assert.ok((await saved()).deal.open > 0);
       await press('Create certificate'); assert.ok(/open for a correction/.test(await sheet())); await press('Close', true);
+      assert.ok(/Unlocked .*Typing mistake\. Press Lock again/.test(await pg.textContent('main')), 'who, why and how to close');
       await press('Lock again'); p = await saved();
       assert.deepStrictEqual([p.deal.open, p.deal.log.slice(-1)[0].act, p.deal.log.slice(-2)[0].why], [0, 'relock', 'Typing mistake']);
 
