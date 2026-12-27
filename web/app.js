@@ -692,7 +692,7 @@
     var title = (t('cert_title') + ' ' + (L.certLabel(cert) || '')).trim();
     printDoc(title, window.CBPrint.certificateHtml({
       t: t, money: money, lang: state.settings.lang, project: p, cert: cert,
-      calc: L.certCalc(p, cert), varRows: L.boqVariation(p, cert.id).rows, varNo: L.variationOrderNo(p, cert.id), seq: L.certCumulative(p, cert.id), boq: p.boq.length ? p.boq : null, date: L.todayStr(),
+      calc: L.certCalc(p, cert), varRows: L.boqVariation(p, cert.id).rows, varNo: L.variationOrderNo(p, cert.id), seq: L.certCumulative(p, cert.id), boq: p.boq.length ? L.suppLayout(p) : null, supp: L.certSupp(p, cert.id).filter(function (x) { return L.suppCounts(p, x.b); }).map(function (x) { x.value = L.suppBlockValue(p, x.b); return x; }), revised: L.supplementaryValue(p) > 0 ? revisedSum(p) : 0, date: L.todayStr(),
       fmt: function (d) { return fmtDate(d, true); },
       itemAmount: L.itemAmount, rateStr: L.rateStr, itemEarned: L.itemEarned, isHeading: L.isHeading, isSumRow: L.isSumRow
     }));
@@ -1503,7 +1503,7 @@
     ui.lastSec = ui.lastSec || {}; ui.lastSec[grp.id] = ui.section;
     var gsecs = allow ? grp.secs.filter(function (s) { return allow.indexOf(s) >= 0; }) : grp.secs;
     gsecs = gsecs.filter(function (s) { return s !== 'design' || p.design; });
-    gsecs = gsecs.filter(function (s) { return s !== 'rates' || !p.design; });   // a contract with a design document keeps its analyses there
+    gsecs = gsecs.filter(function (s) { return s !== 'rates' || !p.design || L.suppBlocks(p).some(function (b) { return !b.lk && L.dealStage(p) === 'contract'; }); });   // a contract with a design document keeps its analyses there
     /* who does not see costs does not open the sections that are only about money */
     if (!isDocOnly(p) && !seesCosts(p)) {
       var MONEY = { rates: 1, client: 1, budget: 1, cashflow: 1 };
@@ -1665,9 +1665,11 @@
     else {
       var noRate = items.filter(function (i) { return !(i.rate > 0); }).length, planned = 0;
       try { planned = window.CBSched ? window.CBSched.compute(p).count : 1; } catch (e) { planned = 1; }
-      var la = lockAction(p), st = L.dealStage(p);
+      var la = lockAction(p), st = L.dealStage(p), sd;
       if (L.dealAsk(p) && isOwner(p)) step = { text: t('nx_signed'), btn: t('lk_signed_yes'), run: function () { lockContract(p); }, btn2: t('lk_signed_no'), run2: function () { confirmBoq(p); } };
       else if (la && L.dealOpen(p)) step = { text: t('lkl_open') + '. ' + openText(p), btn: la.label, run: la.run };
+      else if (isOwner(p) && suppExtras(p).length) step = { text: t('nx_move', { n: suppExtras(p).length }), btn: '⇄ ' + t('sp_move'), run: function () { moveExtras(p); } };
+      else if (isOwner(p) && st === 'contract' && (sd = L.suppBlocks(p).filter(function (b) { return L.suppDraft(p, b) && suppItems(p, b).some(function (i) { return i.done > 0; }); })[0])) step = { text: t('lk_supp_first', { name: sd.name }), btn: '🔒 ' + t('sp_lock_btn'), run: function () { lockSupp(p, sd); } };
       else if (st === 'boq') step = la ? { text: t('nx_lock1'), btn: la.label, run: la.run } : null;
       else if (noRate && !(st === 'bid' && p.deal.sub)) step = { text: t('nx_rate', { n: noRate }), btn: t('nx_rate_b'), run: go('admin', 'boq', 'norate') };
       else if (!planned && !(st === 'bid' && p.deal.sub)) step = { text: t('nx_sched'), btn: t('nx_sched_b'), run: go('pm', 'schedule') };
@@ -1710,6 +1712,8 @@
       c.appendChild(kv(t('contract_incl_vat'), money(L.contractWithVat(p)), 'total'));
       c.appendChild(kv(t('advance_paid') + ' (' + pct(p.advancePct) + ')', money(p.advance)));
     }
+    if (s.supplementary > 0) { c.appendChild(kv(t('supplementary_total'), money(s.supplementary))); c.appendChild(kv(t('sp_revised'), money(revisedSum(p)))); }
+    if (L.suppDays(p) && p.endDate) c.appendChild(kv(t('sp_new_end'), fmtDate(L.revisedEnd(p))));
     c.appendChild(kv(t('certified'), money(s.certified) + ' (' + pct(s.pctComplete) + ' ' + t('pct_complete') + ')'));
     if (s.boqTotal > 0) c.appendChild(kv(t('physical_pct'), pct(s.physicalPct)));
     c.appendChild(kv(t('received'), money(s.received)));
@@ -1876,7 +1880,7 @@
     if (!seesCosts(p)) { secBoqSimple(body, p); return; }
     var s = L.boqSummary(p);
     var sm = L.projectSummary(state, p.id);
-    var suppV = (p.blocks || []).some(function (b) { return b.supp; }) ? L.supplementaryValue(p) : 0;   // a supplementary block is not part of the main contract
+    var suppV = (p.blocks || []).some(function (b) { return b.supp; }) ? L.suppBlocks(p).reduce(function (a, b) { return a + L.suppBlockValue(p, b) - (b.sp && b.sp.sum || 0); }, 0) : 0;   // a supplementary block is not part of the main contract
     var differs = s.total > 0 && Math.abs(s.total - suppV - p.contractSum) >= 0.01;
 
     var pn = panel(t('boq_title'), { key: 'boq_sum', sum: money(s.total) + ' · ' + pct(s.pct) });
@@ -1952,13 +1956,13 @@
       var bh = fa ? null : blockStarts(p, pos);
       if (bh) {
         var bt = blockText(p, bh), fo = isFolded(p, bh.id);
-        var bw = el('div', 'boqrow typed blockrow'), btp = el('div', 'boqtop'), bmt = el('div', 'meta');
+        var bw = el('div', 'boqrow typed blockrow' + (bh.supp ? ' supp' : '')), btp = el('div', 'boqtop'), bmt = el('div', 'meta');
         bmt.appendChild(el('span', 'boqtag', (fo ? '▸ ' : '▾ ') + (bh.supp ? t('supplementary_total') : t('block'))));
         bmt.appendChild(el('div', 'title', bh.name));
         bmt.appendChild(el('div', 'detail', bt.line));
         btp.appendChild(bmt); btp.appendChild(el('div', 'boqamt', bt.total));
         btp.addEventListener('click', function () { setFold(p, bh.id, !fo); renderAll(); });
-        bw.appendChild(btp);
+        bw.appendChild(btp); bw.setAttribute('data-blk', bh.id);
         var bmb = btn('⋯', 'boqmenu', function (e) { if (e) e.stopPropagation(); blockMenu(p, bh); }); bmb.setAttribute('aria-label', t('row_menu')); bw.appendChild(bmb);
         list.appendChild(bw);
       }
@@ -2091,7 +2095,7 @@
   function certGate(p) {
     if (!workGate(p)) return false;
     if (!L.certOpen(p)) { lockSheet(p, 'cert'); return false; }
-    var sb = (p.blocks || []).filter(function (b) { return b.supp && !b.lk && p.deal && p.boq.some(function (i) { return i.blk === b.id && L.isItemRow(i) && i.done > 0; }); })[0];
+    var sb = (p.blocks || []).filter(function (b) { return L.suppDraft(p, b) && p.boq.some(function (i) { return i.blk === b.id && L.isItemRow(i) && i.done > 0; }); })[0];
     if (sb) { actionSheet(t('lk_supp_first', { name: sb.name }), isOwner(p) ? [{ label: '🔒 ' + t('lk_supp_lock'), run: function () { lockSupp(p, sb); } }] : []); return false; }
     return true;
   }
@@ -2152,7 +2156,7 @@
         if (!L.boqCheck(p, { rates: true, sum: v.sum }).ok && !window.confirm(t('lk_anyway'))) return '\u00a0';
         rpTake(p, t('lk2_title'), 'auto');
         p.contractSum = L.round2(v.sum); if (L.isDate(v.start)) p.startDate = v.start;
-        p.advancePct = Math.min(100, Math.max(0, L.round2(v.adv))); p.advance = L.round2(L.contractWithVat(p) * p.advancePct / 100);
+        p.advancePct = Math.min(100, Math.max(0, L.round2(v.adv))); p.advance = L.round2(L.contractWithVat(p) * p.advancePct / 100 + L.suppAdvance(p));
         L.dealStep(p, 'contract', { type: v.type, by: meName() }, Date.now());
         save(); renderAll(); toast('🔒 ' + t('lk2_done')); return null;
       }, focus: false
@@ -2180,13 +2184,143 @@
   }
   /* new work after the contract is locked: a supplementary contract, never the main BoQ */
   function addNewWork(p) {
-    var open = (p.blocks || []).filter(function (b) { return b.supp && !b.lk; }), n = (p.blocks || []).filter(function (b) { return b.supp; }).length + 1, items = [];
-    open.forEach(function (b) { items.push({ label: '＋ ' + t('lk_supp_add_to', { name: b.name }), run: function () { addToBlock(p, b); } }); });
-    if (!open.length) items.push({ label: '＋ ' + t('lk_supp_new', { n: n }), run: function () {
-      var b = { id: L.newBlockId(), name: t('lk_supp_name', { n: n }), start: '', end: '', supp: true }; p.blocks.push(b); save(); addToBlock(p, b);
-    } });
+    var open = L.suppBlocks(p).filter(function (b) { return !b.lk; }), items = [];
+    open.forEach(function (b) { items.push({ label: '＋ ' + t('lk_supp_add_to', { name: b.name }), run: function () { suppAdd(p, b); } }); });
+    items.push({ label: '＋ ' + t('lk_supp_new', { n: L.suppBlocks(p).length + 1 }), run: function () { suppForm(p, null); } });
     actionSheet(t('lk_new_work'), items); var m = document.querySelector('.overlay.open.sheetov:last-of-type .modal h2') || null;
     if (m) m.parentNode.insertBefore(el('p', 'muted small', t('lk_new_work_note')), m.nextSibling);
+  }
+  /* main contract + variation + signed supplementary contracts, before VAT */
+  function revisedSum(p) { return L.round2(p.contractSum + L.supplementaryValue(p) + L.variationTotal(p)); }
+  function suppItems(p, b) { return p.boq.filter(function (i) { return i.blk === b.id && L.isItemRow(i); }); }
+  /* the ways to put work into a supplementary contract that is not signed yet */
+  function suppAdd(p, b) {
+    actionSheet(b.name, [
+      { label: '＋ ' + t('sp_add_item'), run: function () { addToBlock(p, b); } },
+      { label: '📥 ' + t('sp_import'), run: function () { suppImport(p, b); } },
+      seesCosts(p) && suppItems(p, b).length ? { label: '📚 ' + t('sp_rates'), run: function () { suppRates(p, b); } } : null
+    ].filter(Boolean));
+  }
+  function suppRates(p, b) { window.CBDesignUI.ratesOf(p.id, b.id); ui.tab = 'admin'; ui.section = 'rates'; renderAll(); window.scrollTo(0, 0); }
+  function suppImport(p, b) {
+    var tmp = L.sanitizeProject({ name: b.name }, 1);
+    tmp.onImported = function () {
+      if (b.lk || p.blocks.indexOf(b) < 0) return;
+      var rows = tmp.boq.map(function (i) { var o = L.sanitizeBoqItem(i); o.blk = b.id; o.done = 0; delete o.hist; return o; });
+      if (p.boq.length + rows.length > 3000) { toast(t('required')); return; }
+      var at = p.boq.length; p.boq.forEach(function (i, k) { if (i.blk === b.id) at = k + 1; });
+      var before = p.boq.slice(); rpTake(p, t('sp_import'), 'auto');
+      p.boq = p.boq.slice(0, at).concat(rows, p.boq.slice(at)); save(); renderAll();
+      toast(t('import_done', { n: rows.length }), { label: t('undo'), run: function () { p.boq = before; save(); renderAll(); } });
+    };
+    boqNew = null; boqTarget = tmp; $('boqFile').click();
+  }
+  /* the agreement: b = null makes a new one, lock = it is signed now */
+  function suppForm(p, b, lock) {
+    if (!canWrite(p, 'b') || ((lock || (b && b.lk)) && !isOwner(p))) { toast(t(canWrite(p, 'b') ? 'lk_owner_only' : 'role_no_access')); return; }
+    var isNew = !b, x = (b && b.sp) || {}, n = L.suppBlocks(p).length + 1, money1 = seesCosts(p);
+    var typed = isNew && p.supplementary > 0 && !(L.suppBlocks(p).some(function (z) { return L.suppBlockValue(p, z) > 0; })) ? p.supplementary : x.sum || 0;
+    openForm({
+      title: lock ? t('sp_lock_title', { name: b.name }) : isNew ? t('lk_supp_new', { n: n }) : b.name, submitLabel: lock ? '🔒 ' + t('sp_lock_btn') : t('save'),
+      fields: [
+        lock ? { type: 'note', text: t('sp_lock_note') } : { key: 'name', label: t('sp_name'), type: 'text', value: isNew ? t('lk_supp_name', { n: n }) : b.name, max: 60, required: true },
+        { key: 'no', label: t('sp_no'), type: 'text', value: x.no || '', max: 40 },
+        { key: 'date', label: t('sp_date'), type: 'date', value: x.date || '' },
+        { key: 'why', label: t('sp_why'), type: 'text', value: x.why || '', max: 200 },
+        { key: 'days', label: t('sp_days'), type: 'number', min: 0, value: x.days || 0 },
+        { key: 'ltr', label: t('sp_ltr'), type: 'text', value: x.ltr || '', max: 40 },
+        money1 ? { key: 'adv', label: t('sp_adv'), type: 'number', min: 0, max: 100, value: x.adv || 0 } : null,
+        money1 && typed > 0 ? { key: 'sum', label: t('sp_typed'), type: 'number', min: 0, value: typed } : null,
+        isNew ? { type: 'note', text: t('sp_new_note') } : { type: 'live', render: function (node, get) {
+          if (money1) {
+            var v = L.suppBlockValue(p, { id: b.id, sp: { sum: Number(get('sum')) || 0 } }), others = L.round2(revisedSum(p) - (L.suppCounts(p, b) ? L.suppBlockValue(p, b) : 0));
+            node.appendChild(kv(t('sp_value'), money(v)));
+            if (Number(get('adv')) > 0) node.appendChild(kv(t('sp_adv_amt'), money(L.round2(v * (1 + p.vat / 100) * Math.min(100, Number(get('adv'))) / 100))));
+            if (p.contractSum > 0) node.appendChild(kv(t('sp_revised'), money(L.round2(others + v)), 'total'));
+          }
+          if (lock) { checkLines(node, { boq: p.boq.filter(function (i) { return i.blk === b.id; }) }, { rates: true }); node.appendChild(el('p', 'note', t('sp_lock_after'))); }
+        } }
+      ].filter(Boolean),
+      onSubmit: function (v) {
+        if (!lock && !v.name.trim()) return t('required');
+        if (lock && !(v.no.trim() && L.isDate(v.date))) return t('sp_need');
+        if (lock && !L.boqCheck({ boq: p.boq.filter(function (i) { return i.blk === b.id; }) }, { rates: true }).ok && !window.confirm(t('lk_anyway'))) return '\u00a0';
+        var sp = L.sanitizeSupp({ no: v.no, date: v.date, why: v.why, days: v.days, ltr: v.ltr, adv: money1 ? v.adv : x.adv, sum: money1 ? v.sum : x.sum });
+        if (isNew) {
+          if ((p.blocks || []).length >= 60) return t('required');
+          b = { id: L.newBlockId(), name: v.name.trim().slice(0, 60), start: '', end: '', supp: true, sp: sp }; p.blocks = (p.blocks || []).concat([b]);
+        } else {
+          if (lock) { rpTake(p, t('lk_supp_lock'), 'auto'); b.lk = 1; if (p.deal) L.dealStep(p, 'locksupp', { by: meName(), why: b.name }, Date.now()); }
+          else { if (!b.lk && L.suppCounts(p, b)) sp.open = 1; b.name = v.name.trim().slice(0, 60); }   // it counts already, so it goes on counting
+          b.sp = sp;
+        }
+        if (p.contractSum > 0) p.advance = L.round2(L.contractWithVat(p) * p.advancePct / 100 + L.suppAdvance(p));
+        b = p.blocks.filter(function (z) { return z.id === b.id; })[0];
+        save(); renderAll(); if (lock) toast('🔒 ' + b.name);
+        if (isNew) setTimeout(function () { suppAdd(p, b); }, 0);
+        return null;
+      }, focus: false
+    });
+  }
+  /* everything about one supplementary contract */
+  function suppMenu(p, b) {
+    var ed = canWrite(p, 'b') && L.dealStage(p) !== 'lost', items = [];
+    if (ed && !b.lk) items.push({ label: '＋ ' + t('sp_add_items'), run: function () { suppAdd(p, b); } });
+    if (ed) items.push({ label: '✎ ' + t('sp_details'), run: function () { suppForm(p, b); } });
+    items.push({ label: '≡ ' + t('sp_show'), run: function () { setFold(p, b.id, false); boqView.q = ''; boqView.f = 'all'; ui.tab = 'admin'; ui.section = 'boq'; renderAll(); scrollToBlock(b); } });
+    if (isOwner(p)) items.push(b.lk ? { label: '🔓 ' + t('lk_unlock'), run: function () { unlockSupp(p, b); } } : { label: '🔒 ' + t('sp_lock_btn'), run: function () { lockSupp(p, b); } });
+    actionSheet(b.name, items);
+  }
+  function scrollToBlock(b) { var e = document.querySelector('[data-blk="' + b.id + '"]'); if (e) e.scrollIntoView({ block: 'center' }); }
+  /* the contract value today: main, every supplementary contract, variation, and the new end date */
+  function suppPanel(body, p) {
+    var bs = L.suppBlocks(p), ex = suppExtras(p); if (L.dealStage(p) !== 'contract' || !p.boq.length) return;
+    var pn = panel(t('sp_title'), { key: 'supp_tab', sum: money(revisedSum(p)), open: !!(bs.length || ex.length) });
+    pn.appendChild(kv(t('sp_main'), money(p.contractSum)));
+    bs.forEach(function (b) {
+      var x = b.sp || {}, dr = L.suppDraft(p, b), r = el('div', 'supprow'), tx = el('div', 'meta');
+      tx.appendChild(el('div', 'title', b.name));
+      tx.appendChild(el('div', 'detail', [x.no, x.date ? fmtDate(x.date) : '', x.days ? '+' + x.days + ' ' + t('days').toLowerCase() : '', x.why, x.ltr ? t('sp_ltr') + ' ' + x.ltr : ''].filter(Boolean).join(' · ')));
+      tx.appendChild(el('span', 'statuschip ' + (dr ? 'st-draft' : 'st-approved'), dr ? (x.open ? '🔓 ' + t('sp_open') : '✎ ' + t('sp_draft')) : '🔒 ' + t('sp_signed')));
+      r.appendChild(tx); r.appendChild(el('b', dr && !x.open ? 'muted' : null, money(L.suppBlockValue(p, b)))); r.setAttribute('data-ro', '1');
+      r.tabIndex = 0; r.setAttribute('role', 'button'); r.onclick = function () { suppMenu(p, b); };
+      r.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); suppMenu(p, b); } };
+      pn.appendChild(r);
+    });
+    if (!bs.length && p.supplementary > 0) pn.appendChild(kv(t('supplementary_total'), money(p.supplementary)));
+    var vt = L.variationTotal(p); if (vt > 0) pn.appendChild(kv(t('variation_total_all'), money(vt)));
+    pn.appendChild(kv(t('sp_revised'), money(revisedSum(p)), 'total'));
+    if (p.vat > 0) pn.appendChild(kv(t('sp_revised_vat'), money(L.round2(revisedSum(p) * (1 + p.vat / 100)))));
+    if (L.suppDays(p) && p.endDate) pn.appendChild(kv(t('sp_new_end'), fmtDate(p.endDate) + ' → ' + fmtDate(L.revisedEnd(p))));
+    if (bs.some(function (b) { return L.suppDraft(p, b) && !(b.sp && b.sp.open); })) pn.appendChild(el('p', 'note', t('sp_draft_note')));
+    if (ex.length && isOwner(p)) pn.appendChild(btn('⇄ ' + t('sp_move'), 'primary block', function () { moveExtras(p); }));
+    if (canWrite(p, 'b')) pn.appendChild(btn('＋ ' + t('lk_supp_new', { n: bs.length + 1 }), 'block', function () { suppForm(p, null); }));
+    body.appendChild(pn);
+  }
+  /* extra items of old certificates; a project with no BoQ keeps them where they are */
+  function suppExtras(p) { return L.dealStage(p) === 'contract' && p.boq.some(L.isItemRow) ? L.extraItems(p) : []; }
+  function moveExtras(p) {
+    var ex = suppExtras(p), sum = 0; if (!ex.length) return;
+    if (!isOwner(p)) { toast(t('lk_owner_only')); return; }
+    var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal importmodal'), nm = t('lk_supp_name', { n: L.suppBlocks(p).length + 1 });
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    m.appendChild(el('h2', null, t('sp_move_title', { name: nm }))); m.appendChild(el('p', 'muted', t('sp_move_note')));
+    var box = el('div', 'importlist');
+    ex.forEach(function (g) {
+      var r = el('div', 'improw'), tx = el('span', 'stext'); sum += g.qty * g.rate;
+      tx.appendChild(el('b', null, g.desc)); tx.appendChild(el('small', 'muted', g.qty + ' ' + g.unit + ' × ' + L.rateStr(g.rate) + ' = ' + money(L.round2(g.qty * g.rate)) + ' · ' + t('sp_in_cert', { n: L.sortedCerts(p).filter(function (c) { return g.by[c.id]; }).map(function (c) { return L.certLabel(c) || fmtDate(c.date); }).join(', ') })));
+      r.appendChild(tx); box.appendChild(r);
+    });
+    m.appendChild(box); m.appendChild(kv(nm, money(L.round2(sum)), 'total'));
+    m.appendChild(btn('⇄ ' + t('sp_move_do'), 'primary block', function () {
+      rpTake(p, t('sp_move'), 'auto');
+      function sums() { return p.certs.map(function (c) { var k = L.certCalc(p, c); return [c.gross, k.payable, k.cashDue].join(); }).join('|'); }
+      var was = sums(), copy = clone(p), o = L.extrasToSupp(p, nm);
+      if (!o || sums() !== was) { Object.keys(p).forEach(function (k) { delete p[k]; }); Object.assign(p, copy); renderAll(); toast(t('sp_move_bad')); return; }   // never save a changed certificate
+      if (p.deal) L.dealStep(p, 'movesupp', { by: meName(), why: nm + ': ' + o.items }, Date.now());
+      close(); save(); renderAll(); toast(t('sp_moved', { n: o.items, name: nm })); suppForm(p, p.blocks.filter(function (b) { return b.id === o.block.id; })[0]);
+    }));
+    m.appendChild(btn(t('cancel'), 'block', close)); ov.appendChild(m); document.body.appendChild(ov);
   }
   function addToBlock(p, b) {
     var at = p.boq.length; p.boq.forEach(function (i, k) { if (i.blk === b.id) at = k + 1; });
@@ -2195,10 +2329,9 @@
   function lockSupp(p, b) {
     if (!isOwner(p)) { toast(t('lk_owner_only')); return; }
     if (!p.boq.some(function (i) { return i.blk === b.id && L.isItemRow(i); })) { toast(t('no_items')); return; }
-    if (!window.confirm(t('lk_supp_ask', { name: b.name, v: money((L.boqBlocks(p).filter(function (x) { return x.id === b.id; })[0] || {}).total || 0) }))) return;
-    b.lk = 1; save(); renderAll(); toast('🔒 ' + b.name);
+    suppForm(p, b, true);
   }
-  function unlockSupp(p, b) { askReason(p, t('lk_unlock') + ' – ' + b.name, t('lk_unlock_note'), function (why) { delete b.lk; L.dealStep(p, 'unlocksupp', { by: meName(), why: b.name + ': ' + why }, Date.now()); save(); renderAll(); }); }
+  function unlockSupp(p, b) { askReason(p, t('lk_unlock') + ' – ' + b.name, t('lk_unlock_note'), function (why) { delete b.lk; b.sp = b.sp || {}; b.sp.open = 1; L.dealStep(p, 'unlocksupp', { by: meName(), why: b.name + ': ' + why }, Date.now()); save(); renderAll(); }); }
   /* who opened the locked BoQ, when and why, and the button that closes it */
   function openText(p) {
     var u = ((p.deal && p.deal.log) || []).filter(function (x) { return x.act === 'unlock'; }).slice(-1)[0], at = new Date((u && u.at) || p.deal.open);
@@ -2423,10 +2556,11 @@
   function blockText(p, b) {
     var i = blockInfo(p, b.id) || {};
     var dates = b.start || b.end ? fmtDate(b.start) + ' – ' + fmtDate(b.end) : '';
-    return { total: money(i.total || 0), line: [t('boq_items_n', { n: i.items || 0 }), pct(i.progress || 0), dates].filter(Boolean).join(' · ') };
+    return { total: money(i.total || 0), line: [b.supp ? (L.suppDraft(p, b) ? (b.sp && b.sp.open ? '🔓 ' + t('sp_open') : '✎ ' + t('sp_draft')) : '🔒 ' + t('sp_signed')) : '', t('boq_items_n', { n: i.items || 0 }), pct(i.progress || 0), dates].filter(Boolean).join(' · ') };
   }
   function blockMenu(p, b) {
     actionSheet(b.name, [
+      b.supp ? { label: '≡ ' + t('sp_menu'), run: function () { suppMenu(p, b); } } : null,
       { label: t('block_rename'), run: function () {
         openForm({ title: t('block_rename'), fields: [{ key: 'name', label: t('block_name'), type: 'text', value: b.name, max: 60, required: true }],
           onSubmit: function (v) { if (!v.name.trim()) return t('required'); b.name = v.name.trim().slice(0, 60); save(); renderAll(); return null; } });
@@ -2497,7 +2631,7 @@
       if (bh) {
         var bt = blockText(p, bh), fo = isFolded(p, bh.id);
         var btr = row('blockrow', [{ v: (fo ? '▸ ' : '▾ ') + bh.name, span: 4 }, { v: bt.line, span: 2 }, { cls: 'num', v: bt.total }, { v: '' }, { v: '' }, { v: '' }], function () { setFold(p, bh.id, !fo); renderAll(); });
-        var bm = btn('⋯', 'boqmenu', function (e) { if (e) e.stopPropagation(); blockMenu(p, bh); }); btr.lastChild.appendChild(bm);
+        btr.setAttribute('data-blk', bh.id); var bm = btn('⋯', 'boqmenu', function (e) { if (e) e.stopPropagation(); blockMenu(p, bh); }); btr.lastChild.appendChild(bm);
       }
       if (!fa && it.blk && isFolded(p, it.blk)) return;
       if (!fa && hid[it.id]) return;
@@ -2955,7 +3089,7 @@
     p.vatWhtPct = Math.min(100, Math.max(0, L.round2(v.vatWhtPct)));
     p.vat = Math.min(100, Math.max(0, L.round2(v.vat)));
     // the advance received is a % of the contract sum including VAT
-    p.advance = p.contractSum > 0 ? L.round2(L.contractWithVat(p) * p.advancePct / 100) : p.advance;
+    p.advance = p.contractSum > 0 ? L.round2(L.contractWithVat(p) * p.advancePct / 100 + L.suppAdvance(p)) : p.advance;
     p.wht = Math.min(100, Math.max(0, L.round2(v.wht)));
     // changing where withholding is taken changes the balances once an advance was received: ask first
     var mode = v.whtOnAdv === 'pay' ? 'pay' : 'adv';
@@ -3309,11 +3443,12 @@
     info.appendChild(kv(t('cl_wht', { p: pct(p.wht) }), money(s.whtTotal)));
     info.appendChild(kv(t('cl_vat_wht', { p: pct(p.vatWhtPct) }), money(s.vatWhtTotal)));
     if (s.variationTotal > 0) info.appendChild(kv(t('variation_total_all'), money(s.variationTotal)));
-    if (L.supplementaryValue(p) > 0) info.appendChild(kv(t('supplementary_total'), money(L.supplementaryValue(p))));
+    if (L.supplementaryValue(p) > 0) { info.appendChild(kv(t('supplementary_total'), money(L.supplementaryValue(p)))); info.appendChild(kv(t('sp_revised'), money(revisedSum(p)))); }
     info.appendChild(el('p', 'note', t('cl_amounts_note')));
     info.appendChild(kv(t('due_from_client'), money(s.clientOutstanding), s.clientOutstanding > 0 ? 'pos' : '', 'total'));
     info.appendChild(el('p', 'note', t('cert_formula')));
     body.appendChild(info);
+    suppPanel(body, p);
     body.appendChild(btn(t('edit_project'), 'block', function () { editProject(p); }));
 
     var cardOf = {};
@@ -3341,6 +3476,7 @@
       }
       card.appendChild(kv(t('gross'), money(c.gross)));
       if (c.variationOrder > 0) card.appendChild(kv('   ' + t('of_which') + ' ' + t('variation_order_n', { n: L.variationOrderNo(p, cert.id) }), money(c.variationOrder)));
+      L.certSupp(p, cert.id).forEach(function (x) { if (x.cur > 0) card.appendChild(kv('   ' + t('of_which') + ' ' + x.b.name, money(x.cur))); });
       card.appendChild(kv('+ ' + t('vat_amt') + ' (' + pct(p.vat) + ')', money(c.vat)));
       card.appendChild(kv(t('work_incl_vat'), money(L.round2(c.gross + c.vat))));
       card.appendChild(kv((c.retention < 0 ? '+ ' + t('ret_released') : '− ' + t('retention_amt')) + ' (' + pct(cert.final ? p.retention / 2 : p.retention) + (cert.final ? ' ' + t('ret_held_total') : '') + ')', money(Math.abs(c.retention))));
@@ -3704,7 +3840,10 @@
     var items = cert.variations.map(function (v) {
       return { label: v.desc + ' · ' + money(L.itemAmount(v)), run: function () { editVariation(p, cert, v); } };
     });
-    items.push({ label: '➕ ' + t('add_variation'), run: function () { editVariation(p, cert, null); } });
+    if (p.boq.some(L.isItemRow)) {   // new work is a supplementary contract now; the old entries can be moved there
+      if (cert.variations.length && isOwner(p)) items.push({ label: '⇄ ' + t('sp_move'), run: function () { moveExtras(p); } });
+      items.push({ label: '＋ ' + t('lk_new_work'), run: function () { addNewWork(p); } });
+    } else items.push({ label: '➕ ' + t('add_variation'), run: function () { editVariation(p, cert, null); } });
     actionSheet(t('variation_orders') + ' – ' + (L.certLabel(cert) || '') + (cert.variations.length ? ' (' + money(L.certVariation(cert)) + ')' : ''), items);
   }
   function editVariation(p, cert, v) {
@@ -4286,7 +4425,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.108.2', APP_BUILD = 172;
+  var APP_VERSION = '2.109.0', APP_BUILD = 173;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -4821,7 +4960,7 @@
             var after = L.projectRecords(p), S = {};
             Object.keys(after).forEach(function (k) { S[k] = CS.rsig(after[k]); });
             /* another device sent an older lock: this one kept the newer, so it must go online again */
-            if (role === 'owner' && r.merged.info && after.info && after.info.deal && (Number((r.merged.info.deal || {}).n) || 0) < after.info.deal.n) { S.info = CS.rsig(r.merged.info); again = true; }
+            if (role === 'owner' && L.keptNewer(r.merged.info, after.info)) { S.info = CS.rsig(r.merged.info); again = true; }
             Object.keys(r.U).forEach(function (k) { if (!(k in after)) S[k] = '-'; });
             var sy2 = p.sync;
             sy2.S = S; sy2.U = r.U; var rightsChanged = !sameRights(sy2, g); setRights(sy2, g); sy2.uid = me; sy2.last = Date.now(); sy2.ix = true; sy2.fresh = false;

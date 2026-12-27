@@ -82,8 +82,8 @@
     var h = '<h1>' + esc(title) + '</h1><p class="sub">' + esc(p.name) + '</p>';
     h += metaRows([
       [t('client_name'), p.client], [t('contractor_name'), p.contractor], [t('location'), p.location], [t('date'), fd(c.date)],
-      [t('contract_sum'), m(p.contractSum)], [t('prepared'), fd(d.date)]
-    ]);
+      [t('contract_sum'), m(p.contractSum)]].concat((d.supp || []).map(function (x) { return [x.b.name + (x.b.sp && x.b.sp.no ? ' (' + x.b.sp.no + ')' : ''), m(x.value)]; }),
+      d.revised ? [[t('sp_revised'), m(d.revised)]] : [], [[t('prepared'), fd(d.date)]]));
 
     h += '<h2>' + esc(t('valuation')) + '</h2><table>';
     h += row(t('prev_certified'), m(d.seq.previous));
@@ -93,6 +93,7 @@
     }
     h += row(t('gross'), m(k.gross));
     if (k.variationOrder > 0) h += row('   ' + t('of_which') + ' ' + t('variation_order_n', { n: d.varNo }), m(k.variationOrder));
+    (d.supp || []).forEach(function (x) { if (x.cur > 0) h += row('   ' + t('of_which') + ' ' + x.b.name, m(x.cur)); });
     h += row(t('cum_certified'), m(d.seq.cumulative), 'head');
     h += row('+ ' + t('vat_amt') + ' (' + p.vat + '%)', m(k.vat));
     h += row(t('work_incl_vat'), m(k.gross + k.vat), 'head');

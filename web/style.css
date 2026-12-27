@@ -1388,3 +1388,10 @@ input.lkd { background: var(--bg); color: var(--muted); cursor: pointer; }
 .cmpmodal .improw .stext { display: flex; flex-direction: column; min-width: 0; } .cmpmodal .improw b { font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; } .cmpmodal small.pos { color: var(--in); } .cmpmodal small.neg { color: var(--out); }
 
 button.warnmore { display: block; width: 100%; text-align: left; white-space: pre-line; font: inherit; font-weight: 600; }
+
+.supprow { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.supprow .meta { min-width: 0; } .supprow > b { white-space: nowrap; } .supprow .statuschip { display: inline-block; margin-top: 4px; }
+.supprow + .kv { border-top: 1px solid var(--line); }
+.boqrow.typed.blockrow { padding-left: 12px; padding-right: 4px; gap: 2px; }
+.boqrow.typed.blockrow .boqtop, .boqrow.typed.blockrow .meta { min-width: 0; }
+.boqrow.typed.blockrow .boqtag { white-space: normal; } .boqrow.typed.blockrow .boqamt { white-space: nowrap; }

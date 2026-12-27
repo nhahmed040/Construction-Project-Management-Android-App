@@ -425,8 +425,9 @@
       if (!NOCOST) pn.appendChild(c.kv(t('sch_value'), A.money(L.round2(sc.total))));
       pn.appendChild(c.kv(t('physical_pct'), (Math.round(sc.pct * 10) / 10) + '%'));
       if (p.endDate) {
-        pn.appendChild(c.kv(t('sch_target'), A.fmtDate(p.endDate)));
-        if (sc.fd > S.toDays(p.endDate)) pn.appendChild(c.el('div', 'warn', t('sch_over_target', { n: sc.fd - S.toDays(p.endDate) })));
+        var due = L.revisedEnd(p);   // with the extra days of the signed supplementary contracts
+        pn.appendChild(c.kv(t('sch_target'), A.fmtDate(due)));
+        if (sc.fd > S.toDays(due)) pn.appendChild(c.el('div', 'warn', t('sch_over_target', { n: sc.fd - S.toDays(due) })));
       }
     } else {
       pn.appendChild(c.el('p', 'muted small', t('sch_not_planned')));
