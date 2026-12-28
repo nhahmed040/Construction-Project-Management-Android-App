@@ -1440,3 +1440,12 @@ button.ptrow { display: flex; align-items: center; gap: 12px; width: 100%; text-
   table.boqgrid.doctbl th:nth-child(8), table.boqgrid.paytbl th:nth-child(11) { width: 2rem; }
   table.boqgrid.paytbl th:nth-child(n+4):nth-child(-n+7) { width: 5rem; } table.boqgrid.paytbl th:nth-child(8) { width: 3.6rem; } table.boqgrid.paytbl th:nth-child(9) { width: 5.6rem; }
 }
+
+/* project pop-up, and the short lines at the top of Bidding and Working */
+.projpop .modal { max-width: 860px; width: 100%; } .pophd { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; } .pophd .meta { flex: 1; min-width: 0; } .pophd h2 { margin: 0 0 6px; overflow-wrap: anywhere; } .popx { flex: none; min-width: 44px; min-height: 44px; margin: 0; }
+.pcard { position: relative; } .pcard .cardinfo { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; font-size: 1.35rem; color: var(--accent); } .pcard:has(.cardinfo) h3 { padding-right: 44px; }
+.topstrip { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0 0 8px; } .topstrip > * { min-width: 0; } .ptsteps.one { flex-wrap: nowrap; overflow-x: auto; padding: 0; scrollbar-width: none; } .ptsteps.one::-webkit-scrollbar { display: none; } .ptsteps.one button { flex: none; } .ptsteps .here { border-color: var(--accent); font-weight: 700; }
+.stline { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; } .stline.warnline { border-left-color: var(--out); }
+.stline summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; cursor: pointer; list-style: none; } .stline summary::-webkit-details-marker { display: none; } .stline summary::after { content: '\25BE'; color: var(--muted); margin-left: auto; } .stline[open] summary::after { content: '\25B4'; }
+.stline summary span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .stline[open] summary span { white-space: normal; } .stline > .nextcard, .stline > .panel { border: 0; margin: 0; padding-top: 0; } .stline > .nextcard .nxh, .stline > .nextcard .nxt, .stline > .panel > h2 { display: none; }
+@media (min-width: 900px) { .topstrip { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); } .ptsteps.one { grid-column: 1 / -1; } }

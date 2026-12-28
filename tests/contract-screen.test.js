@@ -37,7 +37,16 @@ const share = role => ({ id: 'sp1234567890', role });
 
       /* being entered: adding is easy, progress and certificates are closed */
       await start(proj());
-      assert.deepStrictEqual(await top(() => [...document.querySelectorAll('.ptrow.now b')].map(e => e.textContent)), ['Bidding']);
+      assert.ok(await top(() => /BoQ/.test(document.querySelector('.subseg .active').textContent)), 'a project opens in its part');
+      /* its information is a pop-up, from its name or from the i on the card; forms open in front of it, and Back closes it */
+      const pop = () => top(() => { const e = document.querySelector('.projpop'); return e ? e.textContent : ''; });
+      await pg.click('#topTitle'); assert.ok(/Offer total/.test(await pop()) && /Edit project/.test(await pop()) && /Site photos/.test(await pop()));
+      await press('Edit project'); assert.ok(await top(() => { const b = document.querySelector('#formBody input').getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e && !!e.closest('#formModal'); }), 'the form is in front');
+      await pg.fill('#formBody input', 'Site A2'); await pg.click('#formSubmit'); assert.ok(/Site A2/.test(await pop()), 'drawn again');
+      await top(() => window.cbBack()); assert.strictEqual(await pop(), ''); await top(() => window.cbBack()); assert.ok(await top(() => !!document.querySelector('.pcard').offsetParent), 'Back goes to the list');
+      await pg.click('.cardinfo'); assert.ok(/Site A2/.test(await pop())); await press('BoQ', false); assert.strictEqual(await pop(), '', 'opening a page closes it');
+      await start(proj()); await pg.click('#topTitle');
+      assert.deepStrictEqual(await top(() => [...document.querySelectorAll('.ptrow.now b')].map(e => e.textContent)), ['Bidding']); await press('✕', true);
       await press('Working', true);
       assert.ok(await top(() => /Working opens with the contract/.test(document.querySelector('#projDetail').textContent) && !document.querySelector('.progRow')), 'closed until the contract');
       await press('Go to Bidding', true); assert.deepStrictEqual(await top(() => [...document.querySelectorAll('.partseg button')].map(e => e.textContent)), ['Price', '🔒 Plan', '🔒 Offer']);
@@ -155,16 +164,23 @@ const share = role => ({ id: 'sp1234567890', role });
       assert.strictEqual((await saved()).boq[0].qty, 100);
       await press('Accept the new BoQ');
       p = await saved(); assert.deepStrictEqual(p.boq.filter(i => i.qty).map(i => [i.qty, i.rate]), [[150, 50], [100, 50], [30, 0]]);
-      await press('Projects', true); await top(() => { if (!document.querySelector('.parts')) document.querySelector('.pcard h3').click(); });
+      await press('Projects', true); assert.ok(await top(() => document.querySelector('.pcard').offsetParent), 'Projects is the list');
       await start(proj({ deal: { type: 'fixed', stage: 'bid', n: 2, sub: { date: '2026-12-01', sum: 10000, rates: {} } }, bills: [{ id: 4, date: '2026-12-01', supplier: 'Bank', code: 'bid', amount: 700 }] }));
       await press('Lost', true); await pg.click('#formSubmit');
       assert.strictEqual((await saved()).deal.stage, 'lost');
       await press('Bidding', true); await press('Bid costs', true); await press('Edit'); assert.strictEqual(await top(() => document.querySelector('#formModal').classList.contains('open')), false, 'a lost bid is read only');
-      await press('Projects', true); await press('Copy to new bid'); await pg.fill('#formBody input', 'Site C'); await pg.click('#formSubmit');
+      await pg.click('#topTitle'); await press('Copy to new bid'); await pg.fill('#formBody input', 'Site C'); await pg.click('#formSubmit');
       const all = (await pg.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY)).projects; assert.deepStrictEqual(all.map(x => x.name), ['Site A', 'Site C']);
 
       await start(proj({ contractSum: 987654, deal: { type: 'bid', stage: 'bid', n: 1 }, sync: share('engineer') }));
       for (const x of ['Projects', 'Bidding', 'Plan', 'Offer', 'Price']) { await press(x, true); assert.ok(!/987,654|10,000\.00|50\.00/.test(await top(() => document.querySelector('#projDetail').textContent)), 'no price in ' + x); }
+      await pg.click('#topTitle'); assert.ok(!/987,654|10,000\.00|50\.00/.test(await pop()), 'no price in the pop-up'); await top(() => window.cbBack());
+      /* a viewer reads the pop-up but changes nothing in it */
+      await start(proj({ sync: share('viewer') })); await pg.click('#topTitle'); assert.ok(/Site A/.test(await pop()));
+      await top(() => { const b = [...document.querySelectorAll('.projpop button')].find(e => /Edit project/.test(e.textContent)); if (b) b.click(); });
+      assert.strictEqual(await top(() => document.querySelector('#formModal').classList.contains('open')), false, 'a viewer cannot edit from the pop-up');
+      await press('✕', true); assert.strictEqual(await pop(), '');
+      await start(proj({ contractSum: 987654, deal: { type: 'bid', stage: 'bid', n: 1 }, sync: share('engineer') }));
       await press('Bidding', true); assert.ok(!(await top(() => [...document.querySelectorAll('.subseg button')].map(e => e.textContent))).some(x => /Rates|Client|Budget|Submit|Result/.test(x)));
 
       /* two parts: after the contract Bidding is there to read, Working is where things change; both show the same schedule */
