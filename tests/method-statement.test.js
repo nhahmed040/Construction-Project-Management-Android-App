@@ -51,7 +51,7 @@ let chromium; try { chromium = require('playwright').chromium; } catch (e) { con
       await pg.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, L.sanitizeState({ projects: [Object.assign(make(), { id: 'p1', deal: { type: 'bid', stage: 'bid', n: 1 } })] })]); await pg.reload();
       const press = (x, ex) => pg.evaluate(([x, ex]) => { const root = [...document.querySelectorAll('.overlay.open')].pop() || document, e = [...root.querySelectorAll('button,[role=button],.pcard')].find(q => q.offsetParent && (ex ? q.textContent.trim() === x : q.textContent.includes(x))); if (!e) throw new Error('no button ' + x); e.click(); }, [x, !!ex]);
       const state = () => pg.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
-      await press('School'); await press('Bid documents');
+      await press('School'); await pg.click('#topTitle'); await press('Bid documents');
       assert.ok(/3 kinds of work have empty texts/.test(await pg.textContent('.biddocs')));
       await pg.evaluate(() => document.querySelector('.biddocs input[type=checkbox]').click());
       let st = await state(); assert.strictEqual(st.projects[0].bid.docs[0].ok, 1); assert.deepStrictEqual([st.settings.bidDocs.length, st.settings.bidDocs[0].ok], [7, undefined]);

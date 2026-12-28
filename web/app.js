@@ -917,7 +917,7 @@
     ui.tab = tab;
     ui.lastSec = ui.lastSec || {};
     if (ui.projectId && currentProject()) {
-      if (tab === 'overview') { ui.listOpen = (ui.view === 'projects' && partOf(ui.section) === 'overview' && ui.listOpen !== ui.projectId) ? ui.projectId : ''; ui.section = 'overview'; }
+      if (tab === 'overview') { ui.listOpen = isDocOnly(currentProject()) ? '' : ui.projectId; ui.section = 'overview'; }
       else { ui.listOpen = ''; ui.section = ui.lastSec[tab] || TAB_FIRST[tab] || 'overview'; }
     }
     showView('projects'); renderProjects(); window.scrollTo(0, 0);
@@ -929,12 +929,14 @@
     if (ui.projectId && !currentProject()) ui.projectId = '';
     syncSpace();
     var asList = listMode();
+    if (!asList && ui.section === 'overview' && !isDocOnly(currentProject())) { ui.tab = L.dealStage(currentProject()) === 'contract' ? 'work' : 'bid'; ui.section = TAB_FIRST[ui.tab]; }   // a project opens in the part it is in; its information is in the pop-up
     if (!asList) ui.tab = partOf(ui.section);
     list.hidden = !asList;
     detail.hidden = asList;
     document.body.classList.toggle('proj-detail', !asList);
     updateTitle(); updateTabs();
-    if (!asList) { renderProjectDetail(detail); return; }
+    if (!asList) { renderProjectDetail(detail); refreshPop(); return; }
+    refreshPop();
 
     list.textContent = '';
     if (ui.tab && ui.tab !== 'overview') list.appendChild(el('div', 'warn', t('choose_project')));
@@ -1017,6 +1019,10 @@
         ui.section = (isDocOnly(p) || ui.space === 'design') ? 'design' : TAB_FIRST[ui.tab] ? (ui.lastSec[ui.tab] || TAB_FIRST[ui.tab]) : 'overview';
         renderProjects(); window.scrollTo(0, 0);
       };
+      if (!isDocOnly(p) && !inDz) {
+        var ib = el('button', 'iconbtn cardmenu cardinfo', '\u24d8'); ib.type = 'button'; ib.setAttribute('aria-label', t('pp_info') + ' – ' + p.name); ib.title = t('pp_info');
+        ib.addEventListener('click', function (ev) { ev.stopPropagation(); buzz(); infoPop(p); }); card.appendChild(ib);
+      }
       if (inDz && isDocOnly(p) && curRole(p) === 'owner') {
         var dm = el('button', 'iconbtn cardmenu', '⋮'); dm.type = 'button'; dm.setAttribute('aria-label', t('more_btn'));
         dm.addEventListener('click', function (ev) {
@@ -1527,7 +1533,7 @@
         return x !== 'rates' || ui.tab !== 'work' || L.ratesOpen(p) || L.suppBlocks(p).some(function (b) { return !b.lk; });
       });
     }
-    var parts = PARTS[ui.tab] || null, grp = parts && groupIn(ui.tab, ui.section), gsecs = grp ? usable(grp.secs) : ['overview', 'design'].filter(function (x) { return (!allow || allow.indexOf(x) >= 0) && (x !== 'design' || p.design); });
+    var parts = PARTS[ui.tab] || null, grp = parts && groupIn(ui.tab, ui.section), gsecs = grp ? usable(grp.secs) : ['design'].filter(function (x) { return (!allow || allow.indexOf(x) >= 0) && (x !== 'design' || p.design); });
     if (ui.section === 'rates' && gsecs.indexOf('rates') < 0) ui.section = gsecs[0];
     /* who does not see costs does not open the sections that are only about money */
     if (!isDocOnly(p) && !seesCosts(p)) {
@@ -1538,6 +1544,7 @@
     if (isDocOnly(p)) gsecs = ['design'];
     if (ui.section === 'design' && !p.design) ui.section = 'overview';
     if (parts && !isDocOnly(p)) {
+      var ts = topStrip(p); if (ts) root.appendChild(ts);
       var ps = el('div', 'seg partseg');
       parts.forEach(function (g) {
         var us = usable(g.secs); if (!us.length) return;
@@ -1595,7 +1602,8 @@
   document.addEventListener('click', function (ev) {
     var p = currentProject();
     var gone = p && L.dealStage(p) === 'lost', shut = p && !gone && (bidClosed(p) ? 'pt_ro' : planShut(p, ui.section) ? 'pl_read' : '');
-    if (!p || (!p.sync && !gone && !shut) || !$('projDetail').contains(ev.target) || (!shut && sectionWritable(p, ui.section))) return;
+    var pop = ev.target.closest && ev.target.closest('.projpop'); if (pop) shut = '';   // the pop-up has its own rule: the project details
+    if (!p || (!p.sync && !gone && !shut) || !(pop || $('projDetail').contains(ev.target)) || (!shut && sectionWritable(p, pop ? 'overview' : ui.section))) return;
     var tg = ev.target.closest && ev.target.closest('button, .boqrow, .pay, input, select, textarea, label, [role=button]');
     if (!tg) return;
     var safe = ['print_statement', 'export_report', 'export_boq', 'export_boq_xlsx', 'print', 'export_cert_xlsx', 'stmt_print', 'stmt_csv', 'diary_report', 'supplier_stmt', 'worker_stmt'].map(function (k) { return t(k); });
@@ -1663,6 +1671,7 @@
     if (nSoon) parts.push(t('na_soon', { n: nSoon }));
     if (late) parts.push(t('na_late', { n: late }));
     var pn = panel(t('na_title'), { key: 'ov_attn', open: n > 0, sum: n ? parts.join(' · ') || String(n) : '✔' });
+    pn._n = n; pn._sum = parts.join(' · ') || String(n);
     if (!n) { pn.appendChild(el('p', 'muted small', t('na_clear'))); return pn; }
     if (over) pn.appendChild(el('div', 'warn', t('over_budget', { n: money(L.round2(s.costTotal - s.budgetTotal)) })));
     if (late) {
@@ -1688,6 +1697,13 @@
   function keyFigures(p, s) {
     var g = el('div', 'kfs');
     function k(label, value, cls) { var c = el('div', 'kf' + (cls ? ' ' + cls : '')); c.appendChild(kfValue(value)); c.appendChild(el('div', 'kfl', label)); g.appendChild(c); }
+    if ((L.dealStage(p) === 'boq' || L.dealStage(p) === 'bid' || L.dealStage(p) === 'lost') && !workShown(p)) {   // nothing is built or paid yet: the figures of the offer
+      var bq = L.boqSummary(p), days = 0; try { days = hasPlan(p) ? window.CBSched.compute(p).workDays : 0; } catch (e) { days = 0; }
+      if (seesCosts(p)) k(t('pp_offer'), money(p.deal && p.deal.sub ? p.deal.sub.sum : bq.total));
+      k(t('boq_items_t'), String(bq.count)); k(t('pp_days'), days ? String(days) : '\u2013');
+      if (seesCosts(p)) k(t('code_bid'), money(L.bidCosts(p)));
+      return g;
+    }
     var phys = seesCosts(p) ? s.physicalPct : L.boqSummary(p).pct;
     k(t('physical_pct'), pct(phys));
     if (seesCosts(p)) {
@@ -1910,6 +1926,53 @@
     if (ed && l.length > 1) pn.appendChild(btn(t('qc_all'), 'primary block', function () { rpTake(p, t('qc_all'), 'auto'); done(true); }));
     return pn;
   }
+  /* the steps of the bid, done or not */
+  function bidSteps(p) {
+    var st = L.dealStage(p), costs = seesCosts(p); if (st !== 'boq' && st !== 'bid') return null;
+      var pl = 0, miss = 1, bc = bidCount(p), items = p.boq.filter(L.isItemRow), k = el('div', 'ptsteps'); try { var mp = MS.plan(p); pl = mp.kinds.length && !mp.unplanned; miss = !mp.kinds.length || MS.missing(p, mp).length; } catch (e) { pl = 0; }
+      [['boq', t('boq'), st === 'bid'], costs ? ['rates', t('rates'), items.length && items.every(function (i) { return i.rate > 0; })] : null, ['schedule', t('sec_schedule'), pl], ['method', t('ms_short'), !miss], ['docs', t('pt_docs'), bc.ok === bc.n],
+        costs ? ['submit', t('pt_submit'), p.deal && p.deal.sub] : null, costs ? ['result', t('pt_result'), p.deal && p.deal.won] : null].filter(Boolean).forEach(function (x) {
+        var b = btn((x[2] ? '✓ ' : st === 'boq' && !/boq|rates/.test(x[0]) && !workShown(p) ? '🔒 ' : '○ ') + x[1], (x[2] ? 'ok' : '') + (!listMode() && ui.section === x[0] ? ' here' : ''), function () { goTo('bid', x[0]); }); b.setAttribute('data-ro', '1'); k.appendChild(b);
+      });
+      return k;
+  }
+  /* one line each at the top of Bidding and Working: the steps, what to do next, what needs attention. Tap to open. */
+  function topStrip(p) {
+    if (ui.tab === 'bid' && L.dealStage(p) === 'contract') return null;   // a finished bid is there to read; the work is in Working
+    var d = el('div', 'topstrip'), sec = ui.section;
+    if (ui.tab === 'bid') { var k = bidSteps(p); if (k) { k.classList.add('one'); d.appendChild(k); } }
+    function line(ic, text, node, cls) {
+      var x = document.createElement('details'), m = document.createElement('summary'); x.className = 'stline ' + (cls || ''); m.setAttribute('data-ro', '1');
+      m.appendChild(el('b', null, ic)); m.appendChild(el('span', null, text)); x.appendChild(m); x.appendChild(node); d.appendChild(x);
+    }
+    if (L.dealStage(p) !== 'lost' && !/^(submit|result)$/.test(sec) && !(planShut(p, sec) && !hasPlan(p))) { var n = nextStepCard(p); if (n) line('➜', n.querySelector('.nxt').textContent, n); }
+    var a = attentionPanel(p, L.projectSummary(state, p.id)); if (a._n) { a.classList.remove('folded'); line('⚠', t('na_title') + ' · ' + a._sum, a, 'warnline'); }
+    return d.childNodes.length ? d : null;
+  }
+  /* the information of a project in a pop-up, from the list or from its name at the top */
+  var popFor = null;
+  function closePop() { if (popFor && popFor.ov.parentNode) popFor.ov.parentNode.removeChild(popFor.ov); popFor = null; }
+  function infoPop(p) {
+    if (!p || isDocOnly(p)) return; closePop();
+    var inside = ui.projectId === p.id && !listMode();
+    if (!inside) { ui.projectId = p.id; ui.listOpen = p.id; }   // the list stays behind it
+    var ov = el('div', 'overlay open projpop'), m = el('div', 'modal'); ov.setAttribute('data-noguard', '1'); ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', p.name);
+    ov.appendChild(m); ov.addEventListener('click', function (e) { if (e.target === ov) closePop(); });
+    document.body.insertBefore(ov, $('formModal'));   // forms and menus open in front of it
+    popFor = { ov: ov, m: m, id: p.id, inside: inside, key: screenKey() }; drawPop();
+  }
+  function drawPop() {
+    var p = state.projects.filter(function (x) { return x.id === popFor.id; })[0], m = popFor.m; if (!p) { closePop(); return; }
+    var y = m.scrollTop; m.textContent = '';
+    var hd = el('div', 'pophd'), tx = el('div', 'meta'); tx.appendChild(el('h2', null, p.name)); tx.appendChild(stageBadges(p)); hd.appendChild(tx);
+    var x = btn('✕', 'popx', closePop); x.setAttribute('data-ro', '1'); x.setAttribute('aria-label', t('close')); hd.appendChild(x); m.appendChild(hd);
+    var row = el('div', 'btnrow'); if (popFor.inside) row.appendChild(btn('⇄ ' + t('pp_other'), '', function () { closePop(); selectTab('overview'); }));
+    if (p.design) row.appendChild(btn('📐 ' + t('dz_title'), '', function () { ui.projectId = p.id; ui.listOpen = ''; ui.section = 'design'; renderProjects(); window.scrollTo(0, 0); }));
+    [].forEach.call(row.children, function (b) { b.setAttribute('data-ro', '1'); }); if (row.children.length) m.appendChild(row);
+    var body = el('div', 'stack'); m.appendChild(body); secOverview(body, p); foldAllBar(body); m.scrollTop = y;
+  }
+  /* drawn again after a change; gone when something in it opened another page */
+  function refreshPop() { if (!popFor) return; if (popFor.key !== screenKey()) closePop(); else drawPop(); }
   /* the two parts on the first page of the project */
   function partsCard(p) {
     var st = L.dealStage(p), w = st === 'contract', done = p.status === 'completed', c = el('div', 'parts'), costs = seesCosts(p);
@@ -1918,14 +1981,7 @@
       r.appendChild(el('i', null, ic)); var x = el('span'); x.appendChild(el('b', null, name)); x.appendChild(el('small', null, note)); r.appendChild(x); c.appendChild(r);
     }
     row('bid', w ? '✓' : st === 'lost' ? '✕' : '1', t('stg_bid'), t(w ? 'pt_done' : st === 'lost' ? 'stg_lost' : 'pt_now'), w ? 'ok' : st === 'lost' ? 'bad' : 'now');
-    if (st === 'boq' || st === 'bid') {
-      var pl = 0, miss = 1, bc = bidCount(p), items = p.boq.filter(L.isItemRow), k = el('div', 'ptsteps'); try { var mp = MS.plan(p); pl = mp.kinds.length && !mp.unplanned; miss = !mp.kinds.length || MS.missing(p, mp).length; } catch (e) { pl = 0; }
-      [['boq', t('boq'), st === 'bid'], costs ? ['rates', t('rates'), items.length && items.every(function (i) { return i.rate > 0; })] : null, ['schedule', t('sec_schedule'), pl], ['method', t('ms_short'), !miss], ['docs', t('pt_docs'), bc.ok === bc.n],
-        costs ? ['submit', t('pt_submit'), p.deal && p.deal.sub] : null, costs ? ['result', t('pt_result'), p.deal && p.deal.won] : null].filter(Boolean).forEach(function (x) {
-        var b = btn((x[2] ? '✓ ' : st === 'boq' && !/boq|rates/.test(x[0]) && !workShown(p) ? '🔒 ' : '○ ') + x[1], x[2] ? 'ok' : '', function () { goTo('bid', x[0]); }); b.setAttribute('data-ro', '1'); k.appendChild(b);
-      });
-      c.appendChild(k);
-    }
+    var k = bidSteps(p); if (k) c.appendChild(k);
     if (st !== 'lost') row('work', done ? '✓' : w ? '2' : workShown(p) ? '2' : '🔒', t('pt_work'), t(done ? 'stg_completed' : w ? 'pt_now' : 'pt_after'), done ? 'ok' : w ? 'now' : '');
     return c;
   }
@@ -1950,7 +2006,6 @@
     var bdc = bidDocsCard(p); if (bdc) body.appendChild(bdc);
     body.appendChild(keyFigures(p, s));
     body.appendChild(attentionPanel(p, s));
-    body.appendChild(btn('📥 ' + t('new_from_boq'), 'primary', newProjectFromBoq));
     if (!seesCosts(p)) {   // no money on the overview of a person who does not see costs
       var c0 = panel(t('client_section'), { key: 'ov_client', sum: '' });
       if (p.client) c0.appendChild(kv(t('client_name'), p.client));
@@ -3454,7 +3509,7 @@
         applyProjectValues(p, v); startFrom(p, pre);
         if (rows) p.boq = rows;
         state.projects.push(p);
-        ui.projectId = p.id; ui.section = rows ? 'boq' : 'overview';
+        ui.projectId = p.id; ui.listOpen = ''; ui.section = rows ? 'boq' : 'overview';
         save(); renderAll();
         return null;
       }
@@ -3581,7 +3636,7 @@
   function startDesign(p, copy) {
     p.design = L.newDesign(copy ? JSON.parse(JSON.stringify(p.boq)) : [], copy ? JSON.parse(JSON.stringify(p.blocks || [])) : []);
     window.CBDesignUI.reset(p.id);
-    ui.section = 'design'; save(); renderAll(); window.scrollTo(0, 0);
+    ui.section = 'design'; ui.listOpen = ''; save(); renderAll(); window.scrollTo(0, 0);
   }
   function designStartCard(p) {
     var pn = panel(t('dz_title'));
@@ -4652,7 +4707,8 @@
   });
   $('topTitle').addEventListener('click', function () {
     if (!ui.projectId || ui.view !== 'projects') return;
-    buzz(); ui.tab = 'overview'; ui.section = 'overview'; ui.listOpen = ui.projectId; renderProjects(); window.scrollTo(0, 0);
+    if (listMode()) return; buzz();
+    if (isDocOnly(currentProject())) { ui.tab = 'overview'; ui.section = 'overview'; ui.listOpen = ui.projectId; renderProjects(); window.scrollTo(0, 0); } else infoPop(currentProject());
   });
 
   /* About */
@@ -4695,8 +4751,9 @@
       if (guarded && (node._dirty || photosPending())) backConfirmDiscard(close); else close();
       return 'handled';
     }
+    if (popFor) { closePop(); return 'handled'; }
     if (ui.view === 'projects' && ui.projectId && !listMode()) {
-      if (ui.section && ui.section !== 'overview') ui.section = 'overview'; else ui.listOpen = ui.projectId;
+      ui.listOpen = ui.projectId; ui.section = isDocOnly(currentProject()) ? ui.section : 'overview'; ui.tab = 'overview';
       renderProjects(); window.scrollTo(0, 0);
       return 'handled';
     }
@@ -4711,7 +4768,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.113.0', APP_BUILD = 178;
+  var APP_VERSION = '2.114.0', APP_BUILD = 179;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
