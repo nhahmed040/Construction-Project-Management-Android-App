@@ -1823,10 +1823,43 @@
       out.sub = { date: isDate(d.sub.date) ? d.sub.date : '', sum: num(d.sub.sum, 0), rates: {} };
       if (d.sub.rates && typeof d.sub.rates === 'object') Object.keys(d.sub.rates).slice(0, 3000).forEach(function (k) { if (/^\d{1,20}$/.test(k)) out.sub.rates[k] = num(d.sub.rates[k], 0); });
     }
+    /* quantities before an unlock (qs), and those that changed since the durations were made (chk): item id -> old quantity */
+    ['qs', 'chk'].forEach(function (f) {
+      var m = d[f], o = {}; if (!m || typeof m !== 'object') return;
+      Object.keys(m).slice(0, 3000).forEach(function (k) { if (/^\d{1,20}$/.test(k)) o[k] = num6(m[k], 0); }); if (Object.keys(o).length) out[f] = o;
+    });
     if (d.stage === 'bid' && Number(d.won) > 0) out.won = Number(d.won);
     if (d.stage === 'lost') { var lo = d.lost && typeof d.lost === 'object' ? d.lost : {}; out.lost = { date: isDate(lo.date) ? lo.date : '', why: str(lo.why, 200), sum: num(lo.sum, 0) }; }
     return out;
   }
+  /* the quantities of the items that have a duration in the schedule */
+  function qtySnap(p) {
+    var o = {}, tk = (p.sched && p.sched.tasks) || {};
+    (p.boq || []).forEach(function (i) { var t = tk[String(i.id)]; if (t && t.dur > 0) o[i.id] = i.qty; });
+    return o;
+  }
+  function noteChanged(p, d, old) {
+    if (!old) return;
+    var c = Object.assign({}, d.chk);
+    (p.boq || []).forEach(function (i) { if (old[i.id] !== undefined && old[i.id] !== i.qty && c[i.id] === undefined) c[i.id] = old[i.id]; });   // the first quantity stays: the duration was made from it
+    if (Object.keys(c).length) d.chk = c; else delete d.chk;
+  }
+  /* items whose quantity changed after their duration was made: { it, was, dur, to } with the duration for the new quantity and the same crew */
+  function qtyChecks(p) {
+    var c = (p.deal && p.deal.chk) || {}, tk = (p.sched && p.sched.tasks) || {};
+    return (p.boq || []).filter(function (i) { var t = tk[String(i.id)]; return c[i.id] !== undefined && c[i.id] !== i.qty && t && t.dur > 0; }).map(function (i) {
+      var dur = tk[String(i.id)].dur;
+      return { it: i, was: c[i.id], dur: dur, to: c[i.id] > 0 && i.qty > 0 ? Math.max(0.5, Math.round(dur * i.qty / c[i.id] * 2) / 2) : dur };
+    });
+  }
+  /* take the new duration (use) or keep the old one; without ids, all of them */
+  function settleQty(p, use, id) {
+    qtyChecks(p).forEach(function (x) { if (id && x.it.id !== id) return; if (use) p.sched.tasks[String(x.it.id)].dur = x.to; delete p.deal.chk[x.it.id]; });
+    if (!id || !qtyChecks(p).length) delete p.deal.chk;
+    p.deal.n = (p.deal.n || 0) + 1;
+  }
+  /* an offer that is with the client is not unlocked: it changes by an addendum, or after the bid is won */
+  function mayUnlock(p) { return !(dealStage(p) === 'bid' && p.deal && p.deal.sub && !p.deal.won); }
   function dealStage(p) {
     if (!p || p.isDesign || (p.design && p.docOnly)) return 'design';
     if (p.deal && p.deal.stage) return p.deal.stage;
@@ -1852,14 +1885,14 @@
     if (x.type) d.type = x.type;
     if (act === 'boq') { d.stage = 'bid'; d.open = 0; }
     else if (act === 'contract') { d.stage = 'contract'; d.open = 0; }
-    else if (act === 'unlock') { d.open = now; e.was = round2(boqTotalOf(p)); }
-    else if (act === 'relock') { d.open = 0; var u = (d.log || []).filter(function (l) { return l.act === 'unlock'; }).slice(-1)[0]; e.was = u ? u.was : 0; e.now = round2(boqTotalOf(p)); }
+    else if (act === 'unlock') { d.open = now; e.was = round2(boqTotalOf(p)); d.qs = qtySnap(p); }
+    else if (act === 'relock') { d.open = 0; noteChanged(p, d, d.qs); delete d.qs; var u = (d.log || []).filter(function (l) { return l.act === 'unlock'; }).slice(-1)[0]; e.was = u ? u.was : 0; e.now = round2(boqTotalOf(p)); }
     else if (act === 'submit') { d.sub = { date: x.date, sum: round2(boqTotalOf(p) * (1 - (p.rebate || 0) / 100)), rates: {} }; if (d.type === 'bid') (p.boq || []).forEach(function (i) { if (isItemRow(i)) d.sub.rates[i.id] = i.rate; }); e.now = d.sub.sum; }
     else if (act === 'unsubmit') { e.was = d.sub ? d.sub.sum : 0; delete d.sub; delete d.won; }
     else if (act === 'won') d.won = now;
     else if (act === 'lost') { d.stage = 'lost'; d.open = 0; delete d.won; d.lost = { date: x.date, why: x.why, sum: x.sum }; }
     else if (act === 'reopen') { d.stage = 'bid'; delete d.lost; }
-    else if (act === 'addendum') { delete d.sub; delete d.won; }
+    else if (act === 'addendum') { delete d.sub; delete d.won; noteChanged(p, d, x.qs); }
     d.n = (d.n || 0) + 1;
     d.log = (d.log || []).concat([e]);
     p.deal = sanitizeDeal(d);
@@ -3276,7 +3309,7 @@
     billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
     projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
-    suppBlocks: suppBlocks, suppDraft: suppDraft, suppCounts: suppCounts, suppBlockValue: suppBlockValue, suppBlockAdvance: suppBlockAdvance, suppAdvance: suppAdvance, suppDays: suppDays, revisedEnd: revisedEnd, suppLayout: suppLayout, certSupp: certSupp, extraItems: extraItems, extrasToSupp: extrasToSupp, keptNewer: keptNewer, sanitizeSupp: sanitizeSupp, sanitizeBid: sanitizeBid, sanitizeMethodTpl: sanitizeMethodTpl,
+    suppBlocks: suppBlocks, suppDraft: suppDraft, suppCounts: suppCounts, suppBlockValue: suppBlockValue, suppBlockAdvance: suppBlockAdvance, suppAdvance: suppAdvance, suppDays: suppDays, revisedEnd: revisedEnd, suppLayout: suppLayout, certSupp: certSupp, extraItems: extraItems, extrasToSupp: extrasToSupp, keptNewer: keptNewer, qtySnap: qtySnap, qtyChecks: qtyChecks, settleQty: settleQty, mayUnlock: mayUnlock, sanitizeSupp: sanitizeSupp, sanitizeBid: sanitizeBid, sanitizeMethodTpl: sanitizeMethodTpl,
     daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck, rateChanges: rateChanges, bidCosts: bidCosts, compareBoq: compareBoq, copyAsBid: copyAsBid,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certifiedWork: certifiedWork, certCumulative: certCumulative,

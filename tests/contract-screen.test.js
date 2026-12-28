@@ -40,7 +40,7 @@ const share = role => ({ id: 'sp1234567890', role });
       assert.deepStrictEqual(await top(() => [...document.querySelectorAll('.ptrow.now b')].map(e => e.textContent)), ['Bidding']);
       await press('Working', true);
       assert.ok(await top(() => /Working opens with the contract/.test(document.querySelector('#projDetail').textContent) && !document.querySelector('.progRow')), 'closed until the contract');
-      await press('Go to Bidding', true); assert.deepStrictEqual(await top(() => [...document.querySelectorAll('.partseg button')].map(e => e.textContent)), ['Price', 'Plan', 'Offer']);
+      await press('Go to Bidding', true); assert.deepStrictEqual(await top(() => [...document.querySelectorAll('.partseg button')].map(e => e.textContent)), ['Price', '🔒 Plan', '🔒 Offer']);
       assert.deepStrictEqual(await top(() => [...document.querySelectorAll('.subseg button')].map(e => e.textContent)), ['BoQ', 'Rates', 'Bid costs']);
 
       /* a missing unit, rate or number is corrected on the lock page itself */
@@ -61,8 +61,7 @@ const share = role => ({ id: 'sp1234567890', role });
       assert.strictEqual(await top(() => document.querySelectorAll('#formBody input').length), 1);
       await pg.fill('#formBody input', '60'); await pg.click('#formSubmit');
       assert.strictEqual((await saved()).boq[0].rate, 60);
-      await top(() => document.querySelector('.subplus').click());
-      assert.ok(/come from the client/.test(await sheet())); await press('Close', true);
+      assert.strictEqual(await top(() => document.querySelectorAll('.subplus').length), 0, 'the BoQ is locked, so nothing is added');
 
       /* submitted: the offer is kept and the rates close; won: they open once more */
       await press('Bid submitted'); await pg.click('#formSubmit');
@@ -185,6 +184,26 @@ const share = role => ({ id: 'sp1234567890', role });
       /* a contract with a design document shows the rates of the design */
       const dg = L.newDesign([item(7, { desc: 'Design item seven' })], []); await start(proj({ design: dg })); await press('Bidding', true); await press('Rates', true);
       assert.ok(await top(() => /in the design document/.test(document.querySelector('main').textContent) && /Design item seven/.test(document.querySelector('main').textContent)));
+
+      /* two BoQ pages: the document in Bidding, the payment table in Working */
+      const txt = () => top(() => document.querySelector('#projDetail').textContent);
+      await start(proj()); await press('Bidding', true); assert.ok(!/Create certificate|To date|Physical progress/.test(await txt()), 'nothing about payment'); assert.strictEqual(await top(() => document.querySelectorAll('.boqdone input, .boqgrid input').length), 0);
+      assert.ok(/Add/.test(await txt()));
+      await press('🔒 Plan', true); assert.ok(/Opens when the BoQ is locked/.test(await txt())); await press('Go to the BoQ', true);
+      await press('🔒 Offer', true); assert.ok(/Opens when the BoQ is locked/.test(await txt()));
+      await start(proj({ sched: { tasks: { 1: { dur: 3 } } } })); await press('Bidding', true); await press('🔒 Plan', true); assert.ok(/only to read/.test(await txt()) && !/Opens when/.test(await txt()), 'a plan made before stays to read');
+      await start(proj({ deal: { type: 'fixed', stage: 'contract', n: 2 }, boq: [item(1, { done: 30 }), item(2)], certs: [{ id: 9, no: '1', date: '2026-11-01', gross: 1000, status: 'approved', snap: { 1: 20 } }] }));
+      await press('Working', true); await press('Money', true); await press('BoQ', true);
+      assert.ok(width < 900 ? /Previous 20.*This period 10.*To date 30/.test(await txt()) : /M³100201030/.test(await txt()), 'previous, this period, to date');
+      assert.strictEqual(await top(() => document.querySelectorAll('.boqdone input, .boqgrid input').length), 0, 'the quantity is entered in Progress'); assert.ok(/Create certificate/.test(await txt()));
+      /* locked: no Add; with the client: no unlock; a changed quantity asks for the duration */
+      const dl = { type: 'fixed', stage: 'bid', n: 2, sub: { date: '2026-12-01', sum: 10000, rates: {} } };
+      await start(proj({ deal: dl })); await press('Bidding', true); assert.ok(!(await top(() => [...document.querySelectorAll('#projDetail button')].some(b => /Add/.test(b.textContent)))), 'no Add after the lock'); assert.strictEqual(await top(() => document.querySelectorAll('.subplus').length), 0);
+      await tapItem(1); assert.ok(/offer is with the client/.test(await sheet()) && !/Unlock to correct/.test(await sheet())); await press('Close', true);
+      const q9 = L.sanitizeProject(proj({ deal: { type: 'fixed', stage: 'bid', n: 2 }, sched: { tasks: { 1: { dur: 4 } } } }), 1);
+      L.dealStep(q9, 'unlock', { by: 'a', why: 'b' }, 5); q9.boq[0].qty = 150; L.dealStep(q9, 'relock', { by: 'a' }, 6);
+      await start(q9); await press('Bidding', true); await press('Plan', true); assert.ok(/1 quantities changed/.test(await txt()) && /100 → 150/.test(await txt()));
+      await press('Use 6', true); p = await saved(); assert.deepStrictEqual([p.sched.tasks[1].dur, p.deal.chk], [6, undefined]); assert.ok(!/quantities changed/.test(await txt()));
 
       /* a task that is not in the BoQ */
       await start(proj({ deal: { type: 'fixed', stage: 'contract', n: 2 }, sched: { tasks: { 1: { dur: 3 } } } }));

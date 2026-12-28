@@ -1481,6 +1481,9 @@
     return L.dealStage(p) === 'contract' || p.certs.length > 0 || p.workers.length > 0 || p.diary.length > 0 || p.attendance.length > 0 || p.bills.some(function (b) { return b.code !== 'bid'; }) ||
       p.boq.some(function (i) { return i.done > 0; }) || Object.keys(p.budgets || {}).some(function (k) { return p.budgets[k] > 0; }) || L.advanceCalc(p).received > 0;
   }
+  /* the plan and the offer are made from the BoQ, so they open when it is locked. A project that already has work in it is not stopped. */
+  function planShut(p, sec) { return ui.tab === 'bid' && L.dealStage(p) === 'boq' && !workShown(p) && (SCHED_SECTIONS.indexOf(sec) >= 0 || /^(method|docs|submit|result)$/.test(sec)); }
+  function hasPlan(p) { return Object.keys((p.sched && p.sched.tasks) || {}).some(function (k) { return p.sched.tasks[k].dur > 0; }); }
   /* after the contract the bid is there to read: these pages are changed in Working */
   function bidClosed(p) { return ui.tab === 'bid' && L.dealStage(p) === 'contract' && (ui.section === 'boq' || ui.section === 'bills' || SCHED_SECTIONS.indexOf(ui.section) >= 0); }
   function goTo(part, sec) { ui.tab = part; ui.section = sec; ui.listOpen = ''; showView('projects'); renderProjects(); window.scrollTo(0, 0); }
@@ -1538,7 +1541,7 @@
       var ps = el('div', 'seg partseg');
       parts.forEach(function (g) {
         var us = usable(g.secs); if (!us.length) return;
-        ps.appendChild(btn(t('pt_' + g.id), g === grp ? 'active' : '', function () { var k = ui.tab + '/' + g.id; ui.section = us.indexOf(ui.lastSec[k]) >= 0 ? ui.lastSec[k] : us[0]; renderProjects(); window.scrollTo(0, 0); }));
+        ps.appendChild(btn((g.id !== 'price' && planShut(p, g.secs[0]) ? '🔒 ' : '') + t('pt_' + g.id), g === grp ? 'active' : '', function () { var k = ui.tab + '/' + g.id; ui.section = us.indexOf(ui.lastSec[k]) >= 0 ? ui.lastSec[k] : us[0]; renderProjects(); window.scrollTo(0, 0); }));
       });
       ui.lastSec[ui.tab + '/' + grp.id] = ui.section;
       root.appendChild(ps);
@@ -1552,7 +1555,7 @@
       var bar = el('div', 'subbar'), wrapS = el('div', 'subwrap'), fade = el('span', 'subfade'), addFn = addAction(p);
       fade.setAttribute('aria-hidden', 'true');
       wrapS.appendChild(seg); wrapS.appendChild(fade); bar.appendChild(wrapS);
-      if (addFn && ui.section !== 'overview' && sectionWritable(p, ui.section) && !bidClosed(p)) {
+      if (addFn && ui.section !== 'overview' && sectionWritable(p, ui.section) && !bidClosed(p) && !planShut(p, ui.section) && !(ui.section === 'boq' && ui.tab === 'bid' && !L.itemsOpen(p))) {
         var plus = el('button', 'subplus', '+'); plus.type = 'button'; plus.setAttribute('aria-label', t('add_entry'));
         plus.addEventListener('click', function () { buzz(); addFn(); });
         bar.appendChild(plus);
@@ -1563,6 +1566,15 @@
     swipeSecs = gsecs;
     var body = el('div', 'stack');
     root.appendChild(body);
+    if (planShut(p, ui.section)) {
+      if (!(SCHED_SECTIONS.indexOf(ui.section) >= 0 && hasPlan(p))) {
+        var pc = panel(null); pc.appendChild(el('h2', null, '🔒 ' + t('pl_closed'))); pc.appendChild(el('p', 'muted', t('pl_closed_x')));
+        var pb = btn(t('nx_boq_go'), '', function () { goTo('bid', 'boq'); }); pb.setAttribute('data-ro', '1'); pc.appendChild(pb); body.appendChild(pc);
+        var pnx = nextStepCard(p); if (pnx) body.appendChild(pnx); return;
+      }
+      body.appendChild(el('div', 'lockline', '🔒 ' + t('pl_read')));   // a plan made before stays to read
+    }
+    if (ui.section === 'schedule' && !bidClosed(p) && L.dealStage(p) !== 'lost') { var qc = qtyPanel(p); if (qc) body.appendChild(qc); }
     if (bidClosed(p)) {
       var cl = el('div', 'lockline'); cl.appendChild(el('span', null, t('pt_ro')));
       var cw = btn(t('pt_open_work'), '', function () { goTo('work', ui.section); }); cw.setAttribute('data-ro', '1'); cl.appendChild(cw); body.appendChild(cl);
@@ -1582,7 +1594,7 @@
   }
   document.addEventListener('click', function (ev) {
     var p = currentProject();
-    var gone = p && L.dealStage(p) === 'lost', shut = p && !gone && bidClosed(p);
+    var gone = p && L.dealStage(p) === 'lost', shut = p && !gone && (bidClosed(p) ? 'pt_ro' : planShut(p, ui.section) ? 'pl_read' : '');
     if (!p || (!p.sync && !gone && !shut) || !$('projDetail').contains(ev.target) || (!shut && sectionWritable(p, ui.section))) return;
     var tg = ev.target.closest && ev.target.closest('button, .boqrow, .pay, input, select, textarea, label, [role=button]');
     if (!tg) return;
@@ -1590,7 +1602,7 @@
     if (shut && (tg.hasAttribute('aria-expanded') || tg.closest('.blockrow, summary, .foldall'))) return;   // folding is reading
     if (tg.closest('.seg') || tg.classList.contains('backlink') || tg.closest('[data-ro]') || safe.indexOf((tg.textContent || '').trim()) >= 0) return;
     ev.stopPropagation(); ev.preventDefault();
-    toast(shut ? t('pt_ro') : gone ? t('bd_readonly') : t(p.sync.role === 'view' ? 'proj_view_only' : 'role_no_access'));
+    toast(shut ? t(shut) : gone ? t('bd_readonly') : t(p.sync.role === 'view' ? 'proj_view_only' : 'role_no_access'));
   }, true);
 
   /* panels that only summarise (not the lists you work in) can fold: fold = { key, sum (one line shown when folded), open (default open) }.
@@ -1883,6 +1895,21 @@
     var b = btn(t('pt_go_bid'), '', function () { goTo('bid', ui.lastSec && ui.lastSec.bid || 'boq'); }); b.setAttribute('data-ro', '1'); pn.appendChild(b); body.appendChild(pn);
     var n = nextStepCard(p); if (n) body.appendChild(n);
   }
+  /* quantities that changed after the durations were made */
+  function qtyPanel(p) {
+    var l = L.qtyChecks(p); if (!l.length) return null;
+    var pn = panel(null), ed = canWrite(p, 'info'); pn.classList.add('qtychk');
+    pn.appendChild(el('h3', null, '⚠ ' + t('qc_title', { n: l.length }))); pn.appendChild(el('p', 'muted small', t('qc_note')));
+    function done(use, id) { L.settleQty(p, use, id); save(); renderAll(); }
+    l.forEach(function (x) {
+      var r = el('div', 'qcrow'), tx = el('div', 'meta'); tx.appendChild(el('b', null, (x.it.no ? x.it.no + ' ' : '') + x.it.desc));
+      tx.appendChild(el('small', 'muted', x.was + ' → ' + x.it.qty + ' ' + x.it.unit + ' · ' + t('qc_days', { a: x.dur, b: x.to }))); r.appendChild(tx);
+      if (ed) { var g = el('div', 'bdbtn'); g.appendChild(btn(t('qc_use', { n: x.to }), 'primary', function () { done(true, x.it.id); })); g.appendChild(btn(t('qc_keep', { n: x.dur }), '', function () { done(false, x.it.id); })); r.appendChild(g); }
+      pn.appendChild(r);
+    });
+    if (ed && l.length > 1) pn.appendChild(btn(t('qc_all'), 'primary block', function () { rpTake(p, t('qc_all'), 'auto'); done(true); }));
+    return pn;
+  }
   /* the two parts on the first page of the project */
   function partsCard(p) {
     var st = L.dealStage(p), w = st === 'contract', done = p.status === 'completed', c = el('div', 'parts'), costs = seesCosts(p);
@@ -1895,7 +1922,7 @@
       var pl = 0, miss = 1, bc = bidCount(p), items = p.boq.filter(L.isItemRow), k = el('div', 'ptsteps'); try { var mp = MS.plan(p); pl = mp.kinds.length && !mp.unplanned; miss = !mp.kinds.length || MS.missing(p, mp).length; } catch (e) { pl = 0; }
       [['boq', t('boq'), st === 'bid'], costs ? ['rates', t('rates'), items.length && items.every(function (i) { return i.rate > 0; })] : null, ['schedule', t('sec_schedule'), pl], ['method', t('ms_short'), !miss], ['docs', t('pt_docs'), bc.ok === bc.n],
         costs ? ['submit', t('pt_submit'), p.deal && p.deal.sub] : null, costs ? ['result', t('pt_result'), p.deal && p.deal.won] : null].filter(Boolean).forEach(function (x) {
-        var b = btn((x[2] ? '✓ ' : '○ ') + x[1], x[2] ? 'ok' : '', function () { goTo('bid', x[0]); }); b.setAttribute('data-ro', '1'); k.appendChild(b);
+        var b = btn((x[2] ? '✓ ' : st === 'boq' && !/boq|rates/.test(x[0]) && !workShown(p) ? '🔒 ' : '○ ') + x[1], x[2] ? 'ok' : '', function () { goTo('bid', x[0]); }); b.setAttribute('data-ro', '1'); k.appendChild(b);
       });
       c.appendChild(k);
     }
@@ -2034,15 +2061,14 @@
   /* site staff: quantities and progress only, no rates or amounts */
   function secBoqSimple(body, p) {
     var s = L.boqSummary(p);
-    var pn = panel(t('boq_title'), { key: 'boq_sum', sum: pct(s.pct) });
-    pn.appendChild(kv(t('physical_pct'), pct(s.pct)));
-    pn.appendChild(budgetBar(s.pct, 100));
+    var pay = ui.tab === 'work', pn = panel(t('boq_title'), { key: 'boq_sum', sum: pay ? pct(s.pct) : t('boq_items_n', { n: s.count }) });
+    if (pay) { pn.appendChild(kv(t('physical_pct'), pct(s.pct))); pn.appendChild(budgetBar(s.pct, 100)); } else pn.appendChild(kv(t('boq_items_t'), String(s.count)));
     body.appendChild(pn);
     if (canWrite(p, 'g') && p.boq.some(function (i) { return L.isItemRow(i); })) {
       var trio0 = el('div', 'btnrow boqtrio');
       var pb = btn('📏 ' + (t('progress_short') || 'Progress'), '', function () { openProgress(p); });
       pb.setAttribute('data-ro', '1');
-      trio0.appendChild(pb);
+      if (pay) trio0.appendChild(pb);
       var qb0 = btn('📐 Takeoff', '', function () { try { if (window.CPQTO) window.CPQTO.open(p); } catch (err) { toast('QTO failed to open'); } });
       qb0.setAttribute('data-ro', '1');   // site staff measure too: quantities only, no rates
       trio0.appendChild(qb0);
@@ -2058,7 +2084,7 @@
       var pc = it.qty > 0 ? Math.round(it.done / it.qty * 100) : 0;
       var row = el('div', 'boqrow');
       row.appendChild(el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));
-      row.appendChild(el('div', 'detail', it.unit + ' · BoQ ' + it.qty + ' · ' + t('pg_upto') + ' ' + it.done + ' (' + pc + '%)'));
+      row.appendChild(el('div', 'detail', it.unit + ' · BoQ ' + it.qty + (pay ? ' · ' + t('pg_upto') + ' ' + it.done + ' (' + pc + '%)' : '')));
       var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; row.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); row.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))row.appendChild(btn('🔩 Bars','',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
       list.appendChild(row);
     });
@@ -2105,25 +2131,31 @@
       body.appendChild(info);
     }
   }
+  /* two pages of one BoQ. Bidding: the document (enter, correct, price, lock). Working: for payment (previous, this period, to date, certificate). */
   function secBoq(body, p) {
+    var pay = ui.tab === 'work';
     if (!seesCosts(p)) { secBoqSimple(body, p); return; }
     var s = L.boqSummary(p);
     var sm = L.projectSummary(state, p.id);
     var suppV = (p.blocks || []).some(function (b) { return b.supp; }) ? L.suppBlocks(p).reduce(function (a, b) { return a + L.suppBlockValue(p, b) - (b.sp && b.sp.sum || 0); }, 0) : 0;   // a supplementary block is not part of the main contract
     var differs = s.total > 0 && Math.abs(s.total - suppV - p.contractSum) >= 0.01;
 
-    var pn = panel(t('boq_title'), { key: 'boq_sum', sum: money(s.total) + ' · ' + pct(s.pct) });
+    var pn = panel(t('boq_title'), { key: 'boq_sum', sum: money(s.total) + (pay ? ' · ' + pct(s.pct) : '') });
     pn.appendChild(kv(t('boq_total'), money(s.total)));
-    pn.appendChild(kv(t('work_value'), money(s.earned)));
-    pn.appendChild(kv(t('physical_pct'), pct(s.pct)));
-    pn.appendChild(budgetBar(s.earned, s.total || 1));
-    pn.appendChild(kv(t('certified'), money(sm.certified)));
+    if (pay) {
+      var due = Math.max(0, L.round2(s.earned - L.certifiedWork(p)));
+      pn.appendChild(kv(t('work_value'), money(s.earned)));
+      pn.appendChild(kv(t('physical_pct'), pct(s.pct)));
+      pn.appendChild(budgetBar(s.earned, s.total || 1));
+      pn.appendChild(kv(t('certified'), money(sm.certified)));
+      pn.appendChild(kv(t('py_not_yet'), money(due), due > 0 ? 'pos' : ''));
+    } else pn.appendChild(kv(t('boq_items_t'), String(s.count)));
     if (differs && p.contractSum > 0) pn.appendChild(kv(t('boq_vs_contract'), money(L.round2(s.total - suppV - p.contractSum)), 'neg'));
     body.appendChild(pn);
 
     var trio = el('div', 'btnrow boqtrio');
-    if (p.boq.some(function (i) { return L.isItemRow(i); })) {
-      var pgb = btn('📏 ' + (t('progress_short') || 'Progress'), '', function () { openProgress(p); });
+    if (pay && p.boq.some(function (i) { return L.isItemRow(i); })) {
+      var pgb = btn('📏 ' + (t('progress_short') || 'Progress'), '', function () { goTo('work', 'progress'); });
       if (canWrite(p, 'g')) pgb.setAttribute('data-ro', '1');   // supervisors enter progress even where the rest of the BoQ is read-only
       trio.appendChild(pgb);
     }
@@ -2131,7 +2163,7 @@
     trio.appendChild(btn('🔩 Bars', '', function () { try { if (!window.CPBARS || typeof window.CPBARS.open !== 'function') { toast('Bar schedule module did not load. Reload the app and try again.'); return; } window.CPBARS.open(p); } catch (err) { console.error('Bar schedule open failed:', err); toast('Bar schedule failed to open: ' + (err && err.message ? err.message : err)); } }));
     var measure = dropBtn('📏 ' + t('measure_btn'), '', dropItems([].slice.call(trio.children)));
     var lkl = lockLine(p); if (lkl) body.insertBefore(lkl, body.firstChild);
-    body.appendChild(btn((L.workOpen(p) ? '' : '🔒 ') + t('cert_from_progress'), (p.boq.length && L.workOpen(p) ? 'primary ' : '') + 'block', function () {
+    if (pay) body.appendChild(btn((L.workOpen(p) ? '' : '🔒 ') + t('cert_from_progress'), (p.boq.length && L.workOpen(p) ? 'primary ' : '') + 'block', function () {
       if (!certGate(p)) return;
       var proposed = L.proposeCertGross(p);
       if (s.total <= 0 || proposed <= 0) { toast(t('nothing_to_certify')); return; }
@@ -2141,40 +2173,42 @@
     }));
     var row = el('div', 'btnrow');
     if (trio.children.length) row.appendChild(measure);
-    row.appendChild(dropBtn('＋ ' + t('add_boq'), '', ['item', 'note', 'line', 'sum', 'group'].map(function (k) { return { label: t('rt_' + k), run: function () { if (L.itemsOpen(p)) editRow(p, null, null, k); else addBlocked(p); } }; })));
+    if (pay) { if (canWrite(p, 'b') && L.dealStage(p) === 'contract') row.appendChild(btn('＋ ' + t('lk_new_work'), '', function () { addNewWork(p); })); }
+    else if (L.itemsOpen(p)) row.appendChild(dropBtn('＋ ' + t('add_boq'), '', ['item', 'note', 'line', 'sum', 'group'].map(function (k) { return { label: t('rt_' + k), run: function () { if (L.itemsOpen(p)) editRow(p, null, null, k); else addBlocked(p); } }; })));
     {
-      var acts = [{ label: t('import_boq'), run: function () { pickBoqFile(p); } }, { label: t('block_add'), run: function () { if (itemsGate(p)) addBlock(p); } }];
-      if (!L.itemsOpen(p) && isOwner(p)) acts.push({ label: '🔓 ' + t('lk_unlock'), run: function () { unlockBoq(p); } });
-      if (L.dealStage(p) === 'bid') acts.unshift({ label: '📄 ' + t('ad_btn'), run: function () { addendum(p); } });
+      var acts = !pay && L.itemsOpen(p) ? [{ label: t('import_boq'), run: function () { pickBoqFile(p); } }, { label: t('block_add'), run: function () { if (itemsGate(p)) addBlock(p); } }] : [];
+      if (!L.itemsOpen(p) && isOwner(p) && L.mayUnlock(p)) acts.push({ label: '🔓 ' + t('lk_unlock'), run: function () { unlockBoq(p); } });
+      if (!pay && L.dealStage(p) === 'bid') acts.unshift({ label: '📄 ' + t('ad_btn'), run: function () { addendum(p); } });
       if (p.deal && p.deal.log) acts.push({ label: t('lk_log'), run: function () { lockLog(p); } });
       if (p.boq.some(function (i) { return L.isGroupRow(i) || L.isLineRow(i); })) { acts.push({ label: t('boq_fold_all'), run: function () { boqFoldAll(p, true); } }); acts.push({ label: t('boq_unfold_all'), run: function () { boqFoldAll(p, false); } }); }
-      if (p.boq.length && !p.boq.some(L.isSumRow)) acts.push({ label: t('make_lines'), run: function () {
+      if (L.itemsOpen(p) && p.boq.length && !p.boq.some(L.isSumRow)) acts.push({ label: t('make_lines'), run: function () {
         if (!itemsGate(p)) return;
         if (!window.confirm(t('make_lines_ask'))) return;
         p.boq = L.migrateBoq(p.boq); save(); renderAll();
       } });
-      if (differs) acts.push({ label: t('set_contract_from_boq'), run: function () { if (L.dealStage(p) === 'contract' && !itemsGate(p)) return; p.contractSum = L.round2(s.total - suppV); save(); renderAll(); } });
+      if (pay && differs) acts.push({ label: t('set_contract_from_boq'), run: function () { if (L.dealStage(p) === 'contract' && !itemsGate(p)) return; p.contractSum = L.round2(s.total - suppV); save(); renderAll(); } });
       row.appendChild(dropBtn('⋯ ' + t('more_btn'), '', acts, true));
     }
     body.appendChild(row);
 
     if (!p.boq.length) {
       body.appendChild(el('p', 'empty', t('no_items')));
-      body.appendChild(btn(t('import_boq'), 'primary block', function () { pickBoqFile(p); }));
+      if (L.itemsOpen(p)) body.appendChild(btn(t('import_boq'), 'primary block', function () { pickBoqFile(p); }));
       return;
     }
     var itemsAll = p.boq.filter(function (i) { return L.isItemRow(i); }), fa = boqActive(p), shown = fa ? itemsAll.filter(function (i) { return boqMatch(p, i); }).length : itemsAll.length;
     if (itemsAll.length > 8 || fa) boqSearchBar(p, body, shown, itemsAll.length);
     var list = panel(null);
-    var subs = L.boqSubtotals(p), lineTotals = L.boqLineTotals(p);
-    if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) { boqTable(p, list, s, subs, lineTotals); body.appendChild(list); return; }
+    var subs = L.boqSubtotals(p), lineTotals = L.boqLineTotals(p), per = {};
+    if (pay) L.boqProgress(p).forEach(function (x) { per[x.item.id] = x; });
+    if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) { boqTable(p, list, s, subs, lineTotals, pay ? per : null); body.appendChild(list); return; }
     /* first row: the whole project in one line (tap to edit the project details) */
     var prj = el('div', 'boqrow typed sumrow projrow'), prjTop = el('div', 'boqtop'), prjMeta = el('div', 'meta');
     prjMeta.appendChild(el('span', 'boqtag', t('rt_project')));
     prjMeta.appendChild(el('div', 'title', p.name));
-    prjMeta.appendChild(el('div', 'detail', [p.client, p.location, t('boq_items_n', { n: s.count }), pct(s.pct)].filter(Boolean).join(' · ')));
+    prjMeta.appendChild(el('div', 'detail', [p.client, p.location, t('boq_items_n', { n: s.count }), pay ? pct(s.pct) : ''].filter(Boolean).join(' · ')));
     prjTop.appendChild(prjMeta);
-    prjTop.appendChild(el('div', 'boqamt', money(s.total)));
+    prjTop.appendChild(el('div', 'boqamt', money(pay ? s.earned : s.total)));
     prjTop.addEventListener('click', function () { editProject(p); });
     prj.appendChild(prjTop);
     list.appendChild(prj);
@@ -2221,10 +2255,10 @@
       if (L.isGroupRow(it)) { typed('grouprow', t('rt_group'), it.desc, null, null, true); return; }
       if (L.isLineRow(it)) {
         var lt = lineTotals[it.id];
-        typed('linerow', t('rt_line'), it.desc, lt ? (lt.earned > 0 ? t('work_value') + ': ' + money(lt.earned) : '') : t('line_no_total'), lt ? money(lt.amt) : money(0), true);
+        typed('linerow', t('rt_line'), it.desc, lt ? (pay ? t('py_contract') + ' ' + money(lt.amt) : '') : t('line_no_total'), lt ? money(pay ? lt.earned : lt.amt) : money(0), true);
         return;
       }
-      if (L.isSumRow(it)) { typed('sumrow', t('rt_sum_tag'), it.desc, subs[it.id].earned > 0 ? t('work_value') + ': ' + money(subs[it.id].earned) : '', money(subs[it.id].amt)); return; }
+      if (L.isSumRow(it)) { typed('sumrow', t('rt_sum_tag'), it.desc, pay ? t('py_contract') + ' ' + money(subs[it.id].amt) : '', money(pay ? subs[it.id].earned : subs[it.id].amt)); return; }
       if (L.isHeading(it)) { typed('noterow', t('rt_note'), label); return; }
       var r = el('div', 'boqrow');
       var top = el('div', 'boqtop');
@@ -2233,33 +2267,23 @@
       meta.appendChild(el('div', 'title', label));
       meta.appendChild(el('div', 'detail', it.qty + ' ' + it.unit + ' × ' + L.rateStr(it.rate) + ' = ' + money(L.itemAmount(it))));
       var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; var qd = Number.isFinite(Number(p.decimals)) ? Math.min(4, Math.max(0, Math.round(Number(p.decimals)))) : 2, qf = function (n) { return Number(n).toLocaleString(undefined, { minimumFractionDigits: qd, maximumFractionDigits: qd }); }, qdiff = Math.round((Number(it.done) - qtoQty) * 1e6) / 1e6, qoff = Math.abs(qdiff) >= Math.max(Math.pow(10, -qd) / 2, 0.0101), minis = [];   // up to 0.01 is rounding, not a difference
-      if (qtoQty > 1e-9) meta.appendChild(el('div', 'detail qto-inline' + (qoff ? ' qto-differs' : ''), t('qto_check', { q: qf(qtoQty), d: qf(it.done), u: it.unit }) + (qoff ? ' — ' + t('qto_differs', { n: qf(Math.abs(qdiff)) }) : ''))); (function(b){b.setAttribute('aria-label','Takeoff');minis.push(b);})(btn('📐','mini',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))(function(b){b.setAttribute('aria-label','Bars');minis.push(b);})(btn('🔩','mini',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
+      if (!pay && qtoQty > 1e-9) meta.appendChild(el('div', 'detail qto-inline', t('py_takeoff', { q: qf(qtoQty), u: it.unit })));
+      if (pay && qtoQty > 1e-9) meta.appendChild(el('div', 'detail qto-inline' + (qoff ? ' qto-differs' : ''), t('qto_check', { q: qf(qtoQty), d: qf(it.done), u: it.unit }) + (qoff ? ' — ' + t('qto_differs', { n: qf(Math.abs(qdiff)) }) : ''))); (function(b){b.setAttribute('aria-label','Takeoff');minis.push(b);})(btn('📐','mini',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))(function(b){b.setAttribute('aria-label','Bars');minis.push(b);})(btn('🔩','mini',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
       top.appendChild(meta);
       top.addEventListener('click', function () { editRow(p, it); });
       top.appendChild(menuBtn());
       r.appendChild(top);
 
-      var dn = el('div', 'boqdone');
-      var inp = document.createElement('input');
-      inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal'; inp.placeholder = '0';
-      inp.value = it.done || '';
-      inp.setAttribute('aria-label', it.desc + ' – ' + t('done_to_date'));
-      closeInput(inp, p);
-      inp.addEventListener('change', function () {
-        var v = parseFloat(inp.value);
-        it.done = isFinite(v) && v > 0 ? Math.round(v * 1e6) / 1e6 : 0;
-        var floor = L.lockedSnap(p)[it.id] || 0;
-        if (it.done < floor) { it.done = floor; toast(t('qty_locked', { n: floor })); }
-        save(); renderProjects();
-      });
-      dn.appendChild(inp);
-      minis.forEach(function (b) { dn.appendChild(b); });
-      var ratio = it.qty > 0 ? it.done / it.qty : 0;
-      dn.appendChild(budgetBar(Math.min(it.done, it.qty), it.qty || 1));
-      dn.appendChild(el('small', null, pct(ratio * 100)));
-      r.appendChild(dn);
-      if (it.done > it.qty) r.appendChild(el('div', 'overqty', t('over_qty')));
-      if (it.done > 0) r.appendChild(el('div', 'detail', t('work_value') + ': ' + money(L.itemEarned(it))));
+      var dn = el('div', 'boqdone' + (pay ? ' paydone' : ''));
+      if (pay) {   // the quantity is entered in Site, Progress; here it is only shown
+        var x = per[it.id] || { prev: 0, cur: 0, total: 0 }, ratio = it.qty > 0 ? it.done / it.qty : 0;
+        r.appendChild(el('div', 'payline', t('py_prev') + ' ' + qf(x.prev) + ' · ' + t('py_cur') + ' ' + qf(x.cur) + ' · ' + t('py_total') + ' ' + qf(x.total) + ' ' + it.unit));
+        minis.forEach(function (b) { dn.appendChild(b); });
+        dn.appendChild(budgetBar(Math.min(it.done, it.qty), it.qty || 1));
+        dn.appendChild(el('small', null, pct(ratio * 100))); r.appendChild(dn);
+      } else if (minis.length) { minis.forEach(function (b) { dn.appendChild(b); }); r.appendChild(dn); }
+      if (pay && it.done > it.qty) r.appendChild(el('div', 'overqty', t('over_qty')));
+      if (pay && it.done > 0) r.appendChild(el('div', 'detail', t('work_value') + ': ' + money(L.itemEarned(it))));
       swipeRow(r, function () { boqRowMenu(p, it, pos); }, function () { editRow(p, it); });
       list.appendChild(r);
     });
@@ -2306,6 +2330,7 @@
       if (st === 'bid' && mayLock1(p) && seesCosts(p)) acts.push([t('ad_btn'), 'primary', function () { addendum(p); }]);
       if (st === 'contract' && !sup && canWrite(p, 'b')) acts.push([t('lk_add_supp'), 'primary', function () { addNewWork(p); }]);
       if (st === 'lost') { m.appendChild(el('p', 'muted small', t('bd_readonly'))); }
+      else if (isOwner(p) && !(sup && st === 'contract') && !L.mayUnlock(p)) m.appendChild(el('p', 'note', t('lk_with_client')));
       else if (isOwner(p)) acts.push(['🔓 ' + t('lk_unlock'), '', function () { if (sup && st === 'contract') unlockSupp(p, sup); else unlockBoq(p); }]);
       else m.appendChild(el('p', 'muted small', t('lk_owner_only')));
     } else {
@@ -2446,6 +2471,7 @@
   }
   function unlockBoq(p) {
     if (!isOwner(p)) { toast(t('lk_owner_only')); return; }
+    if (!L.mayUnlock(p)) { toast(t('lk_with_client')); return; }
     askReason(p, t('lk_unlock'), t('lk_unlock_note'), function (why) { L.dealStep(p, 'unlock', { by: meName(), why: why }, Date.now()); save(); renderAll(); toast('🔓 ' + t('lk_is_open')); });
   }
   function relockBoq(p) {
@@ -2727,7 +2753,7 @@
       var names = {}; (p.blocks || []).forEach(function (b) { names[b.name.toLowerCase()] = b; });
       var map = {}; p.blocks = (tmp.blocks || []).map(function (b) { var o = names[b.name.toLowerCase()]; map[b.id] = o ? o.id : b.id; return o || b; });
       d.rows.forEach(function (i) { if (i.blk) i.blk = map[i.blk] || i.blk; });
-      p.boq = d.rows; L.dealStep(p, 'addendum', { by: meName(), was: was, now: now }, Date.now());
+      var qs0 = L.qtySnap(p); p.boq = d.rows; L.dealStep(p, 'addendum', { by: meName(), was: was, now: now, qs: qs0 }, Date.now());
       close(); save(); renderAll(); toast(t('ad_done'));
     }));
     m.appendChild(btn(t('cancel'), 'block', close));
@@ -2770,11 +2796,13 @@
       var qtoVal=window.CPQTO?window.CPQTO.totalFor(p,it):0; pane.appendChild(kv('QTO measured',qtoVal.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(it.unit||''))); pane.appendChild(btn('📐 Open takeoff sheet','block',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))pane.appendChild(btn('🔩 Open bar schedule','block',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
       pane.appendChild(kv(t('rate'), L.rateStr(it.rate)));
       pane.appendChild(kv(t('amount'), money(L.itemAmount(it))));
+      if (ui.tab === 'work') {
       pane.appendChild(kv(t('done_to_date'), String(it.done || 0)));
       var ratio = it.qty > 0 ? it.done / it.qty * 100 : 0;
       pane.appendChild(budgetBar(Math.min(it.done || 0, it.qty || 1), it.qty || 1));
       pane.appendChild(kv('%', pct(ratio)));
       pane.appendChild(kv(t('work_value'), money(L.itemEarned(it))));
+      }
     }
     var row = el('div', 'btnrow');
     row.appendChild(btn(t('edit') || 'Edit', 'primary', function () { editRow(p, it); }));
@@ -2857,10 +2885,13 @@
   }
 
   /* BoQ as a table (computer screens): same data, same edit and menu actions as the phone rows */
-  function boqTable(p, list, s, subs, lineTotals) {
-    var md = el('div', 'md'), wrap = el('div', 'tblwrap'), pane = el('aside', 'mdpane'), tb = document.createElement('table'); tb.className = 'grid boqgrid';
+  /* per = what boqProgress gives for every item: then it is the payment table of Working, otherwise the BoQ document */
+  function boqTable(p, list, s, subs, lineTotals, per) {
+    var pay = !!per, W = pay ? 10 : 7;   // columns before the menu
+    var md = el('div', 'md'), wrap = el('div', 'tblwrap'), pane = el('aside', 'mdpane'), tb = document.createElement('table'); tb.className = 'grid boqgrid ' + (per ? 'paytbl' : 'doctbl');
     var hd = document.createElement('thead'), hr = document.createElement('tr');
-    [[t('item_no'), ''], [t('item_desc'), ''], [t('unit') || 'Unit', ''], [t('qty') || 'Qty', 'num'], ['QTO', 'num'], [t('rate') || 'Rate', 'num'], [t('amount') || 'Amount', 'num'], [t('done_to_date') || 'Done', 'num'], ['%', 'num'], [t('work_value') || 'Value', 'num'], ['', '']].forEach(function (c) {
+    (pay ? [[t('item_no'), ''], [t('item_desc'), ''], [t('unit') || 'Unit', ''], [t('py_contract_q'), 'num'], [t('py_prev'), 'num'], [t('py_cur'), 'num'], [t('py_total'), 'num'], ['%', 'num'], [t('rate') || 'Rate', 'num'], [t('py_amount'), 'num'], ['', '']]
+      : [[t('item_no'), ''], [t('item_desc'), ''], [t('unit') || 'Unit', ''], [t('qty') || 'Qty', 'num'], ['QTO', 'num'], [t('rate') || 'Rate', 'num'], [t('amount') || 'Amount', 'num'], ['', '']]).forEach(function (c) {
       var th = document.createElement('th'); th.textContent = c[0]; if (c[1]) th.className = c[1]; hr.appendChild(th);
     });
     hd.appendChild(hr); tb.appendChild(hd);
@@ -2883,7 +2914,7 @@
       if (it) tr.addEventListener('contextmenu', function (e) { e.preventDefault(); boqRowMenu(p, it, pos); });
       tbd.appendChild(tr); return tr;
     }
-    row('p', [{ v: '' }, { v: p.name + (p.client ? ' · ' + p.client : '') }, { span: 4, v: t('boq_items_n', { n: s.count }) }, { cls: 'num', v: money(s.total) }, { v: '' }, { cls: 'num', v: pct(s.pct) }, { v: '' }], function () { editProject(p); });
+    row('p', [{ v: '' }, { v: p.name + (p.client ? ' · ' + p.client : '') }, { span: pay ? 5 : 4, v: t('boq_items_n', { n: s.count }) }].concat(pay ? [{ cls: 'num', v: pct(s.pct) }, { v: '' }, { cls: 'num', v: money(s.earned) }] : [{ cls: 'num', v: money(s.total) }]), function () { editProject(p); });
     var fa = boqActive(p);
     var hid = fa ? {} : boqHidden(p);
     p.boq.forEach(function (it, pos) {
@@ -2892,31 +2923,22 @@
       var bh = fa ? null : blockStarts(p, pos);
       if (bh) {
         var bt = blockText(p, bh), fo = isFolded(p, bh.id);
-        var btr = row('blockrow', [{ v: (fo ? '▸ ' : '▾ ') + bh.name, span: 4 }, { v: bt.line, span: 2 }, { cls: 'num', v: bt.total }, { v: '' }, { v: '' }, { v: '' }], function () { setFold(p, bh.id, !fo); renderAll(); });
+        var btr = row('blockrow', [{ v: (fo ? '▸ ' : '▾ ') + bh.name, span: 4 }, { v: bt.line, span: W - 5 }, { cls: 'num', v: bt.total }], function () { setFold(p, bh.id, !fo); renderAll(); });
         btr.setAttribute('data-blk', bh.id); var bm = btn('⋯', 'boqmenu', function (e) { if (e) e.stopPropagation(); blockMenu(p, bh); }); btr.lastChild.appendChild(bm);
       }
       if (!fa && it.blk && isFolded(p, it.blk)) return;
       if (!fa && hid[it.id]) return;
       var tog = function () { setRowFold(p, it.id, !rowFolded(p, it.id)); renderAll(); }, fmark = (rowFolded(p, it.id) ? '▸ ' : '▾ ');
-      if (L.isGroupRow(it)) { row('g', [{ v: it.no || '' }, { span: 9, v: fmark + it.desc }], edit, pos, it, tog); return; }
-      if (L.isLineRow(it)) { var lt = lineTotals[it.id]; row('l', [{ v: it.no || '' }, { span: 5, v: fmark + it.desc }, { cls: 'num', v: lt ? money(lt.amt) : money(0) }, { v: '' }, { v: '' }, { cls: 'num', v: lt && lt.earned > 0 ? money(lt.earned) : '' }], edit, pos, it, tog); return; }
-      if (L.isSumRow(it)) { row('s', [{ v: it.no || '' }, { span: 5, v: it.desc }, { cls: 'num', v: money(subs[it.id].amt) }, { v: '' }, { v: '' }, { cls: 'num', v: subs[it.id].earned > 0 ? money(subs[it.id].earned) : '' }], edit, pos, it); return; }
-      if (L.isHeading(it)) { row('n', [{ v: it.no || '' }, { span: 9, v: it.desc }], edit, pos, it); return; }
-      var ratio = it.qty > 0 ? it.done / it.qty * 100 : 0;
-      var qtoCell=window.CPQTO?window.CPQTO.totalFor(p,it):0; var tr = row('', [{ v: it.no || '' }, { v: it.desc }, { v: it.unit }, { cls: 'num', v: it.qty }, { cls: 'num qto-link', v: qtoCell? qtoCell.toLocaleString(undefined,{maximumFractionDigits:4}):'—' }, { cls: 'num', v: L.rateStr(it.rate) }, { cls: 'num', v: money(L.itemAmount(it)) }, { cls: 'num', v: '' }, { cls: 'num', v: pct(ratio) }, { cls: 'num', v: it.done > 0 ? money(L.itemEarned(it)) : '' }], edit, pos, it);
-      var inp = document.createElement('input');
-      inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal'; inp.placeholder = '0'; inp.className = 'cell';
-      inp.value = it.done || '';
-      inp.setAttribute('aria-label', it.desc + ' – ' + t('done_to_date'));
-      closeInput(inp, p);
-      inp.addEventListener('change', function () {
-        var v = parseFloat(inp.value);
-        it.done = isFinite(v) && v > 0 ? Math.round(v * 1e6) / 1e6 : 0;
-        var floor = L.lockedSnap(p)[it.id] || 0;
-        if (it.done < floor) { it.done = floor; toast(t('qty_locked', { n: floor })); }
-        save(); renderProjects();
-      });
-      tr.children[7].appendChild(inp);
+      if (L.isGroupRow(it)) { row('g', [{ v: it.no || '' }, { span: W - 1, v: fmark + it.desc }], edit, pos, it, tog); return; }
+      if (L.isLineRow(it)) { var lt = lineTotals[it.id]; row('l', [{ v: it.no || '' }, { span: W - 2, v: fmark + it.desc }, { cls: 'num', v: money(lt ? (pay ? lt.earned : lt.amt) : 0) }], edit, pos, it, tog); return; }
+      if (L.isSumRow(it)) { row('s', [{ v: it.no || '' }, { span: W - 2, v: it.desc }, { cls: 'num', v: money(pay ? subs[it.id].earned : subs[it.id].amt) }], edit, pos, it); return; }
+      if (L.isHeading(it)) { row('n', [{ v: it.no || '' }, { span: W - 1, v: it.desc }], edit, pos, it); return; }
+      if (pay) {
+        var x = per[it.id] || { prev: 0, cur: 0, total: 0 }, q = function (n) { return n ? Number(n).toLocaleString(undefined, { maximumFractionDigits: 3 }) : '\u2013'; };
+        row(it.done > it.qty ? 'over' : '', [{ v: it.no || '' }, { v: it.desc }, { v: it.unit }, { cls: 'num', v: q(it.qty) }, { cls: 'num', v: q(x.prev) }, { cls: 'num cur', v: q(x.cur) }, { cls: 'num', v: q(x.total) }, { cls: 'num', v: pct(it.qty > 0 ? it.done / it.qty * 100 : 0) }, { cls: 'num', v: L.rateStr(it.rate) }, { cls: 'num', v: money(L.itemEarned(it)) }], edit, pos, it);
+        return;
+      }
+      var qtoCell = window.CPQTO ? window.CPQTO.totalFor(p, it) : 0, tr = row('', [{ v: it.no || '' }, { v: it.desc }, { v: it.unit }, { cls: 'num', v: it.qty }, { cls: 'num qto-link', v: qtoCell ? qtoCell.toLocaleString(undefined, { maximumFractionDigits: 4 }) : '\u2014' }, { cls: 'num', v: L.rateStr(it.rate) }, { cls: 'num', v: money(L.itemAmount(it)) }], edit, pos, it);
       tr.children[4].title='Open QTO measurement sheet'; tr.children[4].style.cursor='pointer'; tr.children[4].addEventListener('click',function(e){e.stopPropagation();if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));});
     });
     tb.appendChild(tbd); wrap.appendChild(tb); md.appendChild(wrap);
@@ -4689,7 +4711,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.112.1', APP_BUILD = 177;
+  var APP_VERSION = '2.113.0', APP_BUILD = 178;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
