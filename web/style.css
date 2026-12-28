@@ -1421,3 +1421,15 @@ button.ptrow { display: flex; align-items: center; gap: 12px; width: 100%; text-
 .ptsteps { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px 42px; } .ptsteps button { margin: 0; min-height: 44px; padding: 4px 10px; font-size: .88rem; } .ptsteps .ok { color: var(--in); }
 .biddocs .importlist { max-height: none; }
 .partseg button, .partseg button.active { border-radius: 8px; }
+
+/* ---- the share window (share.js) ---- */
+.sharewin .modal { gap: 8px; } .sharewin .modal button { margin-top: 0; }
+.shhead { display: flex; align-items: flex-start; gap: 10px; } .shhead h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; } .shhead button { flex: none; }
+.sharebody { display: flex; flex-direction: column; gap: 10px; } .sharebody p { margin: 0; } .sharebody h3 { margin: 8px 0 0; font-size: 1rem; }
+.shrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; background: var(--bg); border-radius: 14px; }
+.shname { flex: 1 1 130px; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; } .shname small { opacity: .7; }
+.shacts { display: flex; gap: 8px; align-items: center; flex: 0 1 auto; min-width: 0; max-width: 100%; } .shacts select { min-width: 0; flex: 1 1 auto; max-width: 190px; }
+.shmsg { width: 100%; font: inherit; font-size: .85rem; } .shsend button { flex: 1; } .shmail { width: 100%; }
+.shareopen { margin-left: auto; flex: none; }
+.shrights { display: flex; flex-direction: column; gap: 8px; margin-top: -6px; } .shrights .linkbtn { background: transparent; border: 0; color: var(--accent); align-self: flex-start; padding: 4px 10px; }
+@media (max-width: 520px) { #topShare:not([hidden]) ~ #topAbout { display: none; } }   /* About is also in Settings */
