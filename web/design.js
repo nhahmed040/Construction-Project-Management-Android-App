@@ -444,7 +444,7 @@
       var row = A.el('div', 'boqrow');
       row.appendChild(A.el('div', 'title', (r.item.no ? r.item.no + '  ' : '') + r.item.desc));
       var pc = r.oldRate > 0 ? ' (' + (r.newRate >= r.oldRate ? '+' : '') + (Math.round((r.newRate / r.oldRate - 1) * 1000) / 10) + '%)' : '';
-      row.appendChild(A.el('div', 'detail', (r.oldRate ? A.money(r.oldRate) : '–') + '  →  ' + A.money(r.newRate) + ' / ' + r.item.unit + (r.changed && r.oldRate ? pc : '') + (r.ok ? '' : '  ⚠ ' + t('dz_an_incomplete'))));
+      row.appendChild(A.el('div', 'detail', (r.oldRate ? A.money(r.oldRate) : '–') + '  →  ' + A.money(r.newRate) + ' / ' + r.item.unit + (r.changed && r.oldRate ? pc : '') + (r.ok ? '' : '  ⚠ ' + t('dz_an_incomplete')) + (L.unitClashes(r.an, A.lib()).length ? '  ⚠ ' + t('dz_unit_clash_short') : '')));
       row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('data-ro', '1');
       row.addEventListener('click', function () { v.item = r.item.id; v.tab = 'an'; A.renderAll(); window.scrollTo(0, 0); });
       list.appendChild(row);
@@ -780,6 +780,7 @@
       hd.appendChild(r0);
     }
     body.appendChild(hd);
+    var clash = {}; L.unitClashes(an, lib).forEach(function (x) { clash[x.line.id] = x.entry; });
     function section(title, kind, rows, add) {
       var pn = A.panel(title);
       if (!rows.length) pn.appendChild(A.el('p', 'muted small', t('dz_lib_empty')));
@@ -789,6 +790,7 @@
         else if (kind === 'labs') { ttl = x.trade; det = x.no + ' × ' + x.uf + ' × ' + (x.wage ? fnum(x.wage) : '⚠ ' + t('dz_price_missing')) + ' = ' + A.money(x.no * x.uf * x.wage) + ' / ' + t('dz_an_day'); }
         else { ttl = x.name; det = x.no + ' × ' + x.uf + ' × ' + (x.rental ? fnum(x.rental) : '⚠ ' + t('dz_price_missing')) + ' = ' + A.money(x.no * x.uf * x.rental) + ' / ' + t('dz_an_day'); }
         r.appendChild(A.el('div', 'title', (x.pin ? '📌 ' : '') + ttl)); r.appendChild(A.el('div', 'detail', det));
+        if (kind === 'mats' && clash[x.id]) r.appendChild(A.el('div', 'warn', t('dz_unit_clash', { a: x.unit, b: L.entryUnit(clash[x.id]) })));
         if (edit) { r.tabIndex = 0; r.setAttribute('role', 'button'); r.addEventListener('click', function () { editLine(p, A, an, kind, x); }); }
         pn.appendChild(r);
       });
@@ -827,13 +829,13 @@
       })); else tp.appendChild(A.el('div', 'warn', t('dz_locked')));
       rb.appendChild(A.btn(t('dz_an_refresh'), '', function () {
         var n = 0, before = L.analysisCalc(an).total;
-        an.mats.forEach(function (m) { var x = lib.materials.filter(function (y) { return y.id === m.ref; })[0]; if (x && L.matUnitPrice(x) && L.matUnitPrice(x) !== m.price && !m.pin) { m.price = L.matUnitPrice(x); n++; } });
+        an.mats.forEach(function (m) { var x = lib.materials.filter(function (y) { return y.id === m.ref; })[0]; var pr = x ? L.linePrice(x, m.unit) : 0; if (pr > 0 && pr !== m.price && !m.pin) { m.price = pr; n++; } });
         an.labs.forEach(function (m) { var x = lib.labour.filter(function (y) { return y.id === m.ref; })[0]; if (x && x.wage && x.wage !== m.wage && !m.pin) { m.wage = x.wage; n++; } });
         an.eqps.forEach(function (m) { var x = lib.equipment.filter(function (y) { return y.id === m.ref; })[0]; if (x && x.rental && x.rental !== m.rental && !m.pin) { m.rental = x.rental; n++; } });
         if (n) L.noteTotal(an, before, 'refresh');
         A.save(); A.renderAll(); A.toast(t('dz_an_refreshed', { n: n }));
       }));
-      rb.appendChild(A.btn('📚 ' + t('dz_save_tpl'), '', function () { var sv = addTemplates(A, [L.templateFromAnalysis(an, it)])[0]; if (sv) { an.apu = sv.id; an.apuRev = sv.rev || 1; A.save(); A.renderAll(); } A.toast(t('dz_tpl_saved')); }));
+      rb.appendChild(A.btn('📚 ' + t('dz_save_tpl'), '', function () { var sv = addTemplates(A, [L.templateFromAnalysis(an, it, lib)])[0]; if (sv) { an.apu = sv.id; an.apuRev = sv.rev || 1; A.save(); A.renderAll(); } A.toast(t('dz_tpl_saved')); }));
       rb.appendChild(A.btn('🔗 ' + t('dz_link_lib'), '', function () { linkApu(p, A, an, it); }));
       rb.appendChild(A.btn(t('delete'), '', function () {
         if (!window.confirm(t('dz_an_delete'))) return;
@@ -921,7 +923,7 @@
       { key: 'aUnit', label: t('dz_f_analysis_unit'), type: 'text', value: x.aUnit, max: 12 },
       { key: 'conv', label: t('dz_f_conversion'), type: 'number', min: 0, value: x.conv || 1 },
       { key: 'vatIn', label: t('dz_f_vat'), type: 'select', value: x.vat > 0 ? 'yes' : 'no', options: [{ value: 'no', label: t('dz_vat_no') }, { value: 'yes', label: t('dz_vat_yes') }] },
-      { key: 'transport', label: t('dz_f_transport'), type: 'number', min: 0, max: 100, value: x.transport || '' },
+      { key: 'transport', label: t('dz_f_transport'), type: 'number', min: 0, max: 1000, value: x.transport || '' },
       { key: 'alias', label: t('dz_f_alias'), type: 'text', value: x.alias || '', max: 160 },
       { key: 'group', label: t('dz_f_group'), type: 'text', value: x.group, max: 30 },
       { key: 'date', label: t('dz_f_date'), type: 'date', value: x.date || '' },
@@ -952,6 +954,7 @@
     var tot = { lines: 0, items: 0 };
     A.projects().forEach(function (q) { if ((q.design && !L.designLocked(q, 'boq')) || (!q.design && q.analyses && q.analyses.length && L.ratesOpen(q))) A.checkpoint(q, t('rp_push')); });
     live.forEach(function (list) { var r = { lines: 0, items: 0 }; changes.forEach(function (c) { var x = L.propagatePrice(list, c.kind, c.entry, why); r.lines += x.lines; }); tot.lines += r.lines; });
+    A.save();   // what the user agreed to is kept at once, whoever asked for it
     A.toast(t('dz_price_pushed', { n: tot.lines, m: pv.items }));
   }
   var LIB_SAN = { materials: 'sanitizeMat', labour: 'sanitizeLab', equipment: 'sanitizeEqp' };
@@ -984,7 +987,7 @@
     if (!S) return;
     /* only the lines you already had count as "same" (exact name, or 90% alike); lines of the starter list itself are never dropped against each other (class B and class A blocks, T- and L-sections are different materials) */
     function snap(list, key) { return list.map(function (x) { return String(x[key]).toLowerCase().trim(); }); }
-    function has(own, added, name) { var n = String(name).toLowerCase().trim(); return added.indexOf(n) >= 0 || own.some(function (k) { return k === n || L.descSimilarity(k, n) >= 0.9; }); }
+    function has(own, added, name) { var n = String(name).toLowerCase().trim(); return added.indexOf(n) >= 0 || own.some(function (k) { return k === n || (!L.classDiffers(k, n) && L.descSimilarity(k, n) >= 0.9); }); }
     var n = 0, ownM = snap(lib.materials, 'desc'), ownL = snap(lib.labour, 'trade'), ownE = snap(lib.equipment, 'name'), addM = [], addL = [], addE = [];
     S.materials.forEach(function (m) { if (has(ownM, addM, m[0])) return; addM.push(String(m[0]).toLowerCase().trim()); var x = L.sanitizeMat({ desc: m[0], pUnit: m[1], aUnit: m[2], conv: m[3], transport: m[4], group: m[5] }); if (x) { lib.materials.push(x); n++; } });
     S.labour.forEach(function (m) { if (has(ownL, addL, m)) return; addL.push(String(m).toLowerCase().trim()); var x = L.sanitizeLab({ trade: m }); if (x) { lib.labour.push(x); n++; } });
@@ -1019,25 +1022,17 @@
           var got = L.priceLibFromSheets(all), n = got.materials.length + got.labour.length + got.equipment.length;
           if (!n) { A.toast(t('dz_lib_none')); return; }
           var lib = A.lib();
-          function merge(key, kind) {
-            got[kind].forEach(function (x) {
-              var at = -1; lib[kind].forEach(function (y, i) { if (at < 0 && String(y[key]).toLowerCase() === String(x[key]).toLowerCase()) at = i; });
-              if (at >= 0) { x.id = lib[kind][at].id; if (lib[kind][at].alias && !x.alias) x.alias = lib[kind][at].alias; if (lib[kind][at].local && !x.local) x.local = lib[kind][at].local; lib[kind][at] = x; } else lib[kind].push(x);   // names tied to the entry earlier survive a new price list
-            });
-          }
           function apply(replace) {
             var pc = L.priceChanges(lib, got);   // against the list as it was, before anything is replaced
-            if (replace) { lib.materials = []; lib.labour = []; lib.equipment = []; }
-            merge('desc', 'materials'); merge('trade', 'labour'); merge('name', 'equipment');
-            if (got.markup) { lib.overhead = got.markup.overhead; lib.profit = got.markup.profit; }
+            L.mergePriceLib(lib, got, replace, L.todayStr());
             if (got.info) lib.lastImport = L.sanitizeLastImport({ label: got.info.label, date: got.info.date || L.todayStr(), count: pc.count, added: pc.added, up: pc.up, down: pc.down, same: pc.same, avg: pc.avg, top: pc.top });
             A.save(); A.renderAll(); A.toast(t('dz_lib_imported', { n: n }));
             var un = 0, uc = 0; A.projects().forEach(function (q) { if (q.design) { var mm = L.missingPrices(q.design.boq, q.design.analyses, lib); un += mm.length; uc += L.bulkLinks(mm, lib, 0.8).length; } });
             if (un) setTimeout(function () { A.toast(t('dz_import_unmatched', { n: un, m: uc })); }, 2500);
-            if (got.info && pc.changes.length) {
+            if (pc.changes.length) {
               var changed = [];
               pc.changes.forEach(function (c) { var e = lib[c.kind].filter(function (y) { return String(y[{ materials: 'desc', labour: 'trade', equipment: 'name' }[c.kind]]).toLowerCase().trim() === String(c.name).toLowerCase().trim(); })[0]; if (e) changed.push({ kind: c.kind, entry: e }); });
-              if (changed.length) setTimeout(function () { pushPrices(A, changed, 'quarter'); }, 50);
+              if (changed.length) setTimeout(function () { pushPrices(A, changed, got.info ? 'quarter' : 'price'); A.renderAll(); }, 50);
             }
           }
           if (!lib.materials.length && !lib.labour.length && !lib.equipment.length) { apply(true); return; }
@@ -1290,6 +1285,7 @@
       onDelete: isNew ? null : function () {
         if (!window.confirm(t('cf_delete_row', { name: (it.no ? it.no + ' ' : '') + it.desc }))) return false;
         d.boq = d.boq.filter(function (a) { return a.id !== it.id; });
+        d.analyses = d.analyses.filter(function (z) { return z.itemId !== it.id; });   // its analysis goes with it
         A.save(); A.renderAll(); return true;
       }
     });

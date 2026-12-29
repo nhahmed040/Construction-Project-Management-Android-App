@@ -29,7 +29,8 @@ lib.materials.push(L.sanitizeMat({ desc: 'Cement bag PPC', pUnit: 'Bag', aUnit: 
 var s2 = L.suggestLib('materials', 'Cement PPC bag', lib, 3, 'kg');
 assert.ok(s2.some(function (x) { return x.entry.desc === 'Cement bag PPC' && x.unitOk === false; }));
 assert.strictEqual(L.unitFit('M³', { aUnit: 'm3' }, 'materials'), true);
-assert.strictEqual(L.unitFit('kg', { pUnit: 'Qtl' }, 'materials'), false);
+assert.strictEqual(L.unitFit('kg', { pUnit: 'Qtl' }, 'materials'), true);   // converted: 1 quintal = 100 kg
+assert.strictEqual(L.unitFit('kg', { pUnit: 'M3' }, 'materials'), false);
 assert.strictEqual(L.unitFit('kg', { pUnit: '' }, 'materials'), null);
 assert.strictEqual(L.unitFit('day', { rental: 5 }, 'equipment'), null);
 /* 3. bulk: only close matches in the same unit */
