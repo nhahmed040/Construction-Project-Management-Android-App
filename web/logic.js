@@ -657,6 +657,8 @@
   function priceOrNull(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.min(v, 1e12) : null; }
   /* a percentage 0..100 (loading, unloading and transport on top of the supply price) */
   function pct(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.min(Math.round(v * 100) / 100, 100) : 0; }
+  /* loading and transport can cost more than the material itself (sand from far away), so this one may pass 100% */
+  function transportPct(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.min(Math.round(v * 100) / 100, 1000) : 0; }
   /* the past values of one price, newest first: [date, value] pairs (about two years of quarterly updates, at most 12) */
   function sanitizeHist(h) {
     var out = [];
@@ -668,7 +670,7 @@
     if (!x || typeof x !== 'object' || !str(x.desc, 120)) return null;
     var conv = Number(x.conv);
     return withHist({ id: validId(x.id) ? x.id : newId(), code: str(x.code, 20), desc: str(x.desc, 120), pUnit: str(x.pUnit, 20), price: priceOrNull(x.price),
-      aUnit: str(x.aUnit, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, transport: pct(x.transport), vat: pct(x.vat), group: str(x.group, 30), date: isDate(x.date) ? x.date : '', qtr: str(x.qtr, 30),
+      aUnit: str(x.aUnit, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, transport: transportPct(x.transport), vat: pct(x.vat), group: str(x.group, 30), date: isDate(x.date) ? x.date : '', qtr: str(x.qtr, 30),
       note: str(x.note, 200), sub: x.sub === true, alias: str(x.alias, 160), local: str(x.local, 80) }, x);
   }
   function sanitizeLab(x) {
@@ -723,6 +725,32 @@
     out.top = out.changes.slice().sort(function (a, b) { return Math.abs(b.pct) - Math.abs(a.pct); }).slice(0, 8).map(function (r) { return { name: r.name, old: r.old, now: r.now, pct: r.pct }; });
     return out;
   }
+  /* put a newly read price list into the library. The entry with the same name keeps its id (the analyses are tied to it), its other names and its price history.
+     Update: a blank price in the file keeps the price you have. Replace: entries that are not in the file go, and a blank price stays blank. */
+  function mergePriceLib(lib, got, replace, today) {
+    ['materials', 'labour', 'equipment'].forEach(function (k) {
+      var nk = NAME_KEY[k], pf = PRICE_FIELD[k], was = lib[k], list = replace ? [] : was;
+      function find(l, x) { var n = lcase(x[nk]); for (var i = 0; i < l.length; i++) if (lcase(l[i][nk]) === n) return i; return -1; }
+      got[k].forEach(function (x) {
+        var at = find(list, x), o = at >= 0 ? list[at] : was[find(was, x)];
+        if (o) {
+          x.id = o.id;
+          ['alias', 'local'].forEach(function (f) { if (o[f] && !x[f]) x[f] = o[f]; });
+          if (o.hist && !x.hist) x.hist = o.hist.slice();
+          if (!replace) ['code', 'group', 'note'].forEach(function (f) { if (o[f] && !x[f]) x[f] = o[f]; });
+          if (!(x[pf] > 0) && o[pf] > 0 && !replace) {
+            [pf, 'date', 'qtr', 'pUnit', 'aUnit', 'conv', 'vat', 'transport', 'sub'].forEach(function (f) { if (o[f] !== undefined) x[f] = o[f]; });
+          } else {
+            if (k === 'materials' && !x.aUnit && x.conv === 1 && (!x.pUnit || unitCanon(x.pUnit) === unitCanon(o.pUnit))) { x.aUnit = o.aUnit; x.conv = o.conv; if (!x.pUnit) x.pUnit = o.pUnit; }   // the file does not say: your conversion stays
+            if (!x.date && x[pf] > 0) { x.date = x[pf] === o[pf] ? o.date : today || todayStr(); if (x[pf] === o[pf] && !x.qtr) x.qtr = o.qtr; }
+          }
+        }
+        if (at >= 0) list[at] = x; else list.push(x);
+      });
+      lib[k] = list;
+    });
+    if (got.markup) { lib.overhead = got.markup.overhead; lib.profit = got.markup.profit; }
+  }
   /* the list is due for a new quarter when the newest import is `months` (default 3) or more old; a library with no import is not "due" */
   function quarterDue(lib, today, months) {
     var li = lib && lib.lastImport; if (!li || !li.date) return null;
@@ -741,6 +769,41 @@
   /* unit price of a material in the analysis unit (list price / conversion); 0 when the price is missing */
   /* the analysis uses the price WITHOUT VAT: when the list price includes VAT (m.vat = the VAT % inside it) the VAT is taken out first; loading and transport come on top of the net price */
   function matUnitPrice(m) { return m && m.price ? m.price / (1 + (m.vat || 0) / 100) * (1 + (m.transport || 0) / 100) / (m.conv || 1) : 0; }
+  /* a price per quintal or ton used by a line in kg (or the other way round) is converted; other units are never guessed */
+  var MASS_KG = { kg: 1, qtl: 100, ton: 1000 };
+  /* the unit the entry's unit price is in; '' when a conversion is typed without naming the unit it leads to */
+  function entryUnit(e) { return e.aUnit || (!(e.conv > 0) || e.conv === 1 ? e.pUnit : '') || ''; }
+  function unitFactor(lineUnit, e) {
+    var a = MASS_KG[unitCanon(lineUnit)], b = MASS_KG[unitCanon(entryUnit(e))];
+    return a && b ? a / b : 1;
+  }
+  /* the price of a list entry in the unit of an analysis line */
+  function linePrice(e, lineUnit) { var k = e ? unitFactor(lineUnit, e) : 1; return k === 1 ? matUnitPrice(e) : matUnitPrice(e) * k; }
+  /* material lines whose price is for another unit than the line, and cannot be converted: [{ line, entry }] */
+  function unitClashes(an, lib) {
+    var out = [];
+    an.mats.forEach(function (m) {
+      var e = m.ref && !m.pin ? lib.materials.filter(function (y) { return y.id === m.ref; })[0] : null;
+      if (e && matUnitPrice(e) > 0 && Math.abs(m.price - matUnitPrice(e)) < 1e-9 && unitFit(m.unit, e, 'materials') === false) out.push({ line: m, entry: e });
+    });
+    return out;
+  }
+  /* overhead and profit read from one row: the label can state them ("overhead 5% + profit 15%", "(25%)"), a cell can hold the total (0.2 or 20).
+     An amount of money in the row is never taken for a percentage. */
+  function markupFromRow(r) {
+    var lb = String(r[0]), i, n, oh = /overhead\D{0,12}?(\d+(?:\.\d+)?)\s*%/i.exec(lb), pf = /profit\D{0,12}?(\d+(?:\.\d+)?)\s*%/i.exec(lb);
+    var both = oh && pf && oh.index !== pf.index && !/profit/i.test(oh[0]) && !/overhead/i.test(pf[0]);   // either may be written first
+    var one = /(\d+(?:\.\d+)?)\s*%/.exec(lb), cell = null, tot = null;
+    for (i = 1; i < r.length && cell == null; i++) { n = cellNum(r[i]); if (n != null && n >= 0 && n <= 1) cell = n; }
+    if (cell == null && !one) for (i = 1; i < r.length && cell == null; i++) { n = cellNum(r[i]); if (n != null && n > 1 && n <= 100) cell = n / 100; }
+    if (both) {
+      var a = oh[1] / 100, b = pf[1] / 100; tot = a + b;
+      if (cell == null || Math.abs(cell - tot) < 1e-6) return tot <= 2 ? { total: Math.round(tot * 1e6) / 1e6, markup: { overhead: a, profit: b } } : null;
+      if (tot > 0) { a = Math.round(cell * a / tot * 1e6) / 1e6; return { total: cell, markup: { overhead: a, profit: Math.round((cell - a) * 1e6) / 1e6 } }; }   // the total was changed in the sheet: the same shares
+    }
+    tot = one && !both && +one[1] <= 100 ? one[1] / 100 : cell;
+    return tot == null ? null : { total: tot, markup: splitMarkup(tot) };
+  }
   function cellNum(v) { if (typeof v === 'number') return v; var n = Number(String(v == null ? '' : v).replace(/,/g, '')); return String(v).trim() === '' || !isFinite(n) ? null : n; }
   function lcase(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
   /* read a price library from workbook sheets laid out like the Materials and Rates sheets of the rate-analysis workbook */
@@ -806,7 +869,7 @@
       }
       rows.forEach(function (r) {
         if (out.profit == null && /profit/i.test(String(r[0] || ''))) {
-          for (var c = 1; c < r.length; c++) { var n = cellNum(r[c]); if (n != null) { out.profit = n > 1 ? n / 100 : n; out.markup = splitMarkup(out.profit); break; } }
+          var mk = markupFromRow(r); if (mk) { out.profit = mk.total; out.markup = mk.markup; }
         }
       });
     });
@@ -893,8 +956,8 @@
     var lines = 0, skipped = 0, items = {};
     (analyses || []).forEach(function (an) {
       var hit = false, before = analysisCalc(an).total;
-      function go(list, cur, set) { list.forEach(function (m) { if (m.ref === entry.id && cur != null && cur > 0 && set.get(m) !== cur) { if (m.pin) { skipped++; return; } set.put(m, cur); lines++; hit = true; } }); }
-      if (kind === 'materials') go(an.mats, matUnitPrice(entry), { get: function (m) { return m.price; }, put: function (m, v) { m.price = v; } });
+      function go(list, price, set) { list.forEach(function (m) { var cur = typeof price === 'function' ? price(m) : price; if (m.ref === entry.id && cur != null && cur > 0 && set.get(m) !== cur) { if (m.pin) { skipped++; return; } set.put(m, cur); lines++; hit = true; } }); }
+      if (kind === 'materials') go(an.mats, function (m) { return linePrice(entry, m.unit); }, { get: function (m) { return m.price; }, put: function (m, v) { m.price = v; } });
       if (kind === 'labour') go(an.labs, entry.wage, { get: function (m) { return m.wage; }, put: function (m, v) { m.wage = v; } });
       if (kind === 'equipment') go(an.eqps, entry.rental, { get: function (m) { return m.rental; }, put: function (m, v) { m.rental = v; } });
       if (hit) { items[an.itemId] = 1; noteTotal(an, before, why || 'price'); }
@@ -1057,7 +1120,7 @@
     var n = 0;
     (analyses || []).forEach(function (an) {
       var before = analysisCalc(an).total, n0 = n;
-      an.mats.forEach(function (m) { var x = (m.ref && lib.materials.filter(function (y) { return y.id === m.ref; })[0]) || libFind(lib.materials, 'desc', m.desc); if (x && matUnitPrice(x) > 0) { m.ref = x.id; if (matUnitPrice(x) !== m.price && !m.pin) { m.price = matUnitPrice(x); n++; } } });
+      an.mats.forEach(function (m) { var x = (m.ref && lib.materials.filter(function (y) { return y.id === m.ref; })[0]) || libFind(lib.materials, 'desc', m.desc); if (x && matUnitPrice(x) > 0) { m.ref = x.id; var pr = linePrice(x, m.unit); if (pr !== m.price && !m.pin) { m.price = pr; n++; } } });
       an.labs.forEach(function (m) { var x = (m.ref && lib.labour.filter(function (y) { return y.id === m.ref; })[0]) || libFind(lib.labour, 'trade', m.trade); if (x && x.wage > 0) { m.ref = x.id; if (x.wage !== m.wage && !m.pin) { m.wage = x.wage; n++; } } });
       an.eqps.forEach(function (m) { var x = (m.ref && lib.equipment.filter(function (y) { return y.id === m.ref; })[0]) || libFind(lib.equipment, 'name', m.name); if (x && x.rental > 0) { m.ref = x.id; if (x.rental !== m.rental && !m.pin) { m.rental = x.rental; n++; } } });
       if (n > n0) noteTotal(an, before, 'refresh');
@@ -1168,8 +1231,10 @@
     if (tc) out.code = tc; if (tg) out.cat = tg; if (tr > 1) out.rev = Math.min(tr, 9999); if (tu) out.updated = tu;
     return out;
   }
-  function templateFromAnalysis(an, item) {
-    return sanitizeTemplate({ name: item.desc, unit: item.unit, output: an.output, note: an.note,
+  /* its own overhead and profit go with it when they are not the usual ones of the price library */
+  function templateFromAnalysis(an, item, lib) {
+    var own = !lib || Math.abs((an.overhead || 0) - lib.overhead) > 1e-9 || Math.abs((an.profit || 0) - lib.profit) > 1e-9;
+    return sanitizeTemplate({ overhead: own ? an.overhead : null, profit: own ? an.profit : null, name: item.desc, unit: item.unit, output: an.output, note: an.note,
       mats: an.mats.map(function (m) { return { desc: m.desc, unit: m.unit, qty: m.qty, price: m.price, note: m.note }; }),
       labs: an.labs.map(function (m) { return { trade: m.trade, no: m.no, uf: m.uf, wage: m.wage }; }),
       eqps: an.eqps.map(function (m) { return { name: m.name, no: m.no, uf: m.uf, rental: m.rental }; }) });
@@ -1177,13 +1242,19 @@
   function aliasList(x) { return String(x && x.alias || '').split(/\s*;\s*/).filter(Boolean); }
   function libPriced(x) { return x.desc !== undefined ? matUnitPrice(x) > 0 : x.trade !== undefined ? x.wage > 0 : x.rental > 0; }
   /* one spelling for the units people write differently, so "m3", "M³" and "cu.m" compare equal */
-  var UNIT_CANON = { m3: 'm3', cum: 'm3', cbm: 'm3', m2: 'm2', sqm: 'm2', kg: 'kg', kgs: 'kg', ton: 'ton', tons: 'ton', tonne: 'ton', qtl: 'qtl', quintal: 'qtl', qt: 'qtl', lit: 'l', ltr: 'l', l: 'l', litre: 'l', liter: 'l', m: 'm', ml: 'm', lm: 'm', rm: 'm', mtr: 'm', no: 'no', nos: 'no', pc: 'no', pcs: 'no', each: 'no', set: 'no', bag: 'bag', sheet: 'sheet', roll: 'roll' };
+  var UNIT_CANON = { m3: 'm3', cum: 'm3', cbm: 'm3', m2: 'm2', sqm: 'm2', kg: 'kg', kgs: 'kg', ton: 'ton', tons: 'ton', tonne: 'ton', qtl: 'qtl', quintal: 'qtl', quintals: 'qtl', qt: 'qtl', tonnes: 'ton', mt: 'ton', lit: 'l', ltr: 'l', l: 'l', litre: 'l', liter: 'l', m: 'm', ml: 'm', lm: 'm', rm: 'm', mtr: 'm', no: 'no', nos: 'no', pc: 'no', pcs: 'no', each: 'no', set: 'no', bag: 'bag', sheet: 'sheet', roll: 'roll' };
   function unitCanon(u) { var k = String(u || '').toLowerCase().replace(/[²]/g, '2').replace(/[³]/g, '3').replace(/[^a-z0-9]/g, ''); k = k.replace(/^cu?m$/, 'cum').replace(/^sqm$/, 'sqm'); return UNIT_CANON[k] || k; }
   /* does a price list entry give its price in the unit an analysis line uses? true / false, or null when either unit is not stated (labour and equipment are per day: not checked) */
   function unitFit(lineUnit, entry, kind) {
     if (kind !== 'materials' || !entry) return null;
-    var a = unitCanon(lineUnit), b = unitCanon(entry.aUnit || entry.pUnit);
-    return a && b ? a === b : null;
+    var a = unitCanon(lineUnit), b = unitCanon(entryUnit(entry));
+    return a && b ? a === b || !!(MASS_KG[a] && MASS_KG[b]) : null;   // kg, quintal and ton are converted
+  }
+  /* "class A" and "class B" (grade, type) are different things, however alike the rest of the name is */
+  function classDiffers(a, b) {
+    function marks(s) { var o = {}, r, re = /\b(class|grade|type)\s*[-:"'(]?\s*([a-z]|\d+|i{2,3}|iv)\b/gi; while ((r = re.exec(String(s || '')))) o[r[1].toLowerCase()] = r[2].toLowerCase(); return o; }
+    var x = marks(a), y = marks(b);
+    return Object.keys(x).some(function (k) { return y[k] !== undefined && y[k] !== x[k]; });
   }
   function libFind(list, key, name) {
     function nk(s) { return String(s || '').toLowerCase().replace(/labou?rer/g, 'labour').replace(/\blabor\b/g, 'labour').replace(/forman/g, 'foreman').replace(/\bass\.?(?=\s|$)/g, 'assistant').trim(); }
@@ -1192,7 +1263,7 @@
     var viaAlias = list.filter(function (x) { return aliasList(x).some(function (a) { return nk(a) === n; }); });   // a name the user tied to this entry once
     if (viaAlias.length) return viaAlias.filter(function (x) { return libPriced(x); })[0] || viaAlias[0];
     list.forEach(function (x) {
-      var k = nk(x[key]), s = k === n ? 2 : descSimilarity(k, n);
+      var k = nk(x[key]), s = k === n ? 2 : classDiffers(k, n) ? 0 : descSimilarity(k, n);
       if (s > bs) { bs = s; best = x; }
     });
     return bs >= 0.8 ? best : null;
@@ -1227,9 +1298,9 @@
     return sanitizeAnalysis({
       area: ar || undefined,
       itemId: itemId, output: ar ? tpl.output / ar : tpl.output, overhead: tpl.overhead != null ? tpl.overhead : lib.overhead, profit: tpl.profit != null ? tpl.profit : lib.profit, note: tpl.note,
-      mats: tpl.mats.map(function (m) { var l = libFind(lib.materials, 'desc', m.lib || m.desc) || (m.lib ? libFind(lib.materials, 'desc', m.desc) : null); return { desc: m.desc, unit: m.unit, qty: m.qty * qk, price: l ? matUnitPrice(l) : m.price, ref: l ? l.id : 0, note: m.note }; }),
-      labs: tpl.labs.map(function (m) { var l = libFind(lib.labour, 'trade', m.lib || m.trade) || (m.lib ? libFind(lib.labour, 'trade', m.trade) : null); return { trade: m.trade, no: m.no, uf: m.uf, wage: l ? l.wage : m.wage, ref: l ? l.id : 0 }; }),
-      eqps: tpl.eqps.map(function (m) { var l = libFind(lib.equipment, 'name', m.lib || m.name) || (m.lib ? libFind(lib.equipment, 'name', m.name) : null); return { name: m.name, no: m.no, uf: m.uf, rental: l ? l.rental : m.rental, ref: l ? l.id : 0 }; })
+      mats: tpl.mats.map(function (m) { var l = libFind(lib.materials, 'desc', m.lib || m.desc) || (m.lib ? libFind(lib.materials, 'desc', m.desc) : null); return { desc: m.desc, unit: m.unit, qty: m.qty * qk, price: l && matUnitPrice(l) > 0 ? linePrice(l, m.unit) : m.price, ref: l ? l.id : 0, note: m.note }; }),
+      labs: tpl.labs.map(function (m) { var l = libFind(lib.labour, 'trade', m.lib || m.trade) || (m.lib ? libFind(lib.labour, 'trade', m.trade) : null); return { trade: m.trade, no: m.no, uf: m.uf, wage: l && l.wage > 0 ? l.wage : m.wage, ref: l ? l.id : 0 }; }),
+      eqps: tpl.eqps.map(function (m) { var l = libFind(lib.equipment, 'name', m.lib || m.name) || (m.lib ? libFind(lib.equipment, 'name', m.name) : null); return { name: m.name, no: m.no, uf: m.uf, rental: l && l.rental > 0 ? l.rental : m.rental, ref: l ? l.id : 0 }; })
     });
   }
   /* the built-in library (no prices) as templates: user templates are kept apart and always win */
@@ -1254,7 +1325,8 @@
   }
   /* the analysis as it would be after taking the library APU's current lines: id, item, applied, history, link and pinned prices stay */
   function analysisUpdated(an, tpl, lib) {
-    var nu = analysisFromTemplate(tpl, an.itemId, lib, an.area), before = analysisCalc(an).total;
+    /* the size of one piece is worked in only when the library analysis is per M²; one saved per piece has it already */
+    var nu = analysisFromTemplate(tpl, an.itemId, lib, unitKey(tpl.unit) === 'm2' ? an.area : 0), before = analysisCalc(an).total;
     function same(a, b) { return String(a || '').toLowerCase().trim() === String(b || '').toLowerCase().trim(); }
     [['mats', 'desc', 'price'], ['labs', 'trade', 'wage'], ['eqps', 'name', 'rental']].forEach(function (k) {
       an[k[0]].forEach(function (old) {
@@ -1262,6 +1334,8 @@
         nu[k[0]].forEach(function (n) { if (same(n[k[1]], old[k[1]])) { n[k[2]] = old[k[2]]; n.pin = true; } });
       });
     });
+    if (tpl.overhead == null && tpl.profit == null) { nu.overhead = an.overhead; nu.profit = an.profit; }   // the library analysis states none: the item keeps its own
+    if (an.area) nu.area = an.area;
     nu.id = an.id; nu.applied = an.applied; nu.apu = String(tpl.id); nu.apuRev = tpl.rev || 1;
     if (an.hist) nu.hist = JSON.parse(JSON.stringify(an.hist));
     nu = sanitizeAnalysis(nu);
@@ -1642,11 +1716,13 @@
       return d.docs[k].status === 'draft' ? 'progress' : 'complete';
     }
     var st = DOC_KEYS.map(function (k) { return d.docs[k].status; });
+    var anBy = {}; d.analyses.forEach(function (z) { anBy[z.itemId] = z; });   // an analysis of a deleted item does not count
+    var withAn = items.filter(function (i) { return anBy[i.id]; });
     return {
       info: filled === 0 ? 'empty' : filled === 3 ? 'complete' : 'progress',
       boq: !d.boq.length ? 'empty' : priced ? 'complete' : 'progress',
       takeoff: doc('takeoff', d.takeoff.length), bars: doc('bars', d.bars.length),
-      rates: !items.length || !d.analyses.length ? 'empty' : (d.analyses.length >= items.length && d.analyses.every(function (z) { return analysisCalc(z).ok; })) ? 'complete' : 'progress',
+      rates: !withAn.length ? 'empty' : (withAn.length === items.length && withAn.every(function (i) { return analysisCalc(anBy[i.id]).ok; })) ? 'complete' : 'progress',
       approvals: st.every(function (x) { return x === 'approved'; }) ? 'complete' : st.some(function (x) { return x !== 'draft'; }) ? 'progress' : 'empty'
     };
   }
@@ -3316,6 +3392,7 @@
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
     priceSnap: priceSnap, recordPriceHistory: recordPriceHistory, pushPreview: pushPreview, auditRates: auditRates, noteTotal: noteTotal,
+    linePrice: linePrice, unitFactor: unitFactor, unitClashes: unitClashes, entryUnit: entryUnit, mergePriceLib: mergePriceLib, classDiffers: classDiffers,
     boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, rateState: rateState, pieceArea: pieceArea, sizeArea: sizeArea, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, libDivision: libDivision, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, projectPhotoIds: projectPhotoIds, storeWithRoom: storeWithRoom, trashRestoreItem: trashRestoreItem
   };

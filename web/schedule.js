@@ -1440,6 +1440,31 @@
     (p.boq || []).forEach(function (i) { if (canon(i.unit) === 'M²' && i.qty > 0 && /slab|floor|screed|hard\s?core|pavement|lean|blinding/i.test(String(i.desc || ''))) { m = any ? Math.max(m, i.qty) : i.qty; any = true; } });
     return any ? m : Infinity;
   }
+  /* the unit the general output (per.def) of a type of work is counted in; '' = not known */
+  function defUnit(t) {
+    if (t.units) return canon(t.units[0]);
+    var r = NORM_RULES[t.id], n = r && NORM_BY_ID[r[0][0] === '@excav' ? 'et003' : r[0][0]];
+    return n ? n.unit : '';
+  }
+  /* the norm of a BoQ item for a rate analysis: output per day in the unit of the item, crew and equipment. When the general figure is for another unit,
+     the norm in the item's own unit is used, or the figure is converted with the thickness or size in the wording, as in the schedule; else the output is left empty (0) */
+  function normOf(item, head) {
+    var t = templateOf(item, head) || DEFAULT_TPL, kind = t.id, u = canon(item.unit), per = t.per || {}, own = per[item.unit] || per[u] || (t.units && t.units.indexOf(u) >= 0 && normU(item.unit) !== 'LS' ? per.def : 0), du = defUnit(t), out = own || per.def || 0;
+    var th = u === 'M²' && BY_VOLUME[t.id] ? thickness(item) || thickness({ desc: head || '' }) : 0;
+    if (t.id !== 'general' && u && (th || (!own && du && du !== u))) {
+      var n = refine(t, item, head), sz = sizeArea(item) || sizeArea({ desc: head || '' }), th3 = thickness(item) || thickness({ desc: head || '' });
+      out = 0;
+      if (n && n.norm) {
+        if (n.unit === u) out = n.per[u];
+        else if (n.unit === 'M³' && th) out = n.per['M³'] / th;
+        else if (n.unit === 'M²' && u === 'Nº' && sz) out = n.per['M²'] / sz;
+        else if (n.unit === 'M²' && u === 'M³' && th3 && convertible(n, item, head)) out = n.per['M²'] * th3;
+        if (out) t = n;
+      } else if (th) out = (per['M³'] || per.def) / th;
+      out = Math.round(out * 100) / 100;
+    }
+    return { id: kind, label: t.label, unit: t.per && t.norm ? item.unit : t.unit || item.unit, out: out, crew: t.crew || {}, eq: t.eq || {} };
+  }
   function planOf(p, it, heads, typeId) {
     var pr = prodOf(p), ra = typeId === 'ra' || (!typeId && pr.source === 'ra') ? raTemplate(p, it, heads) : null, base;
     if (typeId === 'ra') typeId = '';   // asked for the analysis but the item has none (any more): the usual norm
@@ -1983,7 +2008,7 @@
 
   return {
     toDays: toDays, fromDays: fromDays, dow: dow, isOff: isOff, holidaysEthiopia: holidaysEthiopia, nextWork: nextWork, finishOf: finishOf, workList: workList, workCount: workCount, offMap: offMap,
-    normOf: function (item, head) { var t = templateOf(item, head) || DEFAULT_TPL; return { id: t.id, label: t.label, unit: t.unit || item.unit, out: (t.per && (t.per[item.unit] || t.per.def)) || 0, crew: t.crew || {}, eq: t.eq || {} }; },
+    normOf: normOf,
     budget: budget, analysisFor: analysisFor, raUsable: raUsable, raUnmatched: raUnmatched, roleNames: roleNames, roleFor: roleFor, NAT_LIST: NAT_LIST, natPair: natPair, canonUnit: canon, NAT_REGIONS: NAT_REGIONS, natOutput: natOutput,
     compute: compute, autoNorm: autoNorm, setNest: setNest, successors: successors, TPL_PRESET: TPL_PRESET, OTHER_TEMPLATES: TEMPLATES.filter(function (t) { return !NORM_RULES[t.id] || (NORM_RULES[t.id][0][0] && !NORM_BY_ID[NORM_RULES[t.id][0][0]] && !/^@/.test(NORM_RULES[t.id][0][0])); }), autoGangs: autoGangs, MECH_PAIRS: MECH_PAIRS, setGangs: setGangs, setNorm: setNorm, withBlocks: withBlocks, crewIsAuto: crewIsAuto, crewPlan: crewPlan, planOf: planOf, refine: refine, NORM_TEMPLATES: NORM_TEMPLATES, NORM_CATS: NORMS ? NORMS.CATS : [], BUILTIN_PRESETS: BUILTIN_PRESETS, PRESET_PARTS: PRESET_PARTS, DEFAULT_MODES: DEFAULT_MODES, presetLibrary: presetLibrary, presetFromProject: presetFromProject, applyPreset: applyPreset, preview: preview, actualOutput: actualOutput, effTpl: effTpl, prodOf: prodOf, registerCustom: registerCustom, speedOf: speedOf, TRADE: TRADE, tradeLinks: tradeLinks, parseLinks: parseLinks, formatLinks: formatLinks, reschedule: reschedule, wouldLoop: wouldLoop, LINK_TYPES: LINK_TYPES, addWork: addWork, generate: generate, templateOf: templateOf, headsOf: headsOf, templateById: templateById, outputOf: outputOf, TEMPLATES: TEMPLATES, STD_ROLES: STD_ROLES, STD_EQUIP: STD_EQUIP, progress: progress, TOLERANCE: TOLERANCE, autoDurations: autoDurations, manpower: manpower, equipment: equipment,
     PRESETS: PRESETS, presetList: presetList, presetSplit: presetSplit, fitSplit: fitSplit, poolOf: poolOf, splitOf: splitOf, anShares: anShares, indirectPct: indirectPct, cashflow: cashflow, earnedBy: earnedBy, payments: payments, monthlyValue: monthlyValue,

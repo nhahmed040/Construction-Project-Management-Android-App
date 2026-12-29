@@ -139,7 +139,8 @@ console.log('design ok');
   var m1 = L.sanitizeMat({ desc: 'Cement', pUnit: 'qtl', price: 2300, transport: 8 });
   assert.strictEqual(m1.transport, 8); assert.ok(Math.abs(L.matUnitPrice(m1) - 2484) < 1e-9);
   assert.strictEqual(L.sanitizeMat({ desc: 'Sand', price: 100, transport: -5 }).transport, 0);
-  assert.strictEqual(L.sanitizeMat({ desc: 'Sand', price: 100, transport: 500 }).transport, 100);
+  assert.strictEqual(L.sanitizeMat({ desc: 'Sand', price: 100, transport: 500 }).transport, 500);   // can cost more than the material
+  assert.strictEqual(L.sanitizeMat({ desc: 'Sand', price: 100, transport: 5000 }).transport, 1000);
   var plS = L.priceLibFromSheets([
     { name: 'Labor rate', rows: [['5. Labor'], ['', 'Jobs Title', 'Salary ( Birr )'], ['It no', '', 'Per day'], [1, 'Daily Laborer', 800], [2, 'Mason', 1500], [3, 'Tools…… rent', 10]] },
     { name: 'Material Cost', rows: [['4. Material Cost'], ['It no', 'Material', 'Unit', 'Purchase Place', 'km', 'Loading & un loading + Transportation', 'Total cost', 'Material cost at supply with out VAT', 'ETB/Unit'],

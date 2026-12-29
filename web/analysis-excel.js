@@ -110,9 +110,9 @@
         for (var i = 0; i < n; i++) {
           var r = r0 + i, m = an.mats[i], lb = an.labs[i], eq = an.eqps[i];
           if (m) {
-            var lm = m.ref && matById[m.ref], link = lm && Math.abs(L.matUnitPrice(lm) - m.price) < 1e-9;
+            var lm = m.ref && matById[m.ref], uf = lm ? L.unitFactor(m.unit, lm) : 1, link = lm && Math.abs(L.linePrice(lm, m.unit) - m.price) < 1e-9;
             put(r, 0, { v: m.desc, s: boxW }); put(r, 1, { v: m.unit, s: st({ h: 'center' }, box) }); put(r, 2, { v: m.qty, s: inpQty });
-            put(r, 3, link ? { f: 'Materials!$G$' + matRow[lm.id], v: m.price, s: num } : { v: m.price || 0, s: inpMoney });
+            put(r, 3, link ? { f: 'Materials!$G$' + matRow[lm.id] + (uf === 1 ? '' : uf > 1 ? '*' + uf : '/' + Math.round(1 / uf)), v: m.price, s: num } : { v: m.price || 0, s: inpMoney });
             put(r, 4, { f: 'C' + r + '*D' + r, v: r6(m.qty * m.price), s: num });
             if (m.note) put(r, 15, { v: m.note, s: boxW });
             if (lm && !(L.matUnitPrice(lm) > 0)) (usedIn[lm.id] = usedIn[lm.id] || []).push(it.no || no);
@@ -141,7 +141,7 @@
         put(t, 15, { s: secFill });
         var pc = t + 2;
         put(pc, 0, { v: 'Price check', s: bold });
-        put(pc, 1, { f: 'IF(SUMPRODUCT((C' + r0 + ':C' + r1 + '>0)*(D' + r0 + ':D' + r1 + '=0))+SUMPRODUCT((G' + r0 + ':G' + r1 + '>0)*(I' + r0 + ':I' + r1 + '=0))+SUMPRODUCT((L' + r0 + ':L' + r1 + '>0)*(N' + r0 + ':N' + r1 + '=0))>0,"INCOMPLETE - missing price","OK")', v: c.missing ? 'INCOMPLETE - missing price' : 'OK', s: bold });
+        put(pc, 1, { f: 'IF(N($N$' + out + ')<=0,"INCOMPLETE - no daily output",IF(SUMPRODUCT((C' + r0 + ':C' + r1 + '>0)*(D' + r0 + ':D' + r1 + '=0))+SUMPRODUCT((G' + r0 + ':G' + r1 + '>0)*(I' + r0 + ':I' + r1 + '=0))+SUMPRODUCT((L' + r0 + ':L' + r1 + '>0)*(N' + r0 + ':N' + r1 + '=0))>0,"INCOMPLETE - missing price","OK"))', v: !(an.output > 0) ? 'INCOMPLETE - no daily output' : c.missing ? 'INCOMPLETE - missing price' : 'OK', s: bold });
         var o = '$N$' + out;
         for (var pr = 0; pr < 6; pr++) { for (var pq = 5; pq <= 9; pq++) put(pc + pr, pq, { s: box }); merges.push('F' + (pc + pr) + ':' + (pr === 4 ? 'H' : 'I') + (pc + pr)); }
         put(pc, 5, { v: 'Material cost per unit (a)', s: box }); put(pc, 9, { f: 'E' + t, v: r6(c.a), s: num });
