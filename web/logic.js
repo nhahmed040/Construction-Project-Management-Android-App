@@ -792,7 +792,7 @@
      An amount of money in the row is never taken for a percentage. */
   function markupFromRow(r) {
     var lb = String(r[0]), i, n, oh = /overhead\D{0,12}?(\d+(?:\.\d+)?)\s*%/i.exec(lb), pf = /profit\D{0,12}?(\d+(?:\.\d+)?)\s*%/i.exec(lb);
-    var both = oh && pf && oh.index + oh[0].length <= pf.index + pf[0].length && oh[1] !== undefined && oh.index !== pf.index && !/profit/i.test(oh[0]) && !/overhead/i.test(pf[0]);
+    var both = oh && pf && oh.index !== pf.index && !/profit/i.test(oh[0]) && !/overhead/i.test(pf[0]);   // either may be written first
     var one = /(\d+(?:\.\d+)?)\s*%/.exec(lb), cell = null, tot = null;
     for (i = 1; i < r.length && cell == null; i++) { n = cellNum(r[i]); if (n != null && n >= 0 && n <= 1) cell = n; }
     if (cell == null && !one) for (i = 1; i < r.length && cell == null; i++) { n = cellNum(r[i]); if (n != null && n > 1 && n <= 100) cell = n / 100; }
@@ -1242,7 +1242,7 @@
   function aliasList(x) { return String(x && x.alias || '').split(/\s*;\s*/).filter(Boolean); }
   function libPriced(x) { return x.desc !== undefined ? matUnitPrice(x) > 0 : x.trade !== undefined ? x.wage > 0 : x.rental > 0; }
   /* one spelling for the units people write differently, so "m3", "M³" and "cu.m" compare equal */
-  var UNIT_CANON = { m3: 'm3', cum: 'm3', cbm: 'm3', m2: 'm2', sqm: 'm2', kg: 'kg', kgs: 'kg', ton: 'ton', tons: 'ton', tonne: 'ton', qtl: 'qtl', quintal: 'qtl', qt: 'qtl', lit: 'l', ltr: 'l', l: 'l', litre: 'l', liter: 'l', m: 'm', ml: 'm', lm: 'm', rm: 'm', mtr: 'm', no: 'no', nos: 'no', pc: 'no', pcs: 'no', each: 'no', set: 'no', bag: 'bag', sheet: 'sheet', roll: 'roll' };
+  var UNIT_CANON = { m3: 'm3', cum: 'm3', cbm: 'm3', m2: 'm2', sqm: 'm2', kg: 'kg', kgs: 'kg', ton: 'ton', tons: 'ton', tonne: 'ton', qtl: 'qtl', quintal: 'qtl', quintals: 'qtl', qt: 'qtl', tonnes: 'ton', mt: 'ton', lit: 'l', ltr: 'l', l: 'l', litre: 'l', liter: 'l', m: 'm', ml: 'm', lm: 'm', rm: 'm', mtr: 'm', no: 'no', nos: 'no', pc: 'no', pcs: 'no', each: 'no', set: 'no', bag: 'bag', sheet: 'sheet', roll: 'roll' };
   function unitCanon(u) { var k = String(u || '').toLowerCase().replace(/[²]/g, '2').replace(/[³]/g, '3').replace(/[^a-z0-9]/g, ''); k = k.replace(/^cu?m$/, 'cum').replace(/^sqm$/, 'sqm'); return UNIT_CANON[k] || k; }
   /* does a price list entry give its price in the unit an analysis line uses? true / false, or null when either unit is not stated (labour and equipment are per day: not checked) */
   function unitFit(lineUnit, entry, kind) {

@@ -92,4 +92,10 @@ const step = ids => L.designSteps({ design: L.sanitizeDesign({ boq: [row(1), row
 assert.strictEqual(step([1, 99]), 'progress'); assert.strictEqual(step([99]), 'empty'); assert.strictEqual(step([1, 2, 99]), 'complete');
 const B = [L.sanitizeMat({ desc: 'Hollow concrete block class B 20cm', price: 9 })];
 assert.strictEqual(L.libFind(B, 'desc', 'Hollow concrete block class A 20cm'), null); assert(L.libFind(B, 'desc', 'Hollow concrete block 20cm class B')); assert(L.libFind(B, 'desc', 'Hollow concrete block 20cm'));
+/* a hand-typed label may put profit first; other spellings of quintal and ton are converted */
+const rev = read([['profit 15% + overhead 5%', 0.2]]);
+assert.strictEqual(rev.profit, 0.2); assert.deepStrictEqual(rev.markup, { overhead: 0.05, profit: 0.15 });
+near(read([['Profit 10% and overhead 8%', '']]).profit, 0.18, 'both added');
+['quintals'].forEach(u => near(L.linePrice(L.sanitizeMat({ desc: 'c', pUnit: u, price: 2000 }), 'kg'), 20, u));
+['tonnes', 'MT'].forEach(u => near(L.linePrice(L.sanitizeMat({ desc: 'c', pUnit: u, price: 2000 }), 'kg'), 2, u));
 console.log('rate analysis fixes ok');
