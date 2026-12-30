@@ -30,8 +30,8 @@ try { chromium = require('playwright').chromium; } catch (e) { console.log('drag
     const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
     const swipe = async (x, y, dy, hold) => { await touch('touchStart', x, y); if (hold) await pg.waitForTimeout(600); for (let i = 1; i <= 8; i++) await touch('touchMove', x, y + dy * i / 8); await touch('touchEnd'); await pg.waitForTimeout(350); };
     const notes = () => pg.evaluate(() => JSON.parse(localStorage.getItem('cpm.data.v1')).projects[0].takeoff.slice().map(r => r.note).join(''));
-    const rows = () => pg.evaluate(() => [...document.querySelectorAll('.qtotable tr[data-ix] .qto-nt')].map(e => e.textContent[0]).join(''));
-    const at = n => pg.evaluate(k => { const b = [...document.querySelectorAll('.qtotable tr[data-ix]')].find(r => r.querySelector('.qto-nt').textContent[0] === k).getBoundingClientRect(); return { x: 80, y: b.top + b.height / 2, h: b.height }; }, n);
+    const rows = () => pg.evaluate(() => [...document.querySelectorAll('.qtotable tr[data-ix] .qto-nt, .qtotable tr[data-why] .qto-nt')].map(e => e.textContent[0]).join(''));
+    const at = n => pg.evaluate(k => { const b = [...document.querySelectorAll('.qtotable tr[data-ix], .qtotable tr[data-why]')].find(r => r.querySelector('.qto-nt').textContent[0] === k).getBoundingClientRect(); return { x: 80, y: b.top + b.height / 2, h: b.height }; }, n);
 
     await pg.locator('.pcard').last().click();
     await pg.getByText('Money', { exact: true }).click(); await pg.getByRole('button', { name: 'BoQ', exact: true }).last().click(); await pg.getByRole('button', { name: /Measure/ }).first().click(); await pg.getByRole('button', { name: /Takeoff/ }).first().click();
@@ -51,6 +51,21 @@ try { chromium = require('playwright').chromium; } catch (e) { console.log('drag
     assert.strictEqual(await rows(), 'AXBCD');
     await pg.locator('.qto-close').click();
 
+    /* a draft certificate's lines move and say so; a submitted one's stay, with a warning */
+    for (const status of ['draft', 'submitted']) {
+      await pg.evaluate(s => { localStorage.clear(); localStorage.setItem('cpm.data.v1', JSON.stringify(s)); }, L.sanitizeState({ projects: [proj({ certs: [{ id: 9, no: '1', date: '2026-12-01', gross: 10, status }], takeoff: [11, 12].map((i, n) => Object.assign(line(i, 1, 'AB'[n]), { cert: 9 })) })] }));
+      await pg.reload(); await pg.locator('.pcard').last().click();
+      await pg.getByText('Money', { exact: true }).click(); await pg.getByRole('button', { name: 'BoQ', exact: true }).last().click(); await pg.getByRole('button', { name: /Measure/ }).first().click(); await pg.getByRole('button', { name: /Takeoff/ }).first().click();
+      await pg.locator('.qto-pay').selectOption('all');
+      await pg.evaluate(() => { document.querySelector('.qtomodal').scrollTop = 0; document.querySelector('.qtotable tbody tr:nth-child(2)').scrollIntoView({ block: 'center' }); });
+      const two = await at('B'), one = await at('A'); await swipe(two.x, two.y, one.y - two.y - one.h / 3, true);
+      const said = await pg.locator('.dragtoast').textContent();
+      if (status === 'draft') { assert.strictEqual(await rows(), 'BA'); assert.ok(/still a draft/.test(said), said); }
+      else { assert.strictEqual(await rows(), 'AB'); assert.ok(/submitted\. Its lines cannot be moved/.test(said), said); }
+      await pg.locator('.qto-close').click();
+    }
+    await pg.evaluate(s => { localStorage.clear(); localStorage.setItem('cpm.data.v1', JSON.stringify(s)); }, L.sanitizeState({ projects: [proj()] }));
+    await pg.reload(); await pg.locator('.pcard').last().click();
     /* swipe down: the project pop-up */
     const pop = () => pg.locator('.projpop').count();
     await pg.locator('#topTitle').click(); assert.strictEqual(await pop(), 1);

@@ -87,7 +87,7 @@
           var h = document.createElement('tr'); h.className = 'qto-grouphead'; h.innerHTML = '<td colspan="11">' + esc(partName(ik)) + '</td>'; frag.appendChild(h);
         }
         var c = C.calc(r), tr = document.createElement('tr');
-        if (!C.certOf(p, r)) { tr.setAttribute('data-ix', x.ix); tr.setAttribute('data-g', ik); }
+        if (window.CBDrag) window.CBDrag.mark(tr, p, r, x.ix, ik);
         tr.innerHTML = '<td>' + (r.group ? '<small><b>' + esc(r.group) + '</b></small><br>' : '') + esc(r.mark) + '<br><small>' + esc((r.date || 'no date') + (r.name ? ' · ' + r.name : '') + (r.applied ? ' · ✓ in progress ' + r.applied : '')) + '</small></td><td>' + esc(r.bno) + '</td><td>' + esc(r.shape) + '</td><td>ø' + esc(r.dia) + '</td><td>' + esc(r.len) + '</td><td>' + esc(r.each) + '</td><td>' + esc(r.mem) + '</td><td>' + (c ? fmt(c.bars) : '') + '</td><td class="qto-q">' + (c ? fq(c.length) : '') + '</td><td class="qto-q">' + fq(r.kg) + '</td><td class="qto-act"><button type="button" data-edit="' + x.ix + '" aria-label="Edit bar line">✎</button><button type="button" data-del="' + x.ix + '" aria-label="Delete bar line">×</button></td>';
         frag.appendChild(tr);
       });
@@ -175,7 +175,7 @@
       calcNow(); info();
     }
 
-    if (window.CBDrag) window.CBDrag(tbody, { can: function () { return !hooks.canWrite || hooks.canWrite(p); }, moved: function (ixs) { var undo = window.CBDrag.reorder(recs, ixs); if (!save()) { undo(); draw(); return; } draw(); window.CBDrag.toast(function () { undo(); save(); draw(); }); } });
+    if (window.CBDrag) window.CBDrag(tbody, { can: function () { return !hooks.canWrite || hooks.canWrite(p); }, moved: function (ixs) { var undo = window.CBDrag.reorder(recs, ixs); if (!save()) { undo(); draw(); return; } var dr = window.CBDrag.draftOf(tbody, ixs); draw(); window.CBDrag.toast(function () { undo(); save(); draw(); }, dr); } });
     q('.bar-add').onclick = function () { if (mayWrite()) editor(null); };
     tbody.addEventListener('click', function (e) {
       var eb = e.target.closest('[data-edit]'), db = e.target.closest('[data-del]');
