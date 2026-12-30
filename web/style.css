@@ -1450,3 +1450,11 @@ button.ptrow { display: flex; align-items: center; gap: 12px; width: 100%; text-
 .stline summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; cursor: pointer; list-style: none; } .stline summary::-webkit-details-marker { display: none; } .stline summary::after { content: '\25BE'; color: var(--muted); margin-left: auto; } .stline[open] summary::after { content: '\25B4'; }
 .stline summary span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .stline[open] summary span { white-space: normal; } .stline > .nextcard, .stline > .panel { border: 0; margin: 0; padding-top: 0; } .stline > .nextcard .nxh, .stline > .nextcard .nxt, .stline > .panel > h2 { display: none; }
 @media (min-width: 900px) { .topstrip { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); } .ptsteps.one { grid-column: 1 / -1; } }
+
+/* drag a measurement line to change its order */
+tr[data-ix] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } tr[data-ix].dragging td { background: var(--surface); box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+body.dragon { cursor: grabbing; }
+.dragtoast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 9999; display: flex; gap: 14px; align-items: center; padding: 6px 8px 6px 16px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0,0,0,.25); white-space: nowrap; }
+.dragtoast button { margin: 0; min-height: 40px; }
+.modal { overscroll-behavior: contain; }
+.fixrow label.nuline { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; } .fixrow label.nuline input { width: 22px; height: 22px; flex: none; margin: 0; }
