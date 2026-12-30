@@ -1726,7 +1726,7 @@
     var items = p.boq.filter(function (i) { return L.isItemRow(i); }), step = null, bs = L.boqSummary(p);
     if (!items.length) step = { text: t('nx_boq'), btn: t('nx_boq_b'), run: function () { pickBoqFile(p); } };
     else {
-      var noRate = items.filter(function (i) { return !(i.rate > 0); }).length, planned = 0;
+      var noRate = items.filter(function (i) { return !(i.rate > 0) && !L.notUsed(i); }).length, planned = 0;
       try { planned = window.CBSched ? window.CBSched.compute(p).count : 1; } catch (e) { planned = 1; }
       var la = lockAction(p), st = L.dealStage(p), sd;
       if (L.dealAsk(p) && isOwner(p)) step = { text: t('nx_signed'), btn: t('lk_signed_yes'), run: function () { lockContract(p); }, btn2: t('lk_signed_no'), run2: function () { confirmBoq(p); } };
@@ -2154,7 +2154,7 @@
       if (boqView.q.toLowerCase().split(/\s+/).filter(Boolean).some(function (w) { return hay.indexOf(w) < 0; })) return false;
     }
     switch (boqView.f) {
-      case 'norate': return !(it.rate > 0);
+      case 'norate': return !(it.rate > 0) && !L.notUsed(it);
       case 'noqty': return !(it.qty > 0);
       case 'noan': return !(window.CBSched && window.CBSched.analysisFor(p, it));
       case 'prog': return it.done > 0;
@@ -2441,7 +2441,17 @@
         inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });   // Enter saves the box, it does not lock the BoQ
         lb.appendChild(inp); g.appendChild(lb);
       });
-      r.appendChild(g); return r;
+      r.appendChild(g);
+      var cur = fixItem(p, x.id);
+      if (x.f.indexOf('qty') >= 0 || x.f.indexOf('rate') >= 0 || (cur && cur.nu)) {
+        if (cur && !(cur.qty > 0) && fixable(p, x.id, 'qty')) {
+          var nl = el('label', 'nuline'), ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = !!cur.nu;
+          var shut = function () { [].forEach.call(g.querySelectorAll('input[type=number]'), function (n) { n.disabled = ck.checked; }); x.ok = ck.checked || !L.boqCheck(p, { rates: o.rates }).fix.some(function (y) { return y.id === x.id; }); r.classList.toggle('ok', x.ok); };
+          ck.addEventListener('change', function () { var i = fixItem(p, x.id); if (!i) return; if (ck.checked) i.nu = true; else delete i.nu; shut(); head(); save(); renderAll(); });
+          nl.appendChild(ck); nl.appendChild(el('span', null, t('nu_label'))); r.appendChild(nl); shut();
+        }
+      }
+      return r;
     }
     var dl = document.createElement('datalist'); dl.id = 'fxUnits'; ['M²', 'M³', 'M', 'KG', 'Nº', 'PCS', 'SET', 'LS'].forEach(function (u) { var op = document.createElement('option'); op.value = u; dl.appendChild(op); });
     box.appendChild(hd); box.appendChild(dl); head();
@@ -2460,7 +2470,8 @@
       show(); node.appendChild(w);
     }
     var real = o.real || p, open = c.fix.filter(function (x) { return x.f.every(function (f) { return fixable(real, x.id, f); }); });
-    if (open.length === c.fix.length && open.length) fixBox(node, real, open, o);
+    var unused = c.unused.filter(function (x) { return fixable(real, x.id, 'qty'); });
+    if (open.length === c.fix.length && (open.length || unused.length)) fixBox(node, real, open.concat(unused), o);
     else { line('lk_no_qty', c.noQty); line('lk_no_unit', c.noUnit); line('lk_no_rate', c.noRate); line('lk_twice', c.twice); }
     if (Math.abs(c.diff) >= 0.01) node.appendChild(el('div', 'warn', t('lk_diff', { n: money(Math.abs(c.diff)) })));
     if (c.ok) node.appendChild(el('div', 'okline', '✓ ' + t('lk_ok')));
@@ -4730,16 +4741,40 @@
   function photosPending() {
     return formStates.some(function (s) { return s.added.length || s.removed.length; });
   }
+  /* close a pop-up the way Back does: it asks first when something was typed */
+  function dismiss(ov) {
+    var form = ov.id === 'formModal';
+    var go = function () { if (form) $('formCancel').click(); else if (ov.id === 'aboutModal') closeModal('aboutModal'); else if (ov.classList.contains('projpop')) closePop(); else if (ov.parentNode) ov.parentNode.removeChild(ov); };
+    if (!ov.classList.contains('backask') && (ov._dirty || (form && photosPending()))) backConfirmDiscard(go); else go();
+  }
+  /* swipe down on a pop-up closes it (touch only). Not the full-screen windows: Takeoff, Bar Schedule, import, photo, PIN. */
+  (function () {
+    var m = null, ov = null, x0 = 0, y0 = 0, dy = 0, live = false;
+    function back() { if (!m) return; m.style.transition = 'transform .15s'; m.style.transform = ''; var n = m; setTimeout(function () { n.style.transition = ''; }, 200); m = null; }
+    document.addEventListener('touchstart', function (e) {
+      m = null; if (e.touches.length !== 1 || !e.target.closest) return;
+      var box = e.target.closest('.modal'); ov = box && box.parentNode;
+      if (!ov || !(ov.classList.contains('sheetov') || ov.classList.contains('projpop') || ov.id === 'formModal' || ov.id === 'aboutModal')) return;
+      if (e.target.closest('input, select, textarea, .dragging')) return;
+      for (var n = e.target; n && n !== ov; n = n.parentNode) if (n.scrollTop > 0) return;   // further down, a swipe scrolls
+      m = box; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dy = 0; live = false;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!m) return; var dx = e.touches[0].clientX - x0; dy = e.touches[0].clientY - y0;
+      if (!live) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; if (dy <= 0 || Math.abs(dx) > dy) { m = null; return; } live = true; }
+      if (e.cancelable) e.preventDefault();
+      m.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
+    }, { passive: false });
+    document.addEventListener('touchend', function () {
+      if (!m) return; var far = live && dy > Math.min(150, m.offsetHeight / 3), o = ov; back(); if (far) dismiss(o);
+    });
+    document.addEventListener('touchcancel', back);
+  })();
   window.cbBack = function () {
     if ($('lock').classList.contains('open')) return 'bg';
-    var sheets = document.querySelectorAll('.overlay.sheetov');
-    if (sheets.length) {
-      var top = sheets[sheets.length - 1];
-      if (top.classList.contains('backask')) { top.parentNode.removeChild(top); return 'handled'; }
-      var gone = function () { if (top.parentNode) top.parentNode.removeChild(top); };
-      if (top._dirty) backConfirmDiscard(gone); else gone();
-      return 'handled';
-    }
+    var sheets = document.querySelectorAll($('formModal').classList.contains('open') || $('photoView').classList.contains('open') ? '.overlay.sheetov:not(.projpop)' : '.overlay.sheetov');
+    /* the project pop-up is behind a form or a photo opened from it: those close first */
+    if (sheets.length) { dismiss(sheets[sheets.length - 1]); return 'handled'; }
     var stat = [['photoView', 'photoClose'], ['formModal', 'formCancel'], ['pinModal', 'cancelPin'], ['aboutModal', null]];
     for (var i = 0; i < stat.length; i++) {
       var node = $(stat[i][0]);
@@ -4766,7 +4801,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.114.0', APP_BUILD = 179;
+  var APP_VERSION = '2.115.0', APP_BUILD = 180;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

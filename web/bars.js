@@ -87,6 +87,7 @@
           var h = document.createElement('tr'); h.className = 'qto-grouphead'; h.innerHTML = '<td colspan="11">' + esc(partName(ik)) + '</td>'; frag.appendChild(h);
         }
         var c = C.calc(r), tr = document.createElement('tr');
+        if (!C.certOf(p, r)) { tr.setAttribute('data-ix', x.ix); tr.setAttribute('data-g', ik); }
         tr.innerHTML = '<td>' + (r.group ? '<small><b>' + esc(r.group) + '</b></small><br>' : '') + esc(r.mark) + '<br><small>' + esc((r.date || 'no date') + (r.name ? ' · ' + r.name : '') + (r.applied ? ' · ✓ in progress ' + r.applied : '')) + '</small></td><td>' + esc(r.bno) + '</td><td>' + esc(r.shape) + '</td><td>ø' + esc(r.dia) + '</td><td>' + esc(r.len) + '</td><td>' + esc(r.each) + '</td><td>' + esc(r.mem) + '</td><td>' + (c ? fmt(c.bars) : '') + '</td><td class="qto-q">' + (c ? fq(c.length) : '') + '</td><td class="qto-q">' + fq(r.kg) + '</td><td class="qto-act"><button type="button" data-edit="' + x.ix + '" aria-label="Edit bar line">✎</button><button type="button" data-del="' + x.ix + '" aria-label="Delete bar line">×</button></td>';
         frag.appendChild(tr);
       });
@@ -101,7 +102,7 @@
     }
 
     /* one popup for a new bar line and for editing (index = null: new), like the take-off */
-    function editor(index) {
+    function editor(index, below) {
       var er = index == null ? null : recs[index]; if (index != null && !er) return;
       var eo = document.createElement('div'); eo.className = 'overlay open qto-edit-overlay';
       var em = document.createElement('div'); em.className = 'modal qto-edit-modal barmodal';
@@ -118,17 +119,18 @@
         '<label>Members<input class="bar-e-mem" inputmode="decimal" value="1"></label>' +
         '<label>Date<input type="date" class="bar-e-date"></label></div>' +
         '<div class="qtocalc"><small>Total bars · length · weight</small><strong class="bar-e-result">—</strong></div>' +
-        '<div class="btnrow"><button type="button" class="primary bar-e-save">' + (er ? 'Save changes' : 'Add bar line') + '</button>' + (er ? '' : '<button type="button" class="bar-e-again">Save and add another</button>') + '<button type="button" class="bar-e-cancel">Cancel</button></div>';
+        '<div class="btnrow"><button type="button" class="primary bar-e-save">' + (er ? 'Save changes' : 'Add bar line') + '</button>' + (er ? '' : '<button type="button" class="bar-e-again">Save and add another</button>') + (er ? '<button type="button" class="bar-e-below">Add below</button>' : '') + '<button type="button" class="bar-e-cancel">Cancel</button></div>';
       eo.appendChild(em); document.body.appendChild(eo);
       function e(c) { return em.querySelector(c); }
       var sel = e('.bar-e-part'), res = e('.bar-e-result');
       function f(c) { return e(c).value; }
       function set(c, v) { e(c).value = v == null ? '' : v; }
       parts.forEach(function (x, i) { var o = document.createElement('option'); o.value = String(i); o.textContent = x.label || 'Bar schedule (no heading found)'; sel.appendChild(o); });
-      var pk0 = er ? C.partOfLine(ix, er) : lastPart; for (var i = 0; i < parts.length; i++) if (parts[i].key === pk0) sel.value = String(i);
+      var pk0 = er ? C.partOfLine(ix, er) : below ? C.partOfLine(ix, below) : lastPart; for (var i = 0; i < parts.length; i++) if (parts[i].key === pk0) sel.value = String(i);
       function partNow() { return parts[Number(sel.value)] || parts[0]; }
       function item() { var x = ix.byPD[partNow().key + '|' + Number(f('.bar-e-dia'))]; return x ? x.item : null; }
-      set('.bar-e-dia', er ? String(er.dia) : lastDia);
+      set('.bar-e-dia', er ? String(er.dia) : below ? String(below.dia) : lastDia);
+      if (below) set('.bar-e-group', below.group);
       if (er) { set('.bar-e-group', er.group); set('.bar-e-mark', er.mark); set('.bar-e-bno', er.bno); set('.bar-e-shape', er.shape); set('.bar-e-len', er.len); set('.bar-e-each', er.each); set('.bar-e-mem', er.mem); }
       set('.bar-e-date', er ? er.date || today() : today());
       function calcNow() {
@@ -160,17 +162,20 @@
           if (!save()) { recs[index] = prev; return false; }
         } else {
           Object.assign(rec, { id: hooks.newId ? hooks.newId() : Date.now(), by: hooks.me || '', name: hooks.name || '', applied: '', created: Date.now() });
-          recs.push(rec);
-          if (!save()) { recs.pop(); return false; }
+          var at = below && C.partOfLine(ix, below) === pt.key ? recs.indexOf(below) : -1;
+          if (at >= 0) { window.CBDrag.below(recs, at, rec); below = rec; } else recs.push(rec);
+          if (!save()) { recs.splice(recs.indexOf(rec), 1); return false; }
         }
         lastPart = pt.key; lastDia = f('.bar-e-dia'); draw(); return true;
       }
       e('.bar-e-save').onclick = function () { if (doSave()) close(); };
+      var bl = e('.bar-e-below'); if (bl) bl.onclick = function () { if (doSave()) { var here = recs[index]; close(); editor(null, here); } };
       var again = e('.bar-e-again');
       if (again) again.onclick = function () { if (doSave()) { ['.bar-e-mark', '.bar-e-bno', '.bar-e-shape', '.bar-e-len', '.bar-e-each'].forEach(function (c) { set(c, ''); }); set('.bar-e-mem', '1'); calcNow(); info(); e('.bar-e-mark').focus(); } };
       calcNow(); info();
     }
 
+    if (window.CBDrag) window.CBDrag(tbody, { can: function () { return !hooks.canWrite || hooks.canWrite(p); }, moved: function (ixs) { var undo = window.CBDrag.reorder(recs, ixs); if (!save()) { undo(); draw(); return; } draw(); window.CBDrag.toast(function () { undo(); save(); draw(); }); } });
     q('.bar-add').onclick = function () { if (mayWrite()) editor(null); };
     tbody.addEventListener('click', function (e) {
       var eb = e.target.closest('[data-edit]'), db = e.target.closest('[data-del]');

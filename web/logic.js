@@ -278,6 +278,7 @@
       date: isDate(t.date) ? t.date : '', by: str(t.by, 60), name: str(t.name, 60), applied: isDate(t.applied) ? t.applied : '',
       created: isFinite(Number(t.created)) ? Number(t.created) : 0
     };
+    if (t.seq != null && isFinite(Number(t.seq))) out.seq = Number(t.seq);   /* its place, when it was dragged */
     if (validId(t.cert)) out.cert = t.cert;   /* the certificate this line is locked into (none = current payment) */
     if (out.type === 'Ref' && t.refId != null) { out.refId = str(String(t.refId), 80); out.refNo = str(t.refNo, 30); out.refDesc = str(t.refDesc, 120); out.factor = num(t.factor == null ? 1 : t.factor, 0, 1e6); }
     return out;
@@ -296,6 +297,7 @@
     };
     if (typeof b.part === 'string') out.part = str(b.part, 120);
     if (validId(b.cert)) out.cert = b.cert;
+    if (b.seq != null && isFinite(Number(b.seq))) out.seq = Number(b.seq);
     return out;
   }
 
@@ -324,6 +326,7 @@
       rate: num6(i.rate, 0),
       done: num6(i.done, 0)
     };
+    if (i.nu) out.nu = true;   // the client listed it, this work does not use it
     var rf = num6(i.ref, 0);
     if (rf > 0 && out.unit) out.ref = rf;   // a reference rate from a template: shown beside an empty rate, never used by itself
     var nm = typeof i.norm === 'string' ? i.norm.trim() : '';
@@ -2036,9 +2039,10 @@
     var a = /^(\d+(?:\.\d+)*)\.(\d+)$/.exec(String(prev || '').trim()), n = a ? +a[2] + 1 : 0;
     return n && n % 10 === 0 && String(no).trim() === a[1] + '.' + String(n).replace(/0+$/, '') ? a[1] + '.' + n : String(no);
   }
+  function notUsed(i) { return !!i.nu && !(i.qty > 0); }
   function boqCheck(p, o) {
     o = o || {};
-    var r = { noQty: [], noUnit: [], noRate: [], twice: [], diff: 0, fix: [] }, seen = {}, part = 0, sub = 0, prev = '';
+    var r = { noQty: [], noUnit: [], noRate: [], twice: [], diff: 0, fix: [], unused: [] }, seen = {}, part = 0, sub = 0, prev = '';
     (p.boq || []).forEach(function (i) {
       /* numbers start again under every heading without a number, and a), b), c) under every numbered row */
       var no = String(i.no || '').trim(), letter = no && !/\d/.test(no);
@@ -2048,6 +2052,7 @@
       if (!isItemRow(i)) return;
       var nm = (i.no ? i.no + ' ' : '') + i.desc;
       var f = [];   // the boxes of this item that need a value
+      if (notUsed(i)) { r.unused.push({ id: i.id, name: nm, f: ['qty', 'rate'] }); return; }
       if (!String(i.unit || '').trim()) { r.noUnit.push(nm); f.push('unit'); }
       if (!(i.qty > 0)) { r.noQty.push(nm); f.push('qty'); }
       if (o.rates && !(i.rate > 0)) { r.noRate.push(nm); f.push('rate'); }
@@ -2288,7 +2293,8 @@
       var px = pos[x.id] == null ? 1e9 : pos[x.id], py = pos[y.id] == null ? 1e9 : pos[y.id];
       return px - py || x.id - y.id;
     });
-    ['certs', 'bills', 'workers', 'attendance', 'diary', 'takeoff', 'bars'].forEach(function (l) { lists[l].sort(function (x, y) { return x.id - y.id; }); });
+    function at(x) { return x.seq != null ? x.seq : x.id; }
+    ['certs', 'bills', 'workers', 'attendance', 'diary', 'takeoff', 'bars'].forEach(function (l) { lists[l].sort(function (x, y) { return at(x) - at(y) || x.id - y.id; }); });
     var inf = Object.assign({}, merged.info || {}), xl = null;
     if (p.deal && (!inf.deal || (Number(inf.deal.n) || 0) < (p.deal.n || 0))) inf.deal = p.deal;   // an older app dropped it, or an older step came back: the newest step stays
     try { xl = typeof inf.xl === 'string' ? JSON.parse(inf.xl) : null; } catch (e) { xl = null; }
@@ -3386,7 +3392,7 @@
     projectSummary: projectSummary, supplierBalances: supplierBalances,
     payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
     suppBlocks: suppBlocks, suppDraft: suppDraft, suppCounts: suppCounts, suppBlockValue: suppBlockValue, suppBlockAdvance: suppBlockAdvance, suppAdvance: suppAdvance, suppDays: suppDays, revisedEnd: revisedEnd, suppLayout: suppLayout, certSupp: certSupp, extraItems: extraItems, extrasToSupp: extrasToSupp, keptNewer: keptNewer, qtySnap: qtySnap, qtyChecks: qtyChecks, settleQty: settleQty, mayUnlock: mayUnlock, sanitizeSupp: sanitizeSupp, sanitizeBid: sanitizeBid, sanitizeMethodTpl: sanitizeMethodTpl,
-    daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck, rateChanges: rateChanges, bidCosts: bidCosts, compareBoq: compareBoq, copyAsBid: copyAsBid,
+    daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck, notUsed: notUsed, rateChanges: rateChanges, bidCosts: bidCosts, compareBoq: compareBoq, copyAsBid: copyAsBid,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certifiedWork: certifiedWork, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
