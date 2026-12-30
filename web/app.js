@@ -4750,7 +4750,10 @@
   /* swipe down on a pop-up closes it (touch only). Not the full-screen windows: Takeoff, Bar Schedule, import, photo, PIN. */
   (function () {
     var m = null, ov = null, x0 = 0, y0 = 0, dy = 0, live = false;
-    function back() { if (!m) return; m.style.transition = 'transform .15s'; m.style.transform = ''; var n = m; setTimeout(function () { n.style.transition = ''; }, 200); m = null; }
+    function back() {
+      if (!m) return; var n = m, o = ov; m = null; n.style.transition = 'transform .15s'; n.style.transform = '';
+      setTimeout(function () { n.style.transition = ''; if (!o.classList.contains('open')) n.style.animation = ''; }, 200);
+    }
     document.addEventListener('touchstart', function (e) {
       m = null; if (e.touches.length !== 1 || !e.target.closest) return;
       var box = e.target.closest('.modal'); ov = box && box.parentNode;
@@ -4761,12 +4764,12 @@
     }, { passive: true });
     document.addEventListener('touchmove', function (e) {
       if (!m) return; var dx = e.touches[0].clientX - x0; dy = e.touches[0].clientY - y0;
-      if (!live) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; if (dy <= 0 || Math.abs(dx) > dy) { m = null; return; } live = true; }
+      if (!live) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; if (dy <= 0 || Math.abs(dx) > dy) { m = null; return; } live = true; m.style.animation = 'none'; }   // the opening animation would hold the pop-up still
       if (e.cancelable) e.preventDefault();
       m.style.transform = 'translateY(' + Math.max(0, dy) + 'px)';
     }, { passive: false });
     document.addEventListener('touchend', function () {
-      if (!m) return; var far = live && dy > Math.min(150, m.offsetHeight / 3), o = ov; back(); if (far) dismiss(o);
+      if (!m) return; var far = live && dy > Math.min(150, m.offsetHeight / 3), o = ov; if (far) dismiss(o); back();
     });
     document.addEventListener('touchcancel', back);
   })();
@@ -4801,7 +4804,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.115.0', APP_BUILD = 180;
+  var APP_VERSION = '2.115.1', APP_BUILD = 181;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
