@@ -911,14 +911,16 @@
       b.classList.toggle('tlock', tb === 'work' && !!dp && !(ui.listOpen === ui.projectId) && ui.view === 'projects' && !workShown(dp));
     });
   }
-  var TAB_FIRST = { bid: 'boq', work: 'progress' };
+  var TAB_FIRST = { bid: 'boq', work: 'boq' };
+  /* Working opens on the BoQ under Money; who does not see costs starts with the day's work on site */
+  function tabFirst(tab, p) { return tab === 'work' && p && !seesCosts(p) ? 'progress' : TAB_FIRST[tab]; }
   function selectTab(tab) {
     if (isDocOnly(currentProject())) tab = 'overview';
     ui.tab = tab;
     ui.lastSec = ui.lastSec || {};
     if (ui.projectId && currentProject()) {
       if (tab === 'overview') { ui.listOpen = isDocOnly(currentProject()) ? '' : ui.projectId; ui.section = 'overview'; }
-      else { ui.listOpen = ''; ui.section = ui.lastSec[tab] || TAB_FIRST[tab] || 'overview'; }
+      else { ui.listOpen = ''; ui.section = ui.lastSec[tab] || tabFirst(tab, currentProject()) || 'overview'; }
     }
     showView('projects'); renderProjects(); window.scrollTo(0, 0);
   }
@@ -929,7 +931,8 @@
     if (ui.projectId && !currentProject()) ui.projectId = '';
     syncSpace();
     var asList = listMode();
-    if (!asList && ui.section === 'overview' && !isDocOnly(currentProject())) { ui.tab = L.dealStage(currentProject()) === 'contract' ? 'work' : 'bid'; ui.section = TAB_FIRST[ui.tab]; }   // a project opens in the part it is in; its information is in the pop-up
+    if (asList && ui.lastSec) ['work', 'work/money', 'work/site', 'work/plan'].forEach(function (k) { delete ui.lastSec[k]; });   // back in the list: Working starts at the BoQ again
+    if (!asList && ui.section === 'overview' && !isDocOnly(currentProject())) { ui.tab = L.dealStage(currentProject()) === 'contract' ? 'work' : 'bid'; ui.section = tabFirst(ui.tab, currentProject()); }   // a project opens in the part it is in; its information is in the pop-up
     if (!asList) ui.tab = partOf(ui.section);
     list.hidden = !asList;
     detail.hidden = asList;
@@ -1016,7 +1019,7 @@
       var open = function () {
         ui.projectId = p.id; ui.listOpen = '';
         ui.lastSec = ui.lastSec || {};
-        ui.section = (isDocOnly(p) || ui.space === 'design') ? 'design' : TAB_FIRST[ui.tab] ? (ui.lastSec[ui.tab] || TAB_FIRST[ui.tab]) : 'overview';
+        ui.section = (isDocOnly(p) || ui.space === 'design') ? 'design' : TAB_FIRST[ui.tab] ? (ui.lastSec[ui.tab] || tabFirst(ui.tab, p)) : 'overview';
         renderProjects(); window.scrollTo(0, 0);
       };
       if (!isDocOnly(p) && !inDz) {
@@ -1472,7 +1475,7 @@
   /* the two parts of a project, each with its groups of pages. A page can stand in both: it is the same page with the same data. */
   var PARTS = {
     bid: [{ id: 'price', secs: ['boq', 'rates', 'bills'] }, { id: 'plan', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }, { id: 'offer', secs: ['method', 'docs', 'submit', 'result'] }],
-    work: [{ id: 'site', secs: ['progress', 'labour', 'diary'] }, { id: 'plan', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }, { id: 'money', secs: ['client', 'bills', 'budget', 'boq', 'rates'] }]
+    work: [{ id: 'money', secs: ['boq', 'client', 'bills', 'budget', 'rates'] }, { id: 'site', secs: ['progress', 'labour', 'diary'] }, { id: 'plan', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }]
   };
   function groupIn(part, sec) { return (PARTS[part] || []).filter(function (g) { return g.secs.indexOf(sec) >= 0; })[0]; }
   /* the part a page is shown in: the one the person is in, otherwise the one that fits the stage of the project */
@@ -1543,6 +1546,7 @@
     }
     if (isDocOnly(p)) gsecs = ['design'];
     if (ui.section === 'design' && !p.design) ui.section = 'overview';
+    if (parts && ui.tab === 'work' && !seesCosts(p)) parts = parts.slice(1).concat(parts[0]);   // site staff: Site first
     if (parts && !isDocOnly(p)) {
       var ts = topStrip(p); if (ts) root.appendChild(ts);
       var ps = el('div', 'seg partseg');
@@ -1977,7 +1981,7 @@
   function partsCard(p) {
     var st = L.dealStage(p), w = st === 'contract', done = p.status === 'completed', c = el('div', 'parts'), costs = seesCosts(p);
     function row(part, ic, name, note, cls) {
-      var r = btn('', 'ptrow ' + cls, function () { goTo(part, (ui.lastSec && ui.lastSec[part]) || TAB_FIRST[part]); }); r.setAttribute('data-ro', '1');
+      var r = btn('', 'ptrow ' + cls, function () { goTo(part, (ui.lastSec && ui.lastSec[part]) || tabFirst(part, p)); }); r.setAttribute('data-ro', '1');
       r.appendChild(el('i', null, ic)); var x = el('span'); x.appendChild(el('b', null, name)); x.appendChild(el('small', null, note)); r.appendChild(x); c.appendChild(r);
     }
     row('bid', w ? '✓' : st === 'lost' ? '✕' : '1', t('stg_bid'), t(w ? 'pt_done' : st === 'lost' ? 'stg_lost' : 'pt_now'), w ? 'ok' : st === 'lost' ? 'bad' : 'now');
@@ -2518,7 +2522,7 @@
         p.contractSum = L.round2(v.sum); if (L.isDate(v.start)) p.startDate = v.start;
         p.advancePct = Math.min(100, Math.max(0, L.round2(v.adv))); p.advance = L.round2(L.contractWithVat(p) * p.advancePct / 100 + L.suppAdvance(p));
         L.dealStep(p, 'contract', { type: v.type, by: meName() }, Date.now());
-        if (ui.tab === 'bid') { ui.tab = 'work'; if (!groupIn('work', ui.section)) ui.section = 'progress'; }   // the contract opens Working
+        if (ui.tab === 'bid') { ui.tab = 'work'; if (!groupIn('work', ui.section)) ui.section = tabFirst('work', p); }   // the contract opens Working
         save(); renderAll(); toast('🔒 ' + t('lk2_done')); return null;
       }, focus: false
     });
@@ -4804,7 +4808,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.116.0', APP_BUILD = 182;
+  var APP_VERSION = '2.117.0', APP_BUILD = 183;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

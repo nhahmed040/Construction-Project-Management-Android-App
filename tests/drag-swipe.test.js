@@ -34,6 +34,10 @@ try { chromium = require('playwright').chromium; } catch (e) { console.log('drag
     const at = n => pg.evaluate(k => { const b = [...document.querySelectorAll('.qtotable tr[data-ix], .qtotable tr[data-why]')].find(r => r.querySelector('.qto-nt').textContent[0] === k).getBoundingClientRect(); return { x: 80, y: b.top + b.height / 2, h: b.height }; }, n);
 
     await pg.locator('.pcard').last().click();
+    const active = () => pg.evaluate(() => [document.querySelector('.partseg .active').textContent, document.querySelector('.subseg .active').textContent].join('/'));
+    assert.strictEqual(await active(), 'Money/BoQ', 'a project in Working opens on the BoQ');
+    await pg.getByRole('button', { name: 'Client', exact: true }).click(); await pg.evaluate(() => window.cbBack()); await pg.locator('.pcard:visible').last().click();
+    assert.strictEqual(await active(), 'Money/BoQ', 'and again after leaving it on another page');
     await pg.getByText('Money', { exact: true }).click(); await pg.getByRole('button', { name: 'BoQ', exact: true }).last().click(); await pg.getByRole('button', { name: /Measure/ }).first().click(); await pg.getByRole('button', { name: /Takeoff/ }).first().click();
     assert.strictEqual(await rows(), 'ABCD');
     await pg.evaluate(() => { document.querySelector('.qtotable tr[data-ix]').scrollIntoView({ block: 'start' }); document.querySelector('.qtomodal').scrollTop -= 120; });
