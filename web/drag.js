@@ -24,16 +24,18 @@
       var ref = before || others[others.length - 1].nextSibling;
       if (ref !== row && ref !== row.nextSibling) tbody.insertBefore(row, ref);
     }
+    function refuse(r) { window.CBDrag.message(r.getAttribute('data-why')); if (navigator.vibrate) { try { navigator.vibrate([20, 60, 20]); } catch (e) {} } }
     function down(target, x, yy, isMouse) {
-      var r = target.closest && target.closest('tr[data-ix]');
+      var r = target.closest && target.closest('tr[data-ix], tr[data-why]');
       if (!r || r.parentNode !== tbody || target.closest('button') || (o.can && !o.can())) return;
       row = r; x0 = x; y0 = y = yy; on = false; mouse = isMouse;
-      if (!isMouse) timer = setTimeout(lift, 450);
+      if (!isMouse) timer = setTimeout(r.hasAttribute('data-why') ? function () { row = null; refuse(r); } : lift, 450);
     }
     function move(x, yy, e) {
       if (!row) return; y = yy;
       if (!on) {
         var far = Math.abs(x - x0) > 8 || Math.abs(yy - y0) > 8;
+        if (far && mouse && row.hasAttribute('data-why')) { var r = row; row = null; refuse(r); return; }
         if (far && mouse) lift(); else { if (far) end(true); return; }   // a finger that moves before the hold is scrolling
       }
       if (e.cancelable) e.preventDefault(); place();
@@ -74,10 +76,24 @@
     rec.seq = later.length ? (a + Math.min.apply(null, later)) / 2 : a + 0.5;
     list.splice(at + 1, 0, rec);
   };
-  window.CBDrag.toast = function (undo) {
+  /* may this line be moved?  Lines of a draft certificate may (nothing is signed yet); once it is submitted they keep their place. */
+  window.CBDrag.mark = function (tr, p, r, ix, group) {
+    var C = window.CPBARC, L = window.CBLogic, c = C && C.certOf(p, r), st = c && L ? L.certStatus(c, L.certCalc(p, c)) : '';
+    if (c && st !== 'draft') { tr.setAttribute('data-why', C.certName(c) + ' is ' + st + '. Its lines cannot be moved.'); return; }
+    tr.setAttribute('data-ix', ix); tr.setAttribute('data-g', group); if (c) tr.setAttribute('data-draft', C.certName(c));
+  };
+  window.CBDrag.message = function (text, label, action) {
     var old = document.querySelector('.dragtoast'); if (old) old.parentNode.removeChild(old);
-    var d = document.createElement('div'), b = document.createElement('button'); d.className = 'dragtoast'; d.textContent = 'Moved';
-    b.type = 'button'; b.textContent = 'Undo'; b.onclick = function () { d.parentNode.removeChild(d); undo(); }; d.appendChild(b); document.body.appendChild(d);
-    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 5000);
+    var d = document.createElement('div'); d.className = 'dragtoast'; d.setAttribute('role', 'alert'); d.textContent = text;
+    if (action) { var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = function () { d.parentNode.removeChild(d); action(); }; d.appendChild(b); }
+    document.body.appendChild(d); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 5000);
+  };
+  window.CBDrag.toast = function (undo, draft) {
+    window.CBDrag.message(draft ? 'Moved. ' + draft + ' is still a draft.' : 'Moved', 'Undo', undo);
+  };
+  /* the draft certificate a moved line belongs to, if any */
+  window.CBDrag.draftOf = function (tbody, ixs) {
+    for (var i = 0; i < ixs.length; i++) { var r = tbody.querySelector('tr[data-ix="' + ixs[i] + '"]'); if (r && r.getAttribute('data-draft')) return r.getAttribute('data-draft'); }
+    return '';
   };
 })();
