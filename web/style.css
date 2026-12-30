@@ -1437,7 +1437,8 @@ button.ptrow { display: flex; align-items: center; gap: 12px; width: 100%; text-
 .payline { font-size: .86rem; padding: 4px 0 0; } .boqdone.paydone { align-items: center; } .boqgrid td.cur { color: var(--accent); font-weight: 600; } .boqgrid tr.over td { color: var(--out); }
 .qcrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border); } .qcrow .meta { flex: 1 1 200px; min-width: 0; } .qcrow .meta b, .qcrow .meta small { display: block; }
 @media (min-width: 900px) {
-  table.boqgrid.doctbl th:nth-child(8), table.boqgrid.paytbl th:nth-child(11) { width: 2rem; }
+  table.boqgrid.doctbl th:nth-child(7), table.boqgrid.paytbl th:nth-child(11) { width: 2rem; }
+  table.boqgrid.doctbl th:nth-child(5) { width: 4.2rem; } table.boqgrid.doctbl th:nth-child(6) { width: 7.75rem; }
   table.boqgrid.paytbl th:nth-child(n+4):nth-child(-n+7) { width: 5rem; } table.boqgrid.paytbl th:nth-child(8) { width: 3.6rem; } table.boqgrid.paytbl th:nth-child(9) { width: 5.6rem; }
 }
 

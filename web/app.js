@@ -2119,11 +2119,11 @@
     var pay = ui.tab === 'work', pn = panel(t('boq_title'), { key: 'boq_sum', sum: pay ? pct(s.pct) : t('boq_items_n', { n: s.count }) });
     if (pay) { pn.appendChild(kv(t('physical_pct'), pct(s.pct))); pn.appendChild(budgetBar(s.pct, 100)); } else pn.appendChild(kv(t('boq_items_t'), String(s.count)));
     body.appendChild(pn);
-    if (canWrite(p, 'g') && p.boq.some(function (i) { return L.isItemRow(i); })) {
+    if (pay && canWrite(p, 'g') && p.boq.some(function (i) { return L.isItemRow(i); })) {   // measuring belongs to Working
       var trio0 = el('div', 'btnrow boqtrio');
       var pb = btn('📏 ' + (t('progress_short') || 'Progress'), '', function () { openProgress(p); });
       pb.setAttribute('data-ro', '1');
-      if (pay) trio0.appendChild(pb);
+      trio0.appendChild(pb);
       var qb0 = btn('📐 Takeoff', '', function () { try { if (window.CPQTO) window.CPQTO.open(p); } catch (err) { toast('QTO failed to open'); } });
       qb0.setAttribute('data-ro', '1');   // site staff measure too: quantities only, no rates
       trio0.appendChild(qb0);
@@ -2140,7 +2140,7 @@
       var row = el('div', 'boqrow');
       row.appendChild(el('div', 'title', (it.no ? it.no + '  ' : '') + it.desc));
       row.appendChild(el('div', 'detail', it.unit + ' · BoQ ' + it.qty + (pay ? ' · ' + t('pg_upto') + ' ' + it.done + ' (' + pc + '%)' : '')));
-      var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; row.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); row.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))row.appendChild(btn('🔩 Bars','',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
+      if (pay) { var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; row.appendChild(el('div','detail qto-inline','QTO measured: '+qtoQty.toLocaleString(undefined,{maximumFractionDigits:4})+' '+it.unit)); row.appendChild(btn('📐 Takeoff','',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))row.appendChild(btn('🔩 Bars','',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));})); }
       list.appendChild(row);
     });
     body.appendChild(list);
@@ -2214,8 +2214,8 @@
       if (canWrite(p, 'g')) pgb.setAttribute('data-ro', '1');   // supervisors enter progress even where the rest of the BoQ is read-only
       trio.appendChild(pgb);
     }
-    trio.appendChild(btn('📐 Takeoff', '', function () { try { if (!window.CPQTO || typeof window.CPQTO.open !== 'function') { toast('QTO module did not load. Reload the app and try again.'); return; } window.CPQTO.open(p); } catch (err) { console.error('QTO open failed:', err); toast('QTO failed to open: ' + (err && err.message ? err.message : err)); } }));
-    trio.appendChild(btn('🔩 Bars', '', function () { try { if (!window.CPBARS || typeof window.CPBARS.open !== 'function') { toast('Bar schedule module did not load. Reload the app and try again.'); return; } window.CPBARS.open(p); } catch (err) { console.error('Bar schedule open failed:', err); toast('Bar schedule failed to open: ' + (err && err.message ? err.message : err)); } }));
+    if (pay) trio.appendChild(btn('📐 Takeoff', '', function () { try { if (!window.CPQTO || typeof window.CPQTO.open !== 'function') { toast('QTO module did not load. Reload the app and try again.'); return; } window.CPQTO.open(p); } catch (err) { console.error('QTO open failed:', err); toast('QTO failed to open: ' + (err && err.message ? err.message : err)); } }));
+    if (pay) trio.appendChild(btn('🔩 Bars', '', function () { try { if (!window.CPBARS || typeof window.CPBARS.open !== 'function') { toast('Bar schedule module did not load. Reload the app and try again.'); return; } window.CPBARS.open(p); } catch (err) { console.error('Bar schedule open failed:', err); toast('Bar schedule failed to open: ' + (err && err.message ? err.message : err)); } }));
     var measure = dropBtn('📏 ' + t('measure_btn'), '', dropItems([].slice.call(trio.children)));
     var lkl = lockLine(p); if (lkl) body.insertBefore(lkl, body.firstChild);
     if (pay) body.appendChild(btn((L.workOpen(p) ? '' : '🔒 ') + t('cert_from_progress'), (p.boq.length && L.workOpen(p) ? 'primary ' : '') + 'block', function () {
@@ -2322,7 +2322,6 @@
       meta.appendChild(el('div', 'title', label));
       meta.appendChild(el('div', 'detail', it.qty + ' ' + it.unit + ' × ' + L.rateStr(it.rate) + ' = ' + money(L.itemAmount(it))));
       var qtoQty=window.CPQTO?window.CPQTO.totalFor(p,it):0; var qd = Number.isFinite(Number(p.decimals)) ? Math.min(4, Math.max(0, Math.round(Number(p.decimals)))) : 2, qf = function (n) { return Number(n).toLocaleString(undefined, { minimumFractionDigits: qd, maximumFractionDigits: qd }); }, qdiff = Math.round((Number(it.done) - qtoQty) * 1e6) / 1e6, qoff = Math.abs(qdiff) >= Math.max(Math.pow(10, -qd) / 2, 0.0101), minis = [];   // up to 0.01 is rounding, not a difference
-      if (!pay && qtoQty > 1e-9) meta.appendChild(el('div', 'detail qto-inline', t('py_takeoff', { q: qf(qtoQty), u: it.unit })));
       if (pay && qtoQty > 1e-9) meta.appendChild(el('div', 'detail qto-inline' + (qoff ? ' qto-differs' : ''), t('qto_check', { q: qf(qtoQty), d: qf(it.done), u: it.unit }) + (qoff ? ' — ' + t('qto_differs', { n: qf(Math.abs(qdiff)) }) : ''))); (function(b){b.setAttribute('aria-label','Takeoff');minis.push(b);})(btn('📐','mini',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))(function(b){b.setAttribute('aria-label','Bars');minis.push(b);})(btn('🔩','mini',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
       top.appendChild(meta);
       top.addEventListener('click', function () { editRow(p, it); });
@@ -2848,7 +2847,7 @@
     if (L.isItemRow(it) && !L.isHeading(it) && !L.isGroupRow(it) && !L.isLineRow(it) && !L.isSumRow(it)) {
       pane.appendChild(kv(t('unit'), it.unit || ''));
       pane.appendChild(kv(t('qty'), String(it.qty)));
-      var qtoVal=window.CPQTO?window.CPQTO.totalFor(p,it):0; pane.appendChild(kv('QTO measured',qtoVal.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(it.unit||''))); pane.appendChild(btn('📐 Open takeoff sheet','block',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))pane.appendChild(btn('🔩 Open bar schedule','block',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));}));
+      if (ui.tab === 'work') { var qtoVal=window.CPQTO?window.CPQTO.totalFor(p,it):0; pane.appendChild(kv('QTO measured',qtoVal.toLocaleString(undefined,{maximumFractionDigits:4})+' '+(it.unit||''))); pane.appendChild(btn('📐 Open takeoff sheet','block',function(){if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));})); if(window.CPBARS&&window.CPBARS.weightUnit(it.unit))pane.appendChild(btn('🔩 Open bar schedule','block',function(){window.CPBARS.open(p,window.CPBARS.itemKey(it));})); }
       pane.appendChild(kv(t('rate'), L.rateStr(it.rate)));
       pane.appendChild(kv(t('amount'), money(L.itemAmount(it))));
       if (ui.tab === 'work') {
@@ -2942,11 +2941,11 @@
   /* BoQ as a table (computer screens): same data, same edit and menu actions as the phone rows */
   /* per = what boqProgress gives for every item: then it is the payment table of Working, otherwise the BoQ document */
   function boqTable(p, list, s, subs, lineTotals, per) {
-    var pay = !!per, W = pay ? 10 : 7;   // columns before the menu
+    var pay = !!per, W = pay ? 10 : 6;   // columns before the menu
     var md = el('div', 'md'), wrap = el('div', 'tblwrap'), pane = el('aside', 'mdpane'), tb = document.createElement('table'); tb.className = 'grid boqgrid ' + (per ? 'paytbl' : 'doctbl');
     var hd = document.createElement('thead'), hr = document.createElement('tr');
     (pay ? [[t('item_no'), ''], [t('item_desc'), ''], [t('unit') || 'Unit', ''], [t('py_contract_q'), 'num'], [t('py_prev'), 'num'], [t('py_cur'), 'num'], [t('py_total'), 'num'], ['%', 'num'], [t('rate') || 'Rate', 'num'], [t('py_amount'), 'num'], ['', '']]
-      : [[t('item_no'), ''], [t('item_desc'), ''], [t('unit') || 'Unit', ''], [t('qty') || 'Qty', 'num'], ['QTO', 'num'], [t('rate') || 'Rate', 'num'], [t('amount') || 'Amount', 'num'], ['', '']]).forEach(function (c) {
+      : [[t('item_no'), ''], [t('item_desc'), ''], [t('unit') || 'Unit', ''], [t('qty') || 'Qty', 'num'], [t('rate') || 'Rate', 'num'], [t('amount') || 'Amount', 'num'], ['', '']]).forEach(function (c) {
       var th = document.createElement('th'); th.textContent = c[0]; if (c[1]) th.className = c[1]; hr.appendChild(th);
     });
     hd.appendChild(hr); tb.appendChild(hd);
@@ -2969,7 +2968,7 @@
       if (it) tr.addEventListener('contextmenu', function (e) { e.preventDefault(); boqRowMenu(p, it, pos); });
       tbd.appendChild(tr); return tr;
     }
-    row('p', [{ v: '' }, { v: p.name + (p.client ? ' · ' + p.client : '') }, { span: pay ? 5 : 4, v: t('boq_items_n', { n: s.count }) }].concat(pay ? [{ cls: 'num', v: pct(s.pct) }, { v: '' }, { cls: 'num', v: money(s.earned) }] : [{ cls: 'num', v: money(s.total) }]), function () { editProject(p); });
+    row('p', [{ v: '' }, { v: p.name + (p.client ? ' · ' + p.client : '') }, { span: pay ? 5 : 3, v: t('boq_items_n', { n: s.count }) }].concat(pay ? [{ cls: 'num', v: pct(s.pct) }, { v: '' }, { cls: 'num', v: money(s.earned) }] : [{ cls: 'num', v: money(s.total) }]), function () { editProject(p); });
     var fa = boqActive(p);
     var hid = fa ? {} : boqHidden(p);
     p.boq.forEach(function (it, pos) {
@@ -2993,8 +2992,7 @@
         row(it.done > it.qty ? 'over' : '', [{ v: it.no || '' }, { v: it.desc }, { v: it.unit }, { cls: 'num', v: q(it.qty) }, { cls: 'num', v: q(x.prev) }, { cls: 'num cur', v: q(x.cur) }, { cls: 'num', v: q(x.total) }, { cls: 'num', v: pct(it.qty > 0 ? it.done / it.qty * 100 : 0) }, { cls: 'num', v: L.rateStr(it.rate) }, { cls: 'num', v: money(L.itemEarned(it)) }], edit, pos, it);
         return;
       }
-      var qtoCell = window.CPQTO ? window.CPQTO.totalFor(p, it) : 0, tr = row('', [{ v: it.no || '' }, { v: it.desc }, { v: it.unit }, { cls: 'num', v: it.qty }, { cls: 'num qto-link', v: qtoCell ? qtoCell.toLocaleString(undefined, { maximumFractionDigits: 4 }) : '\u2014' }, { cls: 'num', v: L.rateStr(it.rate) }, { cls: 'num', v: money(L.itemAmount(it)) }], edit, pos, it);
-      tr.children[4].title='Open QTO measurement sheet'; tr.children[4].style.cursor='pointer'; tr.children[4].addEventListener('click',function(e){e.stopPropagation();if(window.CPQTO)window.CPQTO.open(p,window.CPQTO.itemKey(it));});
+      row('', [{ v: it.no || '' }, { v: it.desc }, { v: it.unit }, { cls: 'num', v: it.qty }, { cls: 'num', v: L.rateStr(it.rate) }, { cls: 'num', v: money(L.itemAmount(it)) }], edit, pos, it);
     });
     tb.appendChild(tbd); wrap.appendChild(tb); md.appendChild(wrap);
     if (!pane.firstChild) boqDetail(p, null, 0, pane);
