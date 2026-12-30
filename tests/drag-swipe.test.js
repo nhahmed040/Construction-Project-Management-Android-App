@@ -55,7 +55,9 @@ try { chromium = require('playwright').chromium; } catch (e) { console.log('drag
     const pop = () => pg.locator('.projpop').count();
     await pg.locator('#topTitle').click(); assert.strictEqual(await pop(), 1);
     let h = await pg.locator('.projpop h2').first().boundingBox();
-    await swipe(h.x + 20, h.y + 5, 40, false); assert.strictEqual(await pop(), 1, 'a short pull goes back');
+    await touch('touchStart', h.x + 20, h.y + 5); await touch('touchMove', h.x + 20, h.y + 45);
+    assert.ok((await pg.locator('.projpop h2').first().boundingBox()).y - h.y > 25, 'the pop-up follows the finger'); await touch('touchEnd'); await pg.waitForTimeout(350);
+    assert.strictEqual(await pop(), 1, 'a short pull goes back');
     await swipe(h.x + 20, h.y + 5, 300, false); assert.strictEqual(await pop(), 0, 'closed');
     /* a form with something typed asks first; Back over the pop-up closes the form, not the pop-up behind */
     await pg.locator('#topTitle').click(); await pg.getByRole('button', { name: 'Edit project details' }).click();
