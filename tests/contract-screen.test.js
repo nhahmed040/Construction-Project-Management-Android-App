@@ -203,6 +203,10 @@ const share = role => ({ id: 'sp1234567890', role });
 
       /* two BoQ pages: the document in Bidding, the payment table in Working */
       const txt = () => top(() => document.querySelector('#projDetail').textContent);
+      /* measuring (takeoff, bars) belongs to Working: the bid uses the client's quantities */
+      const measures = () => top(() => /Measure|Takeoff|QTO|Bars/.test(document.querySelector('#projDetail').textContent));
+      await start(proj()); await press('Bidding', true); assert.strictEqual(await measures(), false, 'no measuring in Bidding');
+      await start(proj({ deal: { type: 'fixed', stage: 'contract', n: 2 } })); await press('Working', true); await press('Money', true); await press('BoQ', true); assert.strictEqual(await measures(), true, 'measuring in Working');
       await start(proj()); await press('Bidding', true); assert.ok(!/Create certificate|To date|Physical progress/.test(await txt()), 'nothing about payment'); assert.strictEqual(await top(() => document.querySelectorAll('.boqdone input, .boqgrid input').length), 0);
       assert.ok(/Add/.test(await txt()));
       await press('🔒 Plan', true); assert.ok(/Opens when the BoQ is locked/.test(await txt())); await press('Go to the BoQ', true);
