@@ -1368,6 +1368,7 @@
     var k = 1, dem = /demoli|dismantl|\bremov(e|ing|al)\b.{0,12}\b(existing|old)\b/i, mac = /\bby (machine|equipment|excavator|dozer|bulldozer)\b|\b(machine|mechanical) (excavation|digging)|\bexcavator\b/i;
     if (dem.test(a) !== dem.test(b)) k *= 0.4;
     if (/excavat|backfill/i.test(b) && mac.test(a) !== mac.test(b)) k *= 0.75;
+    if (/btu/i.test(b)) { var bt = /\b(\d{1,2})[,. ]?000\s*btu\b/i, p = bt.exec(a), q = bt.exec(b); if (p && q && p[1] !== q[1]) k *= 0.5; }   // another size of air conditioner
     if (/pointing/i.test(a) && /^(apply )?(cement )?pointing/i.test(b)) { var x = /\b1\s*:\s*(\d(?:\.\d)?)/.exec(a), y = /\b1\s*:\s*(\d(?:\.\d)?)/.exec(b); if (x ? y && x[1] !== y[1] : y && y[1] !== '3') k *= 0.8; }
     return k;
   }
