@@ -1339,12 +1339,15 @@
   }
 
   function editDiary(p, d) {
-    var isNew = !d, v0 = d || { date: L.todayStr(), weather: '', workers: '', work: '', problems: '', visitors: '' };
+    /* a new entry takes the number of workers from that day's attendance, and follows the date until a number is typed */
+    function present(date) { return p.attendance.filter(function (a) { return a.date === date && a.days > 0; }).length || ''; }
+    var isNew = !d, v0 = d || { date: L.todayStr(), weather: '', workers: present(L.todayStr()), work: '', problems: '', visitors: '' };
+    var filled = String(v0.workers);
     var pst = newPhotoState(d ? d.photos : []);
     openForm({
       title: isNew ? t('diary_add') : t('edit'),
       fields: [
-        { key: 'date', label: t('date'), type: 'date', value: v0.date, required: true },
+        { key: 'date', label: t('date'), type: 'date', value: v0.date, required: true, onChange: isNew ? function (date, set, get) { if (String(get('workers')) !== filled) return; filled = String(present(date)); set('workers', filled); } : null },
         { key: 'weather', label: t('diary_weather'), type: 'select', value: v0.weather, options: [{ value: '', label: '—' }].concat(L.WEATHER.map(function (w) { return { value: w, label: WEATHER_ICON[w] + ' ' + t('wx_' + w) }; })) },
         { key: 'workers', label: t('diary_workers'), type: 'number', min: 0, noCalc: true, value: v0.workers },
         { key: 'work', label: t('diary_work'), type: 'text', value: v0.work, max: 1000 },
