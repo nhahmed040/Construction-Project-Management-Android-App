@@ -86,11 +86,11 @@ var keyCounts={};items.forEach(function(it){var k=itemKey(it);keyCounts[k]=(keyC
     var l1=document.createElement('label');l1.textContent='Take from BoQ item';var rs=document.createElement('select');rs.className='qto-edit-ref';
     items.forEach(function(it,i){if(i===Number(es.value))return;var op=document.createElement('option');op.value=itemKey(it);op.textContent=(it.no?it.no+' — ':'')+it.desc+' ('+it.unit+')';rs.appendChild(op);});
     if(oldValues.ref!=null)rs.value=String(oldValues.ref);l1.appendChild(rs);ed.appendChild(l1);
-    var l2=document.createElement('label');l2.textContent='Factor (× its take-off total, e.g. 0.2 for a 0.20 m depth)';var fi=document.createElement('input');fi.type='number';fi.step='any';fi.min='0';fi.dataset.dim='F';fi.value=oldValues.factor!=null?oldValues.factor:'1';l2.appendChild(fi);ed.appendChild(l2);
+    var l2=document.createElement('label');l2.textContent='Factor (× its take-off total, e.g. 0.2 for a 0.20 m depth)';var fi=document.createElement('input');fi.type='text';fi.inputMode='decimal';fi.autocomplete='off';fi.dataset.dim='F';fi.value=oldValues.factor!=null?oldValues.factor:'1';l2.appendChild(fi);ed.appendChild(l2);
     rs.addEventListener('change',editCalc);fi.addEventListener('input',editCalc);addCalc();editCalc();return;
    }
-   if(fields.length){fields.forEach(function(f){var lab=document.createElement('label');lab.textContent=f;var inp=document.createElement('input');inp.type='number';inp.step='any';inp.min='0';inp.dataset.dim=f;inp.value=oldValues[f]!=null&&oldValues[f]!==''?oldValues[f]:(f==='N'?'1':'');lab.appendChild(inp);ed.appendChild(lab);});}
-   else{var lab=document.createElement('label');lab.textContent='Quantity ('+(t==='Weight'?'kg':t==='Pieces'?'pcs':'No.')+')';var inp=document.createElement('input');inp.type='number';inp.step='any';inp.min='0';inp.dataset.dim='Q';inp.value=oldValues.Q||(er&&er.type!=='Ref'?Math.abs(Number(er.qty)||0):'');lab.appendChild(inp);ed.appendChild(lab);}
+   if(fields.length){fields.forEach(function(f){var lab=document.createElement('label');lab.textContent=f;var inp=document.createElement('input');inp.type='text';inp.inputMode='decimal';inp.autocomplete='off';inp.dataset.dim=f;inp.value=oldValues[f]!=null&&oldValues[f]!==''?oldValues[f]:(f==='N'?'1':'');lab.appendChild(inp);ed.appendChild(lab);});}
+   else{var lab=document.createElement('label');lab.textContent='Quantity ('+(t==='Weight'?'kg':t==='Pieces'?'pcs':'No.')+')';var inp=document.createElement('input');inp.type='text';inp.inputMode='decimal';inp.autocomplete='off';inp.dataset.dim='Q';inp.value=oldValues.Q||(er&&er.type!=='Ref'?Math.abs(Number(er.qty)||0):'');lab.appendChild(inp);ed.appendChild(lab);}
    ed.querySelectorAll('input').forEach(function(inp){inp.addEventListener('input',editCalc);});addCalc();editCalc();
   }
   function showQty(q,t){erx.textContent=fq(q)+' '+(t==='Ref'?((items[Number(es.value)]||{}).unit||''):unitOf(t));erx.dataset.qty=String(q);}
