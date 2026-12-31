@@ -1259,7 +1259,7 @@
     var par = {}; try { par = L.boqParents ? L.boqParents(p.design.boq) : {}; } catch (e) { par = {}; }
     var full = (par[it.id] ? par[it.id] + ' ' : '') + desc;
     all.forEach(function (x) {
-      var s = Math.max.apply(null, L.tplNames(x.tpl).map(function (n) { return Math.max(L.descSimilarity(desc, n), L.descSimilarity(full, n)); }));
+      var s = Math.max.apply(null, L.tplNames(x.tpl).map(function (n) { return L.workFactor(full, n) * Math.max(L.descSimilarity(desc, n), L.descSimilarity(full, n)); }));
       x.area = L.pieceArea ? L.pieceArea(x.tpl, it, par[it.id]) : 0; x.sized = x.area > 0; x.base = s + (x.own ? 0.02 : 0);
     });
     /* a door or window counted in pieces with no size in the wording: the size typed here turns the M² analysis into one per piece */
