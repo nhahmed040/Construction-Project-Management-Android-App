@@ -48,6 +48,15 @@ try { chromium = require('playwright').chromium; } catch (e) { console.log('drag
     await pg.getByRole('button', { name: 'Undo' }).click(); assert.strictEqual(await rows(), 'ABCD');
     c = await at('C'); const d = await at('D'); await swipe(c.x, c.y, d.y - c.y + d.h, true); assert.strictEqual(await rows(), 'ABCD', 'not into another item');
     a = await at('A'); await swipe(a.x, a.y, 120, false); assert.strictEqual(await rows(), 'ABCD', 'without holding it is a scroll');
+    /* a calculator at each measurement box, in front of the Takeoff windows */
+    await pg.locator('[data-edit]').first().click();
+    assert.strictEqual(await pg.locator('.qto-edit-modal .calcbtn svg').count(), 4);
+    await pg.locator('.qto-edit-modal .calcbtn').first().click();
+    for (const k of ['C', '2', '×', '3']) await pg.locator('.calcgrid').getByRole('button', { name: k, exact: true }).click();
+    await pg.getByRole('button', { name: /Use/ }).last().click();
+    assert.strictEqual(await pg.locator('.qto-edit-modal [data-dim=L]').inputValue(), '6');
+    assert.ok(/^66\b/.test((await pg.locator('.qto-edit-modal .qtocalc strong').textContent()).trim()), 'the quantity follows');
+    await pg.locator('.qto-edit-cancel').click();
     /* add below */
     await pg.locator('[data-edit]').first().click(); await pg.getByRole('button', { name: 'Add below' }).click();
     await pg.locator('.qto-edit-modal [data-dim=L]').fill('1'); await pg.locator('.qto-edit-modal [data-dim=W]').fill('1'); await pg.locator('.qto-edit-modal [data-dim=H]').fill('1');
