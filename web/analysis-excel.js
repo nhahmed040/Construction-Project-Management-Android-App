@@ -166,16 +166,16 @@
     /* ---- Materials ---- */
     var mr = [[{ v: 'MATERIALS - prices from your price list, converted to the unit used in the analysis' + (lib.zone ? ' (' + lib.zone + ')' : ''), s: st({ b: true, sz: 13 }, base) }],
       [{ v: 'Unit price = list price / (1 + VAT incl. %) x (1 + transport %) / conversion (the analysis uses prices without VAT; VAT incl. % = the VAT inside the list price, 0 when it has none). Blue = input. Orange = price missing (blank) or substitute item. Enter any missing price in column D and every rate recalculates.', s: base }], [],
-      ['Code', 'Description', 'Price unit', 'List price', 'Analysis unit', 'Conversion', 'Unit price', 'Status', 'Note', 'Transport %', 'Group', 'Price date', 'VAT incl. %', 'Local name / brand'].map(function (h) { return { v: h, s: head }; })];
+      ['Code', 'Description', 'Price unit', 'List price', 'Analysis unit', 'Conversion', 'Unit price', 'Status', 'Note', 'Transport %', 'Group', 'Price date', 'VAT incl. %', 'Local name / brand', 'Brand', 'Price place', 'Transport group'].map(function (h) { return { v: h, s: head }; })];
     lib.materials.forEach(function (m, i) {
       var r = 5 + i, miss = !(m.price > 0), flag = miss || m.sub, rowS = flag ? { fill: ORANGE } : {};
       mr.push([{ v: m.code, s: st(rowS, box) }, { v: m.desc, s: st(rowS, boxW) }, { v: m.pUnit, s: st(rowS, box) },
         { v: m.price > 0 ? m.price : null, s: st(st(rowS, inpMoney)) }, { v: m.aUnit || m.pUnit, s: st(rowS, box) }, { v: m.conv || 1, s: st(st(rowS, inpQty)) },
-        { f: 'IF(D' + r + '="",0,D' + r + '/(1+N(M' + r + ')/100)*(1+N(J' + r + ')/100)/F' + r + ')', v: r6(L.matUnitPrice(m)), s: st(rowS, num) },
+        { f: 'IF(D' + r + '="",0,D' + r + '/(1+N(M' + r + ')/100)*(1+N(J' + r + ')/100)/F' + r + (m.haul > 0 ? '+' + r6(m.haul) : '') + ')', v: r6(L.matUnitPrice(m)), s: st(rowS, num) },
         { v: miss ? 'MISSING' : m.sub ? 'SUBSTITUTE' : 'LIST', s: st(rowS, box) }, { v: m.note, s: st(rowS, boxW) },
-        { v: m.transport > 0 ? m.transport : null, s: st(st(rowS, inpQty)) }, { v: m.group, s: st(rowS, box) }, { v: m.date, s: st(rowS, box) }, { v: m.vat > 0 ? m.vat : null, s: st(st(rowS, inpQty)) }, { v: m.local || '', s: st(rowS, box) }]);
+        { v: m.transport > 0 ? m.transport : null, s: st(st(rowS, inpQty)) }, { v: m.group, s: st(rowS, box) }, { v: m.date, s: st(rowS, box) }, { v: m.vat > 0 ? m.vat : null, s: st(st(rowS, inpQty)) }, { v: m.local || '', s: st(rowS, box) }, { v: m.brand || '', s: st(rowS, box) }, { v: m.place || '', s: st(rowS, box) }, { v: m.tg || '', s: st(rowS, box) }]);
     });
-    sheets.push({ name: 'Materials', printTitles: [3, 3], cols: [11, 62, 12, 12, 12, 11, 12, 13, 60, 12, 24, 12, 12, 28], rows: mr });
+    sheets.push({ name: 'Materials', printTitles: [3, 3], cols: [11, 62, 12, 12, 12, 11, 12, 13, 60, 12, 24, 12, 12, 28, 18, 16, 14], rows: mr });
 
     /* ---- Rates ---- */
     var rr = [[{ v: 'RATES - labour (from your price list) and equipment', s: st({ b: true, sz: 13 }, base) }], [],
