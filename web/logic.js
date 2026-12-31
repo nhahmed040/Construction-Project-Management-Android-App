@@ -717,11 +717,14 @@
         out.count++;
         var y = idx[String(x[nk]).toLowerCase().trim()];
         if (!y || !(y[pf] > 0)) { out.added++; return; }
-        var pc = (x[pf] - y[pf]) / y[pf] * 100;
+        /* the file gives the price for another unit (sand per m3, before per truck of 15 m3): both are compared per unit of use */
+        var nw = x[pf], od = y[pf];
+        if (k === 'materials' && x.pUnit && y.pUnit && unitCanon(x.pUnit) !== unitCanon(y.pUnit) && unitCanon(entryUnit(x)) === unitCanon(entryUnit(y))) { nw = x.price / (x.conv || 1); od = y.price / (y.conv || 1); }
+        var pc = (nw - od) / od * 100;
         if (Math.abs(pc) < 0.05) { out.same++; return; }
         if (pc > 0) out.up++; else out.down++;
         sum += pc;
-        out.changes.push({ kind: k, name: x[nk], old: y[pf], now: x[pf], pct: pc });
+        out.changes.push({ kind: k, name: x[nk], old: od, now: nw, pct: pc });
       });
     });
     var n = out.up + out.down; out.avg = n ? sum / n : 0;
@@ -740,6 +743,7 @@
           x.id = o.id;
           ['alias', 'local'].forEach(function (f) { if (o[f] && !x[f]) x[f] = o[f]; });
           if (o.hist && !x.hist) x.hist = o.hist.slice();
+          (x.unsaid || []).forEach(function (f) { if (o[f] !== undefined) x[f] = o[f]; });
           if (!replace) ['code', 'group', 'note'].forEach(function (f) { if (o[f] && !x[f]) x[f] = o[f]; });
           if (!(x[pf] > 0) && o[pf] > 0 && !replace) {
             [pf, 'date', 'qtr', 'pUnit', 'aUnit', 'conv', 'vat', 'transport', 'sub'].forEach(function (f) { if (o[f] !== undefined) x[f] = o[f]; });
@@ -748,6 +752,7 @@
             if (!x.date && x[pf] > 0) { x.date = x[pf] === o[pf] ? o.date : today || todayStr(); if (x[pf] === o[pf] && !x.qtr) x.qtr = o.qtr; }
           }
         }
+        delete x.unsaid;
         if (at >= 0) list[at] = x; else list.push(x);
       });
       lib[k] = list;
@@ -809,6 +814,8 @@
   }
   function cellNum(v) { if (typeof v === 'number') return v; var n = Number(String(v == null ? '' : v).replace(/,/g, '')); return String(v).trim() === '' || !isFinite(n) ? null : n; }
   function lcase(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
+  /* what the file does not say (no such column, or an empty cell) is noted, so that an update leaves your own transport % and VAT alone */
+  function keepUnsaid(m, transport, vat) { var u = []; if (transport == null) u.push('transport'); if (vat == null) u.push('vat'); if (u.length) m.unsaid = u; }
   /* read a price library from workbook sheets laid out like the Materials and Rates sheets of the rate-analysis workbook */
   function priceLibFromSheets(sheets) {
     var out = { materials: [], labour: [], equipment: [], profit: null, markup: null, info: null };
@@ -823,7 +830,7 @@
           if (!d) { if (i > hm + 1 && !r.some(function (c) { return String(c).trim(); })) break; continue; }
           var m = sanitizeMat({ code: r[col('code')], desc: d, pUnit: r[col('price unit')], price: cellNum(r[col('list price')]), aUnit: r[col('analysis unit')],
             conv: cellNum(r[col('conversion')]) || 1, transport: col('transport %') >= 0 ? cellNum(r[col('transport %')]) : 0, vat: col('vat incl. %') >= 0 ? cellNum(r[col('vat incl. %')]) : 0, group: col('group') >= 0 ? r[col('group')] : '', note: r[col('note')], local: col('local name / brand') >= 0 ? r[col('local name / brand')] : (col('local name') >= 0 ? r[col('local name')] : ''), sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
-          if (m) out.materials.push(m);
+          if (m) { keepUnsaid(m, col('transport %') >= 0 ? cellNum(r[col('transport %')]) : null, col('vat incl. %') >= 0 ? cellNum(r[col('vat incl. %')]) : null); out.materials.push(m); }
         }
       }
       var hl = findHead(rows, function (r) { return r[0] === 'trade' && /daily/.test(r[1] || ''); });
@@ -848,7 +855,7 @@
           var sup = cellNum(rq[cP]), ld = cT >= 0 ? cellNum(rq[cT]) : null, tot = cG >= 0 ? cellNum(rq[cG]) : null, tr = 0;
           if (!(sup > 0) && tot > 0) sup = tot;
           else if (sup > 0 && ld > 0) tr = ld / sup * 100;
-          var mm = sanitizeMat({ code: cN >= 0 ? rq[cN] : '', desc: nm, pUnit: rq[cU], price: sup, transport: tr, aUnit: '', conv: 1 }); if (mm) out.materials.push(mm);
+          var mm = sanitizeMat({ code: cN >= 0 ? rq[cN] : '', desc: nm, pUnit: rq[cU], price: sup, transport: tr, aUnit: '', conv: 1 }); if (mm) { keepUnsaid(mm, sup === tot ? 0 : ld, null); out.materials.push(mm); }
         }
       }
       var hw = findHead(rows, function (r) { return r.some(function (c) { return /^jobs? title/.test(c); }); });
@@ -3398,7 +3405,7 @@
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
     priceSnap: priceSnap, recordPriceHistory: recordPriceHistory, pushPreview: pushPreview, auditRates: auditRates, noteTotal: noteTotal,
-    linePrice: linePrice, unitFactor: unitFactor, unitClashes: unitClashes, entryUnit: entryUnit, mergePriceLib: mergePriceLib, classDiffers: classDiffers,
+    linePrice: linePrice, unitFactor: unitFactor, unitClashes: unitClashes, entryUnit: entryUnit, aliasList: aliasList, rememberName: rememberName, mergePriceLib: mergePriceLib, classDiffers: classDiffers,
     boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, rateState: rateState, pieceArea: pieceArea, sizeArea: sizeArea, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, libDivision: libDivision, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, projectPhotoIds: projectPhotoIds, storeWithRoom: storeWithRoom, trashRestoreItem: trashRestoreItem
   };
