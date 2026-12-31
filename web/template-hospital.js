@@ -1172,7 +1172,7 @@
 ["i","11.1.1","Bulk excavation for average depth of 600mm","M³",0,"fen","","et003"],
 ["i","11.1.2","Remove and spread surplus excavated material to a distance 5km from the site.","M³",0,"fen","","et010"],
 ["i","1.5","Selected borrowed fill brought from out side under hard core well ram in layers not exceeding 20cm thick.","M³",0,"fen","","et007"],
-["i","","25cm thick basaltic or equivalent stone hardcore well rolled consolidated and blinded with crushed stones.","M³",0,"fen","",""],
+["i","","25cm thick basaltic or equivalent stone hardcore well rolled consolidated and blinded with crushed stones.","M²",0,"fen","",""],
 ["i","","10 cm thick and 1.5 meter wide C-20 plain concrete pavement. Price shall include expnasion joint at every 1.2 m &20 cm basaltic hard core .","M²",0,"fen","","et100"],
 ["s","","TOTAL CARRIED TO SUMMARY","",0,"fen","",""],
 ["i","3.07","Supply and fix fence with 300cm high angle iron among which 50cm is bedded in foundation of size 40x40x2.5mm and approved type galvanised barbed wire. The angle iron shall be fixed at 200cm interval, shall be painted with one coat of anti rust and two coats of oil paint and grouting at the bottom shall be with 16mm deformed bar. The barbed wire shall be fixed as in the drawing (each with a spacing of 15cm) and two diagonal wires. Price shall include holes on the poles, two angle iron diagonal bracings at every other 10mts, at every corner and at every place where there is direction change.","M²",0,"fen","",""],

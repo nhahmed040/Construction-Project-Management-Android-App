@@ -9,7 +9,7 @@ const got = (m, l, e) => L.priceLibFromSheets([{ name: 'a', rows: [['Description
 const one = (lib, name, unit) => { const r = P.plan(lib, got([[name, unit, 10]]))[0], e = r.to || (r.sug && r.sug.entry); return r.how + (e ? ': ' + e.desc : ''); };
 
 /* the starter list has every price that the built-in analyses need */
-const full = starter(100), T = L.builtinTemplates(AL); assert.ok(T.length > 800);
+const full = starter(100), T = L.builtinTemplates(AL); assert.ok(T.length > 750);
 T.forEach(t => { const a = L.analysisFromTemplate(t, 1, full); assert.ok(L.analysisCalc(a).ok, 'cannot be worked out: ' + t.name); assert.strictEqual(L.unitClashes(a, full).length, 0, t.name); });
 
 /* the same thing written another way */
@@ -80,7 +80,7 @@ let chromium; try { chromium = require('playwright').chromium; } catch (e) { con
       /* the starter list does not add what is there under another wording */
       await pg.evaluate(l => { const s = JSON.parse(localStorage.getItem('cpm.data.v1')); s.settings.priceLib = l; localStorage.setItem('cpm.data.v1', JSON.stringify(s)); }, L.sanitizePriceLib({ materials: [{ id: 1, desc: 'OPC Cement', pUnit: 'qtl', price: 1300 }, { id: 2, desc: 'Re-bar 12mm', pUnit: 'kg', price: 95 }] })); await pg.reload();
       await press('Libraries'); await press('Setup'); await pg.locator('.dropitem:visible', { hasText: 'starter' }).click(); const w = await read();
-      assert.strictEqual(w.materials.length, 683); assert.ok(!w.materials.some(m => m.desc === 'Cement - OPC')); assert.strictEqual(L.libFind(w.materials, 'desc', 'Deformed bar dia 12 mm').price, 95);
+      assert.strictEqual(w.materials.length, 689); assert.ok(!w.materials.some(m => m.desc === 'Cement - OPC')); assert.strictEqual(L.libFind(w.materials, 'desc', 'Deformed bar dia 12 mm').price, 95);
       assert.deepStrictEqual(errors, []); await pg.close();
     }
     console.log('price match on the screens: OK');

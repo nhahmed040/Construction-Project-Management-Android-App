@@ -533,13 +533,13 @@
     if (!an.apu) return null;
     var hit = A.tpls().filter(function (x) { return String(x.id) === String(an.apu); })[0];
     if (hit) return hit;
-    return builtinLib().filter(function (x) { return x.key === an.apu; })[0] || null;
+    return L.builtinByKey(builtinLib(), an.apu);
   }
   function linkApu(p, A, an, it) {
     var t = A.t, all = A.tpls().concat(builtinLib()), sc = [];
     all.forEach(function (x) {
       if (L.normUnit(x.unit) !== L.normUnit(it.unit)) return;
-      var s2 = L.descSimilarity(it.desc, x.name); if (s2 > 0.3) sc.push({ x: x, s: s2 });
+      var s2 = Math.max.apply(null, L.tplNames(x).map(function (n) { return L.descSimilarity(it.desc, n); })); if (s2 > 0.3) sc.push({ x: x, s: s2 });
     });
     sc.sort(function (a, b) { return b.s - a.s; });
     if (!sc.length) { A.toast(t('dz_link_none')); return; }
@@ -577,7 +577,7 @@
     function redraw() {
       box.textContent = '';
       var qs = tq.q.trim().toLowerCase(), words = qs ? qs.split(/\s+/) : [];
-      function hit(x) { var h = ((x.code || '') + ' ' + x.name + ' ' + (x.cat || '')).toLowerCase(); return words.every(function (w) { return h.indexOf(w) >= 0; }); }
+      function hit(x) { var h = ((x.code || '') + ' ' + L.tplNames(x).join(' ') + ' ' + (x.cat || '')).toLowerCase(); return words.every(function (w) { return h.indexOf(w) >= 0; }); }
       var mine = tp.filter(function (x) { return (!tq.cat || x.cat === tq.cat) && hit(x); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
       /* built-in analyses: found by a search word, or listed in full when a category is chosen */
       var built = qs || tq.cat ? bl.filter(function (x) { return (!tq.cat || x.cat === tq.cat) && hit(x); }).slice(0, qs ? 40 : 120) : [];
@@ -585,7 +585,7 @@
       if (!mine.length && !built.length) { box.appendChild(A.el('p', 'empty', t('dz_tpl_nohit'))); return; }
       var list = A.panel(null);
       mine.forEach(function (x) { list.appendChild(tplRow(p, A, x, lib, use[String(x.id)] || [], edit)); });
-      if (built.length) { list.appendChild(A.el('h3', null, t('dz_builtin'))); built.forEach(function (x) { list.appendChild(tplRow(p, A, x, lib, use[x.key] || [], false)); }); }
+      if (built.length) { list.appendChild(A.el('h3', null, t('dz_builtin'))); built.forEach(function (x) { list.appendChild(tplRow(p, A, x, lib, [x.key].concat(x.oldKeys || []).reduce(function (a, k) { return a.concat(use[k] || []); }, []), false)); }); }
       box.appendChild(list);
     }
     var tmr = 0;
@@ -1257,17 +1257,31 @@
   function pickRateAnalysis(p, A, it, desc, done) {
     var t = A.t, lib = A.lib(), all = A.tpls().map(function (x) { return { tpl: x, own: true }; }).concat(builtinLib().map(function (x) { return { tpl: x, own: false }; }));
     var par = {}; try { par = L.boqParents ? L.boqParents(p.design.boq) : {}; } catch (e) { par = {}; }
-    var full = (par[it.id] ? par[it.id] + ' ' : '') + desc, unitK = L.normUnit(it.unit);
+    var full = (par[it.id] ? par[it.id] + ' ' : '') + desc;
     all.forEach(function (x) {
-      var s = Math.max(L.descSimilarity(desc, x.tpl.name), L.descSimilarity(full, x.tpl.name));
-      x.area = L.pieceArea ? L.pieceArea(x.tpl, it, par[it.id]) : 0; x.same = !x.tpl.unit || !it.unit || L.normUnit(x.tpl.unit) === unitK || x.area > 0; x.score = s + (x.same ? 0.05 : 0) + (x.own ? 0.02 : 0);
+      var s = Math.max.apply(null, L.tplNames(x.tpl).map(function (n) { return Math.max(L.descSimilarity(desc, n), L.descSimilarity(full, n)); }));
+      x.area = L.pieceArea ? L.pieceArea(x.tpl, it, par[it.id]) : 0; x.sized = x.area > 0; x.base = s + (x.own ? 0.02 : 0);
     });
-    all.sort(function (a, b) { return b.score - a.score; });
+    /* a door or window counted in pieces with no size in the wording: the size typed here turns the M² analysis into one per piece */
+    var typed = 0;
+    function rank() {
+      all.forEach(function (x) {
+        if (!x.sized) x.area = x.tpl.piece && L.unitKey(it.unit) === 'no' ? typed : 0;
+        x.same = !x.tpl.unit || !it.unit || L.unitKey(x.tpl.unit) === L.unitKey(it.unit) || x.area > 0; x.score = x.base + (x.same ? 0.05 : 0);
+      });
+      all.sort(function (a, b) { return b.score - a.score; });
+    }
+    rank();
     var ov = A.el('div', 'overlay open sheetov'), md = A.el('div', 'modal importmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
     md.appendChild(A.el('h2', null, t('dz_rate_from_lib')));
     md.appendChild(A.el('p', 'muted small', t('dz_rate_from_lib_hint', { u: it.unit || '—' })));
     var q = document.createElement('input'); q.type = 'search'; q.placeholder = t('dz_rate_from_lib_search'); q.className = 'searchbox'; md.appendChild(q);
+    if (L.unitKey(it.unit) === 'no' && all.some(function (x) { return x.tpl.piece && !x.sized && x.base > 0.1; })) {
+      var sz = A.el('div', 'piecesize'), wi = document.createElement('input'), hi = document.createElement('input');
+      [[wi, 'dz_piece_w'], [hi, 'dz_piece_h']].forEach(function (z) { z[0].type = 'number'; z[0].min = '0'; z[0].step = 'any'; z[0].setAttribute('inputmode', 'decimal'); z[0].placeholder = t(z[1]); z[0].setAttribute('aria-label', t(z[1])); z[0].addEventListener('input', function () { typed = L.sizeArea((parseFloat(wi.value) || 0) + ' x ' + (parseFloat(hi.value) || 0) + ' m'); rank(); draw(); }); });
+      sz.appendChild(A.el('span', 'muted small', t('dz_piece_size'))); sz.appendChild(wi); sz.appendChild(hi); md.appendChild(sz);
+    }
     var box = A.el('div', 'importlist'); md.appendChild(box);
     function use(x) {
       if (it.id && anOf(p, it.id) && !window.confirm(t('dz_rate_from_lib_replace'))) return;
@@ -1276,7 +1290,7 @@
     }
     function draw() {
       box.textContent = '';
-      var w = q.value.trim().toLowerCase(), list = all.filter(function (x) { return w ? (x.tpl.name + ' ' + (x.tpl.cat || '')).toLowerCase().indexOf(w) >= 0 : x.same; }).slice(0, w ? 80 : 30);
+      var w = q.value.trim().toLowerCase(), list = all.filter(function (x) { return w ? (L.tplNames(x.tpl).join(' ') + ' ' + (x.tpl.cat || '')).toLowerCase().indexOf(w) >= 0 : x.same; }).slice(0, w ? 80 : 30);
       if (!list.length) box.appendChild(A.el('p', 'muted small', t('dz_tpl_none')));
       list.forEach(function (x) {
         var c = L.analysisCalc(L.analysisFromTemplate(x.tpl, 1, lib, x.area)), u = x.area ? it.unit : x.tpl.unit, r = A.el('div', 'improw col');
