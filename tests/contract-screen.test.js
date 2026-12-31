@@ -89,9 +89,9 @@ const share = role => ({ id: 'sp1234567890', role });
       await tapItem(1); assert.ok(/cannot be changed/.test(await sheet())); await press('Close', true);
 
       /* progress on its own page; what is typed stays when the screen is drawn again */
-      await press('Working', true); await press('Site', true); await press('Progress', true);
+      await press('Working', true); await press('Money', true); await press('Progress', true);
       await pg.fill('.progRow input[type=number]', '40');
-      await press('Labour', true); await press('Progress', true);
+      await press('BoQ', true); await press('Progress', true);
       assert.strictEqual(await top(() => document.querySelector('.progRow input[type=number]').value), '40');
       await press('Save progress');
       assert.strictEqual((await saved()).boq[0].done, 40);
@@ -187,7 +187,7 @@ const share = role => ({ id: 'sp1234567890', role });
       const segs = q => pg.evaluate(k => [...document.querySelectorAll(k)].map(e => e.textContent), q);
       await start(proj({ deal: { type: 'fixed', stage: 'contract', n: 2 }, sched: { tasks: { 1: { dur: 3 } } }, bills: [{ id: 4, date: '2026-12-01', supplier: 'Bank', code: 'bid', amount: 700 }, { id: 5, date: '2026-12-02', supplier: 'Derba', code: 'materials', amount: 900 }] }));
       await press('Working', true); assert.deepStrictEqual(await segs('.partseg button'), ['Money', 'Site', 'Plan']);
-      await press('Money', true); assert.deepStrictEqual(await segs('.subseg button'), ['BoQ', 'Client', 'Bills', 'Budget']);
+      await press('Money', true); assert.deepStrictEqual(await segs('.subseg button'), ['BoQ', 'Progress', 'Client', 'Bills', 'Budget']);
       await press('Bills', true); assert.ok(await top(() => /Derba/.test(document.querySelector('main').textContent) && /Bank/.test(document.querySelector('main').textContent)));
       await press('Bidding', true); await press('Bid costs', true); assert.ok(await top(() => { const x = document.querySelector('#projDetail').textContent; return /Bank/.test(x) && !/Derba/.test(x) && /to read here/.test(x) && !document.querySelector('.subplus'); }));
       await press('Edit'); assert.strictEqual(await top(() => document.querySelector('#formModal').classList.contains('open')), false, 'read only');
