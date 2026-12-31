@@ -989,9 +989,12 @@
     function snap(list, key) { return list.map(function (x) { return String(x[key]).toLowerCase().trim(); }); }
     function has(own, added, name) { var n = String(name).toLowerCase().trim(); return added.indexOf(n) >= 0 || own.some(function (k) { return k === n || (!L.classDiffers(k, n) && L.descSimilarity(k, n) >= 0.9); }); }
     var n = 0, ownM = snap(lib.materials, 'desc'), ownL = snap(lib.labour, 'trade'), ownE = snap(lib.equipment, 'name'), addM = [], addL = [], addE = [];
-    S.materials.forEach(function (m) { if (has(ownM, addM, m[0])) return; addM.push(String(m[0]).toLowerCase().trim()); var x = L.sanitizeMat({ desc: m[0], pUnit: m[1], aUnit: m[2], conv: m[3], transport: m[4], group: m[5] }); if (x) { lib.materials.push(x); n++; } });
-    S.labour.forEach(function (m) { if (has(ownL, addL, m)) return; addL.push(String(m).toLowerCase().trim()); var x = L.sanitizeLab({ trade: m }); if (x) { lib.labour.push(x); n++; } });
-    S.equipment.forEach(function (m) { if (has(ownE, addE, m)) return; addE.push(String(m).toLowerCase().trim()); var x = L.sanitizeEqp({ name: m }); if (x) { lib.equipment.push(x); n++; } });
+    /* the same thing written another way: your line stays, and it answers to the starter name too, so the built-in analyses find it */
+    var mine = { materials: lib.materials.slice(), labour: lib.labour.slice(), equipment: lib.equipment.slice() };
+    function known(kind, x) { var e = window.CBPriceMatch.findSame(kind, x, mine[kind]); if (e) L.rememberName(e, kind, x[window.CBPriceMatch.NAME[kind]]); return !!e; }
+    S.materials.forEach(function (m) { if (known('materials', { desc: m[0], pUnit: m[1], aUnit: m[2] }) || has(ownM, addM, m[0])) return; addM.push(String(m[0]).toLowerCase().trim()); var x = L.sanitizeMat({ desc: m[0], pUnit: m[1], aUnit: m[2], conv: m[3], transport: m[4], group: m[5] }); if (x) { lib.materials.push(x); n++; } });
+    S.labour.forEach(function (m) { if (known('labour', { trade: m }) || has(ownL, addL, m)) return; addL.push(String(m).toLowerCase().trim()); var x = L.sanitizeLab({ trade: m }); if (x) { lib.labour.push(x); n++; } });
+    S.equipment.forEach(function (m) { if (known('equipment', { name: m }) || has(ownE, addE, m)) return; addE.push(String(m).toLowerCase().trim()); var x = L.sanitizeEqp({ name: m }); if (x) { lib.equipment.push(x); n++; } });
     A.save(); A.renderAll(); A.toast(t('dz_starter_done', { n: n }));
   }
   /* one tap: remove price-library lines that no built-in analysis and none of your own templates uses (same name, or at least 80% alike, as the analyses look them up) */
@@ -1002,13 +1005,92 @@
       x.mats.forEach(function (m) { keep.materials.push(m.lib || m.desc); }); x.labs.forEach(function (m) { keep.labour.push(m.lib || m.trade); }); x.eqps.forEach(function (m) { keep.equipment.push(m.lib || m.name); });
     });
     function used(list, name) { var n = String(name).toLowerCase().trim(); return list.some(function (k) { var q = String(k).toLowerCase().trim(); return q === n || L.descSimilarity(q, n) >= 0.8; }); }
-    var gone = { materials: lib.materials.filter(function (x) { return !used(keep.materials, x.desc); }), labour: lib.labour.filter(function (x) { return !used(keep.labour, x.trade); }), equipment: lib.equipment.filter(function (x) { return !used(keep.equipment, x.name); }) };
+    function any(list, x, nm) { return [nm].concat(L.aliasList(x)).some(function (n) { return used(list, n); }); }
+    var gone = { materials: lib.materials.filter(function (x) { return !any(keep.materials, x, x.desc); }), labour: lib.labour.filter(function (x) { return !any(keep.labour, x, x.trade); }), equipment: lib.equipment.filter(function (x) { return !any(keep.equipment, x, x.name); }) };
     var n = gone.materials.length + gone.labour.length + gone.equipment.length;
     if (!n) { A.toast(t('dz_clean_none')); return; }
     var withPrice = gone.materials.filter(function (x) { return x.price; }).length + gone.labour.filter(function (x) { return x.wage; }).length + gone.equipment.filter(function (x) { return x.rental; }).length;
     if (!window.confirm(t('dz_clean_ask', { n: n, p: withPrice }))) return;
     ['materials', 'labour', 'equipment'].forEach(function (k) { lib[k] = lib[k].filter(function (x) { return gone[k].indexOf(x) < 0; }); });
     A.save(); A.renderAll(); A.toast(t('dz_clean_done', { n: n }));
+  }
+  /* the lines of a price list beside the library entries they go to, before anything is saved. Every match can be changed by hand */
+  function matchPage(A, lib, got, done) {
+    var t = A.t, PM = window.CBPriceMatch, rows = PM.plan(lib, got), open = { check: true, match: true, new: false, same: false, skip: false };
+    if (rows.every(function (r) { return r.how === 'same'; })) { done(PM.resolve(lib, got, rows)); return; }   // every name is already known: nothing to ask
+    var ov = A.el('div', 'overlay open sheetov'), md = A.el('div', 'modal importmodal pmatch');
+    function close(o) { if (o.parentNode) o.parentNode.removeChild(o); }
+    function name(kind, e) { return e[PM.NAME[kind]]; }
+    function price(kind, e) { return e[PM.PRICE[kind]]; }
+    function unit(r) { return r.kind === 'materials' ? r.x.pUnit || (r.to && r.to !== 'skip' && r.to.pUnit) || '' : ''; }
+    function set(r, to) { PM.choose(rows, r, to); ov._dirty = true; draw(); }
+    function userOf(r, e) { return rows.filter(function (q) { return q !== r && q.kind === r.kind && q.to === e; })[0]; }
+    /* choose the entry by hand: the closest names first, all others by searching */
+    function pick(r) {
+      var po = A.el('div', 'overlay open sheetov'), pm = A.el('div', 'modal importmodal pmatch'), q = A.el('input', 'search'), box = A.el('div', 'importlist');
+      po.setAttribute('data-noguard', '1');
+      pm.appendChild(A.el('h2', null, t('pm_choose'))); pm.appendChild(A.el('p', 'muted small', name(r.kind, r.x) + (unit(r) ? ' · ' + unit(r) : '')));
+      q.type = 'search'; q.placeholder = t('pm_search'); pm.appendChild(q); pm.appendChild(box);
+      var all = lib[r.kind], first = PM.candidates(r.kind, r.x, all, PM.weights(all, PM.NAME[r.kind]), 12).map(function (c) { return c.entry; });
+      first = first.concat(all.filter(function (e) { return first.indexOf(e) < 0; }));
+      function row(label, sub, fn) { var b = A.btn('', 'pmpick', function () { close(po); fn(); }); b.appendChild(A.el('b', null, label)); if (sub) b.appendChild(A.el('small', 'muted', sub)); box.appendChild(b); }
+      function list() {
+        box.textContent = ''; var ws = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+        if (!ws.length) { if (!isOwn(r)) row('＋ ' + t('pm_add_new'), '', function () { set(r, null); }); row('✕ ' + t('pm_leave_out'), '', function () { set(r, 'skip'); }); }
+        first.filter(function (e) { var h = (name(r.kind, e) + ' ' + (e.alias || '') + ' ' + (e.local || '') + ' ' + (e.code || '')).toLowerCase(); return ws.every(function (w) { return h.indexOf(w) >= 0; }); }).slice(0, 60).forEach(function (e) {
+          var u = userOf(r, e); row((e === r.to ? '✓ ' : '') + name(r.kind, e), [e.pUnit, price(r.kind, e) ? fnum(price(r.kind, e)) : '', u ? t('pm_taken', { x: name(r.kind, u.x) }) : ''].filter(Boolean).join(' · '), function () { set(r, e); });
+        });
+        if (!box.children.length) box.appendChild(A.el('p', 'empty', t('pm_no_hit')));
+      }
+      q.addEventListener('input', list); list();
+      pm.appendChild(A.btn(t('cancel'), 'block', function () { close(po); })); po.appendChild(pm); document.body.appendChild(po);
+    }
+    /* its own name is in the library: it cannot be added a second time */
+    function isOwn(r) { var n = String(name(r.kind, r.x)).toLowerCase().trim(); return lib[r.kind].some(function (e) { return String(name(r.kind, e)).toLowerCase().trim() === n; }); }
+    function rowOf(r) {
+      var d = A.el('div', 'improw col'), e = r.to && r.to !== 'skip' ? r.to : r.how === 'check' && r.sug ? r.sug.entry : null, pr = price(r.kind, r.x);
+      d.appendChild(A.el('div', 'title', name(r.kind, r.x)));
+      d.appendChild(A.el('div', 'detail', (pr > 0 ? fnum(pr) : t('pm_no_price')) + (unit(r) ? ' / ' + unit(r) : '')));
+      if (e) {
+        var old = price(r.kind, e);
+        d.appendChild(A.el('div', 'pmto', '→ ' + name(r.kind, e) + (r.to ? '' : ' ?') + (old > 0 ? ' · ' + t('pm_was', { v: fnum(old) + (e.pUnit ? ' / ' + e.pUnit : '') }) : e.pUnit ? ' · ' + e.pUnit : '')));
+        if (r.kind === 'materials' && r.x.pUnit && (e.pUnit || e.aUnit) && PM.unitOk(r.kind, r.x, e) === false) d.appendChild(A.el('div', 'warn small', t('pm_unit', { a: r.x.pUnit, b: e.pUnit || e.aUnit })));
+        var u = !r.to && userOf(r, e); if (u) d.appendChild(A.el('div', 'warn small', t('pm_taken', { x: name(r.kind, u.x) })));
+      }
+      var br = A.el('div', 'btnrow');
+      if (r.how === 'check') {
+        if (e) br.appendChild(A.btn(t('pm_use'), 'primary', function () { set(r, e); }));
+        if (!isOwn(r)) br.appendChild(A.btn(t('pm_add_new'), '', function () { set(r, null); }));
+        br.appendChild(A.btn(t('pm_other'), '', function () { pick(r); }));
+      } else br.appendChild(A.btn(t('pm_change'), '', function () { pick(r); }));
+      d.appendChild(br);
+      return d;
+    }
+    function draw() {
+      var at = md.scrollTop; md.textContent = '';
+      var by = { check: [], match: [], new: [], same: [], skip: [] };
+      rows.forEach(function (r) { by[r.how].push(r); });
+      md.appendChild(A.el('h2', null, t('pm_title')));
+      md.appendChild(A.el('p', 'muted small', t('pm_note')));
+      ['check', 'match', 'new', 'same', 'skip'].forEach(function (k) {
+        if (!by[k].length) return;
+        var h = A.btn((open[k] ? '▾ ' : '▸ ') + t('pm_' + k, { n: by[k].length }), 'pmhead ' + k, function () { open[k] = !open[k]; draw(); }); h.setAttribute('aria-expanded', open[k] ? 'true' : 'false'); md.appendChild(h);
+        if (!open[k]) return;
+        if (k === 'check') {
+          var free = by.check.filter(function (r, i) { return r.sug && PM.unitOk(r.kind, r.x, r.sug.entry) !== false && !userOf(r, r.sug.entry) && !by.check.some(function (q, j) { return j !== i && q.sug && q.sug.entry === r.sug.entry; }); });
+          if (free.length > 1) md.appendChild(A.btn(t('pm_use_all', { n: free.length }), 'block', function () { free.forEach(function (r) { PM.choose(rows, r, r.sug.entry); }); ov._dirty = true; draw(); }));
+        }
+        var box = A.el('div', 'pmlist'); by[k].forEach(function (r) { box.appendChild(rowOf(r)); }); md.appendChild(box);
+      });
+      var n = by.match.length + by.same.length + by.new.length, go = A.btn(t('pm_import', { n: n }), 'block primary', function () {
+        if (by.check.length && !window.confirm(t('pm_left', { n: by.check.length }))) return;
+        close(ov); done(PM.resolve(lib, got, rows));
+      });
+      go.disabled = !n;
+      var foot = A.el('div', 'pmfoot'); foot.appendChild(go); foot.appendChild(A.btn(t('cancel'), 'block', function () { close(ov); })); md.appendChild(foot);
+      md.scrollTop = at;
+    }
+    draw(); ov.appendChild(md); document.body.appendChild(ov);
   }
   function importLib(A) {
     var t = A.t, inp = document.createElement('input');
@@ -1022,11 +1104,11 @@
           var got = L.priceLibFromSheets(all), n = got.materials.length + got.labour.length + got.equipment.length;
           if (!n) { A.toast(t('dz_lib_none')); return; }
           var lib = A.lib();
-          function apply(replace) {
+          function apply(replace, got) {
             var pc = L.priceChanges(lib, got);   // against the list as it was, before anything is replaced
             L.mergePriceLib(lib, got, replace, L.todayStr());
             if (got.info) lib.lastImport = L.sanitizeLastImport({ label: got.info.label, date: got.info.date || L.todayStr(), count: pc.count, added: pc.added, up: pc.up, down: pc.down, same: pc.same, avg: pc.avg, top: pc.top });
-            A.save(); A.renderAll(); A.toast(t('dz_lib_imported', { n: n }));
+            A.save(); A.renderAll(); A.toast(t('dz_lib_imported', { n: got.materials.length + got.labour.length + got.equipment.length }));
             var un = 0, uc = 0; A.projects().forEach(function (q) { if (q.design) { var mm = L.missingPrices(q.design.boq, q.design.analyses, lib); un += mm.length; uc += L.bulkLinks(mm, lib, 0.8).length; } });
             if (un) setTimeout(function () { A.toast(t('dz_import_unmatched', { n: un, m: uc })); }, 2500);
             if (pc.changes.length) {
@@ -1035,10 +1117,11 @@
               if (changed.length) setTimeout(function () { pushPrices(A, changed, got.info ? 'quarter' : 'price'); A.renderAll(); }, 50);
             }
           }
-          if (!lib.materials.length && !lib.labour.length && !lib.equipment.length) { apply(true); return; }
+          if (!lib.materials.length && !lib.labour.length && !lib.equipment.length) { apply(true, got); return; }
+          function review(replace) { matchPage(A, lib, got, function (g) { apply(replace, g); }); }
           A.actionSheet(t('dz_lib_import'), [
-            { label: t('dz_lib_update'), run: function () { apply(false); } },
-            { label: t('dz_lib_replace'), run: function () { if (window.confirm(t('dz_lib_replace_ask'))) apply(true); } }
+            { label: t('dz_lib_update'), run: function () { review(false); } },
+            { label: t('dz_lib_replace'), run: function () { if (window.confirm(t('dz_lib_replace_ask'))) review(true); } }
           ]);
         }).catch(function () { A.toast(t('restore_fail')); });
       };
