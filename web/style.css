@@ -1458,3 +1458,7 @@ body.dragon { cursor: grabbing; }
 .dragtoast button { margin: 0; min-height: 40px; }
 .modal { overscroll-behavior: contain; }
 .fixrow label.nuline { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; } .fixrow label.nuline input { width: 22px; height: 22px; flex: none; margin: 0; }
+
+.overlay.calcov { z-index: 100; }   /* in front of the Takeoff windows */
+.calcbtn svg { display: block; margin: 0 auto; }
+.qto-edit-modal .qto-edit-dims .amtrow .calcbtn { margin: 0; }
