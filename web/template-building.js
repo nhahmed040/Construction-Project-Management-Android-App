@@ -44,7 +44,7 @@
 ["i","1.17","Fill around foundation from granular material imported from outside( from quarry) and compact in layers not exceeding 20cm thick.","M³",1796.3,"a1",""],
 ["i","1.18","Fill under hardcore from granular material imported from outside( from quarry) and compact in layers not exceeding 20cm thick.","M³",1796.3,"a1",""],
 ["i","1.19","Load and cart away excavated material as per engineers direction.","M³",88.41,"a1",""],
-["i","1.20","25cm thick basaltic or equivalent stone hardcore, well rolled, consolidated and blinded with crushed stone.","M³",640.05,"a1","","et009"],
+["i","1.20","25cm thick basaltic or equivalent stone hardcore, well rolled, consolidated and blinded with crushed stone.","M²",2560.2,"a1","","et009"],
 ["s","","SUB TOTAL CARRIED TO SUMMARY","",0,"a1",""],
 ["l","","2. CONCRETE WORK","",0,"a2",""],
 ["n","2.01","5cm thick C-5 of lean concrete with 150kg cement/m3 : \"type of cement to be PPC\" to lay Under.","",0,"a2",""],
