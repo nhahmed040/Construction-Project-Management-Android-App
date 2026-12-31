@@ -1359,6 +1359,16 @@
       body.appendChild(box);
     });
   }
+  /* the page inside Design documents or Rates, for the Back button: which step, tab and analysis is open, and how deep it is */
+  function spot(id, steps) {
+    var k = steps ? view[id] || '' : 'rates', v = k === 'rates' ? rv({ id: id }) : { tab: '', item: 0, blk: '' };
+    var sub = v.item || (v.tab && ['an', 'tpl', 'lib'].indexOf(v.tab) < 0);
+    return { steps: steps, step: k, tab: v.tab, item: v.item, blk: v.blk || '', deep: (k ? 1 : 0) + (sub ? 1 : 0), key: [k, v.tab, v.item || '', v.blk || ''].join('/') };
+  }
+  function setSpot(id, s) {
+    if (s.steps) view[id] = s.step;
+    if (s.step === 'rates') { var v = rv({ id: id }); v.tab = s.tab; v.item = s.item; v.blk = s.blk; }
+  }
   function openStep(id, k) { view[id] = k; if (k === 'rates') rv({ id: id }).item = 0; }
-  window.CBDesignUI = { render: render, contractRates: contractRatesPage, ratesOf: ratesOf, total: total, reset: function (id) { delete view[id]; }, library: library, documents: documents, openStep: openStep };
+  window.CBDesignUI = { render: render, contractRates: contractRatesPage, ratesOf: ratesOf, total: total, reset: function (id) { delete view[id]; }, library: library, documents: documents, openStep: openStep, spot: spot, setSpot: setSpot };
 })();

@@ -36,7 +36,7 @@ try { chromium = require('playwright').chromium; } catch (e) { console.log('drag
     await pg.locator('.pcard').last().click();
     const active = () => pg.evaluate(() => [document.querySelector('.partseg .active').textContent, document.querySelector('.subseg .active').textContent].join('/'));
     assert.strictEqual(await active(), 'Money/BoQ', 'a project in Working opens on the BoQ');
-    await pg.getByRole('button', { name: 'Client', exact: true }).click(); await pg.evaluate(() => window.cbBack()); await pg.locator('.pcard:visible').last().click();
+    await pg.getByRole('button', { name: 'Client', exact: true }).click(); await pg.evaluate(() => window.cbBack()); assert.strictEqual(await active(), 'Money/BoQ', 'Back: the page before'); await pg.evaluate(() => window.cbBack()); await pg.locator('.pcard:visible').last().click();
     assert.strictEqual(await active(), 'Money/BoQ', 'and again after leaving it on another page');
     await pg.getByText('Money', { exact: true }).click(); await pg.getByRole('button', { name: 'BoQ', exact: true }).last().click(); await pg.getByRole('button', { name: /Measure/ }).first().click(); await pg.getByRole('button', { name: /Takeoff/ }).first().click();
     assert.strictEqual(await rows(), 'ABCD');

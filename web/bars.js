@@ -20,11 +20,11 @@
     var ix = C.index(p), parts = ix.parts.length ? ix.parts : [{ key: '', label: '' }];
     function partName(k) { for (var i = 0; i < parts.length; i++) if (parts[i].key === k) return parts[i].label || 'Bar schedule'; return k ? k : 'Bar schedule'; }
 
-    var ov = document.createElement('div'); ov.className = 'overlay open qtoov';
+    var ov = document.createElement('div'); ov.className = 'overlay open qtoov'; ov.setAttribute('data-noguard', '1');
     var modal = document.createElement('div'); modal.className = 'modal qtomodal barmodal';
     var diaOpts = C.DIAS.map(function (d) { return '<option value="' + d + '">ø' + d + ' mm</option>'; }).join('');
     modal.innerHTML =
-      '<div class="qtobar"><div><h2>Bar schedule</h2><small>' + esc(p.name) + '</small></div><button class="bar-close">Close</button></div>' +
+      '<div class="qtobar"><button type="button" class="setback winback" aria-label="Back">←</button><div><h2>Bar schedule</h2><small>' + esc(p.name) + '</small></div><button class="bar-close">Close</button></div>' +
       '<div class="btnrow qto-top"><button class="primary bar-add">+ Add bar line</button><button class="bar-export">Export Excel</button><button class="bar-import">📥 Import Excel</button></div>' +
       '<div class="btnrow bar-progrow"><button class="bar-toprog">Add new bars to progress</button></div><p class="qto-foot bar-progmsg"></p>' +
       '<label class="bar-payrow">Show payment <select class="bar-pay"></select></label>' +
@@ -171,7 +171,7 @@
       e('.bar-e-save').onclick = function () { if (doSave()) close(); };
       var bl = e('.bar-e-below'); if (bl) bl.onclick = function () { if (doSave()) { var here = recs[index]; close(); editor(null, here); } };
       var again = e('.bar-e-again');
-      if (again) again.onclick = function () { if (doSave()) { ['.bar-e-mark', '.bar-e-bno', '.bar-e-shape', '.bar-e-len', '.bar-e-each'].forEach(function (c) { set(c, ''); }); set('.bar-e-mem', '1'); calcNow(); info(); e('.bar-e-mark').focus(); } };
+      if (again) again.onclick = function () { if (doSave()) { eo._dirty = false; ['.bar-e-mark', '.bar-e-bno', '.bar-e-shape', '.bar-e-len', '.bar-e-each'].forEach(function (c) { set(c, ''); }); set('.bar-e-mem', '1'); calcNow(); info(); e('.bar-e-mark').focus(); } };
       calcNow(); info();
     }
 

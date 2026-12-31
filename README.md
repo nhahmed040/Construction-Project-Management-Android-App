@@ -13,6 +13,10 @@ Sharing is one small window (`web/share.js`, the same file in CallaaBook, Constr
 - **Install button of that page:** the release `latest-apk`, renewed by `build-apk.yml` on every push to `main`. Do not rename the tag or the APK.
 - Codes still work: the Join box takes a code, a link or the whole message.
 
+## Back button (2.119.0)
+
+`window.cbBack()` in `web/app.js` answers the phone's Back button and the ← arrows (`#topBack`, `.winback`). Each press does the first thing that applies: close an open drop-down, close the window in front (asks when something was typed), go to the page before at its scroll position (`trail`), then the project list, Home, and "press again to exit". New windows only need the class `overlay open`; new pages are noticed by themselves. Test: `tests/back-button.test.js`.
+
 ## Schedule module (project → tabs)
 
 | Tab | What it does |

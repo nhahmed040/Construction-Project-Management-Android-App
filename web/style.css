@@ -1462,3 +1462,12 @@ body.dragon { cursor: grabbing; }
 .overlay.calcov { z-index: 100; }   /* in front of the Takeoff windows */
 .calcbtn svg { display: block; margin: 0 auto; }
 .qto-edit-modal .qto-edit-dims .amtrow .calcbtn { margin: 0; }
+
+/* --- Back: the arrow in a project and in the full-screen windows; the question "Discard changes?" is in front of every window --- */
+#topBack { flex: none; align-self: flex-start; margin: 0 0 0 -8px; } #topBack[hidden] { display: none; }
+#topBack:not([hidden]) + .toptitle .topsub { padding-left: 0; }
+@media (max-width: 899px) { #topBack { margin-left: -12px; } #topBack:not([hidden]) + .toptitle .topsub { margin-left: -32px; } }
+.proj-detail .top h1::before { display: none; }
+.winback { flex: none; } .qtobar .winback + div { flex: 1; min-width: 0; }
+.overlay.backask { z-index: 120; }
+.winhead { display: flex; align-items: center; gap: 4px; } .winhead h2 { flex: 1; min-width: 0; margin: 0; }
