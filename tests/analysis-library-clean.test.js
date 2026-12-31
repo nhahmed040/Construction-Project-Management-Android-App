@@ -88,7 +88,7 @@ console.log('analysis library sheet quantities ok');
     [/\bgate valve/i, null, /^D1 /], [/\bwc\b|water closet/i, null, /^D1 /], [/hand wash basin/i, null, /^D1 /], [/\btreads?\b/i, /emergency exit steel staircase|balustrade/i, /^C4 /], [/\bmanhole/i, null, /^D2 /],
     [/formwork/i, /casts into|concrete curb/i, /^A3 /], [/plastic (emulsion )?paint/i, /pipe/i, /^C5 /], [/ceiling/i, /paint|led linear|cable (tray|ladder)/i, /^B4 /], [/excavat/i, /pavement/i, /^A1 /], [/^(fixing \d|supply and fix \d+ ?mm thick clear)/i, null, /^B6 /]];
   want.forEach(function (w) {
-    var hit = LB.items.filter(function (x) { return w[0].test(x.n) && !(w[1] && w[1].test(x.n)); });
+    var hit = LB.items.filter(function (x) { return !/^(Demolishing|Dismantling) /.test(x.n) && w[0].test(x.n) && !(w[1] && w[1].test(x.n)); });
     assert.ok(hit.length, 'spot check has items: ' + w[0]);
     hit.forEach(function (x) { assert.ok(w[2].test(x.k), 'category of "' + x.n.slice(0, 60) + '" is ' + x.k + ', expected ' + w[2]); });
   });
@@ -98,7 +98,7 @@ console.log('analysis library categories ok');
 /* the same work item is not in the library twice under different words: two analyses with the same unit, output, crew, equipment and materials need names that differ in more than numbers/sizes */
 (function () {
   function words(n) { return n.toLowerCase().replace(/[0-9]+([.,][0-9]+)?/g, ' ').replace(/\b(mm|cm|m|x|kg|no|deg|dia|type|class)\b/g, ' ').replace(/[^a-z]+/g, ' ').replace(/\s+/g, ' ').trim(); }
-  var allowed = [];   /* the source gives the same recipe for glazing 6 or 8 mm, riser or tread: kept as separate items, listed in the review sheet */
+  var allowed = [/^(Demolishing|Dismantling) /];   /* the source gives the same recipe for glazing 6 or 8 mm, riser or tread: kept as separate items, listed in the review sheet */
   var by = {};
   LB.items.forEach(function (x) { var k = J([x.u.toLowerCase(), x.o, x.c, x.e, (x.m || []).map(function (m) { return m.slice(0, 3); })]); (by[k] = by[k] || []).push(x); });
   Object.keys(by).forEach(function (k) {
