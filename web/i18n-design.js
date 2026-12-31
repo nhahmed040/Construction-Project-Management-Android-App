@@ -492,6 +492,9 @@
   Object.assign(en, {"dz_unit_clash": "Check the unit: this line is in {a}, but the price in your list is per {b}. Set the analysis unit and conversion of the material.", "dz_unit_clash_short": "check the unit of a price"});
   Object.assign(om, {"dz_unit_clash": "Safartuu mirkaneessi: sararri kun {a} dhaan, gatiin tarree kee keessaa garuu {b} dhaan. Safartuu xiinxalaa fi jijjiirraa meeshaa sanaa galchi.", "dz_unit_clash_short": "safartuu gatii mirkaneessi"});
   Object.assign(am, {"dz_unit_clash": "መለኪያውን ያረጋግጡ፦ ይህ መስመር በ{a} ነው፣ በዝርዝርዎ ያለው ዋጋ ግን በ{b} ነው። የዕቃውን የትንተና መለኪያና መቀየሪያ ያስገቡ።", "dz_unit_clash_short": "የዋጋውን መለኪያ ያረጋግጡ"});
+  Object.assign(en, {"about_new_d82": "Back works step by step: it closes the open menu or window first, then goes to the page you were on, at the same place. The ← at the top left of a project and of the Takeoff, Bar Schedule and import windows does the same."});
+  Object.assign(om, {"about_new_d82": "Deebi'uun tarkaanfii tarkaanfiin hojjeta: dura tarree yookaan foddaa banaa cufa, achiis gara fuula dura irra turtee, bakkuma sanatti deebi'a. Mallattoon ← gubbaa bitaa pirojektii fi foddaawwan Takeoff, Bar Schedule fi galchuu keessa jirus akkasuma hojjeta."});
+  Object.assign(am, {"about_new_d82": "ተመለስ ደረጃ በደረጃ ይሠራል፦ መጀመሪያ የተከፈተውን ዝርዝር ወይም መስኮት ይዘጋል፣ ከዚያ ወደ ነበሩበት ገጽ እዚያው ቦታ ይመልሳል። በፕሮጀክት እና በTakeoff፣ Bar Schedule እና ማስገቢያ መስኮቶች ላይ ከላይ በግራ ያለው ← ተመሳሳይ ሥራ ይሠራል።"});
   [['en', en], ['om', om], ['am', am]].forEach(function (x) {
     var t = d[x[0]] || (d[x[0]] = {});
     Object.keys(x[1]).forEach(function (k) { t[k] = x[1][k]; });

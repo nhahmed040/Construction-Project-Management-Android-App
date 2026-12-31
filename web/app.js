@@ -887,7 +887,7 @@
     var tl = p ? p.name + ' ▾' : ui.space === 'design' && ui.view !== 'settings' ? t('sp_design') : 'Construction PM';
     h.textContent = ''; h.appendChild(el('span', 'tt', tl)); h.title = p ? p.name : '';
     h.classList.toggle('pick', !!p);
-    $('topShare').hidden = !p || listMode();
+    $('topShare').hidden = !p || listMode(); $('topBack').hidden = !p || listMode();
     var sub = $('topSub');
     if (sub) {
       sub.textContent = '';
@@ -4748,7 +4748,7 @@
   /* close a pop-up the way Back does: it asks first when something was typed */
   function dismiss(ov) {
     var form = ov.id === 'formModal';
-    var go = function () { if (form) $('formCancel').click(); else if (ov.id === 'aboutModal') closeModal('aboutModal'); else if (ov.classList.contains('projpop')) closePop(); else if (ov.parentNode) ov.parentNode.removeChild(ov); };
+    var go = function () { if (form) $('formCancel').click(); else if (ov.id === 'pinModal') $('cancelPin').click(); else if (ov.id === 'photoView') $('photoClose').click(); else if (ov.id) closeModal(ov.id); else if (ov.classList.contains('projpop')) closePop(); else if (ov.parentNode) ov.parentNode.removeChild(ov); };
     if (!ov.classList.contains('backask') && (ov._dirty || (form && photosPending()))) backConfirmDiscard(go); else go();
   }
   /* swipe down on a pop-up closes it (touch only). Not the full-screen windows: Takeoff, Bar Schedule, import, photo, PIN. */
@@ -4777,29 +4777,95 @@
     });
     document.addEventListener('touchcancel', back);
   })();
+  /* ---------- where Back goes ----------
+     The screens that were open are kept in `trail` with their scroll position, each one once. A change of screen is noticed after it
+     happened (noteScreen), so the many places that open a screen need no code of their own.
+     Home and the project lists are the start: the trail is empty there. Settings is never kept. */
+  var trail = [], here = null;
+  function atList() { return ui.view === 'projects' && listMode(); }
+  function screenNow() {
+    var s = { view: ui.view, space: ui.space, page: ui.spacePage, dz: ui.dzTab, pid: '', tab: ui.tab, sec: ui.section, spot: null, deep: 0 }, base;
+    if (ui.view === 'settings') base = 'settings';
+    else if (ui.view === 'space') base = ui.spacePage === 'home' ? 'home' : 'space|' + ui.space + '|' + ui.spacePage;
+    else if (atList()) base = 'list|' + ui.space;
+    else {
+      s.pid = ui.projectId; base = 'project|' + s.pid + '|' + s.tab + '|' + s.sec;
+      if (window.CBDesignUI && (s.sec === 'design' || s.sec === 'rates')) { s.spot = window.CBDesignUI.spot(s.pid, s.sec === 'design'); s.deep = s.spot.deep; }
+    }
+    s.base = base; s.key = base + (s.spot ? '|' + s.spot.key : '');
+    return s;
+  }
+  function noteScreen() {
+    var s = screenNow();
+    if (here && here.s.key === s.key) return;
+    var old = here; here = { s: s, y: window.pageYOffset };
+    if (s.key === 'home' || /^list/.test(s.key)) { trail = []; return; }
+    var at = -1; trail.forEach(function (e, i) { if (e.s.key === s.key) at = i; });
+    /* a step up inside the same page (the link "Steps", "Analysis") is a way back, not a new screen */
+    if (old && old.s.base === s.base && old.s.deep > s.deep) { if (at >= 0) trail.length = at; return; }
+    if (at >= 0) trail.splice(at, 1);
+    if (!old || old.s.key === 'settings' || (old.s.key === 'home' && s.pid)) return;   // a project opened from Home goes back to its list first
+    trail = trail.filter(function (e) { return e.s.key !== old.s.key; });
+    trail.push(old); if (trail.length > 30) trail.shift();
+  }
+  function noteSoon() { setTimeout(noteScreen, 0); }
+  document.addEventListener('click', function () { noteScreen(); here.y = window.pageYOffset; noteSoon(); }, true);
+  document.addEventListener('touchend', noteSoon, true);
+  document.addEventListener('submit', noteSoon, true);
+  window.addEventListener('scroll', function () { noteScreen(); here.y = window.pageYOffset; }, { passive: true });
+  function toList() {
+    ui.listOpen = ui.projectId; ui.section = isDocOnly(currentProject()) ? ui.section : 'overview'; ui.tab = 'overview';
+    showView('projects'); renderProjects();
+  }
+  /* opens a kept screen again; false when it is no longer there (project deleted, page closed to this person) */
+  function openKept(e) {
+    var s = e.s;
+    if (s.pid && !projectById(s.pid)) return false;
+    ui.space = s.space;
+    if (/^list/.test(s.key)) { ui.dzTab = 'projects'; toList(); }
+    else if (s.view === 'space') showSpacePage(s.page);
+    else {
+      ui.projectId = s.pid; ui.listOpen = ''; ui.tab = s.tab; ui.section = s.sec; ui.dzTab = s.dz;
+      if (s.spot) window.CBDesignUI.setSpot(s.pid, s.spot);
+      showView('projects'); renderProjects();
+    }
+    var now = screenNow();
+    if (now.key !== s.key) return false;
+    window.scrollTo(0, e.y);
+    return true;
+  }
+  function goBackScreen() {
+    noteScreen();
+    var from = here.s.key;
+    while (trail.length) {
+      var e = trail.pop();
+      if (e.s.key === from) continue;
+      if (openKept(e)) { here = { s: screenNow(), y: e.y }; return true; }
+    }
+    return false;
+  }
+  /* the window in front: the highest layer, and in one layer the last one */
+  function topWindow() {
+    var top = null, z = -1;
+    Array.prototype.forEach.call(document.querySelectorAll('.overlay.open'), function (o) { var k = parseInt(getComputedStyle(o).zIndex, 10) || 0; if (k >= z) { z = k; top = o; } });
+    return top;
+  }
+  /* an open drop-down list closes first */
+  function closeMenus() {
+    var some = false;
+    Array.prototype.forEach.call(document.querySelectorAll('.dropmenu:not([hidden])'), function (m) { if (m.offsetParent) { some = true; m.parentNode.firstChild.click(); } });
+    return some;
+  }
   window.cbBack = function () {
     if ($('lock').classList.contains('open')) return 'bg';
-    var sheets = document.querySelectorAll($('formModal').classList.contains('open') || $('photoView').classList.contains('open') ? '.overlay.sheetov:not(.projpop)' : '.overlay.sheetov');
-    /* the project pop-up is behind a form or a photo opened from it: those close first */
-    if (sheets.length) { dismiss(sheets[sheets.length - 1]); return 'handled'; }
-    var stat = [['photoView', 'photoClose'], ['formModal', 'formCancel'], ['pinModal', 'cancelPin'], ['aboutModal', null]];
-    for (var i = 0; i < stat.length; i++) {
-      var node = $(stat[i][0]);
-      if (!node || !node.classList.contains('open')) continue;
-      var close = function (n, b) { return function () { if (b) $(b).click(); else n.classList.remove('open'); }; }(node, stat[i][1]);
-      var guarded = stat[i][0] === 'formModal' || stat[i][0] === 'pinModal';
-      if (guarded && (node._dirty || photosPending())) backConfirmDiscard(close); else close();
-      return 'handled';
-    }
-    if (popFor) { closePop(); return 'handled'; }
-    if (ui.view === 'projects' && ui.projectId && !listMode()) {
-      ui.listOpen = ui.projectId; ui.section = isDocOnly(currentProject()) ? ui.section : 'overview'; ui.tab = 'overview';
-      renderProjects(); window.scrollTo(0, 0);
-      return 'handled';
-    }
-    if (ui.view === 'settings') { leaveSettings(); return 'handled'; }
-    if (ui.view === 'space' && ui.spacePage !== 'home') { if (ui.space === 'contract') enterSpace('contract'); else dzGo('projects'); return 'handled'; }
-    if (ui.view === 'projects' && ui.space !== 'home') { goHome(); return 'handled'; }
+    if (closeMenus()) return 'handled';
+    var win = topWindow();
+    if (win) { dismiss(win); return 'handled'; }
+    if (goBackScreen()) return 'handled';
+    if (ui.view === 'projects' && ui.projectId && !listMode()) { toList(); window.scrollTo(0, 0); noteScreen(); return 'handled'; }
+    if (ui.view === 'settings') { leaveSettings(); noteScreen(); return 'handled'; }
+    if (ui.view === 'space' && ui.spacePage !== 'home') { if (ui.space === 'contract') enterSpace('contract'); else dzGo('projects'); noteScreen(); return 'handled'; }
+    if (ui.view === 'projects' && ui.space !== 'home') { goHome(); noteScreen(); return 'handled'; }
     if (ui.view !== 'projects' && ui.view !== 'space') { showView('projects'); return 'handled'; }
     var now = Date.now();
     if (now - lastBack < 2000) { lastBack = 0; return 'exit'; }
@@ -4807,8 +4873,10 @@
     toast(t('back_exit'));
     return 'handled';
   };
+  /* the arrow in a project and in the full-screen windows is the same as the Back button of the phone */
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#topBack, .winback')) { buzz(); window.cbBack(); } });
 
-  var APP_VERSION = '2.118.0', APP_BUILD = 184;
+  var APP_VERSION = '2.119.0', APP_BUILD = 185;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

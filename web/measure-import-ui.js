@@ -11,12 +11,13 @@
   function nameOf(it) { return (it.no ? it.no + ' ' : '') + it.desc; }
 
   function words(s) { return String(s || '').toLowerCase().split(/[^\p{L}\p{N}.]+/u).filter(function (w) { return w.length > 1 || /\d/.test(w); }); }
+  function head(title) { var h = el('div', 'winhead'), b = btn('←', 'setback winback'); b.setAttribute('aria-label', 'Back'); h.appendChild(b); h.appendChild(el('h2', null, title)); return h; }
   /* choose the BoQ item by hand: a list to search by number or words; the items in the same unit whose words fit best come first */
   function pickItem(o) {
     var ov = el('div', 'overlay open cpmi-ov'), m = el('div', 'modal importmodal cpmi cpmi-pick'), tw = words(o.title), box = el('div', 'panel pickbox'), q = el('input');
     function close() { ov.remove(); }
-    function take(it) { close(); o.run(it); }
-    m.appendChild(el('h2', null, 'Choose the BoQ item'));
+    function take(it) { close(); var w = document.querySelectorAll('.cpmi-ov'); if (w.length) w[w.length - 1]._dirty = true; o.run(it); }
+    ov.setAttribute('data-noguard', '1'); m.appendChild(head('Choose the BoQ item'));
     m.appendChild(el('p', 'small', o.title)); m.appendChild(el('p', 'muted small', o.detail));
     q.type = 'search'; q.placeholder = 'Search by number or words'; q.addEventListener('input', draw); m.appendChild(q); m.appendChild(box);
     var rows = o.items.map(function (it, i) {
@@ -82,7 +83,7 @@
     }
     function draw() {
       var at = m.scrollTop, inner = {}; [].forEach.call(m.querySelectorAll('.importlist'), function (x) { if (x.dataset.k) inner[x.dataset.k] = x.scrollTop; }); m.textContent = '';
-      m.appendChild(el('h2', null, 'Import takeoff and bar schedule'));
+      m.appendChild(head('Import takeoff and bar schedule'));
       m.appendChild(el('p', 'muted small', fileName));
       m.appendChild(el('div', 'cpmi-h', 'Sheets'));
       parsed.take.forEach(function (s) {
