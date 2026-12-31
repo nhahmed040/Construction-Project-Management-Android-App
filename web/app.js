@@ -1475,7 +1475,7 @@
   /* the two parts of a project, each with its groups of pages. A page can stand in both: it is the same page with the same data. */
   var PARTS = {
     bid: [{ id: 'price', secs: ['boq', 'rates', 'bills'] }, { id: 'plan', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }, { id: 'offer', secs: ['method', 'docs', 'submit', 'result'] }],
-    work: [{ id: 'money', secs: ['boq', 'client', 'bills', 'budget', 'rates'] }, { id: 'site', secs: ['progress', 'labour', 'diary'] }, { id: 'plan', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }]
+    work: [{ id: 'money', secs: ['boq', 'progress', 'client', 'bills', 'budget', 'rates'] }, { id: 'site', secs: ['labour', 'diary'] }, { id: 'plan', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }]
   };
   function groupIn(part, sec) { return (PARTS[part] || []).filter(function (g) { return g.secs.indexOf(sec) >= 0; })[0]; }
   /* the part a page is shown in: the one the person is in, otherwise the one that fits the stage of the project */
