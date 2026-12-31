@@ -4879,7 +4879,7 @@
   /* the arrow in a project and in the full-screen windows is the same as the Back button of the phone */
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#topBack, .winback')) { buzz(); window.cbBack(); } });
 
-  var APP_VERSION = '2.124.0', APP_BUILD = 190;
+  var APP_VERSION = '2.125.0', APP_BUILD = 191;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
