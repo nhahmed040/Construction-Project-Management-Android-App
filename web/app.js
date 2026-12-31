@@ -769,7 +769,7 @@
       if (f.type === 'number' && !f.noCalc) {
         var arow = el('div', 'amtrow');
         arow.appendChild(input);
-        arow.appendChild(btn('🧮', 'calcbtn', function () { openCalculator(input.value, function (v) { input.value = v; input.dispatchEvent(new Event('input')); }); }));
+        arow.appendChild(calcButton(input));
         label.appendChild(arow);
       } else {
         label.appendChild(input);
@@ -4808,7 +4808,7 @@
     return 'handled';
   };
 
-  var APP_VERSION = '2.117.0', APP_BUILD = 183;
+  var APP_VERSION = '2.118.0', APP_BUILD = 184;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -5980,8 +5980,15 @@
     }, 1500);
   })();
 
+  /* the calculator sign, and the button that puts a result into a number box (also used by Takeoff) */
+  var CALC_SIGN = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><rect x="7.5" y="5.8" width="9" height="3.6" rx=".6"/><path stroke-width="2.6" stroke-linecap="round" d="M8 13h.01M12 13h.01M16 13h.01M8 17.2h.01M12 17.2h.01M16 17.2h.01"/></svg>';
+  function calcButton(input) {
+    var b = btn('', 'calcbtn', function () { openCalculator(input.value, function (v) { input.value = String(Math.round(Number(v) * 1e6) / 1e6); input.dispatchEvent(new Event('input')); }); });
+    b.innerHTML = CALC_SIGN; b.title = t('calculator'); b.setAttribute('aria-label', t('calculator')); return b;
+  }
+  window.CBCalc = { button: calcButton };
   function openCalculator(initial, onUse) {
-    var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal calcmodal');
+    var ov = el('div', 'overlay open sheetov calcov'), m = el('div', 'modal calcmodal');
     var expr = initial && isFinite(parseFloat(initial)) ? String(parseFloat(initial)) : '';
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
     m.appendChild(el('h2', null, t('calculator')));
