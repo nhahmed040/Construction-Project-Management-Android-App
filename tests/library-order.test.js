@@ -19,8 +19,9 @@ let chromium; try { chromium = require('playwright').chromium; } catch (e) { con
     await pg.evaluate(s => localStorage.setItem('cpm.data.v1', JSON.stringify(s)), L.sanitizeState({ settings: { lang: 'en' }, projects: [{ id: 'p1', name: 'Site A', docOnly: true, design: L.newDesign([{ no: '1', desc: 'Concrete', unit: 'M3', qty: 5, rate: 0 }]) }] })); await pg.reload();
     await press('Design'); await press('Site A'); await pg.evaluate(() => document.querySelectorAll('.dzstep')[4].click()); await pg.waitForTimeout(200); await press(process.env.TAB || 'Library');
     const heads = () => pg.evaluate(() => [...document.querySelectorAll('.levhead')].map(e => e.textContent));
-    let h = await heads(); assert.ok(h.length > 10 && h.every(x => /^Basic works/.test(x)) && /Excavation/.test(h[0]), 'opens with the basic works: ' + h.slice(0, 3));
+    let h = await heads(); assert.ok(h.length > 10 && h.slice(0, 10).every(x => /^Basic works/.test(x)) && /Excavation/.test(h[0]), 'opens with the basic works: ' + h.slice(0, 3));
     if (process.env.SHOT) await pg.evaluate(() => document.querySelector('.levhead').scrollIntoView({ block: 'center' })); if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT });
+    assert.ok(await pg.evaluate(() => /\d+ more\. Search or choose/.test(document.body.innerText)), 'says that there are more');
     const sel = pg.locator('select:visible'); await sel.filter({ hasText: 'A. Demolition' }).selectOption('A. Excavation & Earth Work'); assert.deepStrictEqual(await heads(), ['Basic works', 'Common works', 'Special works']);
     await sel.filter({ hasText: 'Special works' }).selectOption('3'); assert.deepStrictEqual(await heads(), ['Special works']);
     assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'fits the width'); assert.deepStrictEqual(errors, []); console.log('library order on the screen ok');

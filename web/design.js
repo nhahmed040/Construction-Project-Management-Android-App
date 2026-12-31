@@ -582,8 +582,8 @@
       var qs = tq.q.trim().toLowerCase(), words = qs ? qs.split(/\s+/) : [];
       function hit(x) { var h = ((x.code || '') + ' ' + L.tplNames(x).join(' ') + ' ' + (x.cat || '')).toLowerCase(); return words.every(function (w) { return h.indexOf(w) >= 0; }); }
       var mine = tp.filter(function (x) { return (!tq.cat || x.cat === tq.cat) && hit(x); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-      /* built-in analyses, basic works first: with nothing chosen the basic works are shown */
-      var lev = tq.lev || (qs || tq.cat ? '' : '1'), found = L.builtinOrder(bl.filter(function (x) { return (!lev || String(x.level) === lev) && (!tq.cat || x.cat === tq.cat) && hit(x); })), built = found.slice(0, qs ? 60 : 130);
+      /* built-in analyses, basic works first; a long list is cut and says how many are left */
+      var lev = tq.lev, found = L.builtinOrder(bl.filter(function (x) { return (!lev || String(x.level) === lev) && (!tq.cat || x.cat === tq.cat) && hit(x); })), built = found.slice(0, qs ? 60 : 130);
       if (!mine.length && !built.length) { box.appendChild(A.el('p', 'empty', t('dz_tpl_nohit'))); return; }
       var list = A.panel(null);
       mine.forEach(function (x) { list.appendChild(tplRow(p, A, x, lib, use[String(x.id)] || [], edit)); });
