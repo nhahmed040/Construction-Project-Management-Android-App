@@ -1940,8 +1940,7 @@
   function boqActive(p) { if (boqView.pid !== p.id) { boqView.pid = p.id; boqView.q = ''; boqView.f = 'all'; } return !!boqView.q || boqView.f !== 'all'; }
   function boqMatch(p, it) {
     if (boqView.q) {
-      var hay = ((it.no || '') + ' ' + (it.desc || '') + ' ' + (it.unit || '')).toLowerCase();
-      if (boqView.q.toLowerCase().split(/\s+/).filter(Boolean).some(function (w) { return hay.indexOf(w) < 0; })) return false;
+      if (!L.finder(boqView.q)((it.no || '') + ' ' + (it.desc || '') + ' ' + (it.unit || ''))) return false;
     }
     switch (boqView.f) {
       case 'norate': return !(it.rate > 0) && !L.notUsed(it);
@@ -4397,7 +4396,7 @@
   /* the arrow in a project and in the full-screen windows is the same as the Back button of the phone */
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#topBack, .winback')) { buzz(); window.cbBack(); } });
 
-  var APP_VERSION = '2.136.0', APP_BUILD = 202;
+  var APP_VERSION = '2.137.0', APP_BUILD = 203;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

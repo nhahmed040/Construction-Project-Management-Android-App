@@ -659,7 +659,7 @@
 ["Hard-wired manual fan control unit with red and blue indicator lamps","PCS","No",1,0,"Mechanical and HVAC"],
 ["Fan control wiring and conduit allowance","SET","SET",1,0,"Mechanical and HVAC"],
 ["In-line duct fan I-SF-02, 500 L/s","PCS","No",1,0,"Mechanical and HVAC"],
-["Duct noise attenuator 60x400x300 mm","PCS","No",1,0,"Mechanical and HVAC"],
+["Duct noise attenuator 600x400x300 mm","PCS","No",1,0,"Mechanical and HVAC"],
 ["Air louver with prefilter 500x350 mm, colour matched","PCS","No",1,0,"Mechanical and HVAC"],
 ["In-line duct fan I-SF-3, 925 L/s","PCS","No",1,0,"Mechanical and HVAC"],
 ["Duct noise attenuator 750x500x400 mm","PCS","No",1,0,"Mechanical and HVAC"],
