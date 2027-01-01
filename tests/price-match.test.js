@@ -80,7 +80,7 @@ let chromium; try { chromium = require('playwright').chromium; } catch (e) { con
       /* the starter list does not add what is there under another wording */
       await pg.evaluate(l => { const s = JSON.parse(localStorage.getItem('cpm.data.v1')); s.settings.priceLib = l; localStorage.setItem('cpm.data.v1', JSON.stringify(s)); }, L.sanitizePriceLib({ materials: [{ id: 1, desc: 'OPC Cement', pUnit: 'qtl', price: 1300 }, { id: 2, desc: 'Re-bar 12mm', pUnit: 'kg', price: 95 }] })); await pg.reload();
       await press('Libraries'); await press('Setup'); await pg.locator('.dropitem:visible', { hasText: 'starter' }).click(); const w = await read();
-      assert.strictEqual(w.materials.length, 721); assert.ok(!w.materials.some(m => m.desc === 'Cement - OPC')); assert.strictEqual(L.libFind(w.materials, 'desc', 'Deformed bar 12 mm').price, 95);
+      assert.strictEqual(w.materials.length, 724); assert.ok(!w.materials.some(m => m.desc === 'Cement - OPC')); assert.strictEqual(L.libFind(w.materials, 'desc', 'Deformed bar 12 mm').price, 95);
       assert.deepStrictEqual(errors, []); await pg.close();
     }
     console.log('price match on the screens: OK');

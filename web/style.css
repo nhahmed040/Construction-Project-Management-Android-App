@@ -1528,3 +1528,4 @@ body:has(.putools) .fab { display: none; }   /* it covered the price boxes */
 .plansubs .seg.subseg button:not(.active) { background: transparent; box-shadow: none; }
 .plansubs .subplus { min-width: 40px; width: 40px; height: 40px; padding: 0; }
 .tplpage .importlist h3 { margin: 12px 8px 4px; font-size: 1rem; } .tplpage .importlist > p { margin: 10px 8px; }
+.tplcat { border-top: 1px solid var(--border, rgba(127, 140, 160, .25)); } .tplmore { width: 100%; text-align: left; border: 0; background: transparent; box-shadow: none; color: var(--accent, #1f5fbf); padding: 10px 0 10px 12px; }

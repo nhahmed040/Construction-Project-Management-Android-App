@@ -88,7 +88,7 @@
     [/^CHIP WOOD SIZE 8 MM/, 'Chipwood 8 mm', '', 0.36, 'one piece = 60 x 60 cm'], [/^PVC CEILING/, 'PVC ceiling'], [/^HARDBORD FISIT/, 'Fyzit (hardboard)', '', 2.98, 'one board = 1.22 x 2.44 m'], [/^MDF 18MM/, 'MDF board', '18 mm', 2.98, 'one board = 1.22 x 2.44 m'],
     [/^ZIGBA PURLIN SIZE 4 X 5/, 'Zigba timber 4x5 cm'], [/SIZE 5 X 7CM ?\(MORALE/, 'Zigba timber 5x7 cm'], [/^CORNER LIST/, 'Corner list'], [/^CENTER LIST/, 'Centre list'],
     [/^EUCALYPTUS WOOD SIZE DIA\. (6-8|8-10|10-12) ?CM/, function (m) { return 'Eucalyptus pole ' + m[1] + ' cm'; }, '', 6, 'one pole = 6 m'],
-    [/30X30CM TERRAZO TILES$/, 'Terrazzo tile', '30x30 cm'], [/^CERAMIC TILES SIZE 60X60CM$/, ['Ceramic tile 9 mm', 'Ceramic tile 10 mm'], '60x60 cm'], [/^CERAMIC TILES SIZE 30 X 30CM$/, ['Ceramic tile 7 mm', 'Ceramic tile 8 mm'], '30x30 cm'],
+    [/30X30CM TERRAZO TILES$/, ['Terrazzo tile', 'Terrazzo tile 3 cm'], '30x30 cm'], [/^CERAMIC TILES SIZE 60X60CM$/, ['Ceramic tile 9 mm', 'Ceramic tile 10 mm'], '60x60 cm'], [/^CERAMIC TILES SIZE 30 X 30CM$/, ['Ceramic tile 7 mm', 'Ceramic tile 8 mm'], '30x30 cm'],
     [/SIZE (3|4|5|6) MM\. THICK CLEAR$/, function (m) { return 'Clear glass ' + m[1] + ' mm'; }], [/4 MM MIRROR/, 'Mirror 4 mm'], [/^PUTTY$/, ['Putty', 'Putty (glazing)']],
     [/^SUPPER PLASTIC PAINT ?\(WATER/, 'Plastic paint', 'Super', null, 'one gallon = 3.785 lit'], [/^SUPPER PAINTS ENAMEL/, 'Synthetic paint', 'Super', null, 'one gallon = 3.785 lit'],
     [/^ANTI-RUST PRIMER RED/, 'Anti-rust primer', 'Red', null, 'one gallon = 3.785 lit'], [/^ANTI-RUST PRIMER$/, 'Anti-rust primer', '', null, 'one gallon = 3.785 lit'], [/^ALKYD VARNISH/, 'Varnish'], [/^THINNER/, 'Thinner'], [/^MOULD OIL/, 'Mould oil'], [/^GLUE$/, 'Adhesive glue'], [/^GLUE \(SOLID/, 'Animal glue'],

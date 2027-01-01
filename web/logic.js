@@ -1706,7 +1706,7 @@
   function workFactor(a, b) {
     var k = classDiffers(a, b) ? 0.5 : 1, dem = /demoli|dismantl|\bremov(e|ing|al)\b.{0,12}\b(existing|old)\b/i, mac = /\bby (machine|equipment|excavator|dozer|bulldozer)\b|\b(machine|mechanical) (excavation|digging)|\bexcavator\b/i;
     if (dem.test(a) !== dem.test(b)) k *= 0.4;
-    if (/excavat|backfill/i.test(b) && mac.test(a) !== mac.test(b)) k *= 0.75;
+    if (/excavat|backfill|site clearing/i.test(b) && mac.test(a) !== mac.test(b)) k *= 0.75;
     if (/\bceilings?\b/i.test(a) && !/ceiling/i.test(b) && /\b(wall|partition|cladding)\b/i.test(b)) k *= 0.5;   // a ceiling is not a wall of the same board
     if (/paint|plaster/i.test(b) && /(chip ?wood|fyzit|abujedid) ceiling/i.test(b) && !/chip ?wood|fyzit|hard ?board|abujedid/i.test(a)) k *= 0.7;   // paint on a concrete ceiling
     if (/\b(hcb|brick)\b/.test(W.one(b)) && /\bwall/i.test(b)) { var t1 = /\b(\d+)mm\b/.exec(W.sizes(W.one(a))), t2 = /\b(\d+)mm\b/.exec(W.sizes(W.one(b))); if (t1 && t2 && t1[1] !== t2[1]) k *= 0.7; }   // the first size is the wall itself: "200mm thick, but 150mm parapet"
@@ -1717,6 +1717,8 @@
     }
     if (/\bdeformed\b/i.test(a) && /\bplain\b/i.test(b) && !/deformed/i.test(b) || /\bplain (bar|reinf)/i.test(a) && /\bdeformed\b/i.test(b) && !/plain/i.test(b)) k *= 0.6;
     if (/partition/i.test(b) && /\bglass\b/i.test(a) && !/glass|glaz/i.test(b)) k *= 0.5;
+    if (/wheel ?barrow/i.test(b) && !/wheel ?barrow|inside the site|within the site/i.test(a)) k *= 0.5;   // cart away is with a truck unless the line says otherwise
+    if (/\bdoors?\b/i.test(a) && !/door/i.test(b) && /\bwall with\b/i.test(b)) k *= 0.6;
     if (/btu/i.test(b)) { var bt = /\b(\d{1,2})[,. ]?000\s*btu\b/i, p = bt.exec(a), q = bt.exec(b); if (p && q && p[1] !== q[1]) k *= 0.5; }   // another size of air conditioner
     if (/pointing/i.test(a) && /^(apply )?(cement )?pointing/i.test(b)) { var x = /\b1\s*:\s*(\d(?:\.\d)?)/.exec(a), y = /\b1\s*:\s*(\d(?:\.\d)?)/.exec(b); if (x ? y && x[1] !== y[1] : y && y[1] !== '3') k *= 0.8; }
     return k;
@@ -1745,46 +1747,36 @@
     do { n++; } while (used['A-' + (n < 10 ? '00' : n < 100 ? '0' : '') + n]);
     return 'A-' + (n < 10 ? '00' : n < 100 ? '0' : '') + n;
   }
-  /* the built-in library keeps its workbook category codes (A1, B2 ...); the app shows each as "Division. Section" using the BoQ's own section names */
-  var LIB_CATS = {
-    'A0': 'A. Demolition',
-    'A1': 'A. Excavation & Earth Work', 'A2': 'A. Concrete Work', 'A3': 'A. Formwork', 'A4': 'A. Reinforcement', 'A5': 'A. Stone Masonry', 'A6': 'B. Block & Brick Walls',
-    'B1': 'B. Carpentry and Joinery', 'B2': 'B. Roofing', 'B3': 'B. Roofing', 'B4': 'B. Ceilings', 'B5': 'B. Carpentry and Joinery', 'B6': 'B. Glazing',
-    'B7': 'B. Steel Structure', 'B8': 'B. Wall Work', 'C1': 'B. Plastering', 'C2': 'B. Floors, Tiling and Skirting', 'C3': 'B. Floors, Tiling and Skirting', 'C4': 'B. Floors, Tiling and Skirting', 'C5': 'B. Painting',
-    'D1': 'B. Sanitary Installations', 'D2': 'External Work & Drainage', 'E1': 'B. Electrical Works', 'E2': 'B. Mechanical Works'
-  };
-  /* concrete, formwork and reinforcement serve both divisions: the wording decides (foundation words = A, frame words = B; unclear stays in A) */
-  var SUB_WORDS = /foundation|footing|blinding|lean concrete|mass concrete|strip|pad\b|ground beam|basement|raft|retaining|plinth|below ground|hard ?core|column base|grade beam|foundation column/i;
-  var SUPER_WORDS = /column|slab|stair|lintel|roof|beam|fascia|parapet|suspended|canopy|tie\b|wall|cast in situ|cantilever/i;
-  function libDivision(name) {
-    if (/super ?structure/i.test(name)) return 'B';
-    if (/sub ?structure/i.test(name)) return 'A';   // the item says so itself
-    var a = SUB_WORDS.test(name), b = SUPER_WORDS.test(name); return a === b ? '' : a ? 'A' : 'B';
-  }   // '' = unclear
-  function libCat(k, name) {
-    var m = /^([A-F]\d)\b/.exec(String(k || '')), c = m && LIB_CATS[m[1]] ? LIB_CATS[m[1]] : k;
-    if (m && /^A[234]$/.test(m[1])) { var d = libDivision(name); if (d === 'B') c = c.replace(/^A\./, 'B.'); }
-    return c;
-  }
-  /* the order of the work on a building, for the list of categories; your own category names come after it */
-  var CAT_ORDER = ['A. Demolition', 'A. Excavation & Earth Work', 'A. Concrete Work', 'A. Formwork', 'A. Reinforcement', 'A. Stone Masonry', 'B. Concrete Work', 'B. Formwork', 'B. Reinforcement',
-    'B. Block & Brick Walls', 'B. Wall Work', 'B. Steel Structure', 'B. Carpentry and Joinery', 'B. Roofing', 'B. Ceilings', 'B. Glazing', 'B. Plastering', 'B. Floors, Tiling and Skirting', 'B. Painting',
-    'B. Sanitary Installations', 'B. Electrical Works', 'B. Mechanical Works', 'External Work & Drainage'];
+  /* the categories of the built-in library, one kind of work each, in the order of a BoQ; your own category names come after them */
+  var CAT_ORDER = ['Earth work by labour', 'Earth work by machine', 'Concrete', 'Formwork', 'Reinforcement', 'Stone masonry', 'Block and brick wall', 'Other walls and partitions', 'Roof structure', 'Roof cover and flashing', 'Gutter and down pipe', 'Wooden doors and cabinets', 'Metal and aluminium doors, windows', 'Steel, rails and bolts', 'Ceiling', 'Plaster and pointing', 'Floor', 'Wall tile and cladding', 'Skirting, sill and stair', 'Glazing', 'Painting', 'Pipes and valves', 'Sanitary fixtures', 'Tanks, pumps, fire fighting', 'Power and light', 'Fire alarm, data, TV, CCTV', 'Air conditioning', 'Ventilation', 'External work', 'Demolition'];
   function catOrder(a, b) { var x = CAT_ORDER.indexOf(a), y = CAT_ORDER.indexOf(b); return x >= 0 && y >= 0 ? x - y : x >= 0 ? -1 : y >= 0 ? 1 : String(a).localeCompare(String(b)); }
-  /* the built-in analyses for a list: basic works first, then common, then special; inside a level by category and as the library has them */
-  function builtinOrder(list) { return list.map(function (t, i) { return [t, i]; }).sort(function (a, b) { return (a[0].level - b[0].level) || catOrder(a[0].cat, b[0].cat) || a[1] - b[1]; }).map(function (z) { return z[0]; }); }
+  /* built-in analyses for the screen: [{ cat, n, heads: [{ name, rows: [{ t, sizes: [t] }], special: [t] }] }]. Other sizes of the same work stand behind the first one, special works behind the others;
+     a basic work is never folded. The list keeps the order of the library */
+  function builtinGroups(list) {
+    var out = [], c = null, h = null, r = null;
+    list.forEach(function (t) {
+      if (!c || c.cat !== t.cat) { out.push(c = { cat: t.cat, n: 0, heads: [] }); h = null; }
+      if (!h || h.name !== t.head) { c.heads.push(h = { name: t.head, rows: [], special: [] }); r = null; }
+      c.n++;
+      if (t.size && r) r.sizes.push(t);
+      else if (t.level === 3) { h.special.push(t); r = null; }
+      else if (t.size && h.special.length) h.special.push(t);
+      else h.rows.push(r = { t: t, sizes: [] });
+    });
+    return out;
+  }
   function builtinTemplates(data) {
     var out = [];
     ((data && data.items) || []).forEach(function (e) {
       /* q: how many units of the stored analysis go into one unit of this version (a rail stored per M², asked per M: its height) */
       function make(unit, q, basis) {
-        var t = sanitizeTemplate({ name: e.n, title: e.h, unit: unit, output: e.o / q, cat: libCat(e.k, e.n), note: (basis ? 'Per ' + unit + ': ' + basis + '. ' : '') + (e.t || '') + (e.f ? (e.t ? '\n' : '') + 'Review flags: ' + e.f : ''),
+        var t = sanitizeTemplate({ name: e.n, title: e.h, unit: unit, output: e.o / q, cat: e.g[0], note: (basis ? 'Per ' + unit + ': ' + basis + '. ' : '') + (e.t || '') + (e.f ? (e.t ? '\n' : '') + 'Review flags: ' + e.f : ''),
           mats: (e.m || []).map(function (m) { return { desc: m[0], unit: m[1], qty: q === 1 ? m[2] : Math.round(m[2] * q * 1e6) / 1e6, lib: m[3], note: m[4] || '' }; }),
           labs: (e.c || []).map(function (m) { return { trade: m[0], no: m[1], uf: m[2] }; }),
           eqps: (e.e || []).map(function (m) { return { name: m[0], no: m[1], uf: m[2] }; }) });
         if (!t) return null;
         t.key = builtinKey(t.name, t.unit);
-        t.builtin = true; t.extra = !!e.x; t.check = !!e.r; t.source = e.s || ''; t.level = e.l || 2;
+        t.builtin = true; t.extra = !!e.x; t.check = !!e.r; t.source = e.s || ''; t.level = e.l || 2; t.head = e.g[1]; t.size = !!e.z;
         var seen = {}; seen[t.name] = 1; t.alts = []; t.oldKeys = [];
         (normUnit(t.unit) === 'no' ? [[t.name, 'No']] : []).concat(e.a || []).forEach(function (a) {
           var n = str(a[0], 300); if (!n) return;
@@ -3601,7 +3593,7 @@
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
     priceSnap: priceSnap, recordPriceHistory: recordPriceHistory, pushPreview: pushPreview, auditRates: auditRates, noteTotal: noteTotal,
     linePrice: linePrice, unitFactor: unitFactor, unitClashes: unitClashes, entryUnit: entryUnit, aliasList: aliasList, rememberName: rememberName, mergePriceLib: mergePriceLib, classDiffers: classDiffers,
-    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, nameNow: nameNow, tplTitle: tplTitle, tplSearch: tplSearch, finder: W.finder, localOf: W.localOf, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, rateState: rateState, pieceArea: pieceArea, sizeArea: sizeArea, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, builtinByKey: builtinByKey, tplNames: tplNames, workFactor: workFactor, TGROUPS: TGROUPS, transportGroup: transportGroup, matFor: matFor, projectLib: projectLib, sanitizeTrans: sanitizeTrans, sanitizeOffer: sanitizeOffer, useOffer: useOffer, pricePlaces: pricePlaces, samePlace: samePlace, RENAMED: RENAMED, JOINED: JOINED, repeats: repeats, joinRepeats: joinRepeats, sizeOf: sizeOf, sizeFamilies: sizeFamilies, catOrder: catOrder, builtinOrder: builtinOrder, libDivision: libDivision, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, nameNow: nameNow, tplTitle: tplTitle, tplSearch: tplSearch, finder: W.finder, localOf: W.localOf, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, rateState: rateState, pieceArea: pieceArea, sizeArea: sizeArea, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, builtinByKey: builtinByKey, tplNames: tplNames, workFactor: workFactor, TGROUPS: TGROUPS, transportGroup: transportGroup, matFor: matFor, projectLib: projectLib, sanitizeTrans: sanitizeTrans, sanitizeOffer: sanitizeOffer, useOffer: useOffer, pricePlaces: pricePlaces, samePlace: samePlace, RENAMED: RENAMED, JOINED: JOINED, repeats: repeats, joinRepeats: joinRepeats, sizeOf: sizeOf, sizeFamilies: sizeFamilies, catOrder: catOrder, builtinGroups: builtinGroups, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, projectPhotoIds: projectPhotoIds, storeWithRoom: storeWithRoom, trashRestoreItem: trashRestoreItem
   };
 });

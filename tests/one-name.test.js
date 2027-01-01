@@ -30,7 +30,7 @@ const TP = L.builtinTemplates(LB), seen = {};
 TP.forEach(t => { assert.ok(t.title, 'no short title: ' + t.name); clean('title', t.title); assert.ok(t.title.length <= 52, 'too long: ' + t.title); const k = t.title.toLowerCase() + '|' + t.unit; assert.ok(!seen[k], 'same title twice: ' + t.title + ' ' + t.unit); seen[k] = 1; });
 const by = x => TP.filter(t => t.title === x)[0];
 assert.ok(/8mm deformed bar$/.test(by('Deformed bar 8 mm').name)); assert.ok(/8 mm thick chipwood ceiling/.test(by('Chipwood ceiling 8 mm').name));
-assert.ok(L.tplSearch(by('Chipwood ceiling 8 mm')).indexOf('chipwood ceiling 8 mm') >= 0 && L.tplSearch(by('Cart away excavated soil')).indexOf('engineers direction') >= 0, 'a search finds the title and the wording');
+assert.ok(L.tplSearch(by('Chipwood ceiling 8 mm')).indexOf('chipwood ceiling 8 mm') >= 0 && L.tplSearch(by('Cart away by machine, excavated soil')).indexOf('engineers direction') >= 0, 'a search finds the title and the wording');
 /* your own: the title is kept when the analysis is saved again, and without one the wording is shown */
 { const own = L.sanitizeTemplate({ name: 'A long wording', unit: 'M', title: 'Short', output: 1 }), again = L.stampTemplate(L.sanitizeTemplate({ name: 'A long wording', unit: 'M', output: 2 }), own, '2027-01-01', ''); assert.strictEqual(again.title, 'Short'); assert.strictEqual(L.tplTitle(L.sanitizeTemplate({ name: 'W', unit: 'M' })), 'W'); }
 console.log('one name ok');

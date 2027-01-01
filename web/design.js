@@ -670,7 +670,7 @@
         run: function () { an.apu = m.x.builtin ? m.x.key : m.x.id; an.apuRev = m.x.rev || 1; A.save(); A.renderAll(); } };
     }));
   }
-  var tq = { q: '', cat: '', lev: '' };
+  var tq = { q: '', cat: '', lev: '', open: {} };
   function tplPage(body, p, A) {
     var t = A.t, tp = A.tpls(), lib = libOf(p, A), edit = A.canEdit(p);
     var use = L.apuUsage(A.projects(), tp);
@@ -704,12 +704,35 @@
       var qs = tq.q.trim().toLowerCase();
       var find = L.finder(qs); function hit(x) { return find(L.tplSearch(x)); }
       var mine = tp.filter(function (x) { return (!tq.cat || x.cat === tq.cat) && hit(x); }).sort(function (a, b) { return L.tplTitle(a).localeCompare(L.tplTitle(b)); });
-      /* built-in analyses, basic works first; a long list is cut and says how many are left */
-      var lev = tq.lev, found = L.builtinOrder(bl.filter(function (x) { return (!lev || String(x.level) === lev) && (!tq.cat || x.cat === tq.cat) && hit(x); })), built = found.slice(0, qs ? 60 : 130);
+      /* built-in analyses in the order of a BoQ: a category opens when it is tapped; other sizes and special works are folded, and a search or a choice shows them */
+      var lev = tq.lev, found = bl.filter(function (x) { return (!lev || String(x.level) === lev) && (!tq.cat || x.cat === tq.cat) && hit(x); }), built = qs ? found.slice(0, 80) : found;
       if (!mine.length && !built.length) { box.appendChild(A.el('p', 'empty', t('dz_tpl_nohit'))); return; }
       var list = A.panel(null);
       mine.forEach(function (x) { list.appendChild(tplRow(p, A, x, lib, use[String(x.id)] || [], edit)); });
-      if (built.length) { var hd = ''; list.appendChild(A.el('h3', null, t('dz_builtin'))); built.forEach(function (x) { var h2 = t('dz_lev_' + x.level) + (tq.cat ? '' : ' · ' + (x.cat || '')); if (h2 !== hd) { hd = h2; list.appendChild(A.el('div', 'levhead', h2)); } list.appendChild(tplRow(p, A, x, lib, [x.key].concat(x.oldKeys || []).reduce(function (a, k) { return a.concat(use[k] || []); }, []), false)); }); if (found.length > built.length) list.appendChild(A.el('p', 'muted small', t('dz_lev_more', { n: found.length - built.length }))); }
+      function add(to, x) { to.appendChild(tplRow(p, A, x, lib, [x.key].concat(x.oldKeys || []).reduce(function (a, k) { return a.concat(use[k] || []); }, []), false)); }
+      function more(to, xs, label) {
+        if (!xs.length) return;
+        if (qs || lev) { xs.forEach(function (x) { add(to, x); }); return; }
+        var w = A.el('div'), bt = A.btn('+ ' + t(label, { n: xs.length }), 'tplmore', function () { w.textContent = ''; xs.forEach(function (x) { add(w, x); }); }); bt.setAttribute('data-ro', '1');
+        w.appendChild(bt); to.appendChild(w);
+      }
+      function fill(to, g) {
+        g.heads.forEach(function (h) {
+          to.appendChild(A.el('div', 'levhead', h.name));
+          h.rows.forEach(function (r) { add(to, r.t); more(to, r.sizes, 'dz_more_sizes'); });
+          more(to, h.special, 'dz_more_special');
+        });
+      }
+      if (built.length) {
+        list.appendChild(A.el('h3', null, t('dz_builtin')));
+        L.builtinGroups(built).forEach(function (g) {
+          var w = A.el('div', 'tplcat'), in_ = A.el('div'), on = !!qs || !!tq.cat || !!tq.open[g.cat], h = A.btn('', 'puhead', function () { on = !on; tq.open[g.cat] = on; show(); }), ar = A.el('span', 'puarrow');
+          function show() { ar.textContent = on ? '▾' : '▸'; h.setAttribute('aria-expanded', on ? 'true' : 'false'); in_.textContent = ''; if (on) fill(in_, g); }
+          h.textContent = ''; h.setAttribute('data-ro', '1'); h.appendChild(ar); h.appendChild(A.el('b', null, g.cat)); h.appendChild(A.el('span', 'muted small', String(g.n)));
+          w.appendChild(h); w.appendChild(in_); show(); list.appendChild(w);
+        });
+        if (found.length > built.length) list.appendChild(A.el('p', 'muted small', t('dz_lev_more', { n: found.length - built.length })));
+      }
       box.appendChild(list);
     }
     var tmr = 0;
@@ -720,7 +743,7 @@
   function tplRow(p, A, x, lib, uses, edit) {
     var t = A.t, c = L.analysisCalc(L.analysisFromTemplate(x, 1, lib)), r2 = A.el('div', 'boqrow'), behind = uses.filter(function (u) { return u.behind; }).length;
     r2.appendChild(A.el('div', 'title', (x.code ? x.code + '  ' : '') + (L.tplTitle(x).length > 140 ? L.tplTitle(x).slice(0, 140) + '…' : L.tplTitle(x))));
-    r2.appendChild(A.el('div', 'detail', x.unit + (x.output > 0 ? ' · ' + fnum(x.output) + ' ' + x.unit + ' / ' + t('dz_an_day') : '') + ' · ' + t('dz_an_unit_cost') + ' ' + A.money(c.total) + (c.ok ? '' : '  ⚠ ' + t('dz_an_incomplete')) + (x.builtin ? '' : ' · ' + t('dz_rev') + ' ' + (x.rev || 1) + (x.updated ? ' · ' + A.fmtDate(x.updated) : '')) + (x.cat ? ' · ' + x.cat : '') +
+    r2.appendChild(A.el('div', 'detail', x.unit + (x.output > 0 ? ' · ' + fnum(x.output) + ' ' + x.unit + ' / ' + t('dz_an_day') : '') + ' · ' + t('dz_an_unit_cost') + ' ' + A.money(c.total) + (c.ok ? '' : '  ⚠ ' + t('dz_an_incomplete')) + (x.builtin ? '' : ' · ' + t('dz_rev') + ' ' + (x.rev || 1) + (x.updated ? ' · ' + A.fmtDate(x.updated) : '')) + (x.cat && !x.builtin ? ' · ' + x.cat : '') +
       (uses.length ? ' · ' + t('dz_used_in', { n: uses.length }) : '') + (behind ? ' · ⚠ ' + t('dz_behind', { n: behind }) : '')));
     r2.tabIndex = 0; r2.setAttribute('role', 'button');
     r2.addEventListener('click', function () {
