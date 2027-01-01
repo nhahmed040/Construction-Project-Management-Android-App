@@ -27,4 +27,13 @@ const pit = [/^Pit excavation in ordinary soil to depth of 1500/, /^Pit excavati
 I.filter(x => /^(Bulk|Pit|Trench) excavation in ordinary soil/.test(x.n) && !/machine/.test(x.n)).forEach(x => assert.ok(x.o / x.c.filter(c => c[0] === 'Daily Labour')[0][1] <= 2, x.n));
 /* a loader or a tipper is not on a septic tank for all its days */
 I.filter(x => /^Construct a septic tank/.test(x.n)).forEach(x => x.e.forEach(e => { if (/Loader|Dump/.test(e[0])) assert.ok(e[1] * e[2] / x.o <= 3, x.n.slice(0, 60)); }));
+/* electrical and plumbing: wire, boxes, main breaker, nothing counted twice */
+const has = (x, re) => x.m.some(m => re.test(m[0]));
+I.filter(x => /^E1/.test(x.k) && /socket point|light point/i.test(x.n)).forEach(x => assert.ok(has(x, /conductor|cable/), 'no wire: ' + x.n));
+I.filter(x => /^E1/.test(x.k)).forEach(x => { const c = x.m.filter(m => /conduit/.test(m[0]))[0], w = x.m.filter(m => /^PVC power cable/.test(m[0]))[0]; if (c && w) assert.ok(w[2] <= c[2] * 1.15, 'cable longer than the conduit: ' + x.n); assert.ok(!/^Data/.test(x.n) || !has(x, /socket$/), x.n); });
+I.filter(x => /^E1/.test(x.k) && /^(Flush mounting socket|Single switch|Double gung|Two way|Intermediate)/.test(x.n)).forEach(x => assert.ok(has(x, /^Flush mounting box$/), 'no box: ' + x.n));
+assert.ok(has(one(/^MDB 50A\/3ph/), /^MCB 50 A \/ 3 phase$/));
+I.filter(x => /^D1/.test(x.k) && /water closet|close-coupled WC/i.test(x.n) && !/shattaf/i.test(x.n)).forEach(x => assert.ok(!has(x, /shattaf/), x.n));
+/* two analyses of one unit never share a name */
+{ const seen = {}; I.forEach(x => { const k = x.n.toLowerCase() + '|' + x.u; assert.ok(!seen[k], 'same name twice: ' + x.n); seen[k] = 1; }); }
 console.log('library rate check ok');
