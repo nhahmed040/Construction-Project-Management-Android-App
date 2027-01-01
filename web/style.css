@@ -1529,3 +1529,6 @@ body:has(.putools) .fab { display: none; }   /* it covered the price boxes */
 .plansubs .subplus { min-width: 40px; width: 40px; height: 40px; padding: 0; }
 .tplpage .importlist h3 { margin: 12px 8px 4px; font-size: 1rem; } .tplpage .importlist > p { margin: 10px 8px; }
 .tplcat { border-top: 1px solid var(--border, rgba(127, 140, 160, .25)); } .tplmore { width: 100%; text-align: left; border: 0; background: transparent; box-shadow: none; color: var(--accent, #1f5fbf); padding: 10px 0 10px 12px; }
+/* Plan pages: Price / Plan / Offer (or Money / Plan) stays under the top bar too, with the sub tabs below it */
+.partseg.planparts { position: sticky; top: var(--topH, 58px); z-index: 5; background: var(--bg); padding: 6px 0 0; margin-bottom: 8px; border: 0; }
+.partseg.planparts ~ .subbar.plansubs { top: calc(var(--topH, 58px) + 50px); }
