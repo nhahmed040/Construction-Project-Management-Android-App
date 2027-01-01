@@ -79,7 +79,7 @@
         [5, 6, 7, 8, 9, 10, 11].forEach(function (k5) { put(r, k5, { s: st(LIN, cell) }); });
         var lsid = lk ? lk.sumId : null;
         if (!it.sub && (lsid == null || lsid !== lastLineSum)) { lastChapter = { type: 'line', title: it.desc, row: sv ? sv.row : 0, rows: sv ? [sv.row] : [], sum: sv ? Object.assign({}, sv.v) : { amt: 0, prev: 0, cur: 0, to: 0 } }; sectionRows.push(lastChapter); }
-        else if (it.sub && lastChapter && sv && lastChapter.rows.indexOf(sv.row) < 0) { lastChapter.rows.push(sv.row); ['amt', 'prev', 'cur', 'to'].forEach(function (k9) { lastChapter.sum[k9] += sv.v[k9]; }); }   // a sub-chapter's total is added to its section's Summary line   // sub-chapters under one section share its sub-total: one Summary line
+        else if (it.sub && lastChapter && sv && lastChapter.rows.indexOf(sv.row) < 0) { lastChapter.rows.push(sv.row); if (!lastChapter.row) lastChapter.row = sv.row; ['amt', 'prev', 'cur', 'to'].forEach(function (k9) { lastChapter.sum[k9] += sv.v[k9]; }); }   // a sub-chapter's total is added to its section's Summary line   // sub-chapters under one section share its sub-total: one Summary line
         lastLineSum = lsid; openLine = true;
         r++; return;
       }

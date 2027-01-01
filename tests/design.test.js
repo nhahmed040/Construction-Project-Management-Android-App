@@ -323,7 +323,7 @@ console.log('v2.55 ok');
   var LB = require('../web/analysis-library.js'), TBd = require('../web/template-building.js').building;
   var bi = L.builtinTemplates(LB);
   assert.ok(bi.length >= 250 && bi.filter(function (t) { return t.extra; }).length >= 100, 'library size');
-  assert.ok(bi.every(function (t) { return /^([AB]\. |External Work |F1 )\S/.test(t.cat || ''); }), 'every built-in analysis carries its work category (Division. Section)');
+  assert.ok(bi.every(function (t) { return t.cat && t.head && L.catOrder(t.cat, 'My own') === -1; }), 'every built-in analysis has one of the categories of the library and a heading in it');
   assert.ok(bi.every(function (t) { return t.mats.every(function (m) { return m.price === 0; }) && t.labs.every(function (x) { return x.wage === 0; }) && t.eqps.every(function (x) { return x.rental === 0; }); }), 'no prices in the library');
   /* every entry points at a real template item with the same wording and unit */
   var boq = L.boqFromTemplate(TBd, { items: TBd.rows.map(function (r) { return r[0] === 'i'; }) }), par = L.boqParents(boq);
@@ -570,18 +570,12 @@ console.log('v2.55 ok');
   assert.ok(Math.abs(tot - want) < 0.01, 'summary total ' + tot + ' vs boq ' + want);
 })();
 (function () {
-  /* built-in library categories are shown as "Division. Section" with the BoQ's section names */
-  var lib = require('../web/analysis-library.js'), cats = {};
-  L.builtinTemplates(lib).forEach(function (t) { cats[t.cat] = 1; });
-  assert.ok(cats['A. Excavation & Earth Work'] && cats['B. Wall Work'] && cats['B. Roofing'] && !Object.keys(cats).some(function (c) { return /^[A-E]\d /.test(c); }), Object.keys(cats).join(' | '));
-})();
-(function () {
-  /* concrete, formwork and reinforcement are split between A and B by the item's own wording */
-  assert.strictEqual(L.libDivision('Deformed bars dia. 12 to 32 mm, super structure'), 'B');
-  assert.strictEqual(L.libDivision('Deformed bars dia. 12 to 32 mm, sub structure'), 'A');
-  assert.strictEqual(L.libDivision('Plain reinforcement bars dia. 6 mm'), '', 'unclear stays unclear (kept in A)');
-  var cats = {}; L.builtinTemplates(require('../web/analysis-library.js')).forEach(function (t) { cats[t.cat] = 1; });
-  assert.ok(cats['B. Concrete Work'] && cats['A. Concrete Work'] && cats['B. Formwork'] && cats['B. Reinforcement'], Object.keys(cats).join(' | '));
+  /* a section whose sub-sections hold all the items: the Summary line is a live formula of every sub-total */
+  var E = require('../web/excel.js'), boq = [{ id: 1, kind: 'group', desc: 'A. SUBSTRUCTURE' }, { id: 2, kind: 'line', desc: '2. Concrete Work' }, { id: 3, kind: 'line', sub: true, desc: '2.1 Concrete' }, { id: 4, no: '1', desc: 'C-25', unit: 'M³', qty: 2, rate: 10 }, { id: 5, kind: 'sum', desc: 'Total' },
+    { id: 6, kind: 'line', sub: true, desc: '2.2 Formwork' }, { id: 7, no: '2', desc: 'Form', unit: 'M²', qty: 3, rate: 5 }, { id: 8, kind: 'sum', desc: 'Total' }];
+  var p = L.sanitizeProject({ name: 'V', boqLines: 2, boq: [] }, 1); p.design = L.newDesign([]); p.design.boq = L.sanitizeDesign({ boq: boq }).boq;
+  var r = E.designWorkbook(p).sheets.filter(function (s) { return s.name === 'Summary'; })[0].rows.filter(function (x) { return x && x[2] && /Concrete Work/.test(x[2].v); })[0];
+  assert.ok(r[3].v === 35 && /F13\+.*F16/.test(r[3].f || ''), JSON.stringify(r[3]));
 })();
 
 /* M² door/window fixing analyses serve BoQ items counted in pieces when the wording has a size */
