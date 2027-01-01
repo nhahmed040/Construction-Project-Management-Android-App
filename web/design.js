@@ -1262,8 +1262,8 @@
     pl.rows.forEach(function (r, i) { if (!r.ask) return; var c = opt('ask' + i, t('dz_al_ask', { x: r.line.name, p: fnum(r.line.price) + un(r.line.unit) }), false, 'checkbox'); c.addEventListener('change', function () { asked[i] = c.checked; }); });
     if (pl.rows.some(function (r) { return r.mk; })) {
       md.appendChild(A.el('p', 'muted small', t('dz_al_ltz')));
-      var gi = fld(t('dz_al_grill'), 'number', AL.GRILL), si = fld(t('dz_al_sheet'), 'number', AL.SHEET);
-      [gi, si].forEach(function (i) { i.min = '0'; i.step = 'any'; i.setAttribute('inputmode', 'decimal'); i.addEventListener('input', function () { AL.ratios(pl, Number(gi.value), Number(si.value)); fills.forEach(function (f) { f(); }); }); });
+      var gi = fld(t('dz_al_grill'), 'number', AL.GRILL), si = fld(t('dz_al_sheet'), 'number', AL.SHEET), mi = fld(t('dz_al_imit'), 'number', AL.IMIT);
+      [gi, si, mi].forEach(function (i) { i.min = '0'; i.step = 'any'; i.setAttribute('inputmode', 'decimal'); i.addEventListener('input', function () { AL.ratios(pl, Number(gi.value), Number(si.value), Number(mi.value)); fills.forEach(function (f) { f(); }); }); });
     }
     pl.odd.forEach(function (r) { md.appendChild(A.el('div', 'warn small', t('dz_al_odd', { x: r.name, p: fnum(r.price) }))); });
     group(t('dz_al_mats', { n: pl.rows.length }), pl.rows, function (r) { return [r.line.name, fnum(r.line.price) + un(r.line.unit) + (r.basis ? ' · ' + r.basis : '') + (r.more ? ' + ' + fnum(r.more) + '%' : ''), '→ ' + r.name + (r.brand ? ' (' + r.brand + ')' : '') + ' · ' + fnum(r.price) + un(r.pUnit)]; });

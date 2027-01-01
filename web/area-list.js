@@ -96,9 +96,11 @@
  /* made LTZ windows and doors: the list has one price per m2 for a profile. It is taken as the plain window; a grill and a metal sheet cost more.
      g, s = the part of the window or door that has a grill, a sheet. The two percentages come from the prices of the same list: about 5 m of 20x20x1 mm square tube per m2 (200 birr/m), and a 0.8 mm sheet of 2 m2 (2,500 birr) */
   var MADE = [['window without grill', 0, 0], ['window with grill', 1, 0], ['door half covered with metal sheet, without grill', 0, 0.5], ['door half covered with metal sheet, with grill', 0.5, 0.5], ['door fully covered with metal sheet', 0, 1]], GRILL = 20, SHEET = 20;
+  /* 50 mm imitation profile: the sizes of the list (10x15 to 20x15) are not this one and are much cheaper; the owner of the app gives 10,000 birr per m2 as the starting price */
+  var IMIT = 10000;
   function made(r, grill, sheet) { r.price = round(r.mk.base * (1 + (r.mk.g * grill + r.mk.s * sheet) / 100)); r.more = Math.round((r.mk.g * grill + r.mk.s * sheet) * 100) / 100; }
   /* other percentages for the grill and the sheet */
-  function ratios(pl, grill, sheet) { pl.rows.forEach(function (r) { if (r.mk) made(r, grill > 0 ? grill : 0, sheet > 0 ? sheet : 0); }); return pl; }
+  function ratios(pl, grill, sheet, imit) { pl.rows.forEach(function (r) { if (r.mk && r.mk.own && imit != null) { r.mk.base = imit > 0 ? imit : 0; r.line.price = r.mk.base; } if (r.mk) made(r, grill > 0 ? grill : 0, sheet > 0 ? sheet : 0); }); return pl; }
   var TRADES = [[/^bar bender$/i, 'Bar Bender'], [/^carpenter ass/i, 'Assistant Carpenter'], [/^carpenter$/i, 'Carpenter'], [/^chisl?er$/i, 'Chiseler'], [/^(dl|daily labou?r(er)?)$/i, 'Daily Labour'], [/^electrician helper/i, 'Assistant Electrician'], [/^electrician$/i, 'Electrician'], [/^fore?man$/i, 'Foreman'], [/^gang chief/i, 'Gang Chief'], [/^glaz/i, 'Glazier'],
     [/^mason ass/i, 'Assistant Mason'], [/^mason$/i, 'Mason'], [/^mixer oper/i, 'Mixer Operator'], [/^painter ass/i, 'Assistant Painter'], [/^painter$/i, 'Painter'], [/^plasterer ass/i, 'Assistant Plasterer'], [/^plasterer$/i, 'Plasterer'], [/^plumber helper/i, 'Assistant Plumber'], [/^plumber$/i, 'Plumber'], [/^till?er ass/i, 'Assistant Tiler'], [/^till?er$/i, 'Tiler'],
     [/^truck driver/i, 'Truck Driver'], [/^equipment operator i$/i, 'Equipment Operator I'], [/^equipment operator ii$/i, 'Equipment Operator II'], [/^vibrator oper/i, 'Vibrator Operator'], [/^welder$/i, 'Welder'], [/^welder ass/i, 'Assistant Welder'], [/^aluminium worker$/i, 'Aluminium Worker'], [/^aluminium worker ass/i, 'Assistant Aluminium Worker'], [/^mud worker/i, 'Mud Worker']];
@@ -147,6 +149,10 @@
       }
       if (!got) rest.push(ln);
     });
+    if (rows.some(function (r) { return r.mk; })) MADE.forEach(function (d) {
+      var n = 'LTZ 50 imitation ' + d[0] + ' (made)', e = find(lib, n), s = e || starter(n); if (!s) return;
+      var r = { line: { name: '50 mm imitation profile', unit: 'm2', price: IMIT }, name: e ? e.desc : n, entry: e, brand: '', pUnit: e ? e.pUnit : s[1], basis: '', ask: false, mk: { base: IMIT, g: d[1], s: d[2], own: true } }; made(r, GRILL, SHEET); rows.push(r);
+    });
     /* several thicknesses: the 1.2 mm one first, as for the LTZ sections, so it is the one in use when there was no price */
     rows = rows.filter(function (r) { return !r.mk; }).concat(rows.filter(function (r) { return r.mk && /^1\.2 /.test(r.brand); }), rows.filter(function (r) { return r.mk && !/^1\.2 /.test(r.brand); }));
     var labour = list.labour.map(function (x) {
@@ -161,7 +167,7 @@
   function apply(lib, pl, o) {
     var res = { changed: [], prices: 0, added: 0, wages: 0, kept: 0 }, first = {};
     pl.rows.forEach(function (r, i) {
-      if (r.ask && !(o.asked && o.asked[i])) return;
+      if (r.ask && !(o.asked && o.asked[i]) || !(r.price > 0)) return;
       var e = r.entry; if (!e) { e = find(lib, r.name); if (!e) { var s = starter(r.name); e = L.sanitizeMat({ desc: s[0], pUnit: s[1], aUnit: s[2], conv: s[3], transport: s[4], group: s[5] }); lib.materials.push(e); res.added++; } }
       var was = e.price, lead = !first[e.id], of = L.sanitizeOffer({ price: r.price, brand: r.brand, place: o.place, date: o.date, vat: 0 });
       function same(x) { return L.samePlace(x.place, o.place) && String(x.brand || '').toLowerCase() === r.brand.toLowerCase(); }
@@ -185,5 +191,5 @@
     });
     return res;
   }
-  return { read: read, plan: plan, apply: apply, ratios: ratios, GRILL: GRILL, SHEET: SHEET, toEntry: toEntry };
+  return { read: read, plan: plan, apply: apply, ratios: ratios, GRILL: GRILL, SHEET: SHEET, IMIT: IMIT, toEntry: toEntry };
 });
