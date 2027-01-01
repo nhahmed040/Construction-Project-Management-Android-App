@@ -12,7 +12,6 @@
 ["Cement - OPC","qtl","kg",100,0,"Cement, sand and aggregate"],
 ["Selected material","m3","m3",1,0,"Cement, sand and aggregate"],
 ["Basaltic stone","m3","m3",1,0,"Cement, sand and aggregate"],
-["Mortar","m3","m3",1,0,"Cement, sand and aggregate"],
 ["Red ash (pumice)","15 m3","m3",15,0,"Cement, sand and aggregate"],
 ["Sand","15 m3","m3",15,0,"Cement, sand and aggregate"],
 ["Stone chips","qtl","qtl",1,0,"Cement, sand and aggregate"],
@@ -374,6 +373,7 @@
 ["PVC sheet","m2","m2",1,0,"Finishing materials"],
 ["PVC skirting 2 mm","ml","ml",1,0,"Finishing materials"],
 ["PVC wall tile cladding","m2","m2",1,0,"Finishing materials"],
+["Terrazzo 20 mm","m2","m2",1,0,"Finishing materials"],
 ["Terrazzo 30 mm","m2","m2",1,0,"Finishing materials"],
 ["Terrazzo riser","m2","m2",1,0,"Finishing materials"],
 ["Terrazzo skirting","m2","m2",1,0,"Finishing materials"],
@@ -397,6 +397,7 @@
 ["Chrome towel hanger","No","No",1,0,"Plumbing and sanitary"],
 ["Concealed cast-iron brackets for basin","set","set",1,0,"Plumbing and sanitary"],
 ["Electric water heater 50 L","No","No",1,0,"Plumbing and sanitary"],
+["Electric water heater 80 L","No","No",1,0,"Plumbing and sanitary"],
 ["Fire extinguisher CO2 5 kg with bracket","No","No",1,0,"Plumbing and sanitary"],
 ["Fire extinguisher dry powder 6 kg with bracket","No","No",1,0,"Plumbing and sanitary"],
 ["Flexible pipe 1/2\" (short)","No","No",1,0,"Plumbing and sanitary"],
@@ -742,7 +743,7 @@
 ["Straw (chid)","kg","kg",1,0,"Other"],
 ["Transportation cost","No","No",1,0,"Other"],
 ["Woven geotextile membrane 400 g/m2","m2","m2",1,0,"Other"]],
-    labour: ["Bar Bender","Assistant Carpenter","Carpenter","Chiseler","Daily Labour","Electrician","Foreman","Gang Chief","Glazier","Assistant Mason","Mason","Mixer Operator","Assistant Painter","Painter","Assistant Plasterer","Plasterer","Plumber","Tiler","Truck Driver","Equipment Operator I","Equipment Operator II","Vibrator Operator","Welder","Assistant Welder","Aluminium Worker","Assistant Aluminium Worker","Mud Worker","Carpenter II","Carpenter I","Mason I","Mason II","Helper","Technician","Assistant Technician","Assistant Electrician","Assistant Plumber","Proofer","Wheel Loader Operator","Excavator Operator","Dozer Operator","Grader Operator","Roller Operator","Compactor Operator","Asphalt Paver Operator","Asphalt Raker / Finisher","Concrete Breaker Operator","Jack Hammer Operator","Grinder Operator","Water Tanker Driver","Road Marking Operator","Road Marking Painter","Banksman / Spotter","Rigger / Signalman","Steel Fitter","Steel Erector","Gypsum Installer","Assistant Gypsum Installer","Assistant Tiler","HVAC Technician","Fire System Technician","ELV Technician","Lift Technician","Excavation Worker","Landscape Worker","Demolition Worker"],
+    labour: ["Bar Bender","Assistant Carpenter","Carpenter","Chiseler","Daily Labour","Electrician","Foreman","Gang Chief","Glazier","Assistant Mason","Mason","Mixer Operator","Assistant Painter","Painter","Assistant Plasterer","Plasterer","Plumber","Tiler","Truck Driver","Equipment Operator I","Equipment Operator II","Vibrator Operator","Welder","Assistant Welder","Aluminium Worker","Assistant Aluminium Worker","Mud Worker","Helper","Technician","Assistant Technician","Assistant Electrician","Assistant Plumber","Proofer","Wheel Loader Operator","Excavator Operator","Dozer Operator","Grader Operator","Roller Operator","Compactor Operator","Asphalt Paver Operator","Asphalt Raker / Finisher","Concrete Breaker Operator","Jack Hammer Operator","Grinder Operator","Water Tanker Driver","Road Marking Operator","Road Marking Painter","Banksman / Spotter","Rigger / Signalman","Steel Fitter","Steel Erector","Gypsum Installer","Assistant Gypsum Installer","Assistant Tiler","HVAC Technician","Fire System Technician","ELV Technician","Lift Technician","Excavation Worker","Landscape Worker","Demolition Worker"],
     equipment: ["Tools","Concrete Mixer (350L)","Vibrating Roller","Wheel Loader","Welding Machine","Grinder","Sledge Hammer","Truck Mixer","Crane","Batching Plant","Bar Cutter","Bar Bending Machine","Hoisting Equipment","Scaffolding","Cutting Machine","Glass cutter","Excavator","Backhoe Loader","Bulldozer","Dump Truck","Pick Up Vehicle","Road Roller","Plate Compactor","Vibrator","Driller","Air Compressor","Chain Block","Proofer"]
   };
 });
