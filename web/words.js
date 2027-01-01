@@ -31,10 +31,11 @@
     [/\bblack iron sheets?\b(?:\s*\(?lamera\)?)?|\blamera\b/g, 'black iron sheet'], [/\b(\d+)\s*(?:gauge|gage|ga)\b/g, 'g-$1'], [/\b(?:gauge|gage|ga)\s*-?\s*(\d+)\b/g, 'g-$1'],
     /* other names of the market */
     [/\bzigba timber\s*\(?morale\)?|\bmorale\b/g, 'zigba timber'], [/\bplastic washers?\s*\(?gomini\)?|\bgomini\b/g, 'plastic washer'], [/\bhinges?\s*\(?torno\)?|\btorno\b/g, 'hinge'], [/\blumux\b(?!\s*soffit)/g, 'ribbed sheet soffit'],
+    [/\bkolmos?\b/g, 'ridge'], [/\bangular[ei]s?\b/g, 'corner list'], [/\bch[ei]r[ei]ras?\b|\bcenter list\b/g, 'centre list'], [/\bfermos?\b|\b(?:metal|glazing|glass) beads?\b/g, 'bead'],   // as the owner of the app uses them on site
     [/\bcategory\s*(\d)/g, 'cat $1']
   ];
   /* the small line under a material: what people call it on the market (a search finds these by the list above) */
-  var LOCAL = [[/^deformed bar/i, 'Ferro, berga'], [/^zigba timber/i, 'Morale'], [/^hinge/i, 'Torno'], [/^black iron sheet/i, 'Lamera'], [/^ribbed sheet soffit/i, 'Lumux'], [/^plywood/i, 'Compersato']];
+  var LOCAL = [[/^deformed bar/i, 'Ferro, berga'], [/^zigba timber/i, 'Morale'], [/^hinge/i, 'Torno'], [/^black iron sheet/i, 'Lamera'], [/^ribbed sheet soffit/i, 'Lumux'], [/^plywood/i, 'Compersato'], [/ridge cover/i, 'Kolmo'], [/^corner list/i, 'Angulare'], [/^centre list/i, 'Cherera']];
   function localOf(name) { var r = LOCAL.filter(function (x) { return x[0].test(String(name || '')); })[0]; return r ? r[1] : ''; }
   var memo = {}, n = 0;
   /* the text in small letters with one form for each thing. Sizes stay as written */
