@@ -30,6 +30,8 @@
       var m = /^(\d{4})-(\d{2})$/.exec(k);
       return m ? MONTHS[+m[2] - 1] + ' ' + m[1].slice(2) : k;
     };
+    c.bid = A.planMode === 'bid';
+    c.work = A.planMode === 'work';
     c.sc = S.compute(p);
     return c;
   }
@@ -414,8 +416,125 @@
     });
     body.appendChild(pn);
   }
+  function tiles(c, list) {
+    var box = c.el('div', 'plantiles');
+    list.forEach(function (x) {
+      var d = c.el('div', 'plantile');
+      d.appendChild(c.el('small', null, x[0])); d.appendChild(c.el('b', x[2] || null, x[1]));
+      box.appendChild(d);
+    });
+    return box;
+  }
+  /* Bidding: what is offered */
+  function offerHead(c, body) {
+    var t = c.t, p = c.p;
+    if (!c.sc.count) return;
+    var mp = S.manpower(p, c.sc, c.keyFn), eq = S.equipment(p, c.sc, c.keyFn);
+    var machines = eq.rows.reduce(function (n, u) { return n + (u.peak || 0); }, 0);
+    body.appendChild(tiles(c, [[t('sch_workdays'), String(c.sc.workDays)], [t('pl_peak_crew'), String(mp.peak || 0)], [t('sch_equipment'), String(machines)]]));
+    var b = c.btn('📤 ' + t('pl_export_bid'), 'primary block', function () { openExport(c); });
+    b.setAttribute('data-ro', '1');
+    body.appendChild(b);
+  }
+  /* Working: how the job is going, late tasks first */
+  function workHead(c, body, g) {
+    var t = c.t, A = c.A, p = c.p, sc = c.sc;
+    if (!sc.count) return;
+    var left = Math.max(0, sc.fd - S.toDays(g.asOf));
+    var pn = c.panel(null);
+    pn.classList.add('workhead');
+    pn.appendChild(tiles(c, [[t('sch_planned_pct'), pct(g.plannedPct)], [t('sch_actual_pct'), pct(g.actualPct), g.actualPct + 1e-9 >= g.plannedPct ? 'pos' : 'neg'], [t('pl_days_left'), String(left)], [t('sch_late_tasks'), String(g.lateCount), g.lateCount ? 'neg' : 'pos']]));
+    var bar = c.el('div', 'planbar'), f = c.el('i'), m = c.el('s');
+    f.style.width = Math.min(100, Math.round(g.actualPct * 100)) + '%'; m.style.left = Math.min(100, Math.round(g.plannedPct * 100)) + '%';
+    bar.appendChild(f); bar.appendChild(m); pn.appendChild(bar);
+    body.appendChild(pn);
+    if (g.late.length) {
+      var lp = c.panel(null);
+      lp.classList.add('latecard');
+      lp.appendChild(c.el('h2', 'neg', t('sch_late_list')));
+      g.late.slice(0, 5).forEach(function (x) {
+        var r = x.row, line = c.el('div', 'srow lv2 bad');
+        line.tabIndex = 0; line.setAttribute('role', 'button');
+        line.appendChild(c.el('div', 'stitle', (r.no ? r.no + '  ' : '') + r.desc));
+        line.appendChild(c.el('div', 'smeta', t('sch_planned') + ' ' + pct(x.info.planned) + ' · ' + t('sch_actual') + ' ' + pct(x.info.actual) + (x.info.daysLate ? ' · ' + x.info.daysLate + ' ' + t('sch_days_late') : '')));
+        var pb = c.el('div', 'pbar'), pf = c.el('i'); pf.style.width = Math.min(100, Math.round(x.info.actual * 100)) + '%'; pb.appendChild(pf); line.appendChild(pb);
+        line.addEventListener('click', function () { editTask(c, r); });
+        lp.appendChild(line);
+      });
+      if (g.late.length > 5) lp.appendChild(c.el('p', 'muted small', t('sch_more_late', { n: g.late.length - 5 })));
+      body.appendChild(lp);
+    }
+    var ub = c.btn(t('sch_update_progress'), 'primary block', function () { if (!A.openProgress || !A.openProgress(p)) A.goSection('boq'); });
+    if (A.canProgress && A.canProgress(p)) ub.setAttribute('data-ro', '1');
+    body.appendChild(ub);
+    if (p.bidSched) { var cb = c.btn(t('pl_compare'), 'block', function () { openCompare(c); }); cb.setAttribute('data-ro', '1'); body.appendChild(cb); }
+  }
+  /* the submitted plan beside the plan in hand */
+  function openCompare(c) {
+    var t = c.t, A = c.A, now = c.sc, v = L.bidView(c.p), was = S.compute(v);
+    var ov = c.el('div', 'overlay open sheetov'), m = c.el('div', 'modal');
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    m.appendChild(c.el('h2', null, t('pl_compare')));
+    var wrap = c.el('div', 'tablewrap'), tb = document.createElement('table');
+    tb.className = 'gridtable cmptable';
+    function line(cells, head) {
+      var tr = document.createElement('tr');
+      cells.forEach(function (x, i) { tr.appendChild(c.el(head ? 'th' : 'td', i ? 'num' : 'sticky', x)); });
+      tb.appendChild(tr);
+      return tr;
+    }
+    line([t('sch_task') || 'Task', t('stg_bid'), t('pt_work')], true);
+    line([t('sch_workdays'), String(was.workDays), String(now.workDays)]);
+    line([t('sch_finish_date'), was.sd == null ? '—' : A.fmtDate(was.finish), now.sd == null ? '—' : A.fmtDate(now.finish)]);
+    line([t('pl_peak_crew'), String(S.manpower(v, was, c.keyFn).peak || 0), String(S.manpower(c.p, now, c.keyFn).peak || 0)]);
+    now.rows.forEach(function (r) {
+      if (!isTask(r) || !r.dur) return;
+      var old = was.byId[String(r.id)], od = old && old.dur ? old.dur : 0;
+      var tr = line([(r.no ? r.no + '  ' : '') + r.desc, od ? days(od) : '—', days(r.dur)]);
+      if (od !== r.dur) tr.className = 'changed';
+    });
+    wrap.appendChild(tb); m.appendChild(wrap);
+    m.appendChild(c.btn(t('cancel'), 'block', close));
+    ov.appendChild(m);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    document.body.appendChild(ov);
+  }
+  /* Working: who and what is needed in the next two weeks */
+  function soonPanel(c, body, field, list) {
+    var t = c.t, today = S.toDays(L.todayStr()), end = today + 13;
+    if (c.sc.sd == null) return;
+    var rows = c.sc.rows.filter(function (r) { return isTask(r) && r.sd != null && r.sd <= end && r.fd >= today; });
+    var pn = c.panel(t('pl_soon'));
+    pn.classList.add('sooncard');
+    rows.slice(0, 8).forEach(function (r) {
+      var parts = [];
+      list.forEach(function (x) { var n = r.task && r.task[field] ? r.task[field][String(x.id)] : 0; if (n > 0) parts.push(x.name + ' ' + n); });
+      var line = c.el('div', 'srow lv2');
+      line.appendChild(c.el('div', 'stitle', r.desc));
+      line.appendChild(c.el('div', 'smeta', c.A.fmtDate(r.start) + ' → ' + c.A.fmtDate(r.finish) + ' · ' + (parts.length ? parts.join(' · ') : t('sch_none_assigned'))));
+      pn.appendChild(line);
+    });
+    if (!rows.length) pn.appendChild(c.el('p', 'muted small', t('sch_week_none')));
+    body.appendChild(pn);
+  }
+  /* Working: what should have been paid by today against what came in */
+  function receivedPanel(c, body, pay) {
+    var t = c.t, A = c.A, today = L.todayStr(), adv = L.advanceCalc(c.p);
+    var due = pay.list.reduce(function (n, x) { return x.date && x.date <= today ? n + x.net : n; }, 0);
+    var got = L.round2((adv.received || 0) + c.p.certs.reduce(function (n, x) { return n + L.certCalc(c.p, x).received; }, 0));
+    var pn = c.panel(t('pl_payments_now'));
+    pn.appendChild(c.kv(t('pl_expected'), A.money(L.round2(due))));
+    pn.appendChild(c.kv(t('pl_received'), A.money(got), got + 0.01 >= due ? 'pos' : 'neg', true));
+    body.appendChild(pn);
+  }
+
   function secSchedule(body, p, A) {
     var c = ctx(p, A), t = c.t, sc = c.sc;
+    var g = S.progress(p, sc, asOfDate());
+    if (c.bid) g = { by: {}, late: [], lateCount: 0, asOf: g.asOf };   // nothing has been done yet in an offer
+    if (c.bid) offerHead(c, body);
+    if (c.work) workHead(c, body, S.progress(p, sc, asOfDate()));
+    if (c.work && sc.count) weekPanel(c, body);
     var pn = c.panel(t('sch_summary'), sc.count ? { key: 'sch_summary', sum: A.fmtDate(sc.start) + ' → ' + A.fmtDate(sc.finish) + ' · ' + sc.workDays + ' d' } : null);
     if (sc.count) {
       pn.appendChild(c.kv(t('sch_period'), range(c)));
@@ -423,7 +542,7 @@
       pn.appendChild(c.kv(t('sch_caldays'), String(sc.calDays)));
       pn.appendChild(c.kv(t('sch_tasks'), String(sc.count)));
       if (!NOCOST) pn.appendChild(c.kv(t('sch_value'), A.money(L.round2(sc.total))));
-      pn.appendChild(c.kv(t('physical_pct'), (Math.round(sc.pct * 10) / 10) + '%'));
+      if (!c.bid) pn.appendChild(c.kv(t('physical_pct'), (Math.round(sc.pct * 10) / 10) + '%'));
       if (p.endDate) {
         var due = L.revisedEnd(p);   // with the extra days of the signed supplementary contracts
         pn.appendChild(c.kv(t('sch_target'), A.fmtDate(due)));
@@ -441,10 +560,9 @@
     if (row.children.length) body.appendChild(row);
     foldBar(c, body);
     if (noteIfEmpty(c, body)) return;
-    var g = S.progress(p, sc, asOfDate());
-    blocksPanel(c, body);
-    if (sc.count) weekPanel(c, body);
-    if (sc.count) progressPanel(c, body, g);
+    if (!c.bid) blocksPanel(c, body);
+    if (sc.count && !c.bid && !c.work) weekPanel(c, body);
+    if (sc.count && !c.bid) progressPanel(c, body, g);
     if (sc.count) criticalPanel(c, body, g);
 
     var list = c.panel(null);
@@ -458,7 +576,7 @@
       sl.appendChild(st);
       var sm = c.el('div', 'smeta');
       sm.appendChild(c.el('span', null, A.fmtDate(pr0.start) + ' → ' + A.fmtDate(pr0.finish) + ' · ' + days(pr0.dur) + ' (' + pr0.cal + ' ' + t('sch_caldays').toLowerCase() + ')'));
-      sm.appendChild(c.el('span', null, t('sch_tasks_n', { n: sc.count }) + ' · ' + (Math.round(pr0.pct * 10) / 10) + '%' + (NOCOST ? '' : ' · ' + A.money(L.round2(pr0.amount)))));
+      sm.appendChild(c.el('span', null, t('sch_tasks_n', { n: sc.count }) + (c.bid ? '' : ' · ' + (Math.round(pr0.pct * 10) / 10) + '%') + (NOCOST ? '' : ' · ' + A.money(L.round2(pr0.amount)))));
       sl.appendChild(sm);
       list.appendChild(sl);
     }
@@ -507,7 +625,7 @@
         if (r.extra) { if (r.pct >= 100) line.classList.add('st-done'); title.insertBefore(document.createTextNode((r.pct >= 100 ? '✅' : '◇') + ' '), title.firstChild); }
         if (gi) { line.classList.add('st-' + gi.status); title.insertBefore(document.createTextNode((STATUS_ICON[gi.status] || '') + ' '), title.firstChild); }
         if (gi && gi.status === 'late') { var lk = line.querySelector('.slinks'); if (lk) lk.insertBefore(c.el('span', 'bdg late', gi.daysLate ? t('bd_late_n', { n: gi.daysLate }) : t('sch_legend_late')), lk.firstChild); }
-        if (r.amount > 0) {
+        if (r.amount > 0 && !c.bid) {
           var bar = c.el('div', 'pbar'), f = c.el('i'), lks = line.querySelector('.slinks');
           f.style.width = Math.min(100, Math.round(r.pct)) + '%'; bar.appendChild(f);
           if (lks) { var one = c.el('div', 'sone'); line.replaceChild(one, lks); one.appendChild(lks); one.appendChild(bar); } else line.appendChild(bar);
@@ -571,7 +689,7 @@
       cell(tr, isTask(r) ? predCell(c, r, 'gc') : '');
       cell(tr, isTask(r) && r.sd != null ? (r.critical ? '●' : r.tf + 'd') : '', 'num');
       if (!NOCOST) cell(tr, isTask(r) ? (r.amount > 0 ? A.money(L.round2(r.amount)) : '') : (r.head ? A.money(L.round2(r.sumAmount || 0)) : ''), 'num');
-      cell(tr, isTask(r) && r.amount > 0 ? Math.round(r.pct) + '%' : '', 'num');
+      cell(tr, !c.bid && isTask(r) && r.amount > 0 ? Math.round(r.pct) + '%' : '', 'num');
       if (isTask(r)) tr.addEventListener('contextmenu', function (e) { e.preventDefault(); quickEdit(c, r); });
       if (isTask(r)) tr.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('input, button, select, a')) return; quickEdit(c, r); });
       tbd.appendChild(tr);
@@ -1748,7 +1866,7 @@
   /* ---------- critical path and delays ---------- */
   function criticalPanel(c, body, g) {
     var t = c.t, A = c.A, sc = c.sc;
-    var slipPlan = S.reschedule(c.p, g.asOf, false), slipN = slipPlan.extended.length + slipPlan.delayed.length;
+    var slipPlan = S.reschedule(c.p, g.asOf, false), slipN = c.bid ? 0 : slipPlan.extended.length + slipPlan.delayed.length;   // an offer cannot be behind
     var pn = c.panel(t('sch_critical_path'), { key: 'sch_critical', open: slipN > 0, sum: sc.critical.length + ' / ' + sc.count + (slipN ? ' · ⚠ ' + slipN : '') });
     pn.appendChild(c.kv(t('sch_finish_date'), A.fmtDate(sc.finish)));
     pn.appendChild(c.kv(t('sch_critical_tasks'), sc.critical.length + ' / ' + sc.count));
@@ -1763,7 +1881,7 @@
     }
     pn.appendChild(c.el('p', 'muted small', t('sch_critical_note')));
     var plan = slipPlan, n = slipN;
-    if (n || plan.preserved.length) {
+    if (!c.bid && (n || plan.preserved.length)) {
       pn.appendChild(c.el('div', 'warn', t('sch_slip', { n: n, m: plan.preserved.length, d: A.fmtDate(g.asOf) })));
       if (n) pn.appendChild(c.btn(t('sch_reschedule'), 'primary', function () {
         var res = S.reschedule(c.p, g.asOf, true);
@@ -1818,6 +1936,7 @@
       d.appendChild(row);
     }, !list.length);
     body.appendChild(sum);
+    if (c.work && list.length) soonPanel(c, body, field, list);
     if (!p.boq.length) { noteIfEmpty(c, body); return; }
     // per task assignment: the tasks come first
     var tp = c.panel(isMp ? t('sch_crew') : t('sch_machines_per_task'));
@@ -1950,6 +2069,7 @@
     var c = ctx(p, A), t = c.t, cf = p.sched.cf, cfw = S.cashflow(p), money = A.money;
     if (noteIfEmpty(c, body)) return;
     var pay = S.payments(p, c.sc);
+    if (c.work) receivedPanel(c, body, pay);
 
     var st = c.panel(t('sch_cf_settings'), { key: 'sch_cfset', sum: cf.misc + '% · ' + cf.overhead + '% · ' + cf.profit + '%' });
     st.appendChild(c.kv(t('sch_misc'), cf.misc + '%'));
@@ -2230,7 +2350,8 @@
     if (noteIfEmpty(c, body)) return;
     if (sc.sd == null) { body.appendChild(c.el('p', 'empty', t('sch_not_planned'))); return; }
     var g = S.progress(p, sc, asOfDate());
-    progressPanel(c, body, g);
+    if (c.bid) g = { by: {}, late: [], lateCount: 0, asOf: g.asOf };
+    else progressPanel(c, body, g);
     var bar = c.panel(null);
     bar.appendChild(c.kv(t('sch_period'), range(c)));
     /* the same buttons in four short rows: scale, zoom, what to show, folding */
@@ -2255,7 +2376,7 @@
     zr4.appendChild(c.btn('▸ ' + t('sch_collapse_all'), '', function () { foldAll(c, true); }));
     [zr, zr2, zr3, zr4].forEach(function (x) { bar4.appendChild(x); }); bar.appendChild(bar4);
     var lg = c.el('div', 'glegend');
-    [['gb-group', t('sch_legend_group')], ['gb-line', t('sch_legend_section')], ['gb-task', t('sch_legend_task')], ['gb-crit', t('sch_critical')], ['gb-plan', t('sch_legend_plan')], ['gb-done', t('sch_legend_done')], ['gb-late', t('sch_legend_late')]].forEach(function (x) {
+    [['gb-group', t('sch_legend_group')], ['gb-line', t('sch_legend_section')], ['gb-task', t('sch_legend_task')], ['gb-crit', t('sch_critical')]].concat(c.bid ? [] : [['gb-plan', t('sch_legend_plan')], ['gb-done', t('sch_legend_done')], ['gb-late', t('sch_legend_late')]]).forEach(function (x) {
       var s = c.el('span'); s.appendChild(c.el('i', x[0])); s.appendChild(document.createTextNode(' ' + x[1])); lg.appendChild(s);
     });
     bar.appendChild(lg);
@@ -2312,7 +2433,7 @@
     stripes.style.left = LABEL + 'px'; stripes.style.width = (n * gw) + 'px';
     for (var d3 = a; d3 <= b; d3++) if (S.isOff(sc.off, d3)) { var sx = c.el('i'); sx.style.left = (d3 - a) * gw + 'px'; sx.style.width = gw + 'px'; stripes.appendChild(sx); }
     var today = S.toDays(g.asOf);
-    if (today >= a && today <= b) { var tl = c.el('b', 'gt-today'); tl.style.left = ((today - a) * gw + gw / 2) + 'px'; stripes.appendChild(tl); }
+    if (!c.bid && today >= a && today <= b) { var tl = c.el('b', 'gt-today'); tl.style.left = ((today - a) * gw + gw / 2) + 'px'; stripes.appendChild(tl); }
     rowsBox.appendChild(stripes);
     var rowEls = {};
     var succ = S.successors(sc), hid = hiddenRows(sc.rows);
@@ -2360,7 +2481,7 @@
           if (gi.status === 'late') { bx.classList.add('late'); lb.classList.add('late'); }
           bx.title += '\n' + t('sch_planned') + ' ' + pct(gi.planned) + ' · ' + t('sch_actual') + ' ' + pct(gi.actual);
         }
-        if (r.extra && r.pct >= 100) { var xd = c.el('i', 'gb-done'); xd.style.width = '100%'; bx.appendChild(xd); }
+        if (!c.bid && r.extra && r.pct >= 100) { var xd = c.el('i', 'gb-done'); xd.style.width = '100%'; bx.appendChild(xd); }
         if (isTask(r) && gw >= 9) {
           var btx = (gi && gi.actual > 0 ? pct(gi.actual) + ' · ' : '') + days(r.dur);
           if ((r.fd - r.sd + 1) * gw < btx.length * 6.6 + 14) bx.classList.add('outt');   // too short for its text: the text goes beside the bar

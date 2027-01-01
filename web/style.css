@@ -1492,6 +1492,18 @@ body.dragon { cursor: grabbing; }
 .pmfoot { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); background: var(--surface); padding: 8px 0 calc(18px + env(safe-area-inset-bottom)); margin-bottom: calc(-18px - env(safe-area-inset-bottom)); flex-shrink: 0; }
 .pmpick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; margin: 0 0 6px; } .pmpick b { overflow-wrap: anywhere; }
 
+/* plan pages: the offer (Bidding) and the work in hand (Working) */
+.plantiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 8px; }
+.plantile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 9px 10px; }
+.plantile small { display: block; color: var(--muted); font-size: .75rem; }
+.plantile b { font-size: 1.35rem; }
+.plantile b.pos { color: var(--in); } .plantile b.neg { color: var(--out); }
+.workhead .plantiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.planbar { position: relative; height: 12px; border-radius: 6px; background: var(--border); margin: 12px 0 4px; }
+.planbar i { display: block; height: 100%; border-radius: 6px; background: var(--in); }
+.planbar s { position: absolute; top: -3px; width: 3px; height: 18px; background: var(--text); }
+.latecard h2.neg { color: var(--out); }
+.cmptable tr.changed td { font-weight: 700; color: var(--accent); }
 /* price list: a price box on every line */
 .libfacts { margin: 6px 0 10px; } .libfacts summary { cursor: pointer; padding: 8px 0; color: var(--muted); font-size: .9rem; }
 .putools { position: sticky; top: 58px; z-index: 6; margin: 0 -14px 10px; padding: 8px 14px 4px; background: var(--bg); }
@@ -1509,3 +1521,9 @@ body.dragon { cursor: grabbing; }
 .pubar { position: sticky; bottom: calc(100px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; margin-top: 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
 .pubar[hidden] { display: none; }
 body:has(.putools) .fab { display: none; }   /* it covered the price boxes */
+/* Plan pages: the five sub tabs stay in one compact row */
+.plansubs .subwrap { min-width: 0; flex: 1; }
+.plansubs .seg.subseg { display: flex; flex-wrap: nowrap; gap: 0; overflow-x: auto; }
+.plansubs .seg.subseg button { flex: 1 0 auto; min-width: 0; min-height: 40px; margin: 0; padding: 6px 3px; font-size: .72rem; white-space: nowrap; border-color: transparent; }
+.plansubs .seg.subseg button:not(.active) { background: transparent; box-shadow: none; }
+.plansubs .subplus { min-width: 40px; width: 40px; height: 40px; padding: 0; }

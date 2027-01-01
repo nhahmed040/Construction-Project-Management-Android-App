@@ -2176,6 +2176,13 @@
   function suppOf(p, it) { return it && it.blk ? (p.blocks || []).filter(function (b) { return b.id === it.blk && b.supp; })[0] || null : null; }
   function rowOpen(p, it) { var b = suppOf(p, it); return b && dealStage(p) === 'contract' ? !b.lk : itemsOpen(p); }
   /* recorded before the locks existed: work is measured but nobody said yet whether the contract is signed */
+  /* the project as it was offered: the saved bid plan, without later supplementary items and without progress */
+  function bidView(p) {
+    var v = Object.assign({}, p);
+    v.sched = JSON.parse(JSON.stringify(p.bidSched || p.sched));
+    v.boq = p.boq.filter(function (i) { return !suppOf(p, i); }).map(function (i) { return Object.assign({}, i, { done: 0 }); });
+    return v;
+  }
   function dealAsk(p) { return !!p && !p.deal && dealStage(p) === 'boq' && (p.boq || []).some(function (i) { return isItemRow(i) && i.done > 0; }); }
   function dealStep(p, act, x, now) {
     if (!p.deal) suppBlocks(p).forEach(function (b) { if (!b.lk && !b.sp) b.sp = { open: 1 }; });   // marked before the locks existed: they counted, and go on counting
@@ -2247,6 +2254,7 @@
     if (c.bid && c.bid.docs) c.bid.docs.forEach(function (d) { delete d.ok; });   // each bid collects its papers again
     (c.boq || []).forEach(function (i) { i.done = 0; delete i.hist; });
     (c.takeoff || []).concat(c.bars || []).forEach(function (l) { delete l.cert; delete l.applied; });
+    delete c.bidSched;
     if (c.sched) { c.sched.start = ''; Object.keys(c.sched.tasks || {}).forEach(function (k) { c.sched.tasks[k].start = ''; delete c.sched.tasks[k].snet; }); (c.sched.extra || []).forEach(function (x) { x.done = false; }); if (c.sched.cf) c.sched.cf.cuts = []; }
     return sanitizeProject(c, 1);
   }
@@ -2324,6 +2332,7 @@
       pend: sanitizePend(p.pend),
       edited: isFinite(Number(p.edited)) && Number(p.edited) > 0 ? Math.round(Number(p.edited)) : 0
     };
+    if (p.bidSched) out.bidSched = sanitizeSched(p.bidSched);   // the plan as it stood when the contract was locked
     var cAn = mapList(p.analyses, sanitizeAnalysis, 3000); if (cAn.length) out.analyses = cAn;   // rate analyses of a contract made without a design document (item ids are the contract's)
     var dz = sanitizeDesign(p.design); if (dz) { out.design = dz; if (p.docOnly === true) out.docOnly = true; }
     stampLegacy(out);
@@ -2492,6 +2501,7 @@
     if (p.deal && (!inf.deal || (Number(inf.deal.n) || 0) < (p.deal.n || 0))) inf.deal = p.deal;   // an older app dropped it, or an older step came back: the newest step stays
     try { xl = typeof inf.xl === 'string' ? JSON.parse(inf.xl) : null; } catch (e) { xl = null; }
     delete inf.xl;
+    if (p.bidSched && !inf.bidSched) inf.bidSched = p.bidSched;   // nor the saved bid plan
     if (p.bid && !inf.bid) inf.bid = p.bid;   // an older app does not know the bid documents
     if (inf.sched && inf.sched.extra === undefined && p.sched && p.sched.extra && p.sched.extra.length) { inf.sched = JSON.parse(JSON.stringify(inf.sched)); inf.sched.extra = p.sched.extra; }
     if (!xl || typeof xl !== 'object') xl = { blocks: p.blocks, analyses: p.analyses };   // written by an older app: this device keeps its own
@@ -3392,7 +3402,7 @@
     projectSummary: projectSummary, projectReportCsv: projectReportCsv, 
     
     suppBlocks: suppBlocks, suppDraft: suppDraft, suppCounts: suppCounts, suppBlockValue: suppBlockValue, suppBlockAdvance: suppBlockAdvance, suppAdvance: suppAdvance, suppDays: suppDays, revisedEnd: revisedEnd, suppLayout: suppLayout, certSupp: certSupp, extraItems: extraItems, extrasToSupp: extrasToSupp, keptNewer: keptNewer, qtySnap: qtySnap, qtyChecks: qtyChecks, settleQty: settleQty, mayUnlock: mayUnlock, sanitizeSupp: sanitizeSupp, sanitizeBid: sanitizeBid, sanitizeMethodTpl: sanitizeMethodTpl,
-    daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck, notUsed: notUsed, rateChanges: rateChanges, compareBoq: compareBoq, copyAsBid: copyAsBid,
+    daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, bidView: bidView, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck, notUsed: notUsed, rateChanges: rateChanges, compareBoq: compareBoq, copyAsBid: copyAsBid,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certifiedWork: certifiedWork, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,
