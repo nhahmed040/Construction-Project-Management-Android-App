@@ -3614,8 +3614,8 @@
           }
         });
       },
-      exportAnalyses: function (p) { var r = p.real || p, wb = window.CBExcel.analysisWorkbook(r, state.settings.priceLib, state.settings.analysisLib); if (!wb) { toast(t('dz_no_analyses')); return; } saveWorkbook('Rate-Analysis-' + safeName(r.name), wb); },
-      exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p, state.settings.priceLib, state.settings.analysisLib)); },
+      exportAnalyses: function (p) { var r = p.real || p, wb = window.CBExcel.analysisWorkbook(r, L.projectLib(state.settings.priceLib, r), state.settings.analysisLib); if (!wb) { toast(t('dz_no_analyses')); return; } saveWorkbook('Rate-Analysis-' + safeName(r.name), wb); },
+      exportXlsx: function (p) { saveWorkbook('Design-Documents-' + safeName(p.name), window.CBExcel.designWorkbook(p, L.projectLib(state.settings.priceLib, p), state.settings.analysisLib)); },
       useContract: function (p) {
         if (p.boq.length && !itemsGate(p)) return;
         var src = p.design.boq.map(function (i) { var c = JSON.parse(JSON.stringify(i)); c.id = L.newId(); c.dref = i.id; c.done = 0; delete c.hist; return c; });
@@ -4879,7 +4879,7 @@
   /* the arrow in a project and in the full-screen windows is the same as the Back button of the phone */
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#topBack, .winback')) { buzz(); window.cbBack(); } });
 
-  var APP_VERSION = '2.123.0', APP_BUILD = 189;
+  var APP_VERSION = '2.124.0', APP_BUILD = 190;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

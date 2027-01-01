@@ -1134,6 +1134,12 @@ table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700;
 .blockcard:first-of-type { border-top: 0; }
 /* rows with a title, a detail line and buttons: stacked, so the description gets the full width */
 
+.offline { display: flex; gap: 10px; align-items: center; }
+.offline input[type=radio] { width: 22px; height: 22px; flex: 0 0 22px; margin: 0; }
+.trrow { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-bottom: 1px solid rgba(127, 140, 160, .3); }
+.trrow .title { flex: 1 0 100%; font-weight: 600; }
+.trcell { flex: 1 1 0; min-width: 0; font-size: .85em; }
+.trcell input { width: 100%; margin-top: 4px; }
 .levhead { font-weight: 700; font-size: .85em; margin: 14px 0 4px; padding: 6px 8px; border-radius: 6px; background: rgba(127, 140, 160, .16); }
 .piecesize { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
 .piecesize span { flex: 1 0 100%; }
