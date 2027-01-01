@@ -343,7 +343,7 @@
     function detail(x) {
       var o = [], mo = x.date ? L.monthsSince(x.date, today) : null, lib = A.lib();
       if (!x[pf]) o.push('⚠ ' + t('dz_price_missing'));
-      if (x.local) o.push(x.local);
+      if (x.local) o.push(x.local); else if (kind === 'materials' && L.localOf(x.desc)) o.push(L.localOf(x.desc));   // the name of the market
       if (x.brand || x.place) o.push([x.brand, x.place].filter(Boolean).join(', '));
       if (x.offers && x.offers.length) o.push(t('dz_of_more', { n: x.offers.length }));
       if (x.vat > 0) o.push(t('dz_vat_incl', { v: fnum(x.vat) }));
@@ -382,8 +382,8 @@
       views.forEach(function (v) { var b = A.btn(t(v[1]) + ' (' + all().filter(function (x) { return inView(x, v[0]); }).length + ')', pu.view === v[0] ? 'active' : '', function () { pu.view = v[0]; draw(); }); b.setAttribute('data-ro', '1'); seg.appendChild(b); });
       var mb = A.btn('⚠ ' + t('dz_pu_miss'), pu.miss ? 'active' : '', function () { pu.miss = !pu.miss; draw(); }); mb.setAttribute('data-ro', '1'); mb.setAttribute('aria-pressed', pu.miss ? 'true' : 'false'); seg.appendChild(mb);
       /* a search looks in the whole list, whatever view is open */
-      var list = all().filter(function (x) {
-        if (q.length) { var s = [x[nm], x.alias, x.local, x.brand, x.code].join(' ').toLowerCase(); return q.every(function (w) { return s.indexOf(w) >= 0; }); }
+      var look = L.finder(q.join(' ')), list = all().filter(function (x) {
+        if (q.length) return look([x[nm], x.alias, x.local, x.brand, x.code].join(' '));
         return inView(x, pu.view) && (!pu.miss || !x[pf]);
       });
       if (!all().length) { box.appendChild(A.el('p', 'empty', t('dz_lib_empty'))); if (edit) box.appendChild(A.btn(t('dz_starter'), 'primary block', function () { addStarter(A); })); return drawBar(); }
@@ -701,8 +701,8 @@
     var box = A.el('div'); body.appendChild(box);
     function redraw() {
       box.textContent = '';
-      var qs = tq.q.trim().toLowerCase(), words = qs ? qs.split(/\s+/) : [];
-      function hit(x) { var h = L.tplSearch(x); return words.every(function (w) { return h.indexOf(w) >= 0; }); }
+      var qs = tq.q.trim().toLowerCase();
+      var find = L.finder(qs); function hit(x) { return find(L.tplSearch(x)); }
       var mine = tp.filter(function (x) { return (!tq.cat || x.cat === tq.cat) && hit(x); }).sort(function (a, b) { return L.tplTitle(a).localeCompare(L.tplTitle(b)); });
       /* built-in analyses, basic works first; a long list is cut and says how many are left */
       var lev = tq.lev, found = L.builtinOrder(bl.filter(function (x) { return (!lev || String(x.level) === lev) && (!tq.cat || x.cat === tq.cat) && hit(x); })), built = found.slice(0, qs ? 60 : 130);
@@ -1314,9 +1314,9 @@
       first = first.concat(all.filter(function (e) { return first.indexOf(e) < 0; }));
       function row(label, sub, fn) { var b = A.btn('', 'pmpick', function () { close(po); fn(); }); b.appendChild(A.el('b', null, label)); if (sub) b.appendChild(A.el('small', 'muted', sub)); box.appendChild(b); }
       function list() {
-        box.textContent = ''; var ws = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+        box.textContent = ''; var ws = q.value.toLowerCase().split(/\s+/).filter(Boolean), look = L.finder(q.value);
         if (!ws.length) { if (!isOwn(r)) row('＋ ' + t('pm_add_new'), '', function () { set(r, null); }); row('✕ ' + t('pm_leave_out'), '', function () { set(r, 'skip'); }); }
-        first.filter(function (e) { var h = (name(r.kind, e) + ' ' + (e.alias || '') + ' ' + (e.local || '') + ' ' + (e.code || '')).toLowerCase(); return ws.every(function (w) { return h.indexOf(w) >= 0; }); }).slice(0, 60).forEach(function (e) {
+        first.filter(function (e) { return look([name(r.kind, e), e.alias, e.local, e.code].join(' ')); }).slice(0, 60).forEach(function (e) {
           var u = userOf(r, e); row((e === r.to ? '✓ ' : '') + name(r.kind, e), [e.pUnit, price(r.kind, e) ? fnum(price(r.kind, e)) : '', u ? t('pm_taken', { x: name(r.kind, u.x) }) : ''].filter(Boolean).join(' · '), function () { set(r, e); });
         });
         if (!box.children.length) box.appendChild(A.el('p', 'empty', t('pm_no_hit')));
@@ -1611,7 +1611,7 @@
     }
     function draw() {
       box.textContent = '';
-      var w = q.value.trim().toLowerCase(), ws = w ? w.split(/\s+/) : [], list = all.filter(function (x) { if (!w) return x.same; var h = L.tplSearch(x.tpl); return ws.every(function (z) { return h.indexOf(z) >= 0; }); }).slice(0, w ? 80 : 30);
+      var w = q.value.trim().toLowerCase(), look = L.finder(w), list = all.filter(function (x) { return w ? look(L.tplSearch(x.tpl)) : x.same; }).slice(0, w ? 80 : 30);
       if (!list.length) box.appendChild(A.el('p', 'muted small', t('dz_tpl_none')));
       list.forEach(function (x) {
         var c = L.analysisCalc(L.analysisFromTemplate(x.tpl, 1, lib, x.area)), u = x.area ? it.unit : x.tpl.unit, r = A.el('div', 'improw col');

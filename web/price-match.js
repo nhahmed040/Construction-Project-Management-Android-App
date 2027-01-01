@@ -2,24 +2,14 @@
    plan() proposes, the person decides on the screen, resolve() gives the list back with the names of the library, ready for mergePriceLib.
    "sure" is strict on purpose (every word and every size agrees): a wrong price is worse than a question. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'));
-  else root.CBPriceMatch = factory(root.CBLogic);
-})(this, function (L) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./logic.js'), require('./words.js'));
+  else root.CBPriceMatch = factory(root.CBLogic, root.CBWords);
+})(this, function (L, W) {
   'use strict';
   var KINDS = ['materials', 'labour', 'equipment'], NAME = { materials: 'desc', labour: 'trade', equipment: 'name' }, PRICE = { materials: 'price', labour: 'wage', equipment: 'rental' };
   function low(s) { return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, ' ').trim(); }
 
-  /* different ways to write the same thing, put into one form before the words are compared */
-  var SAME = [
-    [/\bordinary portland cement\b|\bportland cement\b(?=.*\bopc\b)|\bcement ordinary portland\b/g, 'cement opc'], [/\bportland pozz?ol?an[ai]?c? cement\b|\bpozz?ol?an[ai]?c? portland cement\b|\bportland pozz?ol?an[ai]?c?\b/g, 'cement ppc'],
-    [/\bhollow (concrete |cement )?blocks?\b|\bh\.?\s?c\.?\s?b\b\.?/g, 'hcb'], [/\bsolid (concrete |cement )?blocks?\b|\bs\.?c\.?b\b\.?/g, 'scb'],
-    [/\b(deformed|def\.?|ribbed) (reinforcement |reinforcing |steel |iron )?(bars?|steel|rebars?)\b|\bre-?\s?bars?\b|\breinforc(ement|ing) (steel )?bars?\b/g, 'rebar'],
-    [/\bcorrugated (galvani[sz]ed )?iron (sheets?|roofing)\b|\bcorrugated iron\b|\bc\.i\.s\b\.?/g, 'cis'], [/\bcis sheets?\b/g, 'cis'], [/\bgalvani[sz]ed iron\b|\bg\.i\b\.?/g, 'gi'],
-    [/\bunplastici[sz]ed pvc\b|\bu-pvc\b/g, 'upvc'], [/\bbinding wires?\b|\btying wires?\b|\btie wires?\b/g, 'bindwire'],
-    [/\b(ass|asst|assist)\b\.?/g, 'assistant'], [/\blabou?rers?\b|\blabor\b/g, 'labour'], [/\bforman\b/g, 'foreman'], [/\bbar benders?\b|\bbar binders?\b/g, 'barbender'],
-    [/\baluminum\b|\baluminium\b/g, 'aluminium'], [/\bcolor\b/g, 'colour'], [/\bgrey\b/g, 'gray'], [/\btiles?\b/g, 'tile'], [/\bply ?wood\b/g, 'plywood'], [/\bchip ?wood\b/g, 'chipwood'], [/\bmasonry\b|\bmasaonry\b/g, 'masonry'],
-    [/\b(\d+)\s*(?:gauge|gage|ga)\b/g, 'g-$1'], [/\b(?:gauge|gage|ga)\s*-?\s*(\d+)\b/g, 'g-$1'], [/\bcategory\s*(\d)/g, 'cat $1']
-  ];
+  /* different ways to write the same thing are put into one form by the word list of the app (words.js) before the words are compared */
   var DROP = {}; ('a an any gauge and or of for the with in to as per by all dia diam diameter size sizes thick thickness thk length long wide width high height no nr supply only good best quality standard type local approved equivalent equal material bar').split(' ').forEach(function (w) { DROP[w] = 1; });
   ['type', 'bar', 'local', 'only', 'best', 'quality'].forEach(function (w) { delete DROP[w]; });   // these can tell two prices apart
   var UNIT = { mm: 1, cm: 10, m: 1000, mtr: 1000, ml: 1000 };
@@ -30,7 +20,7 @@
     var key = low(name); if (memo[key]) return memo[key];
     var s = ' ' + key + ' ', nums = [], words = {};
     s = s.replace(/\((per|price per)\b[^)]*\)/g, ' ').replace(/[øØφϕΦ⌀]/g, ' dia ').replace(/²/g, '2').replace(/³/g, '3').replace(/[×*]/g, 'x').replace(/(\d),(\d{3})\b/g, '$1$2').replace(/(\d),(\d)/g, '$1.$2').replace(/[“”″]|''/g, '"');
-    SAME.forEach(function (x) { s = s.replace(x[0], x[1]); });
+    s = ' ' + W.one(s) + ' ';
     function num(v, k) { v = Number(v); if (isFinite(v)) nums.push({ v: k === 'len' ? Math.round(v * 1000) / 1000 : v, k: k || '' }); return ' '; }
     function frac(t) { var m = /^(?:(\d+)[\s-]+)?(\d+)\/(\d+)$/.exec(t.trim()); return m ? (Number(m[1]) || 0) + m[2] / m[3] : Number(t); }
     s = s.replace(/((?:\d+[\s-]+)?\d+\/\d+|\d+(?:\.\d+)?)\s*(?:"|inch(?:es)?\b)/g, function (m, t) { return num(frac(t), 'in'); });
