@@ -28,7 +28,7 @@ assert.deepStrictEqual([basin(lib).price, basin(lib).brand, basin(lib).offers.le
 const before = JSON.stringify(lib.materials); r = A.apply(lib, A.plan(lib, list), o); assert.strictEqual(JSON.stringify(lib.materials), before);
 r = A.apply(lib, A.plan(lib, list), Object.assign({ tick: true }, o)); assert.deepStrictEqual([bar(lib).price, bar(lib).place, bar(lib).offers[0].price, bar(lib).offers[0].place, basin(lib).brand], [200, 'Chiro', 150, 'Addis Ababa', 'Aqua']); assert.strictEqual(lib.labour.filter(x => x.trade === 'Foreman')[0].wage, 1500);
 /* an empty library is filled from the starter names; the other lines only on request, never the odd one */
-lib = L.sanitizePriceLib({}); r = A.apply(lib, A.plan(lib, list), Object.assign({ extra: true }, o)); assert.ok(sand(lib).conv === 15 && lib.materials.some(m => /UPVC Y 50MM/i.test(m.desc) && m.place === 'Chiro') && !lib.materials.some(m => m.price === 12000));
+lib = L.sanitizePriceLib({}); r = A.apply(lib, A.plan(lib, list), Object.assign({ extra: true }, o)); assert.ok(sand(lib).conv === 15 && lib.materials.some(m => /UPVC Y 50MM/i.test(m.desc) && m.place === 'Chiro') && !lib.materials.some(m => /tanker 5000/i.test(m.desc)));
 assert.strictEqual(lib.materials.filter(m => m.desc === 'Sand').length, 1); console.log('area list ok');
 
 let chromium; try { chromium = require('playwright').chromium; } catch (e) { console.log('SKIPPED screens: Playwright is not installed'); process.exit(0); }
