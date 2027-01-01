@@ -164,3 +164,19 @@
   var d = window.CB_I18N.en || (window.CB_I18N.en = {});
   Object.keys(en).forEach(function (k) { d[k] = en[k]; });
 })();
+
+/* the two plan views: Bidding (the offer) and Working (the job in hand) */
+(function () {
+  var words = {
+    en: { pl_peak_crew: 'Peak crew', pl_export_bid: 'Export for bid', pl_days_left: 'Days left', pl_compare: 'Compare with bid', pl_submitted: 'Submitted plan. It is kept as offered, to read only.',
+      pl_soon: 'Needed in the next 14 days', pl_payments_now: 'Payments to date', pl_expected: 'Expected by today (plan)', pl_received: 'Received' },
+    om: { pl_peak_crew: 'Hojjetoota olaanaa', pl_export_bid: 'Caalbaasiif baasi', pl_days_left: 'Guyyoota hafan', pl_compare: 'Caalbaasii waliin madaali', pl_submitted: 'Karoora dhiyaate. Akkuma dhiyaatetti eegama; dubbisuu qofaaf.',
+      pl_soon: 'Guyyoota 14 itti aananiif kan barbaachisu', pl_payments_now: 'Kaffaltii hanga ammaa', pl_expected: 'Hanga harʼaatti kan eegamu (karoora)', pl_received: 'Kan fudhatame' },
+    am: { pl_peak_crew: 'ከፍተኛ የሠራተኛ ብዛት', pl_export_bid: 'ለጨረታ አውጣ', pl_days_left: 'የቀሩ ቀናት', pl_compare: 'ከጨረታው ጋር አነጻጽር', pl_submitted: 'የቀረበው ዕቅድ። እንደቀረበ ይቀመጣል፤ ለንባብ ብቻ።',
+      pl_soon: 'በሚቀጥሉት 14 ቀናት የሚያስፈልግ', pl_payments_now: 'እስካሁን ያለ ክፍያ', pl_expected: 'እስከ ዛሬ የሚጠበቅ (ዕቅድ)', pl_received: 'የተቀበለ' }
+  };
+  Object.keys(words).forEach(function (l) {
+    var d = window.CB_I18N[l] || (window.CB_I18N[l] = {});
+    Object.keys(words[l]).forEach(function (k) { d[k] = words[l][k]; });
+  });
+})();

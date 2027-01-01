@@ -1417,10 +1417,11 @@
     }
     if (ui.section === 'schedule' && !bidClosed(p) && L.dealStage(p) !== 'lost') { var qc = qtyPanel(p); if (qc) body.appendChild(qc); }
     if (bidClosed(p)) {
-      var cl = el('div', 'lockline'); cl.appendChild(el('span', null, t('pt_ro')));
+      var cl = el('div', 'lockline'); cl.appendChild(el('span', null, t(SCHED_SECTIONS.indexOf(ui.section) >= 0 && p.bidSched ? 'pl_submitted' : 'pt_ro')));
       var cw = btn(t('pt_open_work'), '', function () { goTo('work', ui.section); }); cw.setAttribute('data-ro', '1'); cl.appendChild(cw); body.appendChild(cl);
     }
-    if (SCHED_SECTIONS.indexOf(ui.section) >= 0) { window.CBSchedUI.render(ui.section, body, p, schedHelpers()); foldAllBar(body); return; }
+    if (SCHED_SECTIONS.indexOf(ui.section) >= 0) { var mode = ui.tab === 'work' ? 'work' : 'bid';   // the offer and the work in hand are shown differently
+      window.CBSchedUI.render(ui.section, body, mode === 'bid' && bidClosed(p) && p.bidSched ? L.bidView(p) : p, Object.assign(schedHelpers(), { planMode: mode })); foldAllBar(body); return; }
     ({ overview: secOverview, boq: secBoq, client: secClient, progress: secProgress, design: secDesign, rates: secRates, method: secMethod, docs: secDocs, submit: secSubmit, result: secResult })[ui.section](body, p);
     foldAllBar(body);
   }
@@ -1498,6 +1499,7 @@
     var nOver = rows.filter(function (r) { return r.level === 'overdue'; }).length, nSoon = rows.filter(function (r) { return r.level === 'soon'; }).length;
     var late = 0;
     try { if (window.CBSched && p.sched && p.boq.length && (L.workOpen(p) || !p.deal)) late = window.CBSched.progress(p).lateCount || 0; } catch (e) { late = 0; }
+    if (ui.tab === 'bid') late = 0;   // an offer has no late tasks
     var n = rows.length + (late ? 1 : 0);
     var parts = [];
     if (nOver) parts.push(t('na_overdue', { n: nOver }));
@@ -2305,6 +2307,7 @@
         rpTake(p, t('lk2_title'), 'auto');
         p.contractSum = L.round2(v.sum); if (L.isDate(v.start)) p.startDate = v.start;
         p.advancePct = Math.min(100, Math.max(0, L.round2(v.adv))); p.advance = L.round2(L.contractWithVat(p) * p.advancePct / 100 + L.suppAdvance(p));
+        if (!p.bidSched && hasPlan(p)) p.bidSched = JSON.parse(JSON.stringify(p.sched));   // Working goes on changing its own copy
         L.dealStep(p, 'contract', { type: v.type, by: meName() }, Date.now());
         if (ui.tab === 'bid') { ui.tab = 'work'; if (!groupIn('work', ui.section)) ui.section = tabFirst('work', p); }   // the contract opens Working
         save(); renderAll(); toast('🔒 ' + t('lk2_done')); return null;
@@ -4394,7 +4397,7 @@
   /* the arrow in a project and in the full-screen windows is the same as the Back button of the phone */
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#topBack, .winback')) { buzz(); window.cbBack(); } });
 
-  var APP_VERSION = '2.132.0', APP_BUILD = 198;
+  var APP_VERSION = '2.133.0', APP_BUILD = 199;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
