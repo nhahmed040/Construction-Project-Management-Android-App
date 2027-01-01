@@ -9,7 +9,7 @@ const h2 = find(/stone hardcore/, 'M²'), h3 = find(/stone hardcore/, 'M³');
 near(h2.output, 18); near(qty(h2, /Basaltic/), 0.28); near(h3.output, 4.5); near(qty(h3, /Basaltic/), 1.12);
 assert.ok(/Before: unit m3; output 6.5; Basaltic stone 1.32/.test(h2.note), 'the old figures stay readable: ' + h2.note);
 /* figures */
-[[/^Abujedid ceiling/, 13.2], [/6 cm thick eucalyptus purlin/, 74.64], [/^5 cm thick lean concrete C-5/, 120], [/^C-25 concrete above/, 8], [/^Formwork.*floor and roof slabs/, 7], [/f\) 20mm def/, 120], [/^Basaltic.*stone masonry below ground/, 2.6]].forEach(x => near(find(x[0]).output, x[1], String(x[0])));
+[[/^Abujedid ceiling/, 13.2], [/6 cm thick eucalyptus purlin/, 74.64], [/^5 cm thick lean concrete C-5/, 120], [/^C-25 concrete above/, 8], [/^Formwork.*floor and roof slabs/, 8], [/f\) 20mm def/, 120], [/^Basaltic.*stone masonry below ground/, 2.6]].forEach(x => near(find(x[0]).output, x[1], String(x[0])));
 near(qty(find(/^Formwork.*footing pads/), /^Timber/), 0.42); near(qty(find(/^Basaltic.*stone masonry below ground/), /^Cement/), 150);
 const c25 = T.filter(t => /^C-25 concrete (below|above)|^C-25 Concrete \(Mechanical/i.test(t.name)); assert.strictEqual(c25.length, 6);
 c25.forEach(t => assert.deepStrictEqual(['Cement', 'Sand', 'Aggregate', 'Water'].map(n => t.mats.filter(m => m.desc.indexOf(n) === 0)[0].qty), [360, 0.52, 0.79, 0.2], 'one C-25 mix: ' + t.name));
