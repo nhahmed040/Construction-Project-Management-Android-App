@@ -1527,3 +1527,4 @@ body:has(.putools) .fab { display: none; }   /* it covered the price boxes */
 .plansubs .seg.subseg button { flex: 1 0 auto; min-width: 0; min-height: 40px; margin: 0; padding: 6px 3px; font-size: .72rem; white-space: nowrap; border-color: transparent; }
 .plansubs .seg.subseg button:not(.active) { background: transparent; box-shadow: none; }
 .plansubs .subplus { min-width: 40px; width: 40px; height: 40px; padding: 0; }
+.tplpage .importlist h3 { margin: 12px 8px 4px; font-size: 1rem; } .tplpage .importlist > p { margin: 10px 8px; }
