@@ -1245,10 +1245,12 @@
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
     function fld(label, type, val) { var w = A.el('label', 'field', label), i = document.createElement('input'); i.type = type; i.value = val; w.appendChild(i); md.appendChild(w); return i; }
     function opt(name, label, on, type) { var w = A.el('label', 'arealine'), i = document.createElement('input'); i.type = type || 'radio'; i.name = name; i.checked = on; w.appendChild(i); w.appendChild(A.el('span', null, label)); md.appendChild(w); return i; }
-    function group(label, rows) {
+    var fills = [];
+    function group(label, rows, cell) {
       if (!rows.length) return;
-      var box = A.el('div', 'pmlist'), h = A.btn('▸ ' + label, 'pmhead', function () { open[label] = !open[label]; h.textContent = (open[label] ? '▾ ' : '▸ ') + label; box.style.display = open[label] ? '' : 'none'; }); h.type = 'button';
-      box.style.display = 'none'; rows.forEach(function (r) { var d = A.el('div', 'improw col'); d.appendChild(A.el('div', 'title', r[0])); d.appendChild(A.el('div', 'detail', r[1])); if (r[2]) d.appendChild(A.el('div', 'pmto', r[2])); box.appendChild(d); }); md.appendChild(h); md.appendChild(box);
+      var box = A.el('div', 'pmlist'), h = A.btn('▸ ' + label, 'pmhead', function () { open[label] = !open[label]; h.textContent = (open[label] ? '▾ ' : '▸ ') + label; if (open[label]) fill(); box.style.display = open[label] ? '' : 'none'; }); h.type = 'button';
+      function fill() { box.textContent = ''; rows.forEach(function (x) { var r = cell(x), d = A.el('div', 'improw col'); d.appendChild(A.el('div', 'title', r[0])); d.appendChild(A.el('div', 'detail', r[1])); if (r[2]) d.appendChild(A.el('div', 'pmto', r[2])); box.appendChild(d); }); }
+      box.style.display = 'none'; fills.push(function () { if (open[label]) fill(); }); md.appendChild(h); md.appendChild(box);
     }
     function un(x) { return x ? ' / ' + x : ''; }
     var ids = {}; pl.rows.forEach(function (r) { ids[r.name] = 1; });
@@ -1258,10 +1260,15 @@
     var beside = opt('areamode', t('dz_al_beside'), true); opt('areamode', t('dz_al_tick'), false);
     var extra = opt('areaextra', t('dz_al_extra', { n: pl.rest.length }), false, 'checkbox');
     pl.rows.forEach(function (r, i) { if (!r.ask) return; var c = opt('ask' + i, t('dz_al_ask', { x: r.line.name, p: fnum(r.line.price) + un(r.line.unit) }), false, 'checkbox'); c.addEventListener('change', function () { asked[i] = c.checked; }); });
+    if (pl.rows.some(function (r) { return r.mk; })) {
+      md.appendChild(A.el('p', 'muted small', t('dz_al_ltz')));
+      var gi = fld(t('dz_al_grill'), 'number', AL.GRILL), si = fld(t('dz_al_sheet'), 'number', AL.SHEET);
+      [gi, si].forEach(function (i) { i.min = '0'; i.step = 'any'; i.setAttribute('inputmode', 'decimal'); i.addEventListener('input', function () { AL.ratios(pl, Number(gi.value), Number(si.value)); fills.forEach(function (f) { f(); }); }); });
+    }
     pl.odd.forEach(function (r) { md.appendChild(A.el('div', 'warn small', t('dz_al_odd', { x: r.name, p: fnum(r.price) }))); });
-    group(t('dz_al_mats', { n: pl.rows.length }), pl.rows.map(function (r) { return [r.line.name, fnum(r.line.price) + un(r.line.unit) + (r.basis ? ' · ' + r.basis : ''), '→ ' + r.name + (r.brand ? ' (' + r.brand + ')' : '') + ' · ' + fnum(r.price) + un(r.pUnit)]; }));
-    group(t('dz_al_labs', { n: pl.labour.length }), pl.labour.map(function (r) { return [r.from, fnum(r.wage), '→ ' + r.name + (r.entry && r.entry.wage > 0 ? ' · ' + t('pm_was', { v: fnum(r.entry.wage) }) : '')]; }));
-    group(t('dz_al_rest', { n: pl.rest.length }), pl.rest.map(function (r) { return [r.name, fnum(r.price) + un(r.unit)]; }));
+    group(t('dz_al_mats', { n: pl.rows.length }), pl.rows, function (r) { return [r.line.name, fnum(r.line.price) + un(r.line.unit) + (r.basis ? ' · ' + r.basis : '') + (r.more ? ' + ' + fnum(r.more) + '%' : ''), '→ ' + r.name + (r.brand ? ' (' + r.brand + ')' : '') + ' · ' + fnum(r.price) + un(r.pUnit)]; });
+    group(t('dz_al_labs', { n: pl.labour.length }), pl.labour, function (r) { return [r.from, fnum(r.wage), '→ ' + r.name + (r.entry && r.entry.wage > 0 ? ' · ' + t('pm_was', { v: fnum(r.entry.wage) }) : '')]; });
+    group(t('dz_al_rest', { n: pl.rest.length }), pl.rest, function (r) { return [r.name, fnum(r.price) + un(r.unit)]; });
     var foot = A.el('div', 'pmfoot');
     foot.appendChild(A.btn(t('dz_al_go'), 'block primary', function () {
       var place = pi.value.trim(); if (!place) { A.toast(t('dz_al_place_need')); pi.focus(); return; }

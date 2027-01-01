@@ -93,6 +93,12 @@
     [/^PP?VC VENT CUP (50|110)MM/, function (m) { return 'PVC vent cap ' + m[1] + ' mm'; }], [/\b(40|50|75|110) MM\.? DIA\.?( PVC PIPE)?$/, function (m) { return 'PVC pipe ' + m[1] + ' mm, 6 m length'; }, '', 6, 'one pipe = 6 m'],
     [/^VERTICAL WATER TANKER.* 5000 LITER/, 'Plastic water tank 5 m3'], [/^HDP.*?(3\/4|1 1\/2|\b1)"$/, function (m) { return 'HDPE pipe ' + { '3/4': 25, '1': 32, '1 1/2': 50 }[m[1]] + ' mm'; }]
   ];
+ /* made LTZ windows and doors: the list has one price per m2 for a profile. It is taken as the plain window; a grill and a metal sheet cost more.
+     g, s = the part of the window or door that has a grill, a sheet. The two percentages come from the prices of the same list: about 5 m of 20x20x1 mm square tube per m2 (200 birr/m), and a 0.8 mm sheet of 2 m2 (2,500 birr) */
+  var MADE = [['window without grill', 0, 0], ['window with grill', 1, 0], ['door half covered with metal sheet, without grill', 0, 0.5], ['door half covered with metal sheet, with grill', 0.5, 0.5], ['door fully covered with metal sheet', 0, 1]], GRILL = 20, SHEET = 20;
+  function made(r, grill, sheet) { r.price = round(r.mk.base * (1 + (r.mk.g * grill + r.mk.s * sheet) / 100)); r.more = Math.round((r.mk.g * grill + r.mk.s * sheet) * 100) / 100; }
+  /* other percentages for the grill and the sheet */
+  function ratios(pl, grill, sheet) { pl.rows.forEach(function (r) { if (r.mk) made(r, grill > 0 ? grill : 0, sheet > 0 ? sheet : 0); }); return pl; }
   var TRADES = [[/^bar bender$/i, 'Bar Bender'], [/^carpenter ass/i, 'Assistant Carpenter'], [/^carpenter$/i, 'Carpenter'], [/^chisl?er$/i, 'Chiseler'], [/^(dl|daily labou?r(er)?)$/i, 'Daily Labour'], [/^electrician helper/i, 'Assistant Electrician'], [/^electrician$/i, 'Electrician'], [/^fore?man$/i, 'Foreman'], [/^gang chief/i, 'Gang Chief'], [/^glaz/i, 'Glazier'],
     [/^mason ass/i, 'Assistant Mason'], [/^mason$/i, 'Mason'], [/^mixer oper/i, 'Mixer Operator'], [/^painter ass/i, 'Assistant Painter'], [/^painter$/i, 'Painter'], [/^plasterer ass/i, 'Assistant Plasterer'], [/^plasterer$/i, 'Plasterer'], [/^plumber helper/i, 'Assistant Plumber'], [/^plumber$/i, 'Plumber'], [/^till?er ass/i, 'Assistant Tiler'], [/^till?er$/i, 'Tiler'],
     [/^truck driver/i, 'Truck Driver'], [/^equipment operator i$/i, 'Equipment Operator I'], [/^equipment operator ii$/i, 'Equipment Operator II'], [/^vibrator oper/i, 'Vibrator Operator'], [/^welder$/i, 'Welder'], [/^welder ass/i, 'Assistant Welder'], [/^aluminium worker$/i, 'Aluminium Worker'], [/^aluminium worker ass/i, 'Assistant Aluminium Worker'], [/^mud worker/i, 'Mud Worker']];
@@ -121,7 +127,8 @@
     list.lines.forEach(function (ln) {
       var hit = null, m = null;
       for (var i = 0; i < RULES.length && !hit; i++) { m = RULES[i][0].exec(ln.name); if (m) hit = RULES[i]; }
-      var got = 0;
+      var got = 0, lz = /^LTZ SIZE (28|38) X \1 X (\d(?:\.\d+)?)/.exec(ln.name);
+      if (lz && ln.unit === 'm2') MADE.forEach(function (d) { var n0 = rows.length; put('LTZ ' + lz[1] + ' ' + d[0] + ' (made)', find(lib, 'LTZ ' + lz[1] + ' ' + d[0] + ' (made)'), lz[2] + ' mm thick', null, '', false); if (rows.length > n0) { var r = rows[n0]; r.mk = { base: r.price, g: d[1], s: d[2] }; made(r, GRILL, SHEET); } });
       function put(name, entry, brand, hold, basis, ask) {
         var s = entry ? null : starter(name), e = entry || (s ? { desc: s[0], pUnit: s[1], aUnit: s[2], conv: s[3] } : null); if (!e) return;
         var pr = toEntry(ln.price, ln.unit, e, hold); if (!(pr > 0)) return;
@@ -129,6 +136,7 @@
         var k = e.desc.toLowerCase() + '|' + String(brand || '').toLowerCase(); if (seen[k]) return; seen[k] = 1;   // the same thing again (metal brackets under every gutter)
         rows.push({ line: ln, name: e.desc, entry: entry, brand: brand || '', price: round(pr), pUnit: e.pUnit, basis: Math.abs(pr - ln.price) > 1e-9 && basis ? basis : '', ask: !!ask });
       }
+      if (got) return;
       if (hit) {
         var nm = typeof hit[1] === 'function' ? hit[1](m) : hit[1], br = typeof hit[2] === 'function' ? hit[2](m) : hit[2], hold = typeof hit[3] === 'function' ? hit[3](m, ln.unit) : hit[3];
         br = brandName(br);
@@ -139,6 +147,8 @@
       }
       if (!got) rest.push(ln);
     });
+    /* several thicknesses: the 1.2 mm one first, as for the LTZ sections, so it is the one in use when there was no price */
+    rows = rows.filter(function (r) { return !r.mk; }).concat(rows.filter(function (r) { return r.mk && /^1\.2 /.test(r.brand); }), rows.filter(function (r) { return r.mk && !/^1\.2 /.test(r.brand); }));
     var labour = list.labour.map(function (x) {
       var r = TRADES.filter(function (z) { return z[0].test(x.name); })[0], n = r ? r[1] : null, e = n && lib.labour.filter(function (y) { return y.trade.toLowerCase() === n.toLowerCase(); })[0] || (n ? null : PM.findSame('labour', { trade: x.name }, lib.labour));
       return n || e ? { name: e ? e.trade : n, entry: e || null, wage: x.wage, from: x.name } : null;
@@ -175,5 +185,5 @@
     });
     return res;
   }
-  return { read: read, plan: plan, apply: apply, toEntry: toEntry };
+  return { read: read, plan: plan, apply: apply, ratios: ratios, GRILL: GRILL, SHEET: SHEET, toEntry: toEntry };
 });
