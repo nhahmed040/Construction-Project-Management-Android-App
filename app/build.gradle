@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.nhahmed.cashbook'
+    namespace 'com.nhahmed.constructionpm'
     compileSdk 34
 
     defaultConfig {
         applicationId 'com.nhahmed.constructionpm'
         minSdk 26
         targetSdk 34
-        versionCode 197
-        versionName '2.131.0'
+        versionCode 198
+        versionName '2.132.0'
     }
 
     // A fixed key, so every build is signed the same way and a new APK can be
@@ -20,10 +20,10 @@ android {
     // build, not for publishing to an app store.
     signingConfigs {
         sideload {
-            storeFile file('cashbook.keystore')
-            storePassword 'cashbook-sideload'
-            keyAlias 'cashbook'
-            keyPassword 'cashbook-sideload'
+            storeFile file('constructionpm.keystore')
+            storePassword 'constructionpm-sideload'
+            keyAlias 'constructionpm'
+            keyPassword 'constructionpm-sideload'
         }
     }
 

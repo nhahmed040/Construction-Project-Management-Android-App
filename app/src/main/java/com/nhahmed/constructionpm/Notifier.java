@@ -1,4 +1,4 @@
-package com.nhahmed.cashbook;
+package com.nhahmed.constructionpm;
 
 import android.app.AlarmManager;
 import android.app.Notification;
@@ -13,7 +13,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Phone notifications for CashBook reminders. The web app works out what to remind about and
+ * Phone notifications for Construction PM reminders. The web app works out what to remind about and
  * hands over a list of {id, at, title, text}; this class schedules one alarm for each entry.
  * The list is kept so the alarms can be set again after a reboot or an app update.
  */

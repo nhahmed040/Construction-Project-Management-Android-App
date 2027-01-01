@@ -39,16 +39,14 @@ const proj = o => Object.assign({ id: 'p1', name: 'Site A', startDate: '2026-10-
       const first = await active(); assert.ok(/BoQ/.test(first), first);
       assert.ok(await pg.evaluate(() => !!document.querySelector('#topBack').offsetParent), 'the arrow is there in a project');
       await pg.evaluate(() => window.scrollTo(0, 700)); await wait(); const y0 = await y(); assert.ok(y0 > 300, 'scrolled ' + y0);
-      await section('Site'); const site = await active(); assert.notStrictEqual(site, first);
-      await section('Plan'); const plan = await active();
-      await back(); assert.strictEqual(await active(), site);
+      await section('Plan'); const plan = await active(); assert.notStrictEqual(plan, first);
       await back(); assert.strictEqual(await active(), first); assert.ok(Math.abs(await y() - y0) < 3, 'the same place: ' + await y() + ' / ' + y0);
       await back(); assert.ok(await list(), 'then the list'); assert.ok(!await pg.evaluate(() => !!document.querySelector('#topBack').offsetParent), 'no arrow in the list');
       await back(); assert.ok(await home(), 'then Home');
       assert.strictEqual(await back(), 'handled'); assert.strictEqual(await back(), 'exit', 'press again to exit');
 
       /* going to and fro does not make a long chain */
-      await press('Site A'); for (let i = 0; i < 6; i++) { await section('Plan'); await section('Site'); }
+      await press('Site A'); for (let i = 0; i < 6; i++) { await section('Plan'); await section('Money'); }
       let n = 0; while (!await list()) { await back(); n++; assert.ok(n < 9, 'too many presses'); } assert.ok(n <= 3, n + ' presses');
 
       /* Settings gives the page back */
@@ -56,7 +54,7 @@ const proj = o => Object.assign({ id: 'p1', name: 'Site A', startDate: '2026-10-
       await pg.click('#topSettings'); await wait(); await pg.click('#settingsBack'); await wait(); assert.strictEqual(await active(), plan); await back(); assert.strictEqual(await active(), first, 'Settings is not in the way');
 
       /* the arrow does the same */
-      await section('Site'); await pg.click('#topBack'); await wait(); assert.strictEqual(await active(), first);
+      await section('Plan'); await pg.click('#topBack'); await wait(); assert.strictEqual(await active(), first);
 
       /* an open menu closes first, the page stays */
       await pg.evaluate(() => [...document.querySelectorAll('#projDetail .dropwrap > button')].find(e => e.offsetParent).click()); await wait();

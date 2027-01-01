@@ -1,8 +1,6 @@
 # Construction Project Management (Android)
 
-An offline-first Android app for running a construction project from bid to handover: **schedule, Gantt chart, manpower, equipment, cash flow and payments**, plus the BoQ, supplier bills, labour, client payment certificates and site diary.
-
-It started as a copy of the [CashBook](https://github.com/nhahmed040/CashBook---Balance-Expense-) app. The cash-book tabs (Entries, Reports, books) were removed from the screens and replaced by the schedule module, which follows the contractor's schedule workbook (Man Power, Equipment, Cash Flow, Cash Flow Summary).
+An offline-first Android app for running a construction project from bid to handover: **schedule, Gantt chart, manpower, equipment, cash flow and payments**, plus the BoQ and client payment certificates. Its two parts are design preparation and contract management.
 
 ## Easy sharing (2.112.0)
 
@@ -31,13 +29,13 @@ Sharing is one small window (`web/share.js`, the same file in CallaaBook, Constr
 
 The work types and their outputs (`TEMPLATES` in `web/schedule.js`) were calibrated on the Badesa Corridor workbook: generating from its BoQ alone gives the same durations for most items (1, 3, 1, 5, 2, 25, 5, 8 days ...). They are starting values, so check them against your own productivity. Dates are tested in `tests/`.
 
-## Everything else (from CashBook)
+## Everything else
 
-BoQ with progress and variation orders, interim payment certificates (VAT, retention, advance, withholding), supplier bills, daily labour, site diary, cash forecast, reminders and notifications, Excel/print exports, PIN lock, English / Afaan Oromoo / አማርኛ, Ethiopian calendar, optional Firebase sync and project sharing. The older release notes are in git history of CashBook.
+BoQ with progress and variation orders, interim payment certificates (VAT, retention, advance, withholding), cash forecast, reminders and notifications, Excel/print exports, PIN lock, English / Afaan Oromoo / አማርኛ, Ethiopian calendar, optional Firebase sync and project sharing.
 
 > The new schedule screens are English only for now; Afaan Oromoo and Amharic fall back to English.
-> The app id is `com.nhahmed.constructionpm`, so it installs next to CashBook. Google sign-in needs this package and the keystore SHA-1 registered in Firebase.
-> Data is stored on the phone under its own key (`cpm.data.v1`); it does not read CashBook's data.
+> The app id is `com.nhahmed.constructionpm`. Google sign-in needs this package and the keystore SHA-1 registered in Firebase.
+> Data is stored on the phone under its own key (`cpm.data.v1`).
 
 ## Tests
 
@@ -153,10 +151,10 @@ When you share a project (Project overview → *Share this project online*) you 
 |---|---|---|
 | Owner | everything, members and roles | seen |
 | Editor (older role) | everything | seen |
-| Engineer | project details, BoQ, schedule, progress, diary, labour | seen |
-| Supervisor | progress, diary, labour (the rest is read-only) | seen |
-| Site / Foreman | progress, diary, labour | **hidden** (no rates, amounts, payments, bills, cash flow, wages, Excel/PDF of money) |
-| Accountant | certificates, bills, project details | seen |
+| Engineer | project details, BoQ, schedule, progress | seen |
+| Supervisor | progress, take-off, bar schedule (the rest is read-only) | seen |
+| Site / Foreman | progress | **hidden** (no rates, amounts, payments, cash flow, Excel/PDF of money) |
+| Accountant | certificates, project details | seen |
 | Viewer | nothing | seen |
 
 - Progress is its own record per BoQ row, so site staff enter progress without touching rates, and an engineer editing a rate does not clash with it. Projects shared before this change are converted the first time they sync.
@@ -167,7 +165,7 @@ When you share a project (Project overview → *Share this project online*) you 
 ### Flexible sharing
 
 - **Invites.** *Invite someone as* → pick a role, an expiry (1 day, 7 days, 30 days or until you cancel) and *Only one person can use it*. The app writes a ready message (what to install, where to paste, the code, the end date): copy it or share it. The person can paste the whole message under *Join* (Settings → Online) or on the project list with *🔑 Join with invite code*; the code is found inside it. *Invites you made* lists every invite with its use and a *Cancel* button. People who already joined keep their access when an invite is cancelled.
-- **Custom permissions.** Tick *Choose exactly what this person may change* for an invite, or tap *⚙ Permissions* on a person already in: project details & schedule, BoQ, progress, diary, workers, attendance, certificates, bills. The role is the starting point; the ticks override it.
+- **Custom permissions.** Tick *Choose exactly what this person may change* for an invite, or tap *⚙ Permissions* on a person already in: project details & schedule, BoQ, progress, certificates. The role is the starting point; the ticks override it.
 - **Costs switch.** *Can see costs, rates and money* is separate from the role, so a supervisor can have costs hidden or a site person can have them shown.
 - **Approval of progress.** Turn on *Progress entered by people who are not approvers must be approved first*. Owner, engineer and supervisor approve by default (changeable per person with *Can approve progress entered by others*). Everyone else's quantities go up as pending entries: they see them on their own phone (marked as waiting), but the approved quantity, certificates and totals do not change until an approver taps *Approve* (or *Reject*) in *Progress waiting for approval* on the project overview. The database rules enforce it. Limits: one pending entry per BoQ row (a newer entry replaces the older), and attendance and diary entries are not part of approval.
 - **Activity.** *Activity* on the project overview shows who changed what and when (progress, BoQ, certificates, workers, approvals…), newest first, last 100. Every member can read it; the owner's phone trims it to the latest 300 entries. It records each upload with a short summary, not every keystroke.
@@ -178,7 +176,7 @@ When you share a project (Project overview → *Share this project online*) you 
 ## Notes batch (November 2026)
 
 - **Client tab order:** IPC-Final at the top, then the highest IPC down to IPC-1, and the Advance payment last.
-- **Project list:** the project changed most recently is always first (BoQ, progress, certificates, diary, labour or a change that arrives by sync count; opening a project does not).
+- **Project list:** the project changed most recently is always first (BoQ, progress, certificates or a change that arrives by sync count; opening a project does not).
 - **Gantt PDF:** *Gantt PDF* first asks which columns to print (Qty, Rate, Amount, Days, Start, Finish, Pred., Succ.); the choice is remembered. Rate and Amount are also available as columns on the Gantt screen. People who cannot see costs never get Rate or Amount.
 - **Project row:** the BoQ list starts with one row for the whole project (name, client, location, items, progress, total); the Schedule list, the Gantt screen and the Gantt PDF start with one row for the whole project (start, finish, working days, value, progress).
 - **Cancelling a certificate:** *Edit → Delete* on the certificate card removes it (any certificate, not only the latest); *Undo* brings it back from the bin.
@@ -189,7 +187,7 @@ When you share a project (Project overview → *Share this project online*) you 
 - New look for Windows and Android: white pages, grey lines, one blue accent, no gradients (dark mode kept).
 - Windows / wide screens (900px and up): left sidebar replaces the bottom bar; BoQ and the schedule list are real tables with sticky headers (click a row to edit, ⋯ for the row menu, "Done to date" edited in the table). Phones keep the card rows.
 - Keyboard (computer): Ctrl+1/2/3 switch section, Ctrl+F search, Esc closes the top window. Summary cards sit in one row on wide screens.
-- More: right-click a BoQ or schedule row for its menu/edit; bills show in two columns on wide screens; the "bills due" banner folds to a 🔔 chip when tapped; Settings → Density (Comfortable/Compact) and Text size (per device); phones get 44px touch targets and sticky action buttons in windows.
+- More: right-click a BoQ or schedule row for its menu/edit; Settings → Density (Comfortable/Compact) and Text size (per device); phones get 44px touch targets and sticky action buttons in windows.
 - Master-detail (computer): click a BoQ row to see its details in a pane on the right (Edit and ⋯ buttons there); double-click opens the editor. Swipe (phone): on BoQ and schedule rows swipe left for the row menu, right to edit.
 
 ### Productivity screen (improved)
@@ -211,7 +209,7 @@ Three more BoQs (Finance Store, Type D clinic, Health post) were run through the
 - Spelling variants: reinformcement, masonery, concret, porcelin; `Ø8mm` / `Diam.10mm` under a reinforcement heading are rebar; rendering is plaster; brick walls, RHS/CHS steel, stone pavement, storm pipes, window sills and half-ditches, electrical points with the № sign.
 
 ## Take-off shared with the team, and "Add to progress"
-- Take-off lines now live in the project (like bills), so everyone with the progress right sees them: each has a date, the person who measured it and a mark when it was added to progress. They sync as records `t<id>`; Owner, Edit, Engineer, Supervisor and Site can write them (custom letter `g` gives the right), Accountant and Viewer only read.
+- Take-off lines now live in the project , so everyone with the progress right sees them: each has a date, the person who measured it and a mark when it was added to progress. They sync as records `t<id>`; Owner, Edit, Engineer, Supervisor and Site can write them (custom letter `g` gives the right), Accountant and Viewer only read.
 - **Add new measurements to progress** (in the take-off sheet) adds every line not yet marked to the item's done quantity and marks the lines with today's date. If progress needs approval for the person, it goes through the normal approval.
 - Update Progress shows a 📐 button with the take-off total per item and a warning when the entry is more than 10% away from it.
 - Lines saved on a device by the old version stay there until someone taps **Import measurements saved on this device** once (on one device only).

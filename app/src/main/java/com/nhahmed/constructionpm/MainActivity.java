@@ -1,4 +1,4 @@
-package com.nhahmed.cashbook;
+package com.nhahmed.constructionpm;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -53,7 +53,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 /**
- * Hosts the CashBook web app (bundled from /web) inside a WebView.
+ * Hosts the Construction PM web app (bundled from /web) inside a WebView.
  * Everything runs offline. The Internet permission is only used by the optional online sync
  * (Settings), and the page can ask for a Google sign-in token (Google blocks sign-in inside a WebView).
  */
@@ -522,7 +522,7 @@ public class MainActivity extends Activity {
         public void printHtml(final String title, final String html) {
             runOnUiThread(() -> {
                 try {
-                    final String name = title == null || title.isEmpty() ? "CashBook" : title;
+                    final String name = title == null || title.isEmpty() ? "Construction PM" : title;
                     if (printView != null) {
                         printView.destroy();
                     }

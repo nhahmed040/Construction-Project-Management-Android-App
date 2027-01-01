@@ -24,8 +24,8 @@ f = L.sanitizeProject(f, 1);
 assert.deepStrictEqual([L.dealStage(f), L.itemsOpen(f), L.ratesOpen(f), L.workOpen(f), f.deal.lost.why, f.deal.lost.sum], ['lost', false, false, false, 'Price', 14000]);
 L.dealStep(f, 'reopen', {}, 6); assert.strictEqual(L.dealStage(f), 'bid');
 /* what the bid cost */
-f = make({ bills: [{ id: 5, date: '2026-12-01', supplier: 'Bank', code: 'bid', amount: 1500 }, { id: 6, date: '2026-12-01', supplier: 'X', code: 'fuel', amount: 10 }] });
-assert.strictEqual(L.bidCosts(f), 1500); assert.strictEqual(L.projectSummary({ projects: [f] }, 'p1').costTotal, 1510);
+f = make({ bills: [{ id: 5, amount: 1500 }], diary: [{ id: 6, date: '2026-12-01', work: 'x' }], workers: [{ id: 7, name: 'W' }], budgets: { fuel: 1 } });
+assert.deepStrictEqual(['bills', 'diary', 'workers', 'attendance', 'budgets'].filter(k => k in f), [], 'removed features leave no data behind');
 
 /* addendum: quantity changed, number moved, one removed, one new; ids and our rates stay */
 const now = [item(91, '1.01', 'Bulk excavation in ordinary soil', 120, 0), item(92, '1.03', 'Pit excavation to 2500 mm depth', 20, 0), item(93, '3.01', 'Stone masonry foundation', 30, 0)];
@@ -41,11 +41,10 @@ d = L.compareBoq(twin, [item(8, 'a', 'To footing', 7, 0), item(9, 'a', 'To footi
 assert.deepStrictEqual(d.rows.map(i => [i.id, i.rate]), [[2, 2], [1, 1]]);
 
 /* copy to a new bid */
-const src = make({ bills: [{ id: 5, date: '2026-12-01', supplier: 'B', code: 'bid', amount: 9 }], sched: { tasks: { 1: { dur: 4, start: '2026-01-01' } }, extra: [{ id: 50, desc: 'Mobilization', at: 'start', done: true }] } });
+const src = make({ sched: { tasks: { 1: { dur: 4, start: '2026-01-01' } }, extra: [{ id: 50, desc: 'Mobilization', at: 'start', done: true }] } });
 L.dealStep(src, 'boq', {}, 1);
 const c = L.copyAsBid(src, 'New bid');
-assert.deepStrictEqual([c.name, c.boq.length, c.bills.length, L.dealStage(c), c.sched.tasks[1].dur, c.sched.tasks[1].start, c.sched.extra[0].done, c.id !== src.id], ['New bid', 3, 0, 'boq', 4, '', false, true]);
-assert.strictEqual(src.bills.length, 1, 'the old one is not touched');
+assert.deepStrictEqual([c.name, c.boq.length, L.dealStage(c), c.sched.tasks[1].dur, c.sched.tasks[1].start, c.sched.extra[0].done, c.id !== src.id], ['New bid', 3, 'boq', 4, '', false, true]);
 
 /* tasks that are not in the BoQ: in the chain, without money, never late, and kept when an older app sends the project */
 p = make({ startDate: '2026-10-01', sched: { extra: [{ id: 50, desc: 'Mobilization', at: 'start' }, { id: 51, desc: 'Handover', at: 'end' }], tasks: { 1: { dur: 3 }, 2: { dur: 2 }, 3: { dur: 1 }, 50: { dur: 5 }, 51: { dur: 1 } } } });

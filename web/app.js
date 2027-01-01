@@ -4,7 +4,7 @@
   var L = window.CBLogic;
   var STORAGE_KEY = 'cpm.data.v1';
   var SCHED_SECTIONS = ['schedule', 'manpower', 'equipment', 'cashflow', 'gantt'];
-  var SECTIONS = ['overview', 'schedule', 'gantt', 'manpower', 'equipment', 'cashflow', 'method', 'boq', 'budget', 'bills', 'client', 'labour', 'diary'];
+  var SECTIONS = ['overview', 'schedule', 'gantt', 'manpower', 'equipment', 'cashflow', 'method', 'boq', 'client'];
 
   var $ = function (id) { return document.getElementById(id); };
   var CAL = window.CBCal;
@@ -18,8 +18,7 @@
     q: '', type: 'all', from: '', to: '', mode: '', by: '', category: '', contactId: 0, cq: '', ckind: 'all', rFrom: '', rTo: '', rScope: 'book',
     month: CAL.get(state.settings.calendar).monthKey(L.todayStr()),
     editingId: null,
-    projectId: '', section: 'overview', space: 'home', spacePage: 'home', dzTab: 'projects',
-    labourDate: L.todayStr()
+    projectId: '', section: 'overview', space: 'home', spacePage: 'home', dzTab: 'projects'
   };
 
   function loadState() {
@@ -80,7 +79,7 @@
   }
 
   /* ---------- restore points: a saved copy of a project before each big action ---------- */
-  var RP_KEY = 'cashbook.restore.v1', RP_AUTO = 10;   // { projectId: [ { id, ts, label, kind: 'auto'|'manual'|'safety', json } ] }, newest first
+  var RP_KEY = 'cpm.restore.v1', RP_AUTO = 10;   // { projectId: [ { id, ts, label, kind: 'auto'|'manual'|'safety', json } ] }, newest first
   function rpAll() { try { return JSON.parse(localStorage.getItem(RP_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function rpWrite(all) {
     for (var tries = 0; tries < 30; tries++) {
@@ -282,7 +281,6 @@
     if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(vars[k]); });
     return s;
   }
-  function codeLabel(c) { return t('code_' + c); }
 
   function money(n) {
     var cur = state.settings.currency;
@@ -531,9 +529,6 @@
         pr = proj(); if (!pr) { toast(t('trash_no_parent')); return false; }
         if (!L.rowOpen(pr, x)) { toast('🔒 ' + t('lk_items_title')); return false; }
         freshId(pr.boq); i = Math.min(Math.max(Number(c.index) || 0, 0), pr.boq.length); pr.boq.splice(i, 0, x); break;
-      case 'bill':
-        pr = proj(); if (!pr) { toast(t('trash_no_parent')); return false; }
-        freshId(pr.bills); pr.bills.push(x); break;
       case 'cert':
         pr = proj(); if (!pr) { toast(t('trash_no_parent')); return false; }
         freshId(pr.certs); pr.certs.push(x); break;
@@ -702,7 +697,7 @@
     var certs = p.certs.slice().sort(function (a, c) { return a.date < c.date ? -1 : a.date > c.date ? 1 : a.id - c.id; });
     printDoc(t('statement_title') + ' – ' + p.name, window.CBPrint.statementHtml({
       t: t, money: money, lang: state.settings.lang, project: p, summary: L.projectSummary(state, p.id),
-      codes: L.CODES, codeLabel: codeLabel, suppliers: L.supplierBalances(p), date: L.todayStr(),
+      date: L.todayStr(),
       fmt: function (d) { return fmtDate(d, true); },
       certCalcs: certs.map(function (c) { return { cert: c, calc: L.certCalc(p, c) }; })
     }));
@@ -988,19 +983,10 @@
       } else if (!seesCosts(p)) {
         var bs0 = L.boqSummary(p);
         card.appendChild(kv(t('physical_pct'), pct(bs0.pct)));
-        card.appendChild(budgetBar(bs0.pct, 100));
+        card.appendChild(progressBar(bs0.pct, 100));
       } else card.appendChild(kv(t('contract_sum'), money(s.contractSum)));
       if (isDocOnly(p) || !seesCosts(p)) { /* no money for this role, or no contract yet */ } else {
       card.appendChild(kv(t('due_from_client'), money(s.clientOutstanding)));
-      if (s.budgetTotal > 0) {
-        card.appendChild(kv(t('actual_cost') + ' / ' + t('budget'), money(s.costTotal) + ' / ' + money(s.budgetTotal), s.costTotal > s.budgetTotal ? 'neg' : ''));
-        card.appendChild(budgetBar(s.costTotal, s.budgetTotal));
-      } else {
-        card.appendChild(kv(t('actual_cost'), money(s.costTotal)));
-      }
-      if (s.owed > 0) card.appendChild(kv(t('owed'), money(s.owed), 'neg'));
-      if (s.costTotal > 0) { var pfc = L.profitOutlook(state, p.id); card.appendChild(kv(t('pf_profit_now'), money(pfc.profitNow), pfc.profitNow < 0 ? 'neg' : 'pos')); }
-      else card.appendChild(kv(t('pf_profit_now'), t('pf_add_costs'), 'muted'));
       }
       /* next step: work is recorded but there is no plan yet */
       if (!isDocOnly(p) && seesCosts(p) && canWrite(p, 'info') && window.CBSched) {
@@ -1202,29 +1188,25 @@
     m.appendChild(el('h2', null, t('forecast')));
     var net = panel(null);
     net.appendChild(kv(t('fc_in_30'), money(L.round2(T.inOverdue + T.inSoon)), 'pos'));
-    net.appendChild(kv(t('fc_out_30'), money(L.round2(T.outOverdue + T.outSoon)), 'neg'));
-    net.appendChild(kv(t('fc_net'), money(T.net), T.net < 0 ? 'neg' : 'pos'));
     m.appendChild(net);
-    function section(title, list, isIn) {
+    function section(title, list) {
       var P = panel(title);
       if (!list.length) P.appendChild(el('p', 'muted small', t('no_data')));
       list.forEach(function (x) {
         var row = el('div', 'improw');
         var tx = el('span', 'stext');
-        var name = isIn ? (x.project + ' · ' + x.who) : (x.wages ? x.project + ' · ' + t('fc_wages') : x.project + ' · ' + (x.who || t('uncategorized')) + (x.desc ? ' – ' + x.desc : ''));
-        tx.appendChild(el('b', null, name));
-        var sub = x.date ? (x.overdue ? t('fc_overdue') + ' ' : '') + fmtDate(x.date) : (isIn ? t('fc_no_date_in') : t('fc_no_date_out'));
-        if (isIn) sub += ' · ' + t('cs_' + x.status);
+        tx.appendChild(el('b', null, x.project + ' · ' + x.who));
+        var sub = x.date ? (x.overdue ? t('fc_overdue') + ' ' : '') + fmtDate(x.date) : t('fc_no_date_in');
+        sub += ' · ' + t('cs_' + x.status);
         tx.appendChild(el('small', x.overdue ? 'neg' : 'muted', sub));
         row.appendChild(tx);
-        row.appendChild(el('span', isIn ? 'pos' : 'neg', money(x.amount)));
+        row.appendChild(el('span', 'pos', money(x.amount)));
         P.appendChild(row);
       });
-      P.appendChild(kv(t('fc_total'), money(isIn ? T.inAll : T.outAll)));
+      P.appendChild(kv(t('fc_total'), money(T.inAll)));
       m.appendChild(P);
     }
-    section(t('fc_money_in'), f.incoming, true);
-    section(t('fc_money_out'), f.outgoing, false);
+    section(t('fc_money_in'), f.incoming);
     m.appendChild(el('p', 'muted small', t('fc_note')));
     m.appendChild(btn(t('close'), 'block', close));
     ov.appendChild(m);
@@ -1232,10 +1214,10 @@
     document.body.appendChild(ov);
   }
 
-  function budgetBar(actual, budget) {
-    var bar = el('div', 'bar ' + (actual > budget ? 'out' : 'in'));
+  function progressBar(value, whole) {
+    var bar = el('div', 'bar ' + (value > whole ? 'out' : 'in'));
     var fill = document.createElement('i');
-    fill.style.width = Math.min(100, Math.max(2, Math.round(actual / (budget || 1) * 100))) + '%';
+    fill.style.width = Math.min(100, Math.max(2, Math.round(value / (whole || 1) * 100))) + '%';
     bar.appendChild(fill);
     return bar;
   }
@@ -1245,156 +1227,6 @@
   function projInfo(p, design) {
     return [[t('project'), p.name], [t('client'), p.client], [t('location'), p.location], [t('contractor_name'), design ? '' : p.contractor]].filter(function (x) { return x[1]; });
   }
-  function statementModal(o) {
-    var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal importmodal');
-    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
-    m.appendChild(el('h2', null, o.title));
-    m.appendChild(el('p', 'muted small', o.sub));
-    var pn = panel(null);
-    o.rows.forEach(function (r) {
-      var row = el('div', 'improw'), tx = el('span', 'stext');
-      tx.appendChild(el('b', null, r.a)); tx.appendChild(el('small', 'muted', r.b));
-      row.appendChild(tx); row.appendChild(el('span', r.cls || '', r.c));
-      pn.appendChild(row);
-    });
-    if (!o.rows.length) pn.appendChild(el('p', 'muted small', t('no_data')));
-    o.totals.forEach(function (x) { pn.appendChild(kv(x[0], x[1], x[2])); });
-    m.appendChild(pn);
-    var br = el('div', 'btnrow');
-    br.appendChild(btn(t('stmt_print'), 'primary', function () {
-      printDoc(o.title, window.CBPrint.tableHtml({ title: o.title, lang: state.settings.lang, sub: o.sub, meta: o.info.concat(o.meta.slice(1)), blocks: o.blocks, note: '', sign: true }));
-    }));
-    br.appendChild(btn(t('stmt_csv'), '', function () { saveFile(o.file + '-' + L.todayStr() + '.csv', 'text/csv', L.rowsToCsv(o.csv)); }));
-    m.appendChild(br);
-    m.appendChild(btn(t('close'), 'block', close));
-    ov.appendChild(m);
-    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
-    document.body.appendChild(ov);
-  }
-
-  function pickSupplierStatement(p) {
-    var names = L.supplierNames(p);
-    if (!names.length) { toast(t('no_bills')); return; }
-    function show(name) {
-      var s = L.supplierStatement(p, name), label = name || t('uncategorized');
-      var head = [{ h: t('date') }, { h: t('description') }, { h: t('stmt_billed'), n: 1 }, { h: t('paid'), n: 1 }, { h: t('balance_due'), n: 1 }];
-      var rows = s.rows.map(function (r) { return [fmtDate(r.date), r.text, r.kind === 'bill' ? money(r.amount) : '', r.kind === 'pay' ? money(r.amount) : '', money(r.balance)]; });
-      statementModal({
-        title: t('supplier_stmt') + ': ' + label, sub: p.name + ' · ' + fmtDate(L.todayStr()),
-        rows: s.rows.map(function (r) { return { a: (r.kind === 'pay' ? t('paid') + ' · ' : '') + (r.text || label), b: fmtDate(r.date) + ' · ' + t('balance_due') + ' ' + money(r.balance), c: money(r.amount), cls: r.kind === 'pay' ? 'pos' : 'neg' }; }),
-        totals: [[t('stmt_billed'), money(s.billed)], [t('paid'), money(s.paid)], [t('balance_due'), money(s.balance), s.balance > 0 ? 'neg' : 'pos']],
-        info: projInfo(p), meta: [[t('project'), p.name], [t('supplier'), label]],
-        blocks: [{ head: head, rows: rows, totals: [[t('stmt_billed'), money(s.billed)], [t('paid'), money(s.paid)], [t('balance_due'), money(s.balance), 'total']] }],
-        csv: [head.map(function (h) { return h.h; })].concat(rows), file: 'statement-' + safeName(label)
-      });
-    }
-    if (names.length === 1) return show(names[0]);
-    actionSheet(t('supplier_stmt'), names.map(function (n) { return { label: n || t('uncategorized'), run: function () { show(n); } }; }));
-  }
-
-  function pickWorkerStatement(p, wk) {
-    function show(w, from, to) {
-      var s = L.workerStatement(p, w.id, from, to);
-      var head = [{ h: t('date') }, { h: t('days'), n: 1 }, { h: t('rate'), n: 1 }, { h: t('amount'), n: 1 }, { h: t('paid') }];
-      var rows = s.rows.map(function (r) { return [fmtDate(r.date), String(r.days), money(r.rate), money(r.amount), r.paid ? '✓' : '']; });
-      statementModal({
-        title: t('worker_stmt') + ': ' + w.name, sub: p.name + (from ? ' · ' + fmtDate(from) + ' – ' + fmtDate(to) : ''),
-        rows: s.rows.map(function (r) { return { a: fmtDate(r.date) + ' · ' + r.days + ' ' + t('days'), b: money(r.rate) + (r.paid ? ' · ✓ ' + t('paid') : ''), c: money(r.amount), cls: r.paid ? 'pos' : 'neg' }; }),
-        totals: [[t('days'), String(s.days)], [t('stmt_earned'), money(s.earned)], [t('paid'), money(s.paid)], [t('stmt_unpaid'), money(s.unpaid), s.unpaid > 0 ? 'neg' : 'pos']],
-        info: projInfo(p), meta: [[t('project'), p.name], [t('worker'), w.name + (w.role ? ' (' + w.role + ')' : '')]],
-        blocks: [{ head: head, rows: rows, totals: [[t('days'), String(s.days)], [t('stmt_earned'), money(s.earned)], [t('paid'), money(s.paid)], [t('stmt_unpaid'), money(s.unpaid), 'total']] }],
-        csv: [head.map(function (h) { return h.h; })].concat(rows), file: 'worker-' + safeName(w.name)
-      });
-    }
-    function pickRange(w) {
-      actionSheet(w.name, [
-        { label: t('stmt_this_week'), run: function () { show(w, wk.from, wk.to); } },
-        { label: t('stmt_this_month'), run: function () { var d = L.todayStr(); show(w, d.slice(0, 8) + '01', d.slice(0, 8) + '31'); } },
-        { label: t('stmt_all'), run: function () { show(w, '', ''); } }
-      ]);
-    }
-    if (p.workers.length === 1) return pickRange(p.workers[0]);
-    actionSheet(t('worker_stmt'), p.workers.map(function (w) { return { label: w.name, run: function () { pickRange(w); } }; }));
-  }
-
-  /* ---------- site diary ---------- */
-  var WEATHER_ICON = { sunny: '☀️', cloudy: '☁️', rain: '🌧️', windy: '💨', hot: '🥵' };
-  function secDiary(body, p) {
-    var pn = panel(t('diary'));
-    pn.appendChild(btn(t('diary_add'), 'primary block', function () { editDiary(p, null); }));
-    if ((p.diary || []).length) pn.appendChild(btn(t('diary_report'), 'block', function () { diaryReportPicker(p); }));
-    body.appendChild(pn);
-    var list = (p.diary || []).slice().sort(function (a, c) { return a.date < c.date ? 1 : a.date > c.date ? -1 : c.id - a.id; });
-    if (!list.length) body.appendChild(el('p', 'empty', t('diary_empty')));
-    list.forEach(function (d) {
-      var card = panel(null);
-      card.appendChild(el('h3', null, (WEATHER_ICON[d.weather] || '') + ' ' + fmtDate(d.date) + (d.workers ? ' · ' + d.workers + ' ' + t('diary_workers_short') : '')));
-      if (d.work) card.appendChild(el('p', null, d.work));
-      if (d.problems) card.appendChild(el('p', 'neg small', '⚠ ' + d.problems));
-      if (d.visitors) card.appendChild(el('p', 'muted small', t('diary_visitors') + ': ' + d.visitors));
-      thumbsOnly(card, d.photos);
-      card.appendChild(btn(t('edit'), '', function () { editDiary(p, d); }));
-      body.appendChild(card);
-    });
-  }
-
-  function editDiary(p, d) {
-    /* a new entry takes the number of workers from that day's attendance, and follows the date until a number is typed */
-    function present(date) { return p.attendance.filter(function (a) { return a.date === date && a.days > 0; }).length || ''; }
-    var isNew = !d, v0 = d || { date: L.todayStr(), weather: '', workers: present(L.todayStr()), work: '', problems: '', visitors: '' };
-    var filled = String(v0.workers);
-    var pst = newPhotoState(d ? d.photos : []);
-    openForm({
-      title: isNew ? t('diary_add') : t('edit'),
-      fields: [
-        { key: 'date', label: t('date'), type: 'date', value: v0.date, required: true, onChange: isNew ? function (date, set, get) { if (String(get('workers')) !== filled) return; filled = String(present(date)); set('workers', filled); } : null },
-        { key: 'weather', label: t('diary_weather'), type: 'select', value: v0.weather, options: [{ value: '', label: '—' }].concat(L.WEATHER.map(function (w) { return { value: w, label: WEATHER_ICON[w] + ' ' + t('wx_' + w) }; })) },
-        { key: 'workers', label: t('diary_workers'), type: 'number', min: 0, noCalc: true, value: v0.workers },
-        { key: 'work', label: t('diary_work'), type: 'text', value: v0.work, max: 1000 },
-        { key: 'problems', label: t('diary_problems'), type: 'text', value: v0.problems, max: 600 },
-        { key: 'visitors', label: t('diary_visitors'), type: 'text', value: v0.visitors, max: 200 },
-        { key: 'photos', type: 'photos', state: pst }
-      ],
-      onSubmit: function (v) {
-        var nd = L.sanitizeDiary({ id: d ? d.id : undefined, date: L.isDate(v.date) ? v.date : L.todayStr(), weather: v.weather, workers: v.workers, work: v.work, problems: v.problems, visitors: v.visitors, photos: pst.ids });
-        if (!nd) return t('required');
-        if (!p.diary) p.diary = [];
-        if (isNew) p.diary.push(nd); else p.diary[p.diary.indexOf(d)] = nd;
-        save(); renderAll();
-        return null;
-      },
-      onDelete: isNew ? null : function () {
-        if (!window.confirm(t('diary_confirm_delete'))) return false;
-        p.diary = p.diary.filter(function (x) { return x.id !== d.id; });
-        save(); renderAll();
-        /* its photos go too, except those still used elsewhere (a restored copy of the project, a restore point) */
-        var used = allPhotoIds(), points = rpAll();
-        Object.keys(points).forEach(function (k) { points[k].forEach(function (r) { try { used = used.concat(L.projectPhotoIds(JSON.parse(r.json))); } catch (e) { /* unreadable copy */ } }); });
-        deletePhotoIds((d.photos || []).filter(function (id) { return used.indexOf(id) < 0; }));
-        return true;
-      }
-    });
-  }
-
-  function diaryReportPicker(p) {
-    var d = L.todayStr();
-    function go(from, to, label) {
-      var list = L.diaryRange(p, from, to);
-      if (!list.length) { toast(t('no_data')); return; }
-      var head = [{ h: t('date') }, { h: t('diary_weather') }, { h: t('diary_workers_short'), n: 1 }, { h: t('diary_work') }, { h: t('diary_problems') }];
-      var rows = list.map(function (x) { return [fmtDate(x.date), x.weather ? t('wx_' + x.weather) : '', String(x.workers || ''), x.work, x.problems]; });
-      var title = t('diary_report') + ': ' + p.name;
-      printDoc(title, window.CBPrint.tableHtml({ title: title, lang: state.settings.lang, sub: label + ' · ' + fmtDate(from) + ' – ' + fmtDate(to), meta: projInfo(p), blocks: [{ head: head, rows: rows }], note: '', sign: true }));
-    }
-    var wk = L.weekRange(d);
-    actionSheet(t('diary_report'), [
-      { label: t('stmt_this_week'), run: function () { go(wk.from, wk.to, t('stmt_this_week')); } },
-      { label: t('stmt_this_month'), run: function () { go(d.slice(0, 8) + '01', d.slice(0, 8) + '31', t('stmt_this_month')); } },
-      { label: t('stmt_all'), run: function () { var all = L.diaryRange(p, '', ''); go(all[0].date, all[all.length - 1].date, t('stmt_all')); } }
-    ]);
-  }
-
-  /* ---------- search ---------- */
   function openSearch() {
     var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal importmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
@@ -1415,16 +1247,12 @@
     function render() {
       out.textContent = '';
       var r = L.searchAll(state, inp.value, 8);
-      var total = r.bills.length + r.certs.length + r.boq.length + r.diary.length;
+      var total = r.certs.length + r.boq.length;
       if (inp.value.trim().length >= 2 && !total) out.appendChild(el('p', 'muted small', t('search_none')));
-      group(t('bills'), r.bills.length);
-      r.bills.forEach(function (x) { line((x.bill.supplier || '') + (x.bill.desc ? ' – ' + x.bill.desc : ''), x.project + ' · ' + fmtDate(x.bill.date), money(x.bill.amount), function () { goProject(x.projectId, 'bills'); }); });
       group(t('client'), r.certs.length);
       r.certs.forEach(function (x) { line((L.certLabel(x.cert) || '') + ' ' + (x.cert.title || ''), x.project + ' · ' + fmtDate(x.cert.date), '', function () { goProject(x.projectId, 'client'); }); });
       group(t('boq'), r.boq.length);
       r.boq.forEach(function (x) { line((x.item.no || '') + ' ' + x.item.desc, x.project, '', function () { goProject(x.projectId, 'boq'); }); });
-      group(t('diary'), r.diary.length);
-      r.diary.forEach(function (x) { line(fmtDate(x.entry.date) + ' · ' + (x.entry.work || x.entry.problems || ''), x.project, '', function () { goProject(x.projectId, 'diary'); }); });
     }
     inp.addEventListener('input', render);
     ov.appendChild(m);
@@ -1477,8 +1305,8 @@
 
   /* the two parts of a project, each with its groups of pages. A page can stand in both: it is the same page with the same data. */
   var PARTS = {
-    bid: [{ id: 'price', secs: ['boq', 'rates', 'bills'] }, { id: 'plan', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }, { id: 'offer', secs: ['method', 'docs', 'submit', 'result'] }],
-    work: [{ id: 'money', secs: ['boq', 'progress', 'client', 'bills', 'budget', 'rates'] }, { id: 'site', secs: ['labour', 'diary'] }, { id: 'plan', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }]
+    bid: [{ id: 'price', secs: ['boq', 'rates'] }, { id: 'plan', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }, { id: 'offer', secs: ['method', 'docs', 'submit', 'result'] }],
+    work: [{ id: 'money', secs: ['boq', 'progress', 'client', 'rates'] }, { id: 'plan', secs: ['schedule', 'gantt', 'manpower', 'equipment', 'cashflow'] }]
   };
   function groupIn(part, sec) { return (PARTS[part] || []).filter(function (g) { return g.secs.indexOf(sec) >= 0; })[0]; }
   /* the part a page is shown in: the one the person is in, otherwise the one that fits the stage of the project */
@@ -1490,14 +1318,14 @@
   }
   /* Working opens with the contract. A project that has work in it already (made before the stages existed) keeps it open, so nothing is hidden. */
   function workShown(p) {
-    return L.dealStage(p) === 'contract' || p.certs.length > 0 || p.workers.length > 0 || p.diary.length > 0 || p.attendance.length > 0 || p.bills.some(function (b) { return b.code !== 'bid'; }) ||
-      p.boq.some(function (i) { return i.done > 0; }) || Object.keys(p.budgets || {}).some(function (k) { return p.budgets[k] > 0; }) || L.advanceCalc(p).received > 0;
+    return L.dealStage(p) === 'contract' || p.certs.length > 0 ||
+      p.boq.some(function (i) { return i.done > 0; }) || L.advanceCalc(p).received > 0;
   }
   /* the plan and the offer are made from the BoQ, so they open when it is locked. A project that already has work in it is not stopped. */
   function planShut(p, sec) { return ui.tab === 'bid' && L.dealStage(p) === 'boq' && !workShown(p) && (SCHED_SECTIONS.indexOf(sec) >= 0 || /^(method|docs|submit|result)$/.test(sec)); }
   function hasPlan(p) { return Object.keys((p.sched && p.sched.tasks) || {}).some(function (k) { return p.sched.tasks[k].dur > 0; }); }
   /* after the contract the bid is there to read: these pages are changed in Working */
-  function bidClosed(p) { return ui.tab === 'bid' && L.dealStage(p) === 'contract' && (ui.section === 'boq' || ui.section === 'bills' || SCHED_SECTIONS.indexOf(ui.section) >= 0); }
+  function bidClosed(p) { return ui.tab === 'bid' && L.dealStage(p) === 'contract' && (ui.section === 'boq' || SCHED_SECTIONS.indexOf(ui.section) >= 0); }
   function goTo(part, sec) { ui.tab = part; ui.section = sec; ui.listOpen = ''; showView('projects'); renderProjects(); window.scrollTo(0, 0); }
 
   var swipeSecs = [];
@@ -1543,13 +1371,12 @@
     if (ui.section === 'rates' && gsecs.indexOf('rates') < 0) ui.section = gsecs[0];
     /* who does not see costs does not open the sections that are only about money */
     if (!isDocOnly(p) && !seesCosts(p)) {
-      var MONEY = { rates: 1, client: 1, budget: 1, cashflow: 1, submit: 1, result: 1 }, inner = usable; usable = function (secs) { return inner(secs).filter(function (s) { return !MONEY[s]; }); };
+      var MONEY = { rates: 1, client: 1, cashflow: 1, submit: 1, result: 1 }, inner = usable; usable = function (secs) { return inner(secs).filter(function (s) { return !MONEY[s]; }); };
       gsecs = gsecs.filter(function (s) { return !MONEY[s]; });
       if (MONEY[ui.section]) ui.section = gsecs[0];
     }
     if (isDocOnly(p)) gsecs = ['design'];
     if (ui.section === 'design' && !p.design) ui.section = 'overview';
-    if (parts && ui.tab === 'work' && !seesCosts(p)) parts = parts.slice(1).concat(parts[0]);   // site staff: Site first
     if (parts && !isDocOnly(p)) {
       var ts = topStrip(p); if (ts) root.appendChild(ts);
       var ps = el('div', 'seg partseg');
@@ -1563,7 +1390,7 @@
     if (gsecs.length > 1 || parts) {
       var seg = el('div', 'seg subseg'), PG = { docs: 'pt_docs', submit: 'pt_submit', result: 'pt_result' };
       gsecs.forEach(function (sec) {
-        var label = SCHED_SECTIONS.indexOf(sec) >= 0 ? t('sec_' + sec) : sec === 'progress' ? t('progress_short') : sec === 'method' ? t('ms_short') : sec === 'bills' && ui.tab === 'bid' ? t('pt_bidcost') : PG[sec] ? t(PG[sec]) : t(sec);
+        var label = SCHED_SECTIONS.indexOf(sec) >= 0 ? t('sec_' + sec) : sec === 'progress' ? t('progress_short') : sec === 'method' ? t('ms_short') : PG[sec] ? t(PG[sec]) : t(sec);
         seg.appendChild(btn(label, ui.section === sec ? 'active' : '', function () { ui.section = sec; renderProjects(); }));
       });
       var bar = el('div', 'subbar'), wrapS = el('div', 'subwrap'), fade = el('span', 'subfade'), addFn = addAction(p);
@@ -1594,12 +1421,12 @@
       var cw = btn(t('pt_open_work'), '', function () { goTo('work', ui.section); }); cw.setAttribute('data-ro', '1'); cl.appendChild(cw); body.appendChild(cl);
     }
     if (SCHED_SECTIONS.indexOf(ui.section) >= 0) { window.CBSchedUI.render(ui.section, body, p, schedHelpers()); foldAllBar(body); return; }
-    ({ overview: secOverview, boq: secBoq, budget: secBudget, bills: secBills, client: secClient, progress: secProgress, labour: secLabour, diary: secDiary, design: secDesign, rates: secRates, method: secMethod, docs: secDocs, submit: secSubmit, result: secResult })[ui.section](body, p);
+    ({ overview: secOverview, boq: secBoq, client: secClient, progress: secProgress, design: secDesign, rates: secRates, method: secMethod, docs: secDocs, submit: secSubmit, result: secResult })[ui.section](body, p);
     foldAllBar(body);
   }
 
   /* shared projects: block the edit actions of the section a role may not change; reading, printing and exporting stay */
-  var SEC_AREAS = { overview: ['info'], design: ['info'], boq: ['b'], budget: ['info'], bills: ['l'], client: ['c', 'info'], progress: ['g'], labour: ['w', 'a'], diary: ['d'], books: ['info'], schedule: ['info'], gantt: ['info'], manpower: ['info'], equipment: ['info'], cashflow: ['info'] };
+  var SEC_AREAS = { overview: ['info'], design: ['info'], boq: ['b'], client: ['c', 'info'], progress: ['g'], books: ['info'], schedule: ['info'], gantt: ['info'], manpower: ['info'], equipment: ['info'], cashflow: ['info'] };
   function sectionWritable(p, sec) {
     var role = curRole(p);
     if (L.dealStage(p) === 'lost') return false;   // a lost bid is kept to read
@@ -1613,7 +1440,7 @@
     if (!p || (!p.sync && !gone && !shut) || !(pop || $('projDetail').contains(ev.target)) || (!shut && sectionWritable(p, pop ? 'overview' : ui.section))) return;
     var tg = ev.target.closest && ev.target.closest('button, .boqrow, .pay, input, select, textarea, label, [role=button]');
     if (!tg) return;
-    var safe = ['print_statement', 'export_report', 'export_boq', 'export_boq_xlsx', 'print', 'export_cert_xlsx', 'stmt_print', 'stmt_csv', 'diary_report', 'supplier_stmt', 'worker_stmt'].map(function (k) { return t(k); });
+    var safe = ['print_statement', 'export_report', 'export_boq', 'export_boq_xlsx', 'print', 'export_cert_xlsx'].map(function (k) { return t(k); });
     if (shut && (tg.hasAttribute('aria-expanded') || tg.closest('.blockrow, summary, .foldall'))) return;   // folding is reading
     if (tg.closest('.seg') || tg.classList.contains('backlink') || tg.closest('[data-ro]') || safe.indexOf((tg.textContent || '').trim()) >= 0) return;
     ev.stopPropagation(); ev.preventDefault();
@@ -1664,15 +1491,14 @@
   }
 
   /* --- overview --- */
-  /* what needs the manager's attention in one project: unpaid and due items, late tasks, budget overrun */
+  /* what needs the manager's attention in one project: unpaid and due items, late tasks */
   function attentionPanel(p, s) {
     var rmap = remMap(), today0 = L.todayStr(), costs = seesCosts(p), rows = [];
     if (costs) rows = L.reminders(state, today0, 7).filter(function (r) { return r.projectId === p.id && !L.reminderHidden(rmap, L.reminderKey(r), today0); });
     var nOver = rows.filter(function (r) { return r.level === 'overdue'; }).length, nSoon = rows.filter(function (r) { return r.level === 'soon'; }).length;
     var late = 0;
     try { if (window.CBSched && p.sched && p.boq.length && (L.workOpen(p) || !p.deal)) late = window.CBSched.progress(p).lateCount || 0; } catch (e) { late = 0; }
-    var over = costs && s.budgetTotal > 0 && s.costTotal > s.budgetTotal;
-    var n = rows.length + (late ? 1 : 0) + (over ? 1 : 0);
+    var n = rows.length + (late ? 1 : 0);
     var parts = [];
     if (nOver) parts.push(t('na_overdue', { n: nOver }));
     if (nSoon) parts.push(t('na_soon', { n: nSoon }));
@@ -1680,7 +1506,6 @@
     var pn = panel(t('na_title'), { key: 'ov_attn', open: n > 0, sum: n ? parts.join(' · ') || String(n) : '✔' });
     pn._n = n; pn._sum = parts.join(' · ') || String(n);
     if (!n) { pn.appendChild(el('p', 'muted small', t('na_clear'))); return pn; }
-    if (over) pn.appendChild(el('div', 'warn', t('over_budget', { n: money(L.round2(s.costTotal - s.budgetTotal)) })));
     if (late) {
       var lr = el('button', 'remrow overdue'); lr.type = 'button';
       var tx = el('span', 'stext'); tx.appendChild(el('b', null, t('na_late', { n: late })));
@@ -1691,7 +1516,7 @@
     rows.slice(0, 6).forEach(function (r) {
       var row = el('button', 'remrow ' + r.level); row.type = 'button';
       var tx2 = el('span', 'stext');
-      tx2.appendChild(el('b', null, r.kind === 'wages' ? t('fc_wages') : r.kind === 'advance' ? t('adv_title') : r.kind === 'retention' ? t('ret_title') : (r.kind === 'cert' ? t('unpaid_cert') + ': ' : '') + (r.who || '')));
+      tx2.appendChild(el('b', null, r.kind === 'advance' ? t('adv_title') : r.kind === 'retention' ? t('ret_title') : (r.kind === 'cert' ? t('unpaid_cert') + ': ' : '') + (r.who || '')));
       tx2.appendChild(el('small', 'muted', [r.desc, r.due ? t('due_label') + ' ' + fmtDate(r.due) : ''].filter(Boolean).join(' · ')));
       dueBadge(tx2, r);
       row.appendChild(tx2);
@@ -1708,7 +1533,6 @@
       var bq = L.boqSummary(p), days = 0; try { days = hasPlan(p) ? window.CBSched.compute(p).workDays : 0; } catch (e) { days = 0; }
       if (seesCosts(p)) k(t('pp_offer'), money(p.deal && p.deal.sub ? p.deal.sub.sum : bq.total));
       k(t('boq_items_t'), String(bq.count)); k(t('pp_days'), days ? String(days) : '\u2013');
-      if (seesCosts(p)) k(t('code_bid'), money(L.bidCosts(p)));
       return g;
     }
     var phys = seesCosts(p) ? s.physicalPct : L.boqSummary(p).pct;
@@ -1716,7 +1540,6 @@
     if (seesCosts(p)) {
       k(t('certified'), money(s.certified));
       k(t('due_from_client'), money(s.clientOutstanding), s.clientOutstanding > 0 ? 'pos' : '');
-      k(t('actual_cost'), money(s.costTotal) + (s.budgetTotal > 0 ? ' / ' + money(s.budgetTotal) : ''), s.budgetTotal > 0 && s.costTotal > s.budgetTotal ? 'neg' : '');
     }
     return g;
   }
@@ -1773,7 +1596,7 @@
     }
     var use = MS.shown(p, pl), miss = MS.missing(p, pl);
     pn.appendChild(kv(t('ms_ready'), (use.length - miss.length) + ' / ' + use.length));
-    pn.appendChild(budgetBar(use.length - miss.length, use.length || 1));
+    pn.appendChild(progressBar(use.length - miss.length, use.length || 1));
     pn.appendChild(el('p', 'muted small', t('ms_note')));
     if (pl.unplanned) pn.appendChild(el('div', 'warn', t('ms_unplanned', { n: pl.unplanned })));
     var r1 = el('div', 'btnrow'), w = btn('📄 Word', 'primary', function () { msExport(p, true); }), pr = btn('🖨 ' + t('print'), '', function () { msExport(p, false); });
@@ -1871,7 +1694,7 @@
     function draw() {
       var c, parts = bidParts(p); m.textContent = ''; if (p.bid && p.bid.docs) docs = p.bid.docs;
       c = parts.filter(function (x) { return x.ok; }).length + docs.filter(function (x) { return /ok|soon/.test(MS.docState(x, td)); }).length;
-      m.appendChild(el('h2', null, '📁 ' + t('bdoc_title'))); m.appendChild(kv(t('bdoc_ready'), c + ' / ' + (parts.length + docs.length))); m.appendChild(budgetBar(c, parts.length + docs.length || 1));
+      m.appendChild(el('h2', null, '📁 ' + t('bdoc_title'))); m.appendChild(kv(t('bdoc_ready'), c + ' / ' + (parts.length + docs.length))); m.appendChild(progressBar(c, parts.length + docs.length || 1));
       var box = el('div', 'importlist');
       box.appendChild(el('div', 'progHead', t('bdoc_app')));
       parts.forEach(function (x) {
@@ -2040,48 +1863,6 @@
     c.appendChild(kv(t('advance_balance'), money(s.advanceBalance)));
     body.appendChild(c);
 
-    var k = panel(t('cost_section'), { key: 'ov_cost', sum: money(s.costTotal) + (s.budgetTotal > 0 ? ' / ' + money(s.budgetTotal) : '') });
-    if (s.budgetTotal > 0) {
-      k.appendChild(kv(t('budget_total'), money(s.budgetTotal)));
-      k.appendChild(kv(t('actual_cost'), money(s.costTotal)));
-      k.appendChild(kv(t('remaining'), money(s.budgetRemaining), s.budgetRemaining < 0 ? 'neg' : 'pos'));
-      k.appendChild(budgetBar(s.costTotal, s.budgetTotal));
-    } else {
-      k.appendChild(kv(t('actual_cost'), money(s.costTotal)));
-    }
-    k.appendChild(kv(t('owed'), money(s.owed), s.owed > 0 ? 'neg' : ''));
-    k.appendChild(kv(t('margin'), money(s.margin), s.margin < 0 ? 'neg' : 'pos'));
-    k.appendChild(el('p', 'note', t('cost_note')));
-    body.appendChild(k);
-
-    var pf = L.profitOutlook(state, p.id), pp = panel(t('profit_title'), { key: 'ov_profit', sum: pf.cost > 0 ? money(pf.profitNow) : t('pf_add_costs') });
-    pp.appendChild(kv(t('pf_certified'), money(pf.certified)));
-    pp.appendChild(kv(t('pf_cost'), money(pf.cost)));
-    pp.appendChild(kv(t('pf_profit_now'), pf.cost > 0 ? money(pf.profitNow) + (pf.certified > 0 ? ' (' + pf.marginNow + '%)' : '') : t('pf_add_costs'), pf.cost > 0 ? (pf.profitNow < 0 ? 'neg' : 'pos') : 'muted'));
-    pp.appendChild(kv(t('pf_progress'), pf.physicalPct + '% ' + t('pf_work') + ' · ' + pf.spentPct + '% ' + t('pf_spent')));
-    if (pf.forecastProfit !== null) {
-      pp.appendChild(kv(t('pf_forecast_cost'), money(pf.forecastCost)));
-      pp.appendChild(kv(t('pf_forecast_profit'), money(pf.forecastProfit) + ' (' + pf.forecastMargin + '%)', pf.forecastProfit < 0 ? 'neg' : 'pos'));
-    }
-    if (pf.budgetProfit !== null) pp.appendChild(kv(t('pf_budget_profit'), money(pf.budgetProfit), pf.budgetProfit < 0 ? 'neg' : 'pos'));
-    if (pf.warn) pp.appendChild(el('div', 'warn', t('pf_warn_' + pf.warn)));
-    if (pf.shares.length) {
-      pp.appendChild(el('h3', null, t('pf_where')));
-      pf.shares.forEach(function (x) {
-        pp.appendChild(kv(codeLabel(x.code) + ' (' + x.pct + '%)', money(x.amount) + (x.over ? ' ⚠' : ''), x.over ? 'neg' : ''));
-      });
-    }
-    var cs = L.costBySection(state, p.id);
-    if (cs && cs.sections.length) {
-      pp.appendChild(el('h3', null, t('pf_sections')));
-      cs.sections.forEach(function (s) {
-        pp.appendChild(kv(s.label.slice(0, 40) + (s.budget > 0 ? ' (' + s.pct + '%)' : ''), money(s.cost) + (s.budget > 0 ? ' / ' + money(s.budget) : '') + (s.over ? ' ⚠' : ''), s.over ? 'neg' : ''));
-      });
-      if (cs.untagged > 0) pp.appendChild(kv(t('pf_untagged'), money(cs.untagged)));
-    }
-    pp.appendChild(el('p', 'note', t('pf_note')));
-    body.appendChild(pp);
-
     var ph = panel(t('site_photos'));
     var holder = el('div');
     photoWidget(holder, newPhotoState(p.photos), function (ids) { p.photos = L.photoIds(ids); save(); }, false);
@@ -2093,7 +1874,7 @@
     row.appendChild(btn(t('edit_project'), 'keep', function () { editProject(p); }));
     if (p.boq.some(function (i) { return i.unit; })) row.appendChild(btn('📋 ' + t('tpl_save'), '', function () { saveAsTemplate(p); }));
     row.appendChild(btn(t('export_report'), '', function () {
-      saveFile('cashbook-project-' + safeName(p.name) + '-' + L.todayStr() + '.csv', 'text/csv', L.projectReportCsv(state, p.id));
+      saveFile('constructionpm-project-' + safeName(p.name) + '-' + L.todayStr() + '.csv', 'text/csv', L.projectReportCsv(state, p.id));
     }));
     foldRow(row); body.appendChild(row);
     if (window.__projectPendPanel) { var pendP = window.__projectPendPanel(p); if (pendP) body.appendChild(pendP); }
@@ -2124,7 +1905,7 @@
   function secBoqSimple(body, p) {
     var s = L.boqSummary(p);
     var pay = ui.tab === 'work', pn = panel(t('boq_title'), { key: 'boq_sum', sum: pay ? pct(s.pct) : t('boq_items_n', { n: s.count }) });
-    if (pay) { pn.appendChild(kv(t('physical_pct'), pct(s.pct))); pn.appendChild(budgetBar(s.pct, 100)); } else pn.appendChild(kv(t('boq_items_t'), String(s.count)));
+    if (pay) { pn.appendChild(kv(t('physical_pct'), pct(s.pct))); pn.appendChild(progressBar(s.pct, 100)); } else pn.appendChild(kv(t('boq_items_t'), String(s.count)));
     body.appendChild(pn);
     if (pay && canWrite(p, 'g') && p.boq.some(function (i) { return L.isItemRow(i); })) {   // measuring belongs to Working
       var trio0 = el('div', 'btnrow boqtrio');
@@ -2208,7 +1989,7 @@
       var due = Math.max(0, L.round2(s.earned - L.certifiedWork(p)));
       pn.appendChild(kv(t('work_value'), money(s.earned)));
       pn.appendChild(kv(t('physical_pct'), pct(s.pct)));
-      pn.appendChild(budgetBar(s.earned, s.total || 1));
+      pn.appendChild(progressBar(s.earned, s.total || 1));
       pn.appendChild(kv(t('certified'), money(sm.certified)));
       pn.appendChild(kv(t('py_not_yet'), money(due), due > 0 ? 'pos' : ''));
     } else pn.appendChild(kv(t('boq_items_t'), String(s.count)));
@@ -2340,7 +2121,7 @@
         var x = per[it.id] || { prev: 0, cur: 0, total: 0 }, ratio = it.qty > 0 ? it.done / it.qty : 0;
         r.appendChild(el('div', 'payline', t('py_prev') + ' ' + qf(x.prev) + ' · ' + t('py_cur') + ' ' + qf(x.cur) + ' · ' + t('py_total') + ' ' + qf(x.total) + ' ' + it.unit));
         minis.forEach(function (b) { dn.appendChild(b); });
-        dn.appendChild(budgetBar(Math.min(it.done, it.qty), it.qty || 1));
+        dn.appendChild(progressBar(Math.min(it.done, it.qty), it.qty || 1));
         dn.appendChild(el('small', null, pct(ratio * 100))); r.appendChild(dn);
       } else if (minis.length) { minis.forEach(function (b) { dn.appendChild(b); }); r.appendChild(dn); }
       if (pay && it.done > it.qty) r.appendChild(el('div', 'overqty', t('over_qty')));
@@ -2774,7 +2555,6 @@
     if (seesCosts(p)) {
       if (sub) c.appendChild(kv(t('bd_ours'), money(sub.sum)));
       if (lo.sum > 0) { c.appendChild(kv(t('bd_winner'), money(lo.sum))); if (sub && sub.sum > 0) c.appendChild(kv(t('bd_gap'), pct(L.round2((sub.sum - lo.sum) / lo.sum * 100)))); }
-      c.appendChild(kv(t('code_bid'), money(L.bidCosts(p))));
     }
     c.appendChild(el('p', 'muted small', t('bd_readonly')));
     if (isOwner(p)) [[t('bd_copy'), 'primary', function () { copyBid(p); }], [t('bd_reopen'), '', function () { if (window.confirm(t('bd_reopen_ask'))) { L.dealStep(p, 'reopen', { by: meName() }, Date.now()); save(); renderAll(); } }]].forEach(function (x) {
@@ -2871,7 +2651,7 @@
       if (ui.tab === 'work') {
       pane.appendChild(kv(t('done_to_date'), String(it.done || 0)));
       var ratio = it.qty > 0 ? it.done / it.qty * 100 : 0;
-      pane.appendChild(budgetBar(Math.min(it.done || 0, it.qty || 1), it.qty || 1));
+      pane.appendChild(progressBar(Math.min(it.done || 0, it.qty || 1), it.qty || 1));
       pane.appendChild(kv('%', pct(ratio)));
       pane.appendChild(kv(t('work_value'), money(L.itemEarned(it))));
       }
@@ -3351,49 +3131,6 @@
     reader.readAsText(file);
   });
 
-  /* --- budget --- */
-  function secBudget(body, p) {
-    var s = L.projectSummary(state, p.id);
-    var pn = panel(t('budget_by_code'), { key: 'budget_code', sum: '' });
-    L.CODES.forEach(function (c) {
-      var budget = p.budgets[c] || 0, actual = s.costByCode[c];
-      if (!budget && !actual) return;
-      var row = el('div', 'bar-row');
-      var top = el('div', 'bar-top');
-      top.appendChild(el('span', null, codeLabel(c)));
-      var right = money(actual) + (budget ? ' / ' + money(budget) : ' (' + t('no_budget') + ')');
-      var span = el('span', null, right);
-      if (budget && actual > budget) span.style.color = 'var(--out)';
-      top.appendChild(span);
-      row.appendChild(top);
-      if (budget) row.appendChild(budgetBar(actual, budget));
-      pn.appendChild(row);
-    });
-    pn.appendChild(kv(t('budget_total'), money(s.budgetTotal), 'total'));
-    pn.appendChild(kv(t('actual_cost'), money(s.costTotal)));
-    pn.appendChild(kv(t('remaining'), money(s.budgetRemaining), s.budgetTotal > 0 ? (s.budgetRemaining < 0 ? 'neg' : 'pos') : ''));
-    body.appendChild(pn);
-    body.appendChild(btn(t('edit_budget'), 'primary block', function () { editBudget(p); }));
-  }
-
-  function editBudget(p) {
-    openForm({
-      title: t('edit_budget'),
-      fields: L.CODES.map(function (c) {
-        return { key: c, label: codeLabel(c), type: 'number', min: 0, value: p.budgets[c] || '' };
-      }),
-      onSubmit: function (v) {
-        var b = {};
-        L.CODES.forEach(function (c) { if (v[c] > 0) b[c] = L.round2(v[c]); });
-        p.budgets = b;
-        save(); renderAll();
-        return null;
-      },
-      focus: false
-    });
-  }
-
-  /* --- project details --- */
   function projectFields(p) {
     return [
       { key: 'name', label: t('proj_name'), type: 'text', value: p.name, required: true },
@@ -3681,112 +3418,6 @@
     });
   }
 
-  /* --- supplier bills --- */
-  function secBills(body, p) {
-    var bidOnly = ui.tab === 'bid', shownBills = bidOnly ? p.bills.filter(function (b) { return b.code === 'bid'; }) : p.bills;   // in Bidding only the costs of the bid
-    if (bidOnly) body.appendChild(kv(t('code_bid'), money(L.bidCosts(p)), 'total'));
-    var sb = L.supplierBalances(bidOnly ? Object.assign({}, p, { bills: shownBills }) : p);
-    var pn = panel(t('unpaid_suppliers'));
-    if (!sb.length) pn.appendChild(el('p', 'muted small', t('no_data')));
-    sb.forEach(function (x) { pn.appendChild(kv(x.supplier || t('uncategorized'), money(x.balance), 'neg')); });
-    if (sb.length || shownBills.length) pn.appendChild(btn(t('supplier_stmt'), 'block', function () { pickSupplierStatement(p); }));
-    body.appendChild(pn);
-
-    if (!shownBills.length) body.appendChild(el('p', 'empty', t('no_bills')));
-    var billGrid = el('div', 'cardgrid'); body.appendChild(billGrid);
-    shownBills.slice().sort(function (a, c) { return a.date < c.date ? 1 : a.date > c.date ? -1 : c.id - a.id; }).forEach(function (bill) {
-      var card = panel(null);
-      card.appendChild(el('h3', null, (bill.supplier || t('uncategorized')) + (bill.desc ? ' – ' + bill.desc : '')));
-      card.appendChild(el('div', 'muted small', fmtDate(bill.date) + ' · ' + codeLabel(bill.code)));
-      card.appendChild(kv(t('bill_amount'), money(bill.amount)));
-      thumbsOnly(card, bill.photos);
-      card.appendChild(kv(t('paid'), money(L.billPaid(bill))));
-      var bal = L.billBalance(bill);
-      card.appendChild(kv(t('balance_due'), money(bal), bal > 0 ? 'neg' : 'pos'));
-      bill.payments.forEach(function (pay) {
-        var r = el('div', 'pay');
-        r.appendChild(el('span', null, fmtDate(pay.date) + ' · ' + money(pay.amount)));
-        r.appendChild(btn('✕', '', function () {
-          if (!window.confirm(t('confirm_remove_payment'))) return;
-          bill.payments = bill.payments.filter(function (x) { return x.id !== pay.id; });
-          save(); renderAll();
-        }));
-        card.appendChild(r);
-      });
-      var row = el('div', 'btnrow');
-      if (bal > 0) row.appendChild(btn(t('pay'), 'primary', function () { payBill(p, bill); }));
-      row.appendChild(btn(t('edit_bill'), '', function () { editBill(p, bill); }));
-      card.appendChild(row);
-      billGrid.appendChild(card);
-    });
-  }
-
-  function codeOptions() {
-    return L.CODES.map(function (c) { return { value: c, label: codeLabel(c) }; });
-  }
-
-  function editBill(p, bill) {
-    var isNew = !bill;
-    var b = bill || { date: L.todayStr(), supplier: '', code: L.dealStage(p) === 'boq' || L.dealStage(p) === 'bid' ? 'bid' : 'materials', desc: '', amount: '', due: '' };
-    var pst = newPhotoState(bill ? bill.photos : []);
-    openForm({
-      title: isNew ? t('add_bill') : t('edit_bill'),
-      fields: [
-        { key: 'date', label: t('date'), type: 'date', value: b.date, required: true },
-        { key: 'supplier', label: t('supplier'), type: 'text', value: b.supplier, required: true },
-        { key: 'code', label: t('cost_code'), type: 'select', options: codeOptions(), value: b.code }
-      ].concat(L.costSections(p).length ? [{ key: 'sec', label: t('boq_section'), type: 'select', options: [{ value: '', label: t('none_opt') }].concat(L.costSections(p).map(function (s) { return { value: String(s.id), label: s.label.slice(0, 60) }; })), value: b.sec ? String(b.sec) : '' }] : []).concat([
-        { key: 'desc', label: t('description'), type: 'text', value: b.desc, max: 80 },
-        { key: 'amount', label: t('bill_amount'), type: 'number', min: 0.01, value: b.amount, required: true },
-        { key: 'due', label: t('due_date'), type: 'date', value: b.due || '' },
-        { key: 'photos', type: 'photos', state: pst }
-      ]),
-      onSubmit: function (v) {
-        var date = L.isDate(v.date) ? v.date : L.todayStr();
-        if (isNew) {
-          var nb = L.sanitizeBill({ date: date, supplier: v.supplier, sec: Number(v.sec) || 0, code: v.code, desc: v.desc, amount: v.amount, due: v.due, photos: pst.ids });
-          if (!nb) return t('required');
-          p.bills.push(nb);
-        } else {
-          bill.date = date; bill.supplier = v.supplier.slice(0, 60); bill.code = v.code; bill.sec = Number(v.sec) || 0; bill.desc = v.desc.slice(0, 80);
-          bill.amount = L.round2(v.amount);
-          bill.due = L.isDate(v.due) ? v.due : '';
-          bill.photos = L.photoIds(pst.ids);
-        }
-        save(); renderAll();
-        return null;
-      },
-      onDelete: isNew ? null : function () {
-        if (!window.confirm(t('confirm_delete_bill'))) return false;
-        trashPut('bill', (bill.supplier || '') + ' ' + (bill.desc || ''), bill, { projectId: p.id }, bill.photos);
-        p.bills = p.bills.filter(function (x) { return x.id !== bill.id; });
-        save(); renderAll(); undoToast();
-        return true;
-      }
-    });
-  }
-
-  function payBill(p, bill) {
-    var bal = L.billBalance(bill);
-    openForm({
-      title: t('pay') + ': ' + (bill.supplier || ''),
-      fields: [
-        { key: 'date', label: t('payment_date'), type: 'date', value: L.todayStr(), required: true },
-        { key: 'amount', label: t('pay_amount'), type: 'number', min: 0.01, value: bal, required: true }
-      ],
-      onSubmit: function (v) {
-        var date = L.isDate(v.date) ? v.date : L.todayStr();
-        var amount = L.round2(v.amount);
-        if (!window.confirm(t('cf_pay_bill', { amount: money(amount), name: bill.supplier || bill.desc || '' }))) return '\u00a0';
-        var pay = { id: L.newId(), date: date, amount: amount };
-        bill.payments.push(L.sanitizePayment(pay));
-        save(); renderAll();
-        return null;
-      }
-    });
-  }
-
-  /* --- client certificates --- */
   function secClient(body, p) {
     var s = L.projectSummary(state, p.id);
     var info = panel(t('client_section'), { key: 'client_tab', sum: money(p.contractSum) });
@@ -4264,118 +3895,6 @@
     });
   }
 
-  /* --- labour --- */
-  function secLabour(body, p) {
-    var wk = L.weekRange(ui.labourDate);
-    var nav = el('div', 'monthnav');
-    nav.appendChild(btn('‹', 'icon', function () { ui.labourDate = addDays(ui.labourDate, -7); renderProjects(); }));
-    nav.appendChild(el('strong', null, t('week') + ' ' + fmtDate(wk.from) + ' – ' + fmtDate(wk.to)));
-    nav.appendChild(btn('›', 'icon', function () { ui.labourDate = addDays(ui.labourDate, 7); renderProjects(); }));
-    body.appendChild(nav);
-
-    var pn = panel(t('attendance'));
-    var dateRow = el('label', 'field');
-    dateRow.appendChild(el('span', null, t('date')));
-    var di = document.createElement('input');
-    di.type = 'date';
-    di.value = ui.labourDate;
-    di.addEventListener('change', function () { if (L.isDate(di.value)) { ui.labourDate = di.value; renderProjects(); } });
-    dateRow.appendChild(di);
-    makeDate(di, false);
-    pn.appendChild(dateRow);
-
-    if (!p.workers.length) pn.appendChild(el('p', 'muted small', t('no_workers')));
-    else pn.appendChild(btn(t('worker_stmt'), 'block', function () { pickWorkerStatement(p, wk); }));
-    p.workers.forEach(function (w) {
-      var row = p.attendance.filter(function (a) { return a.workerId === w.id && a.date === ui.labourDate; })[0] || null;
-      var line = el('div', 'attrow');
-      var meta = el('div', 'meta');
-      meta.appendChild(el('div', 'title', w.name));
-      meta.appendChild(el('div', 'detail', (w.role ? w.role + ' · ' : '') + (seesCosts(p) ? money(row ? row.rate : w.rate) : '')));
-      meta.style.cursor = 'pointer';
-      meta.addEventListener('click', function () { editWorker(p, w); });
-      line.appendChild(meta);
-      var inp = document.createElement('input');
-      inp.type = 'number'; inp.min = '0'; inp.max = '3'; inp.step = '0.5'; inp.inputMode = 'decimal';
-      inp.placeholder = '0';
-      inp.value = row ? row.days : '';
-      inp.setAttribute('aria-label', w.name + ' – ' + t('days'));
-      if (row && row.paid) { inp.disabled = true; line.appendChild(el('span', 'paidmark', '✓')); }
-      inp.addEventListener('change', function () {
-        var days = Math.min(3, Math.max(0, parseFloat(inp.value) || 0));
-        days = Math.round(days * 2) / 2;
-        p.attendance = p.attendance.filter(function (a) { return !(a.workerId === w.id && a.date === ui.labourDate); });
-        if (days > 0) {
-          var a = L.sanitizeAttendance({ id: L.newId(), date: ui.labourDate, workerId: w.id, days: days, rate: w.rate, paid: false });
-          if (a) p.attendance.push(a);
-        }
-        save(); renderProjects();
-      });
-      line.appendChild(inp);
-      pn.appendChild(line);
-    });
-    body.appendChild(pn);
-
-    if (!seesCosts(p)) return;
-    var pr = L.payroll(p, wk.from, wk.to);
-    var sum = panel(t('unpaid_wages'));
-    if (!pr.rows.length) sum.appendChild(el('p', 'muted small', t('no_unpaid')));
-    pr.rows.forEach(function (r) { sum.appendChild(kv(r.name + ' · ' + r.days + ' ' + t('days'), money(r.amount))); });
-    if (pr.rows.length) {
-      sum.appendChild(kv(t('unpaid_wages'), money(pr.total), 'total'));
-      sum.appendChild(btn(t('mark_week_paid'), 'primary block', function () { payWeek(p, wk, pr); }));
-    }
-    body.appendChild(sum);
-  }
-
-  function editWorker(p, w) {
-    var isNew = !w;
-    var x = w || { name: '', role: '', rate: '' };
-    openForm({
-      title: isNew ? t('add_worker') : t('edit_worker'),
-      fields: [
-        { key: 'name', label: t('worker_name'), type: 'text', value: x.name, required: true },
-        { key: 'role', label: t('role'), type: 'text', value: x.role, max: 40 },
-        { key: 'rate', label: t('daily_rate'), type: 'number', min: 0, value: x.rate, hidden: !seesCosts(p) }
-      ].filter(function (f) { return !f.hidden; }),
-      onSubmit: function (v) {
-        if (isNew) {
-          var nw = L.sanitizeWorker({ name: v.name, role: v.role, rate: seesCosts(p) ? v.rate : 0 });
-          if (!nw) return t('required');
-          p.workers.push(nw);
-        } else {
-          w.name = v.name.slice(0, 60); w.role = v.role.slice(0, 40); if (seesCosts(p)) w.rate = Math.max(0, L.round2(v.rate));
-        }
-        save(); renderAll();
-        return null;
-      },
-      onDelete: isNew ? null : function () {
-        if (!window.confirm(t('confirm_delete_worker'))) return false;
-        p.workers = p.workers.filter(function (a) { return a.id !== w.id; });
-        p.attendance = p.attendance.filter(function (a) { return a.workerId !== w.id; });
-        save(); renderAll();
-        return true;
-      }
-    });
-  }
-
-  function payWeek(p, wk, pr) {
-    openForm({
-      title: t('mark_week_paid'),
-      fields: [
-        { type: 'note', text: t('pay_wages_note', { from: fmtDate(wk.from), to: fmtDate(wk.to), total: money(pr.total) }) },
-        { key: 'date', label: t('payment_date'), type: 'date', value: L.todayStr(), required: true }
-      ],
-      onSubmit: function (v) {
-        var date = L.isDate(v.date) ? v.date : L.todayStr();
-        if (!window.confirm(t('cf_wages', { total: money(pr.total), from: fmtDate(wk.from), to: fmtDate(wk.to) }))) return '\u00a0';
-        L.markPaid(p, wk.from, wk.to);
-        save(); renderAll();
-        return null;
-      }
-    });
-  }
-
   /* --- linked books --- */
   /* ---------- spaces: Home, Design Documents, Contract Projects ---------- */
   function applySpace() {
@@ -4539,8 +4058,8 @@
   function addAction(p) {
     /* planning adds a task that is not in the BoQ; BoQ items are added in the BoQ */
     var planAdd = function () { window.CBSchedUI.addTask(p, schedHelpers()); };
-    return ({ overview: function () { editProject(p); }, boq: function () { editRow(p, null, null, 'item'); }, budget: function () { editBudget(p); }, bills: function () { editBill(p, null); },
-         client: function () { editCert(p, null); }, labour: function () { editWorker(p, null); },
+    return ({ overview: function () { editProject(p); }, boq: function () { editRow(p, null, null, 'item'); },
+         client: function () { editCert(p, null); },
          schedule: planAdd, gantt: planAdd, manpower: planAdd, equipment: planAdd })[ui.section] || null;
   }
   $('fab').addEventListener('click', function () {
@@ -4549,24 +4068,20 @@
     var act = addAction(p); if (act) act();
   });
 
-  /* ---------- reminders: unpaid bills and certificates ---------- */
-  var REM_KEY = 'cashbook.rem.v1', NOTIF_KEY = 'cashbook.notif.v1';
+  /* ---------- reminders: certificates, advance and retention ---------- */
+  var REM_KEY = 'cpm.rem.v1', NOTIF_KEY = 'cpm.notif.v1';
   function remMap() { try { return JSON.parse(localStorage.getItem(REM_KEY)) || {}; } catch (e) { return {}; } }
   function remSave(m) { try { localStorage.setItem(REM_KEY, JSON.stringify(m)); } catch (e) { /* ignore */ } renderReminders(); }
   function notifOn() { try { return localStorage.getItem(NOTIF_KEY) === '1'; } catch (e) { return false; } }
 
   function openReminderTarget(r) {
     ui.projectId = r.projectId;
-    ui.section = r.kind === 'cert' || r.kind === 'advance' || r.kind === 'retention' ? 'client' : r.kind === 'wages' ? 'labour' : 'bills';
+    ui.section = 'client';
     showView('projects'); renderProjects(); renderReminders(); window.scrollTo(0, 0);
   }
   function reminderActions(r) {
     var p = projectById(r.projectId), key = L.reminderKey(r), items = [];
     items.push({ label: t('rem_open'), run: function () { openReminderTarget(r); } });
-    if (p && r.kind === 'bill') {
-      var bill = p.bills.filter(function (b) { return b.id === r.id; })[0];
-      if (bill) items.push({ label: t('rem_paid'), run: function () { payBill(p, bill); } });
-    }
     if (p && r.kind === 'cert') {
       var cert = p.certs.filter(function (c) { return c.id === r.id; })[0];
       if (cert) items.push({ label: t('rem_received'), run: function () { receiveCert(p, cert); } });
@@ -4596,10 +4111,10 @@
           var title, text;
           if (e.kind === 'summary') {
             title = t('nt_summary_title', { n: e.n });
-            text = (e.overdue ? t('nt_overdue', { n: e.overdue }) + '. ' : '') + e.items.map(function (r) { return (r.kind === 'wages' ? t('fc_wages') : r.kind === 'advance' ? t('adv_title') : r.kind === 'retention' ? t('ret_title') : r.who || r.desc || '') + ' ' + money(r.amount); }).join(', ');
+            text = (e.overdue ? t('nt_overdue', { n: e.overdue }) + '. ' : '') + e.items.map(function (r) { return (r.kind === 'advance' ? t('adv_title') : r.kind === 'retention' ? t('ret_title') : r.who || r.desc || '') + ' ' + money(r.amount); }).join(', ');
           } else {
             var r = e.item;
-            title = (r.kind === 'cert' ? t('nt_due_cert') : r.kind === 'wages' ? t('nt_due_wages') : r.kind === 'retention' ? t('nt_due_ret') : t('nt_due_bill')) + (r.kind === 'wages' || r.kind === 'retention' ? '' : ': ' + (r.who || r.desc || ''));
+            title = (r.kind === 'cert' ? t('nt_due_cert') : r.kind === 'retention' ? t('nt_due_ret') : t('adv_title')) + (r.kind === 'retention' ? '' : ': ' + (r.who || r.desc || ''));
             text = [r.project, r.desc, money(r.amount)].filter(Boolean).join(' · ');
           }
           seq++;
@@ -4647,7 +4162,7 @@
       var row = el('button', 'remrow ' + r.level);
       row.type = 'button';
       var tx = el('span', 'stext');
-      tx.appendChild(el('b', null, r.kind === 'wages' ? t('fc_wages') : r.kind === 'advance' ? t('adv_title') : r.kind === 'retention' ? t('ret_title') : (r.kind === 'cert' ? t('unpaid_cert') + ': ' : '') + (r.who || '—')));
+      tx.appendChild(el('b', null, r.kind === 'advance' ? t('adv_title') : r.kind === 'retention' ? t('ret_title') : (r.kind === 'cert' ? t('unpaid_cert') + ': ' : '') + (r.who || '—')));
       var cnote = r.note ? t('cn_' + r.note.split(':')[0], { n: r.note.split(':')[1] }) : '';
       tx.appendChild(el('small', 'muted', [r.project, r.desc, cnote, r.due ? t('due_label') + ' ' + fmtDate(r.due) : ''].filter(Boolean).join(' · ')));
       dueBadge(tx, r);
@@ -4879,7 +4394,7 @@
   /* the arrow in a project and in the full-screen windows is the same as the Back button of the phone */
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#topBack, .winback')) { buzz(); window.cbBack(); } });
 
-  var APP_VERSION = '2.131.0', APP_BUILD = 197;
+  var APP_VERSION = '2.132.0', APP_BUILD = 198;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -5001,8 +4516,8 @@
 
 
   /* ---------- backup: one file with all data and photos ---------- */
-  var BACKUP_KEY = 'cashbook.backup.v1';   // when the last backup file was saved; never part of a backup
-  var PREREST_KEY = 'cashbook.prerestore.v1'; // the data that was on the phone before the last restore
+  var BACKUP_KEY = 'cpm.backup.v1';   // when the last backup file was saved; never part of a backup
+  var PREREST_KEY = 'cpm.prerestore.v1'; // the data that was on the phone before the last restore
   function backupInfo() { try { return JSON.parse(localStorage.getItem(BACKUP_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function setBackupInfo(o) { try { localStorage.setItem(BACKUP_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } }
   function dataCount() {
@@ -5056,7 +4571,7 @@
   }
   function doBackup() {
     return buildBackup().then(function (r) {
-      var ok = saveFile('cashbook-backup-' + L.todayStr() + '.json', 'application/json', r.text);
+      var ok = saveFile('constructionpm-backup-' + L.todayStr() + '.json', 'application/json', r.text);
       if (ok) {
         var c = dataCount();
         setBackupInfo({ last: Date.now(), projects: c.projects, photos: r.photos, snooze: 0 });
@@ -5220,7 +4735,6 @@
       try {
         if (/^\s*\{/.test(text.replace(/^﻿/, ''))) {
           var parsed = JSON.parse(text);
-          if (parsed && parsed.cashbookPhotos) { restorePhotos(parsed); return; }
           if (!parsed || !Array.isArray(parsed.projects)) throw new Error('not a backup');
           openRestore(parsed, parsed.savedAt || '');
         } else {
@@ -5236,7 +4750,7 @@
   /* ---------- online sync (all books) and backup ---------- */
   (function () {
     var CS = window.CBSync;
-    var CLOUD_KEY = 'cashbook.cloud.v1';   // sign-in and connection settings; never part of backups
+    var CLOUD_KEY = 'cpm.cloud.v1';   // sign-in and connection settings; never part of backups
     var cloud = CS.createCloud({
       fetch: function () { return window.fetch.apply(window, arguments); },
       store: {
@@ -5269,7 +4783,7 @@
     window.__appUsers = function () {
       var me = '', out = {}, cache = [];
       try { me = cloud.cfg().uid || ''; } catch (e) {}
-      try { cache = JSON.parse(localStorage.getItem('cashbook.users.v1') || '[]'); } catch (e) {}
+      try { cache = JSON.parse(localStorage.getItem('cpm.users.v1') || '[]'); } catch (e) {}
       cache.forEach(function (u) { if (u && u.uid && u.uid !== me) out[u.uid] = u; });
       function add(uid, name, email) { if (uid && uid !== me && (name || email)) out[uid] = { uid: uid, name: String(name || '').slice(0, 60), email: String(email || '').slice(0, 80) }; }
       [pinfo].forEach(function (src) {
@@ -5280,7 +4794,7 @@
         });
       });
       var list = Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return (a.name || a.email).localeCompare(b.name || b.email); });
-      try { localStorage.setItem('cashbook.users.v1', JSON.stringify(list.slice(0, 200))); } catch (e) {}
+      try { localStorage.setItem('cpm.users.v1', JSON.stringify(list.slice(0, 200))); } catch (e) {}
       return list;
     };
 
@@ -5291,7 +4805,7 @@
     /* projects linked under another account on this device are left alone until that account signs in again */
     function linkedProjects() { var me = cloud.cfg().uid; return state.projects.filter(function (p) { return !!p.sync && (!p.sync.uid || p.sync.uid === me); }); }
     /* every project goes online by itself, once it has something in it.  Those that were left, or restored with everything, stay here. */
-    function hasContent(p) { return !!(p.boq.length || p.design || p.bills.length || p.certs.length || p.workers.length || p.diary.length || p.takeoff.length || p.bars.length); }
+    function hasContent(p) { return !!(p.boq.length || p.design || p.certs.length || p.takeoff.length || p.bars.length); }
     function ensureLinked() {
       var ch = Promise.resolve(false);
       state.projects.slice().forEach(function (p) {
@@ -5451,8 +4965,8 @@
     }
     /* the library an owner published for a shared project */
     var plibInfo = {};   // online project id -> time it was published
-    function plibSeen() { try { return JSON.parse(localStorage.getItem('cashbook.plibseen.v1') || '{}') || {}; } catch (e) { return {}; } }
-    function plibMark(id, at) { try { var o = plibSeen(); o[id] = at; localStorage.setItem('cashbook.plibseen.v1', JSON.stringify(o)); } catch (e) { /* ignore */ } }
+    function plibSeen() { try { return JSON.parse(localStorage.getItem('cpm.plibseen.v1') || '{}') || {}; } catch (e) { return {}; } }
+    function plibMark(id, at) { try { var o = plibSeen(); o[id] = at; localStorage.setItem('cpm.plibseen.v1', JSON.stringify(o)); } catch (e) { /* ignore */ } }
     function plibCheck() {
       var chain = Promise.resolve(), seen = plibSeen();
       linkedProjects().forEach(function (p) {
@@ -5761,7 +5275,7 @@
       }));
     };
     /* ----- activity log ----- */
-    var LOG_NAMES = { g: 'progress', t: 'take-off', r: 'bar schedule', q: 'progress for approval', b: 'BoQ rows', c: 'certificates', l: 'bills', w: 'workers', a: 'attendance', d: 'diary', info: 'project details', ord: 'BoQ order' };
+    var LOG_NAMES = { g: 'progress', t: 'take-off', r: 'bar schedule', q: 'progress for approval', b: 'BoQ rows', c: 'certificates', info: 'project details', ord: 'BoQ order' };
     function logText(p, push) {
       var n = {}, lines = [], byId = {};
       p.boq.forEach(function (i) { byId[i.id] = i; });
@@ -6117,7 +5631,7 @@
   function showGuide() {
     var ov = el('div', 'overlay open sheetov'), m = el('div', 'modal');
     function close() {
-      try { localStorage.setItem('cashbook.guide.v1', '1'); } catch (e) { /* ignore */ }
+      try { localStorage.setItem('cpm.guide.v1', '1'); } catch (e) { /* ignore */ }
       if (ov.parentNode) ov.parentNode.removeChild(ov);
     }
     m.appendChild(el('h2', null, t('guide_title')));
@@ -6128,7 +5642,7 @@
   }
   (function () {
     var seen = false;
-    try { seen = !!localStorage.getItem('cashbook.guide.v1'); } catch (e) { seen = true; }
+    try { seen = !!localStorage.getItem('cpm.guide.v1'); } catch (e) { seen = true; }
     var empty = !state.projects.length;
     if (!seen && empty && !navigator.webdriver) setTimeout(showGuide, 400);
   })();
@@ -6139,7 +5653,7 @@
 
   /* ---------- start ---------- */
   touchProjects();                   // the same for projects (the list shows the latest change first)
-  saveRaw();                         // old cash book data is dropped from storage at the first start of this version
+  saveRaw();                         // data of removed features is dropped from storage at the first start
   showSpacePage('home');
   purgeExpiredTrashPhotos();
   renderAll();
