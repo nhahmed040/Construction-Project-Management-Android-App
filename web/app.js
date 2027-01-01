@@ -1379,7 +1379,7 @@
     if (ui.section === 'design' && !p.design) ui.section = 'overview';
     if (parts && !isDocOnly(p)) {
       var ts = topStrip(p); if (ts) root.appendChild(ts);
-      var ps = el('div', 'seg partseg');
+      var ps = el('div', 'seg partseg' + (SCHED_SECTIONS.indexOf(ui.section) >= 0 ? ' planparts' : ''));
       parts.forEach(function (g) {
         var us = usable(g.secs); if (!us.length) return;
         ps.appendChild(btn((g.id !== 'price' && planShut(p, g.secs[0]) ? '🔒 ' : '') + t('pt_' + g.id), g === grp ? 'active' : '', function () { var k = ui.tab + '/' + g.id; ui.section = us.indexOf(ui.lastSec[k]) >= 0 ? ui.lastSec[k] : us[0]; renderProjects(); window.scrollTo(0, 0); }));
