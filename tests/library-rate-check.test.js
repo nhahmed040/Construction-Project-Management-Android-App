@@ -38,3 +38,10 @@ I.filter(x => has(x, /^PPR pipe \d+ mm/)).forEach(x => assert.ok(has(x, /^PPR pi
 /* two analyses of one unit never share a name */
 { const seen = {}; I.forEach(x => { const k = x.n.toLowerCase() + '|' + x.u; assert.ok(!seen[k], 'same name twice: ' + x.n); seen[k] = 1; }); }
 console.log('library rate check ok');
+/* one cutting disc does 100 kg of steel, in every steel work */
+require('../web/analysis-library.js').items.forEach(function (x) {
+  var d = x.m.filter(function (m) { return m[0] === 'Cutting disc'; })[0]; if (!d) return;
+  var kg = x.m.reduce(function (t, m) { return t + (m[1] === 'kg' ? m[2] : 0); }, 0);
+  require('assert').ok(Math.abs(d[2] - kg / 100) < 0.006, x.n + ': ' + d[2] + ' discs for ' + kg + ' kg');
+});
+console.log('cutting discs ok');
