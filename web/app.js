@@ -1393,7 +1393,7 @@
         var label = SCHED_SECTIONS.indexOf(sec) >= 0 ? t('sec_' + sec) : sec === 'progress' ? t('progress_short') : sec === 'method' ? t('ms_short') : PG[sec] ? t(PG[sec]) : t(sec);
         seg.appendChild(btn(label, ui.section === sec ? 'active' : '', function () { ui.section = sec; renderProjects(); }));
       });
-      var bar = el('div', 'subbar'), wrapS = el('div', 'subwrap'), fade = el('span', 'subfade'), addFn = addAction(p);
+      var bar = el('div', 'subbar' + (SCHED_SECTIONS.indexOf(ui.section) >= 0 ? ' plansubs' : '')), wrapS = el('div', 'subwrap'), fade = el('span', 'subfade'), addFn = addAction(p);
       fade.setAttribute('aria-hidden', 'true');
       wrapS.appendChild(seg); wrapS.appendChild(fade); bar.appendChild(wrapS);
       if (addFn && ui.section !== 'overview' && sectionWritable(p, ui.section) && !bidClosed(p) && !planShut(p, ui.section) && !(ui.section === 'boq' && ui.tab === 'bid' && !L.itemsOpen(p))) {
