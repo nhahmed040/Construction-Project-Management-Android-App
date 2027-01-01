@@ -1256,7 +1256,7 @@
     var ids = {}; pl.rows.forEach(function (r) { ids[r.name] = 1; });
     md.appendChild(A.el('h2', null, t('dz_al_title')));
     md.appendChild(A.el('p', 'muted small', t('dz_al_note', { n: list.lines.length, m: Object.keys(ids).length, l: pl.labour.length }) + (list.exVat ? ' ' + t('dz_al_exvat') : '')));
-    var pi = fld(t('dz_f_place'), 'text', list.place || lib.zone || ''), di = fld(t('dz_f_date'), 'date', L.todayStr());
+    var pi = fld(t('dz_f_place'), 'text', list.place || lib.zone || ''), di = fld(t('dz_f_date'), 'date', list.date || L.todayStr());
     var beside = opt('areamode', t('dz_al_beside'), true); opt('areamode', t('dz_al_tick'), false);
     var extra = opt('areaextra', t('dz_al_extra', { n: pl.rest.length }), false, 'checkbox');
     pl.rows.forEach(function (r, i) { if (!r.ask) return; var c = opt('ask' + i, t('dz_al_ask', { x: r.line.name, p: fnum(r.line.price) + un(r.line.unit) }), false, 'checkbox'); c.addEventListener('change', function () { asked[i] = c.checked; }); });
@@ -1268,13 +1268,14 @@
     pl.odd.forEach(function (r) { md.appendChild(A.el('div', 'warn small', t('dz_al_odd', { x: r.name, p: fnum(r.price) }))); });
     group(t('dz_al_mats', { n: pl.rows.length }), pl.rows, function (r) { return [r.line.name, fnum(r.line.price) + un(r.line.unit) + (r.basis ? ' · ' + r.basis : '') + (r.more ? ' + ' + fnum(r.more) + '%' : ''), '→ ' + r.name + (r.brand ? ' (' + r.brand + ')' : '') + ' · ' + fnum(r.price) + un(r.pUnit)]; });
     group(t('dz_al_labs', { n: pl.labour.length }), pl.labour, function (r) { return [r.from, fnum(r.wage), '→ ' + r.name + (r.entry && r.entry.wage > 0 ? ' · ' + t('pm_was', { v: fnum(r.entry.wage) }) : '')]; });
+    group(t('dz_al_eqps', { n: pl.equipment.length }), pl.equipment, function (r) { return [r.from, fnum(r.rental), '→ ' + r.name + (r.entry && r.entry.rental > 0 ? ' · ' + t('pm_was', { v: fnum(r.entry.rental) }) : '')]; });
     group(t('dz_al_rest', { n: pl.rest.length }), pl.rest, function (r) { return [r.name, fnum(r.price) + un(r.unit)]; });
     var foot = A.el('div', 'pmfoot');
     foot.appendChild(A.btn(t('dz_al_go'), 'block primary', function () {
       var place = pi.value.trim(); if (!place) { A.toast(t('dz_al_place_need')); pi.focus(); return; }
       var res = AL.apply(lib, pl, { place: place, date: di.value || L.todayStr(), tick: !beside.checked, extra: extra.checked, asked: asked });
-      close(); A.save(); A.renderAll(); A.toast(t('dz_al_done', { n: res.prices, p: place, w: res.wages }) + (res.kept ? ' ' + t('dz_al_kept', { n: res.kept }) : ''));
-      if (res.changed.length) setTimeout(function () { pushPrices(A, res.changed.map(function (e) { return { kind: e.trade !== undefined ? 'labour' : 'materials', entry: e }; }), 'price'); A.renderAll(); }, 50);
+      close(); A.save(); A.renderAll(); A.toast(t('dz_al_done', { n: res.prices, p: place, w: res.wages }) + (res.rents ? ' ' + t('dz_al_rents', { n: res.rents }) : '') + (res.kept ? ' ' + t('dz_al_kept', { n: res.kept }) : ''));
+      if (res.changed.length) setTimeout(function () { pushPrices(A, res.changed.map(function (e) { return { kind: e.trade !== undefined ? 'labour' : e.rental !== undefined ? 'equipment' : 'materials', entry: e }; }), 'price'); A.renderAll(); }, 50);
     }));
     foot.appendChild(A.btn(t('cancel'), 'block', close)); md.appendChild(foot);
     ov.appendChild(md); document.body.appendChild(ov);

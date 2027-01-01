@@ -31,6 +31,14 @@ r = A.apply(lib, A.plan(lib, list), Object.assign({ tick: true }, o)); assert.de
 lib = L.sanitizePriceLib({}); r = A.apply(lib, A.plan(lib, list), Object.assign({ extra: true }, o)); assert.ok(sand(lib).conv === 15 && lib.materials.some(m => /UPVC Y 50MM/i.test(m.desc) && m.place === 'Chiro') && !lib.materials.some(m => /tanker 5000/i.test(m.desc)));
 assert.strictEqual(lib.materials.filter(m => m.desc === 'Sand').length, 1); console.log('area list ok');
 
+/* a file made for the app: names of the library, a brand for each price, the price date, and equipment rent */
+{ const own = A.read([{ name: 'M', rows: [['Prices'], ['Price date: 2026-10-22'], ['No.', 'Material List / Description', 'Brand or type', 'Unit', 'Price At Addis Ababa (Excl. VAT)'], [1, 'Cement - PPC', 'Derba', 'qtl', 1200], [2, 'Cement - PPC', 'Muger', 'qtl', 1250], [3, 'Sand', '', '15 m3', 60000], [4, 'PPR pipe 20 mm, 4 m length', 'Kalde', 'pc', 1100], [5, 'RHS 30x30x2 mm', '', 'ml', 390]] }, { name: 'E', rows: [['No.', 'Equipment', 'Daily rent (ETB)'], [1, 'Vibrator', 3600], [2, 'Grinder', 280]] }]);
+  assert.deepStrictEqual([own.place, own.date, own.lines.length, own.equipment.length], ['Addis Ababa', '2026-10-22', 5, 2]);
+  const l2 = Object.assign(fresh(), { equipment: ['Vibrator', 'Grinder'].map(n => L.sanitizeEqp({ name: n, rental: n === 'Grinder' ? 200 : null })) }); Object.assign(sand(l2), { price: 45000, place: 'Chiro' });
+  const q = A.plan(l2, own), c = l => l.materials.filter(m => m.desc === 'Cement - PPC')[0], rent = n => l2.equipment.filter(e => e.name === n)[0].rental;
+  assert.deepStrictEqual(q.rows.map(x => [x.name, x.brand, x.price]), [['Cement - PPC', 'Derba', 1200], ['Cement - PPC', 'Muger', 1250], ['Sand', '', 60000], ['PPR pipe 20 mm, 4 m length', 'Kalde', 1100], ['RHS 30x30x2 mm', '', 390]], 'the unit of the library: nothing to convert');
+  let z = A.apply(l2, q, { place: 'Addis Ababa', date: own.date }); assert.deepStrictEqual([c(l2).brand, c(l2).offers[0].brand, sand(l2).price, sand(l2).offers[0].price, rent('Vibrator'), rent('Grinder'), z.rents, z.kept], ['Derba', 'Muger', 45000, 60000, 3600, 200, 1, 1]);
+  A.apply(l2, A.plan(l2, own), { place: 'Addis Ababa', date: own.date, tick: true }); assert.deepStrictEqual([sand(l2).price, rent('Grinder'), l2.equipment.length], [60000, 280, 2]); console.log('file with brands and rents ok'); }
 let chromium; try { chromium = require('playwright').chromium; } catch (e) { console.log('SKIPPED screens: Playwright is not installed'); process.exit(0); }
 (async () => {
   const b = await chromium.launch();

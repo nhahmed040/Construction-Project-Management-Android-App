@@ -1,4 +1,5 @@
 /* The price list of a zone construction authority (West Hararghe: "MATERIAL PRICE LIST", "Average Price At Chiro (Excl. VAT)", and a sheet of daily labour costs).
+   A file made for the app (the Oromia market survey, for one) may also have a "Brand" column, the names of the library itself, and a sheet "Equipment" with "Daily rent".
    read()  finds such a list in a workbook: the place, the priced lines with their full name (the heading goes before "SIZE 20 MM"), and the wages; null when the file is another kind of list.
    plan()  says which line gives the price of which material of the price library, converted to the unit the library uses.
    apply() puts them in as prices of that place, beside the prices that are there. */
@@ -15,12 +16,13 @@
   function needs(n, sec) { return /^size\b/i.test(n) || !/[a-z]/i.test(n.replace(/\d+/g, ' ').replace(/\b(mm|cm|ml|m|x|dia|thick|thk|lit(er|re)s?)\b/gi, '')) || (/glass/i.test(sec) && !/glass/i.test(n) && bare(n)); }
   function unitOf(s) { return txt(s).toLowerCase().replace(/\.$/, '').replace(/²/g, '2').replace(/³/g, '3').replace(/^(pcs?|pes|dcs|no|pcs\(6m\))\.?$/, 'pcs').replace(/^mi$/, 'ml').replace(/^met$/, 'ml').replace(/^gal$/, 'gal'); }
   function read(sheets) {
-    var out = { place: '', exVat: false, lines: [], labour: [], blank: 0 }, found = false;
+    var out = { place: '', date: '', exVat: false, lines: [], labour: [], equipment: [], blank: 0 }, found = false;
     (sheets || []).forEach(function (sh) {
-      var rows = sh.rows || [], h = -1, cD = -1, cU = -1, cP = -1;
+      (sh.rows || []).slice(0, 8).forEach(function (r) { var d = /price date:?\s*(\d{4}-\d\d-\d\d)/i.exec((r || []).map(txt).join(' ')); if (d && !out.date) out.date = d[1]; });
+      var rows = sh.rows || [], h = -1, cD = -1, cU = -1, cP = -1, cB = -1;
       for (var i = 0; i < Math.min(rows.length, 15) && h < 0; i++) {
         var r = (rows[i] || []).map(function (c) { return txt(c).toLowerCase(); });
-        cD = r.findIndex(function (c) { return /^material( list)?\b.*description|^material list/.test(c); }); cU = r.indexOf('unit'); cP = r.findIndex(function (c) { return /price at\b/.test(c); });
+        cD = r.findIndex(function (c) { return /^material( list)?\b.*description|^material list/.test(c); }); cU = r.indexOf('unit'); cB = r.findIndex(function (c) { return /^brand\b/.test(c); }); cP = r.findIndex(function (c) { return /price at\b/.test(c); });
         if (cD >= 0 && cU >= 0 && cP >= 0) h = i;
       }
       if (h >= 0) {
@@ -38,7 +40,7 @@
           if (/^(hdp|(vertical )?water tanker)/i.test(n)) sec = n.replace(/\bsize\b.*|\(?\s*\d+\s*liter.*/i, '').trim();
           if (!(p > 0)) { out.blank++; if (n) last = n; continue; }
           var full = !n ? 'METAL BRACKETS for ' + last : /^metal brackets?$/i.test(n) && last ? 'METAL BRACKETS for ' + last : sec && needs(n, sec) ? sec + ' ' + n : n;
-          out.lines.push({ name: full.slice(0, 120), unit: unit, price: p });
+          var ln = { name: full.slice(0, 120), unit: unit, price: p }; if (cB >= 0) ln.brand = txt(row[cB]).slice(0, 60); out.lines.push(ln);
           if (n && !/^metal brackets?$/i.test(n)) last = n;
         }
       }
@@ -47,6 +49,12 @@
         if (cT < 0 || cW < 0 || cT === cW || !/by trade/.test(q[cT])) continue;
         found = true;
         for (var z = j + 1; z < rows.length; z++) { var tn = txt((rows[z] || [])[cT]), w = num((rows[z] || [])[cW]); if (tn && w > 0) out.labour.push({ name: tn, wage: w }); }
+        break;
+      }
+      for (var y = 0; y < Math.min(rows.length, 15); y++) {
+        var qe = (rows[y] || []).map(function (c) { return txt(c).toLowerCase(); }), cE = qe.indexOf('equipment'), cR = qe.findIndex(function (c) { return /^daily rent/.test(c); });
+        if (cE < 0 || cR < 0) continue;
+        for (var v = y + 1; v < rows.length; v++) { var en = txt((rows[v] || [])[cE]), rn = num((rows[v] || [])[cR]); if (en && rn > 0) out.equipment.push({ name: en, rental: rn }); }
         break;
       }
     });
@@ -127,9 +135,12 @@
   function plan(lib, list) {
     var rows = [], rest = [], seen = {};
     list.lines.forEach(function (ln) {
-      var hit = null, m = null;
+      var hit = null, m = null, got = 0;
+      /* a file with a brand column is made for the app: its lines have the names of the library itself */
+      var own = ln.brand === undefined ? null : lib.materials.filter(function (y) { return y.desc.toLowerCase() === ln.name.toLowerCase(); })[0];
+      if (own || ln.brand !== undefined && starter(ln.name)) { put(ln.name, own || null, ln.brand || '', null, '', false); if (got) return; }
       for (var i = 0; i < RULES.length && !hit; i++) { m = RULES[i][0].exec(ln.name); if (m) hit = RULES[i]; }
-      var got = 0, lz = /^LTZ SIZE (28|38) X \1 X (\d(?:\.\d+)?)/.exec(ln.name);
+      var lz = /^LTZ SIZE (28|38) X \1 X (\d(?:\.\d+)?)/.exec(ln.name);
       if (lz && ln.unit === 'm2') MADE.forEach(function (d) { var n0 = rows.length; put('LTZ ' + lz[1] + ' ' + d[0] + ' (made)', find(lib, 'LTZ ' + lz[1] + ' ' + d[0] + ' (made)'), lz[2] + ' mm thick', null, '', false); if (rows.length > n0) { var r = rows[n0]; r.mk = { base: r.price, g: d[1], s: d[2] }; made(r, GRILL, SHEET); } });
       function put(name, entry, brand, hold, basis, ask) {
         var s = entry ? null : starter(name), e = entry || (s ? { desc: s[0], pUnit: s[1], aUnit: s[2], conv: s[3] } : null); if (!e) return;
@@ -159,13 +170,17 @@
       var r = TRADES.filter(function (z) { return z[0].test(x.name); })[0], n = r ? r[1] : null, e = n && lib.labour.filter(function (y) { return y.trade.toLowerCase() === n.toLowerCase(); })[0] || (n ? null : PM.findSame('labour', { trade: x.name }, lib.labour));
       return n || e ? { name: e ? e.trade : n, entry: e || null, wage: x.wage, from: x.name } : null;
     }).filter(Boolean);
-    return { rows: rows, rest: rest.filter(function (x) { return !odd(x, list.lines); }), odd: rest.filter(function (x) { return odd(x, list.lines); }), labour: labour, labourRest: list.labour.length - labour.length };
+    var equipment = (list.equipment || []).map(function (x) {
+      var e = (lib.equipment || []).filter(function (y) { return y.name.toLowerCase() === x.name.toLowerCase(); })[0] || PM.findSame('equipment', { name: x.name }, lib.equipment || []);
+      return { name: e ? e.name : x.name, entry: e || null, rental: x.rental, from: x.name };
+    });
+    return { equipment: equipment, rows: rows, rest: rest.filter(function (x) { return !odd(x, list.lines); }), odd: rest.filter(function (x) { return odd(x, list.lines); }), labour: labour, labourRest: list.labour.length - labour.length };
   }
   function find(lib, name) { var n = name.toLowerCase(); return lib.materials.filter(function (y) { return y.desc.toLowerCase() === n; })[0] || lib.materials.filter(function (y) { return L.aliasList(y).some(function (a) { return a.toLowerCase() === n; }); })[0] || PM.findSame('materials', { desc: name }, lib.materials); }
   /* o: { place, date, tick: the prices of this list become the ones in use, extra: also add the lines nothing answers to, asked: { row index: true } for the doubtful ones the person accepted }.
      Returns { changed (library entries with another price in use), prices, added, wages } */
   function apply(lib, pl, o) {
-    var res = { changed: [], prices: 0, added: 0, wages: 0, kept: 0 }, first = {};
+    var res = { changed: [], prices: 0, added: 0, wages: 0, rents: 0, kept: 0 }, first = {};
     pl.rows.forEach(function (r, i) {
       if (r.ask && !(o.asked && o.asked[i]) || !(r.price > 0)) return;
       var e = r.entry; if (!e) { e = find(lib, r.name); if (!e) { var s = starter(r.name); e = L.sanitizeMat({ desc: s[0], pUnit: s[1], aUnit: s[2], conv: s[3], transport: s[4], group: s[5] }); lib.materials.push(e); res.added++; } }
@@ -188,6 +203,11 @@
       var e = r.entry; if (!e) { e = L.sanitizeLab({ trade: r.name }); lib.labour.push(e); }
       if (e.wage > 0 && !o.tick) { if (e.wage !== r.wage) res.kept++; return; }   // a trade has one wage: yours stays unless the list is to be used
       if (e.wage !== r.wage) { e.wage = r.wage; e.date = o.date; e.qtr = ''; res.wages++; res.changed.push(e); }
+    });
+    (pl.equipment || []).forEach(function (r) {
+      var e = r.entry; if (!e) { e = L.sanitizeEqp({ name: r.name }); if (!e) return; lib.equipment.push(e); }
+      if (e.rental > 0 && !o.tick) { if (e.rental !== r.rental) res.kept++; return; }
+      if (e.rental !== r.rental) { e.rental = r.rental; e.date = o.date; e.qtr = ''; res.rents++; res.changed.push(e); }
     });
     return res;
   }
