@@ -2,7 +2,7 @@
 var assert = require('assert'), L = require('../web/logic.js'), H = require('../web/template-hospital.js').hospital;
 var secIds = {}; H.sections.forEach(function (s) { secIds[s[0]] = 1; });
 assert.strictEqual(H.sections.length, 9, 'one section per block');
-var UNITS = { 'Nº': 1, 'M²': 1, 'M': 1, 'M³': 1, 'KG': 1 };
+var UNITS = { 'No': 1, 'M²': 1, 'M': 1, 'M³': 1, 'KG': 1 };
 H.rows.forEach(function (r, i) {
   assert('inlgs'.indexOf(r[0]) >= 0 && r[0].length === 1 || r[0] === 'g', 'kind of row ' + i);
   assert(secIds[r[5]], 'section of row ' + i);

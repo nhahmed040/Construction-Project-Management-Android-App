@@ -61,10 +61,10 @@ console.log('analysis library materials ok');
 (function () {
   var FR = { 25: 0.25, 33: 1 / 3, 40: 0.4, 50: 0.5, 67: 2 / 3, 100: 1 }, n = 0;
   LB.items.forEach(function (x) {
-    var m = /(gutter|copping|roof ridge|flashing).*?(?:Development length|Deve\. Size)\s*(\d+)\s*cm/i.exec(x.n), g = /G-(28|30)/i.exec(x.n);
+    var m = /(gutter|coping|roof ridge|flashing).*?(?:Development length|Deve\. Size)\s*(\d+)\s*cm/i.exec(x.n), g = /G-(28|30)/i.exec(x.n);
     if (!m || !g || x.s !== 'Specification BoQ') return;
     var a = x.m[0], laps = /flashing/i.test(m[1]) ? 1.05 : 1.02;
-    assert.strictEqual(a[0], 'G-' + g[1] + ' G.I. sheet', 'one sheet name per gauge: ' + x.n.slice(0, 50));
+    assert.strictEqual(a[0], 'Flat galvanized sheet G-' + g[1] + ', 1 m wide', 'one sheet name per gauge: ' + x.n.slice(0, 50));
     assert.ok(Math.abs(a[2] - FR[m[2]] * laps) < 0.0006, 'sheet per m scales with the width: ' + x.n.slice(0, 50) + ' ' + a[2]);
     n++;
   });
@@ -86,7 +86,7 @@ console.log('analysis library sheet quantities ok');
   /* spot checks: items that used to sit in the wrong category [wording, not this wording, category] */
   var want = [[/fire extinguisher/i, null, /^D1 /], [/switch|socket outlet/i, /recirculating pumps|water flow detectors|flow selector switch|kitchen hood/i, /^E1 /], [/down ?pipe/i, /light weight concrete/i, /^B3 /], [/gutter/i, null, /^B3 /], [/skirting/i, null, /^C4 /],
     [/\bgate valve/i, null, /^D1 /], [/\bwc\b|water closet/i, null, /^D1 /], [/hand wash basin/i, null, /^D1 /], [/\btreads?\b/i, /emergency exit steel staircase|balustrade/i, /^C4 /], [/\bmanhole/i, null, /^D2 /],
-    [/formwork/i, /casts into|concrete curb/i, /^A3 /], [/plastic (emulsion )?paint/i, /pipe/i, /^C5 /], [/ceiling/i, /paint|led linear|cable (tray|ladder)/i, /^B4 /], [/excavat/i, /pavement/i, /^A1 /], [/^(fixing \d|supply and fix \d+ ?mm thick clear)/i, null, /^B6 /]];
+    [/formwork/i, /casts into|concrete curb|concrete gutter/i, /^A3 /], [/plastic (emulsion )?paint/i, /pipe/i, /^C5 /], [/ceiling/i, /paint|led linear|cable (tray|ladder)/i, /^B4 /], [/excavat/i, /pavement/i, /^A1 /], [/^(fixing \d|supply and fix \d+ ?mm thick clear)/i, null, /^B6 /]];
   want.forEach(function (w) {
     var hit = LB.items.filter(function (x) { return !/^(Demolishing|Dismantling) /.test(x.n) && w[0].test(x.n) && !(w[1] && w[1].test(x.n)); });
     assert.ok(hit.length, 'spot check has items: ' + w[0]);

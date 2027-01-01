@@ -201,7 +201,7 @@ When you share a project (Project overview → *Share this project online*) you 
 
 ## Learning from real BoQs (Gamachis / Kuni set)
 Three more BoQs (Finance Store, Type D clinic, Health post) were run through the importer and the generator and the mismatches fixed:
-- Units: the `№` sign and `EA/EACH` are Nº; a ditto mark (`"`, `do`) in the Unit column takes the unit of the line above.
+- Units: the `№` sign and `EA/EACH` are No; a ditto mark (`"`, `do`) in the Unit column takes the unit of the line above.
 - Words after "price shall include / including / complete with" (and in the heading above) are accessories, not the work: "ceiling … price includes emulsion paint" is a ceiling, not painting. A line that starts with "complete with / with …" takes the work of the item above (a distribution board's accessories).
 - "Ditto but …" lines take the work of the item above (ditto paint to a ceiling is ceiling paint).
 - Door and window schedule codes (`W1 = 150x200`, `D2 : 90 x 210`) are windows and doors; the heading gives the material.

@@ -2243,7 +2243,7 @@
       }
       return r;
     }
-    var dl = document.createElement('datalist'); dl.id = 'fxUnits'; ['M²', 'M³', 'M', 'KG', 'Nº', 'PCS', 'SET', 'LS'].forEach(function (u) { var op = document.createElement('option'); op.value = u; dl.appendChild(op); });
+    var dl = document.createElement('datalist'); dl.id = 'fxUnits'; ['M²', 'M³', 'M', 'KG', 'No', 'PCS', 'SET', 'LS'].forEach(function (u) { var op = document.createElement('option'); op.value = u; dl.appendChild(op); });
     box.appendChild(hd); box.appendChild(dl); head();
     (all ? list : list.slice(0, 5)).forEach(function (x) { box.appendChild(row(x)); });
     if (!all) { var mb = btn(t('fx_more', { n: list.length - 5 }) + ' ▾', 'block', function () { box.removeChild(mb); list.slice(5).forEach(function (x) { box.appendChild(row(x)); }); }); box.appendChild(mb); }
@@ -4397,7 +4397,7 @@
   /* the arrow in a project and in the full-screen windows is the same as the Back button of the phone */
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#topBack, .winback')) { buzz(); window.cbBack(); } });
 
-  var APP_VERSION = '2.134.0', APP_BUILD = 200;
+  var APP_VERSION = '2.135.0', APP_BUILD = 201;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);

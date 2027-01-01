@@ -5,8 +5,8 @@ const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.ab
 const lib = L.sanitizePriceLib({ materials: [
   { id: 1, desc: 'Cement - OPC', pUnit: 'qtl', aUnit: 'kg', conv: 100, price: 1000, place: 'Addis Ababa', transport: 8, offers: [{ id: 91, price: 1200, place: 'Chiro', brand: 'Dangote', date: '2026-12-01' }] },
   { id: 2, desc: 'Sand', pUnit: 'm3', price: 900, place: 'Addis Ababa', transport: 5, offers: [{ id: 92, price: 700, place: 'Chiro town', date: '2026-11-01' }, { id: 93, price: 650, place: 'Chiro', date: '2026-01-01' }] },
-  { id: 3, desc: 'Single switch', pUnit: 'No', price: 100, place: 'addis ababa', group: 'Electrical', transport: 8 }, { id: 4, desc: 'Hollow concrete block class C 20 cm', pUnit: 'No', price: 30, place: 'Addis Ababa' },
-  { id: 5, desc: 'Deformed bar dia 12 mm', pUnit: 'kg', price: 100, transport: 8, group: 'Steel and metal' }, { id: 6, desc: 'Clear glass 4 mm', pUnit: 'm2', price: 500, place: 'Harar', transport: 3 }] });
+  { id: 3, desc: 'Single switch', pUnit: 'No', price: 100, place: 'addis ababa', group: 'Electrical', transport: 8 }, { id: 4, desc: 'HCB 20 cm, class C', pUnit: 'No', price: 30, place: 'Addis Ababa' },
+  { id: 5, desc: 'Deformed bar 12 mm', pUnit: 'kg', price: 100, transport: 8, group: 'Steel and metal' }, { id: 6, desc: 'Clear glass 4 mm', pUnit: 'm2', price: 500, place: 'Harar', transport: 3 }] });
 const trans = { place: 'Chiro', rows: [{ from: 'Addis Ababa', heavy: 12, light: 5 }] }, see = (id, t) => L.projectLib(lib, { trans: L.sanitizeTrans(t || trans) }).materials.filter(m => m.id === id)[0];
 /* a project without a place: the list as it is */
 assert.strictEqual(L.projectLib(lib, {}), lib); near(L.matUnitPrice(lib.materials[0]), 10.8);
@@ -18,7 +18,7 @@ near(L.matUnitPrice(see(4, Object.assign({ over: { 4: { g: 'heavy' } } }, trans)
 near(L.matUnitPrice(see(1, { place: 'Addis Ababa' })), 10); near(L.matUnitPrice(see(2, { place: 'Addis Ababa' })), 900);
 assert.strictEqual(lib.materials[0].transport, 8, 'the list itself is not touched');
 /* the group: chosen by hand wins, and a price list update keeps it with the brand, the place and the other prices */
-assert.deepStrictEqual(['Sand', 'Ordinary brick', 'Eucalyptus 6-8 cm', 'Cement - PPC'].map(d => L.transportGroup({ desc: d })), ['local', 'local', 'local', 'heavy']); assert.strictEqual(L.transportGroup({ desc: 'Sand', tg: 'heavy' }), 'heavy');
+assert.deepStrictEqual(['Sand', 'Ordinary brick', 'Eucalyptus pole 6-8 cm', 'Cement - PPC'].map(d => L.transportGroup({ desc: d })), ['local', 'local', 'local', 'heavy']); assert.strictEqual(L.transportGroup({ desc: 'Sand', tg: 'heavy' }), 'heavy');
 const l2 = L.sanitizePriceLib(JSON.parse(JSON.stringify(lib))); l2.materials[0].tg = 'light'; L.mergePriceLib(l2, L.sanitizePriceLib({ materials: [{ desc: 'Cement - OPC', pUnit: 'qtl', price: 1100 }] }), false, '2027-01-01');
 assert.deepStrictEqual([l2.materials[0].price, l2.materials[0].tg, l2.materials[0].place, l2.materials[0].offers.length], [1100, 'light', 'Addis Ababa', 1]);
 /* ticking another price: both stay, and it is no price change in the history */
@@ -40,7 +40,7 @@ let chromium; try { chromium = require('playwright').chromium; } catch (e) { con
       const pg = await b.newPage({ viewport: { width: 380, height: 800 } }), errors = [], asked = []; pg.setDefaultTimeout(8000);
       pg.on('pageerror', e => errors.push(e.message)); pg.on('dialog', d => { asked.push(d.message()); d.accept(); }); await pg.route(/^https?:/, r => r.abort()); await pg.goto('file://' + path.join(__dirname, '../web/index.html'));
       const press = async x => { await pg.evaluate(q => { const root = [...document.querySelectorAll('.overlay.open')].pop() || document, e = [...root.querySelectorAll('button,[role=button],.boqrow')].filter(z => z.offsetParent).find(z => z.textContent.includes(q)); if (!e) throw new Error('no button ' + q + ' in ' + root.textContent.slice(0, 500)); e.click(); }, x); await pg.waitForTimeout(120); };
-      const boq = [{ id: 101, no: '1', desc: 'Concrete', unit: 'M3', qty: 10, rate: 0 }], analyses = [{ itemId: 101, output: 8, overhead: 0, profit: 0, mats: [{ desc: 'Cement - OPC', unit: 'kg', qty: 300, price: 10.8, ref: 1 }, { desc: 'Sand', unit: 'm3', qty: 0.5, price: 945, ref: 2 }, { desc: 'Hollow concrete block class C 20 cm', unit: 'No', qty: 1, price: 30, ref: 4 }], labs: [] }];
+      const boq = [{ id: 101, no: '1', desc: 'Concrete', unit: 'M3', qty: 10, rate: 0 }], analyses = [{ itemId: 101, output: 8, overhead: 0, profit: 0, mats: [{ desc: 'Cement - OPC', unit: 'kg', qty: 300, price: 10.8, ref: 1 }, { desc: 'Sand', unit: 'm3', qty: 0.5, price: 945, ref: 2 }, { desc: 'HCB 20 cm, class C', unit: 'No', qty: 1, price: 30, ref: 4 }], labs: [] }];
       const pr = contract ? { id: 'p1', name: 'Site A', location: 'Chiro', boqLines: 2, boq, analyses } : { id: 'p1', name: 'Site A', location: 'Chiro', docOnly: true, design: { boq, analyses, takeoff: [], bars: [], docs: {} } };
       await pg.evaluate(s => localStorage.setItem('cpm.data.v1', JSON.stringify(s)), L.sanitizeState({ settings: { lang: 'en', priceLib: lib }, projects: [pr] })); await pg.reload();
       const read = () => pg.evaluate(() => JSON.parse(localStorage['cpm.data.v1'])), an = async () => { const q = (await read()).projects[0]; return (q.design && q.design.analyses || q.analyses)[0]; };
@@ -55,7 +55,7 @@ let chromium; try { chromium = require('playwright').chromium; } catch (e) { con
       await press('Update the rate analyses'); assert.ok(asked.some(x => /→/.test(x)), 'old and new rates are shown first');
       let a = await an(); near(a.mats[0].price, 11.2); near(a.mats[1].price, 700); near(a.mats[2].price, 30, 'no local price: the old one stays');
       /* a block price from Chiro, added from the warning */
-      await press('Hollow concrete block'); await press('Prices by brand'); await press('Add a price'); await pg.locator('#formModal input').first().fill('24'); await press('Save'); await pg.waitForTimeout(200);
+      await press('HCB 20 cm'); await press('Prices by brand'); await press('Add a price'); await pg.locator('#formModal input').first().fill('24'); await press('Save'); await pg.waitForTimeout(200);
       a = await an(); near(a.mats[2].price, 24, 'the new local price reached the analysis'); const s = await read(); assert.deepStrictEqual([s.settings.priceLib.materials[3].price, s.settings.priceLib.materials[3].offers[0].place], [30, 'Chiro']);
       if (process.env.SHOT && !contract) { await pg.waitForTimeout(600); await pg.screenshot({ path: process.env.SHOT.replace('.png', '2.png') }); }
       await press('Close');

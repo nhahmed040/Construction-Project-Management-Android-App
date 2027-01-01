@@ -339,7 +339,7 @@
       var r = inp.closest('.purow'); if (r) { r.classList.toggle('pumiss', !v); r.classList.toggle('pudone', !!v); var d = r.querySelector('.detail'); if (d) d.textContent = detail(e); }
       heads(); drawBar();
     }
-    function unitOf(x) { return kind === 'materials' ? (x.pUnit || '–') + (x.conv !== 1 && x.aUnit ? ' (' + fnum(x.conv) + ' ' + x.aUnit + ')' : '') : t('dz_pu_day'); }
+    function unitOf(x) { return kind === 'materials' ? (x.pUnit || '–') + (x.conv !== 1 && x.aUnit && x.pUnit !== fnum(x.conv) + ' ' + x.aUnit ? ' (' + fnum(x.conv) + ' ' + x.aUnit + ')' : '') : t('dz_pu_day'); }
     function detail(x) {
       var o = [], mo = x.date ? L.monthsSince(x.date, today) : null, lib = A.lib();
       if (!x[pf]) o.push('⚠ ' + t('dz_price_missing'));
