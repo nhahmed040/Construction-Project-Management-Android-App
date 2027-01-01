@@ -25,4 +25,12 @@ assert.strictEqual(L.libFind(lib.materials, 'desc', 'Deformed bar dia 12 mm').pr
 /* a price file made for the app before the change is still read line by line */
 const pl = A.plan(lib, { lines: [{ name: 'RHS 30x30x2 mm', unit: 'm', price: 300, brand: '' }, { name: 'Hollow concrete block class C 20 cm', unit: 'pcs', price: 30, brand: '' }], labour: [{ name: 'Dozer Operator', wage: 900 }], equipment: [{ name: 'Concrete Mixer (350L)', rental: 2000 }] });
 assert.deepStrictEqual(pl.rows.map(r => r.name + '|' + r.price), ['Square tube (RHS) 30x30x2 mm|300', 'HCB 20 cm, class C|30']); assert.deepStrictEqual([pl.labour[0].name, pl.equipment[0].name], ['Bulldozer Operator', 'Concrete Mixer 350 L']);
+/* short titles: every analysis has one, short enough for a phone, and two analyses of one unit never share it */
+const TP = L.builtinTemplates(LB), seen = {};
+TP.forEach(t => { assert.ok(t.title, 'no short title: ' + t.name); clean('title', t.title); assert.ok(t.title.length <= 52, 'too long: ' + t.title); const k = t.title.toLowerCase() + '|' + t.unit; assert.ok(!seen[k], 'same title twice: ' + t.title + ' ' + t.unit); seen[k] = 1; });
+const by = x => TP.filter(t => t.title === x)[0];
+assert.ok(/8mm deformed bar$/.test(by('Deformed bar 8 mm').name)); assert.ok(/8 mm thick chipwood ceiling/.test(by('Chipwood ceiling 8 mm').name));
+assert.ok(L.tplSearch(by('Chipwood ceiling 8 mm')).indexOf('chipwood ceiling 8 mm') >= 0 && L.tplSearch(by('Cart away excavated soil')).indexOf('engineers direction') >= 0, 'a search finds the title and the wording');
+/* your own: the title is kept when the analysis is saved again, and without one the wording is shown */
+{ const own = L.sanitizeTemplate({ name: 'A long wording', unit: 'M', title: 'Short', output: 1 }), again = L.stampTemplate(L.sanitizeTemplate({ name: 'A long wording', unit: 'M', output: 2 }), own, '2027-01-01', ''); assert.strictEqual(again.title, 'Short'); assert.strictEqual(L.tplTitle(L.sanitizeTemplate({ name: 'W', unit: 'M' })), 'W'); }
 console.log('one name ok');
