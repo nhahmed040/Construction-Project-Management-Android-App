@@ -441,6 +441,58 @@
   };
   /* TruckBook shares this Firebase project and keeps all its data under truckbook/. This app never uses that part; its rules
      are here only so that publishing firebase-rules.json does not switch TruckBook's sync off. */
+  /* CallaaBook: work sites shared with foremen. This app never touches them; they are here because the three apps have one rules file. */
+  RULES.rules.sinvites = {
+    "$s": {
+      ".read": "auth != null && root.child('sites/'+$s+'/meta/owner').val() === auth.uid",
+      ".write": "auth != null && root.child('sites/'+$s+'/meta/owner').val() === auth.uid"
+    }
+  };
+  RULES.rules.sites = {
+    "$s": {
+      ".write": "auth != null && data.child('meta/owner').val() === auth.uid",
+      "meta": {
+        ".read": "auth != null && (root.child('sites/'+$s+'/meta/owner').val() === auth.uid || root.child('sites/'+$s+'/members/'+auth.uid+'/role').val() === 'mark')",
+        ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || data.child('owner').val() === auth.uid)",
+        ".validate": "!data.exists() || newData.child('owner').val() === data.child('owner').val()"
+      },
+      "ver": {
+        ".read": "auth != null && (root.child('sites/'+$s+'/meta/owner').val() === auth.uid || root.child('sites/'+$s+'/members/'+auth.uid+'/role').val() === 'mark')",
+        ".write": "auth != null && root.child('sites/'+$s+'/members/'+auth.uid+'/role').val() === 'mark'",
+        ".validate": "newData.isString() && newData.val().length <= 40"
+      },
+      "members": {
+        ".read": "auth != null && root.child('sites/'+$s+'/meta/owner').val() === auth.uid",
+        "$u": {
+          ".read": "auth != null && $u === auth.uid",
+          ".write": "auth != null && $u === auth.uid && (!newData.exists() || (!data.exists() && !newData.child('w').exists() && newData.child('role').val() === 'mark' && root.child('sinvites/'+$s+'/'+newData.child('code').val()).val() === 'mark'))",
+          ".validate": "newData.child('role').val() === 'mark'"
+        }
+      },
+      "crew": {
+        ".read": "auth != null && (root.child('sites/'+$s+'/meta/owner').val() === auth.uid || root.child('sites/'+$s+'/members/'+auth.uid+'/role').val() === 'mark')"
+      },
+      "wages": {
+        ".read": "auth != null && (root.child('sites/'+$s+'/meta/owner').val() === auth.uid || root.child('sites/'+$s+'/members/'+auth.uid+'/w').val() === true)"
+      },
+      "new": {
+        ".read": "auth != null && (root.child('sites/'+$s+'/meta/owner').val() === auth.uid || root.child('sites/'+$s+'/members/'+auth.uid+'/role').val() === 'mark')",
+        "$w": {
+          ".write": "auth != null && root.child('sites/'+$s+'/members/'+auth.uid+'/role').val() === 'mark' && !data.exists() && newData.exists() && newData.child('b').val() === auth.uid && root.child('sites/'+$s+'/meta/closed').val() !== true",
+          ".validate": "newData.child('n').isString() && newData.child('n').val().length > 0 && newData.child('n').val().length <= 60 && newData.child('ph').isString() && newData.child('ph').val().length <= 30 && newData.child('j').isString() && newData.child('j').val().length <= 40 && newData.child('at').isNumber()"
+        }
+      },
+      "days": {
+        ".read": "auth != null && (root.child('sites/'+$s+'/meta/owner').val() === auth.uid || root.child('sites/'+$s+'/members/'+auth.uid+'/role').val() === 'mark')",
+        "$n": {
+          "$w": {
+            ".write": "auth != null && root.child('sites/'+$s+'/members/'+auth.uid+'/role').val() === 'mark' && newData.exists() && data.child('l').val() !== 1 && !newData.child('l').exists() && newData.child('b').val() === auth.uid && root.child('sites/'+$s+'/meta/closed').val() !== true && (root.child('sites/'+$s+'/crew/'+$w).exists() || root.child('sites/'+$s+'/new/'+$w).exists()) && newData.child('n').val() * 86400000 > now - 1339200000 && newData.child('n').val() * 86400000 < now + 54000000",
+            ".validate": "newData.child('n').isNumber() && newData.child('at').isNumber() && newData.child('b').isString() && newData.child('t').isNumber() && newData.child('t').val() >= 0 && newData.child('t').val() <= 24 && (newData.child('d').val() === 1 || newData.child('d').val() === 0.5 || newData.child('d').val() === 0 || newData.child('d').val() === -1)"
+          }
+        }
+      }
+    }
+  };
   RULES.rules.truckbook = {
     "users": {
       "$uid": {
