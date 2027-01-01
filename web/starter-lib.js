@@ -416,6 +416,7 @@
 ["PPR elbow 25 mm 90 deg","No","No",1,0,"Plumbing and sanitary"],
 ["PPR pipe 20 mm, 4 m length","pc","ml",4,0,"Plumbing and sanitary"],
 ["PPR pipe 25 mm, 4 m length","pc","ml",4,0,"Plumbing and sanitary"],
+["PPR pipe clip","No","No",1,0,"Plumbing and sanitary"],
 ["PPR socket 20 mm","No","No",1,0,"Plumbing and sanitary"],
 ["PPR socket 25 mm","No","No",1,0,"Plumbing and sanitary"],
 ["PPR tee 20 mm","No","No",1,0,"Plumbing and sanitary"],

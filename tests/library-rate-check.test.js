@@ -34,6 +34,7 @@ I.filter(x => /^E1/.test(x.k)).forEach(x => { const c = x.m.filter(m => /conduit
 I.filter(x => /^E1/.test(x.k) && /^(Flush mounting socket|Single switch|Double gung|Two way|Intermediate)/.test(x.n)).forEach(x => assert.ok(has(x, /^Flush mounting box$/), 'no box: ' + x.n));
 assert.ok(has(one(/^MDB 50A\/3ph/), /^MCB 50 A \/ 3 phase$/));
 I.filter(x => /^D1/.test(x.k) && /water closet|close-coupled WC/i.test(x.n) && !/shattaf/i.test(x.n)).forEach(x => assert.ok(!has(x, /shattaf/), x.n));
+I.filter(x => has(x, /^PPR pipe \d+ mm/)).forEach(x => assert.ok(has(x, /^PPR pipe clip$/), 'no clips: ' + x.n));
 /* two analyses of one unit never share a name */
 { const seen = {}; I.forEach(x => { const k = x.n.toLowerCase() + '|' + x.u; assert.ok(!seen[k], 'same name twice: ' + x.n); seen[k] = 1; }); }
 console.log('library rate check ok');
