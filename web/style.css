@@ -1133,6 +1133,8 @@ table.grid tr.blockhead td { background: #0f6b5c; color: #fff; font-weight: 700;
 .blockcard { padding: 8px 0; border-top: 1px solid var(--line, #e3e6ee); }
 .blockcard:first-of-type { border-top: 0; }
 /* rows with a title, a detail line and buttons: stacked, so the description gets the full width */
+
+.levhead { font-weight: 700; font-size: .85em; margin: 14px 0 4px; padding: 6px 8px; border-radius: 6px; background: rgba(127, 140, 160, .16); }
 .piecesize { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
 .piecesize span { flex: 1 0 100%; }
 .piecesize input { flex: 1 1 0; min-width: 0; }
