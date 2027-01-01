@@ -3,7 +3,7 @@ var assert = require('assert'), L = require('../web/logic.js'), O = require('../
 var secIds = {}; O.sections.forEach(function (s) { secIds[s[0]] = 1; });
 assert.strictEqual(O.sections.length, 5, 'one section per building');
 assert.strictEqual(O.blocks, true);
-var UNITS = { 'Nº': 1, 'M²': 1, 'M': 1, 'M³': 1, 'KG': 1, 'LS': 1 };
+var UNITS = { 'No': 1, 'M²': 1, 'M': 1, 'M³': 1, 'KG': 1, 'LS': 1 };
 O.rows.forEach(function (r, i) {
   assert('inlgs'.indexOf(r[0]) >= 0 && r[0].length === 1, 'kind of row ' + i);
   assert(secIds[r[5]], 'section of row ' + i);

@@ -283,7 +283,7 @@ function boqOnly(extra) {
   var rows = [['trench excavation for curb concrete depth 30cm', 'M³', 96, 550], ['backfill and compact selected material', 'M³', 82, 1370], ['Cartaway Removal of trench excavated soil', 'M³', 96, 346.56],
     ['30*15cm terrazzo pavement for walk way', 'M²', 1073, 1596.96], ['Reinforced concrete C-25 filled into formwork and vibrated around reinforcement bars', 'M³', 80, 18523.93],
     ['dia 8mm deformed bar for curb concrete beam', 'KG', 1291.1, 342.91], ['Apply two coats of cement mortar plastering 1:3 to all internal HCB walls', 'M²', 85.6, 584.88],
-    ['1/2mm metal water pipe installation with elbow', 'M', 148, 600], ['Turkish toilet seat with elbow and gate valve', 'Nº', 1, 6400], ['Unusual special architectural feature of the main entrance', 'M²', 10, 100]];
+    ['1/2mm metal water pipe installation with elbow', 'M', 148, 600], ['Turkish toilet seat with elbow and gate valve', 'No', 1, 6400], ['Unusual special architectural feature of the main entrance', 'M²', 10, 100]];
   return L.sanitizeProject(Object.assign({ name: 'B', startDate: '2026-12-01', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: r[3] }; }) }, extra || {}), 1);
 }
 ok('generate: durations, crews, equipment and splits from the BoQ', function () {
@@ -521,13 +521,13 @@ ok('excel: equal row heights, long text wrapped and kept whole, header rows repe
     ['Anti-termite treatment to foundation', 'M²', 'termite'],
     ['Chain link fence 2m high', 'M', 'fence'],
     ['Bituminous waterproofing to slab', 'M²', 'waterproof'],
-    ['Septic tank 3x2m', 'Nº', 'septic'],
-    ['Water tank 5000 litre', 'Nº', 'tank'],
+    ['Septic tank 3x2m', 'No', 'septic'],
+    ['Water tank 5000 litre', 'No', 'tank'],
     ['Gypsum board ceiling', 'M²', 'ceiling'],
     ['Paint to ceiling', 'M²', 'paint'],
     ['Ceramic skirting 10cm', 'M', 'skirting'],
     ['Ridge cap and flashing', 'M', 'roof'],
-    ['Light point wiring', 'Nº', 'elec']
+    ['Light point wiring', 'No', 'elec']
   ], bad = [];
   cases.forEach(function (c) { var t = S.templateOf({ desc: c[0], unit: c[1] }); if (!t || t.id !== c[2]) bad.push(c[0] + ' -> ' + (t && t.id)); });
   console.log(bad.length ? 'FAIL new types: ' + bad.join('; ') : 'ok   new work types match');
@@ -555,7 +555,7 @@ ok('excel: equal row heights, long text wrapped and kept whole, header rows repe
   assert.strictEqual(S.templateOf(p.boq[1], h['2']).id, 'excav');
   assert.strictEqual(S.templateOf({ desc: 'Supply and fix 7x5cm wood purlins', unit: 'M' }).id, 'carp');
   assert.strictEqual(S.templateOf({ desc: 'Gypsum Lighting LED Linear Light for ceilings', unit: 'M' }).id, 'elec');
-  assert.strictEqual(S.templateOf({ desc: 'TYPE-4 OUTDOOR WALL LIGHT', unit: 'Nº' }).id, 'elec');
+  assert.strictEqual(S.templateOf({ desc: 'TYPE-4 OUTDOOR WALL LIGHT', unit: 'No' }).id, 'elec');
   assert.strictEqual(S.templateOf({ desc: 'Site clearing and removing of the top 20 cm thick soil', unit: 'M²' }).id, 'clear');
   console.log('ok   ditto and building BoQ matching');
 })();
@@ -564,8 +564,8 @@ ok('excel: equal row heights, long text wrapped and kept whole, header rows repe
   var p = L.sanitizeProject({ name: 'V', boqLines: 2, boq: [
     { id: 1, no: '', desc: 'Supply and fix approved quality floor clean outs', unit: '', qty: 0, rate: 0 },
     { id: 2, no: '', desc: 'as where shown on the drawing. Price shall', unit: '', qty: 0, rate: 0 },
-    { id: 3, no: '', desc: 'Dia. 110 mm', unit: 'Nº', qty: 3, rate: 400 },
-    { id: 4, no: '', desc: 'Dia. 80 mm', unit: 'Nº', qty: 2, rate: 300 }] });
+    { id: 3, no: '', desc: 'Dia. 110 mm', unit: 'No', qty: 3, rate: 400 },
+    { id: 4, no: '', desc: 'Dia. 80 mm', unit: 'No', qty: 2, rate: 300 }] });
   var h = S.headsOf(p);
   assert.ok(/clean outs/.test(h['3']) && /clean outs/.test(h['4']), 'both take the description lines above');
   assert.strictEqual(S.templateOf(p.boq[2], h['3']).id, 'drain');
@@ -576,7 +576,7 @@ ok('excel: equal row heights, long text wrapped and kept whole, header rows repe
   var L = require('../web/logic.js'), S = require('../web/schedule.js'), assert = require('assert');
   var p = L.sanitizeProject({ name: 'M', startDate: '2026-12-01', boqLines: 2, boq: [
     { id: 1, no: '3.3', desc: 'C-25 concrete in 10 cm thick RC floor slab', unit: 'M²', qty: 328, rate: 900 },
-    { id: 2, no: '4', desc: 'Supply and fix floor clean out', unit: 'Nº', qty: 1, rate: 400 }] });
+    { id: 2, no: '4', desc: 'Supply and fix floor clean out', unit: 'No', qty: 1, rate: 400 }] });
   S.generate(p, {});
   var t1 = p.sched.tasks['1'], t2 = p.sched.tasks['2'];
   assert.ok(t1.dur >= 12 && t1.dur <= 14, 'slab 328 m2 at 25 m2 a day, got ' + t1.dur);
@@ -643,7 +643,7 @@ ok('formwork: slab, stair, dismantling; rock: manual or hydraulic breaker', func
 }, 0);
 ok('carpentry and masonry lines keep their own norms', function () {
   var rows = [['a. Ø(12-15)cm eucalyptus top & lower', 'M', 100], ['b. Ø(8-10) Vert. & diagonal eucalyptus', 'M', 100], ['b. 5X7cm zigba roof purlin', 'M', 100],
-    ['Supply and fix flush type internal wooden doors painted with semi gloss paint', 'Nº', 4], ['G-30 galvanized CIS roof fixed to zigba purlins and concrete tie beam, three coat antirust paint', 'M²', 100],
+    ['Supply and fix flush type internal wooden doors painted with semi gloss paint', 'No', 4], ['G-30 galvanized CIS roof fixed to zigba purlins and concrete tie beam, three coat antirust paint', 'M²', 100],
     ['50cm thick Trachytic stone masonry foundation wall below NGL bedded in cement sand mortar mix ratio 1:3', 'M³', 20], ['50cm thick Trachytic stone masonry foundation wall ABOVE NGL bedded in cement sand mortar mix ratio 1:3', 'M³', 20],
     ['Provide, cut and fix sawn zigba wood or steel form work', 'M²', 20], ['Supply and fix local gypsum ceiling without battens', 'M²', 50]];
   var q = L.sanitizeProject({ name: 'C', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 10 }; }) }, 1), h = S.headsOf(q);
@@ -655,9 +655,9 @@ ok('carpentry and masonry lines keep their own norms', function () {
 
 /* units: a line is matched to a norm in its own unit, converted when it states a thickness or a size, or flagged */
 ok('units: norm unit follows the line unit', function () {
-  var rows = [['Supply and fix Angle valves of approved standard before hand wash basins', 'Nº', 0], ['Dia. 15 mm', 'Nº', 6], ['Supply and fix hand wash basins of AQUA or equivalent complete with taps', 'Nº', 3],
-    ['Supply and lay 3x25cm marble window sill', 'M', 20], ['Roof ridge cap', 'M', 30], ['Painting of steel doors D1 : 150 x 275cm', 'Nº', 4], ['Lean concrete C-7, 10cm thick under footings', 'M²', 100],
-    ['Construct concrete gutter as per the drawing', 'M', 40], ['Supply and install crystal glass mirror for wash basins', 'Nº', 3], ['Unusual lighting LED linear', 'M', 12]];
+  var rows = [['Supply and fix Angle valves of approved standard before hand wash basins', 'No', 0], ['Dia. 15 mm', 'No', 6], ['Supply and fix hand wash basins of AQUA or equivalent complete with taps', 'No', 3],
+    ['Supply and lay 3x25cm marble window sill', 'M', 20], ['Roof ridge cap', 'M', 30], ['Painting of steel doors D1 : 150 x 275cm', 'No', 4], ['Lean concrete C-7, 10cm thick under footings', 'M²', 100],
+    ['Construct concrete gutter as per the drawing', 'M', 40], ['Supply and install crystal glass mirror for wash basins', 'No', 3], ['Unusual lighting LED linear', 'M', 12]];
   var q = L.sanitizeProject({ name: 'U', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 10 }; }) }, 1), h = S.headsOf(q);
   var pl = q.boq.map(function (i) { return S.planOf(q, i, h); });
   assert.strictEqual(pl[1].base.id, 'et069'); assert.strictEqual(pl[2].base.id, 'et068'); assert.strictEqual(pl[3].base.id, 'et052'); assert.strictEqual(pl[4].base.id, 'et056');
@@ -729,9 +729,9 @@ ok('pdf: the Gantt is drawn as vector pages with links, today line and progress'
 ok('trade logic: MEP norms, sequence and options', function () {
   var rows = [['Demolition of existing block wall', 'M³', 20], ['Site clearing and removing the top 20 cm thick soil', 'M²', 300], ['Excavation for trench foundation 1.0 m deep', 'M³', 50], ['Concrete C-25 for columns', 'M³', 30],
     ['Hollow concrete block wall 20 cm', 'M²', 300], ['Eucalyptus truss top and lower chord', 'M', 100], ['G-30 CIS roof fixed to zigba purlins', 'M²', 300], ['Plastering of internal walls', 'M²', 500],
-    ['Fan coil unit FCU-3 7.1 kW ducted', 'Nº', 6], ['Sprinkler heads UL listed recessed pendent', 'Nº', 80], ['CCTV 8MP indoor dome camera', 'Nº', 12], ['Generator 100 kVA with control panel', 'Nº', 1],
-    ['Lightning protection copper tape 25 x 3mm', 'M', 120], ['Supply and fix hand wash basins', 'Nº', 6], ['Ceramic tiles for floor', 'M²', 300], ['Painting of internal walls', 'M²', 500],
-    ['Supply and fix flush type internal wooden doors', 'Nº', 12], ['Final site cleaning', 'LS', 1]];
+    ['Fan coil unit FCU-3 7.1 kW ducted', 'No', 6], ['Sprinkler heads UL listed recessed pendent', 'No', 80], ['CCTV 8MP indoor dome camera', 'No', 12], ['Generator 100 kVA with control panel', 'No', 1],
+    ['Lightning protection copper tape 25 x 3mm', 'M', 120], ['Supply and fix hand wash basins', 'No', 6], ['Ceramic tiles for floor', 'M²', 300], ['Painting of internal walls', 'M²', 500],
+    ['Supply and fix flush type internal wooden doors', 'No', 12], ['Final site cleaning', 'LS', 1]];
   function mk(par) {
     var q = L.sanitizeProject({ name: 'T', startDate: '2026-12-01', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: 10 }; }) }, 1);
     q.sched.prod = L.sanitizeProd({ parallel: par }); S.generate(q, { strategy: 'trade' }); return q;
@@ -833,7 +833,7 @@ function planIds(rows) {
   return q.boq.map(function (i) { return by[i.id] || null; });
 }
 ok('units: the № sign and ditto marks', function () {
-  assert.strictEqual(L.sanitizeBoqItem({ desc: 'x', unit: '№', qty: 1, rate: 1 }).unit, 'Nº');
+  assert.strictEqual(L.sanitizeBoqItem({ desc: 'x', unit: '№', qty: 1, rate: 1 }).unit, 'No');
   var res = L.boqFromRows([['Item', 'Description', 'Unit', 'Qty', 'Rate'], ['1', 'Bulk excavation in ordinary soil', 'M3', 10, 5], ['2', 'Cart away', '"', 5, 5]]);
   assert.strictEqual(res.items[1].item.unit, 'M³');
 });
@@ -1031,10 +1031,10 @@ ok('trade order: walls, roof, first fix, plaster, screed, paint, devices, outsid
   var rows = [['Excavation for footing', 'M³', 50, 300], ['Reinforced concrete C-25 in footing', 'M³', 4, 9000], ['Reinforced concrete C-25 in elevation columns', 'M³', 3, 9000],
     ['20cm thick hollow block wall bedded in cement mortar', 'M²', 170, 700], ['Roof Cover in G-30 fixed to eucalyptus truss and zigba purlin', 'M²', 140, 600],
     ['Ø12-15cm eucalyptus top and lower chord of roof truss', 'M', 400, 150], ['Supply and fix 250x25mm Zigba Wooden Fascia Board', 'M', 32, 200],
-    ['Metal window W1=150x200cm made of steel pipe', 'Nº', 4, 6000], ['Apply three coats of plastering to internal walls', 'M²', 200, 250],
+    ['Metal window W1=150x200cm made of steel pipe', 'No', 4, 6000], ['Apply three coats of plastering to internal walls', 'M²', 200, 250],
     ['Apply final coat rendering in cement mortar 1:3 to external walls', 'M²', 170, 250], ['3cm thick cement screed in cement mortar 1:3 all floors', 'M²', 100, 200],
-    ['Apply three coats of emulsion paint to internal walls', 'M²', 200, 120], ['Light points fed by PVC sheathed copper conductor in conduit', 'Nº', 11, 500],
-    ['Single-pole switch (774001)', 'Nº', 11, 300], ['Rigid pvc cable way pipe dia.40mm', 'M', 80, 150], ['Apply 6cm thick and 27cm wide edge Concrete Window Sill', 'M', 6, 400],
+    ['Apply three coats of emulsion paint to internal walls', 'M²', 200, 120], ['Light points fed by PVC sheathed copper conductor in conduit', 'No', 11, 500],
+    ['Single-pole switch (774001)', 'No', 11, 300], ['Rigid pvc cable way pipe dia.40mm', 'M', 80, 150], ['Apply 6cm thick and 27cm wide edge Concrete Window Sill', 'M', 6, 400],
     ['Supply and fix Pavement around the building', 'M', 44, 500]];
   var q = L.sanitizeProject({ name: 'W', startDate: '2026-03-02', boqLines: 2, boq: rows.map(function (r, i) { return { id: i + 1, desc: r[0], unit: r[1], qty: r[2], rate: r[3] }; }) }, 1);
   S.generate(q, { only: 'all', strategy: 'trade' });

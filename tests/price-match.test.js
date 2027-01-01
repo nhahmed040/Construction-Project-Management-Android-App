@@ -14,11 +14,11 @@ T.forEach(t => { const a = L.analysisFromTemplate(t, 1, full); assert.ok(L.analy
 
 /* the same thing written another way */
 const lib = starter(null);
-[['OPC Cement', 'qtl', 'Cement - OPC'], ['Ordinary Portland Cement (OPC)', 'qtl', 'Cement - OPC'], ['Portland Pozzolana Cement', 'Qtl', 'Cement - PPC'], ['Deformed bar Ø12mm', 'kg', 'Deformed bar dia 12 mm'], ['Re-bar Ø 10', 'kg', 'Deformed bar dia 10 mm'],
-  ['HCB 20cm class B', 'pcs', 'Hollow concrete block class B 20 cm'], ['HCB class-A 15 cm', 'No', 'Hollow concrete block class A 15 cm'], ['Marble 2cm', 'm2', 'Marble 20 mm'], ['Angle iron 30*30*3', 'pc', 'Angle iron 30x30x3 mm']]
+[['OPC Cement', 'qtl', 'Cement - OPC'], ['Ordinary Portland Cement (OPC)', 'qtl', 'Cement - OPC'], ['Portland Pozzolana Cement', 'Qtl', 'Cement - PPC'], ['Deformed bar Ø12mm', 'kg', 'Deformed bar 12 mm'], ['Re-bar Ø 10', 'kg', 'Deformed bar 10 mm'],
+  ['HCB 20cm class B', 'pcs', 'HCB 20 cm, class B'], ['HCB class-A 15 cm', 'No', 'HCB 15 cm, class A'], ['Marble 2cm', 'm2', 'Marble 20 mm'], ['Angle iron 30*30*3', 'pc', 'Angle iron 30x30x3 mm']]
   .forEach(x => assert.strictEqual(one(lib, x[0], x[1]), 'match: ' + x[2], x[0]));
 /* not sure: the person is asked */
-[['River sand', 'm3', 'Sand'], ['Cement OPC Dangote', 'qtl', 'Cement - OPC'], ['Black wire', 'kg', 'Black wire 2.5 mm'], ['Corrugated iron sheet', 'pcs', 'Corrugated iron sheet (CIS)'], ['Angle iron 40x40x4', 'pc', 'Angle iron (various sizes)']].forEach(x => assert.strictEqual(one(lib, x[0], x[1]), 'check: ' + x[2], x[0]));
+[['River sand', 'm3', 'Sand'], ['Cement OPC Dangote', 'qtl', 'Cement - OPC'], ['Black wire', 'kg', 'Black wire 2.5 mm'], ['Corrugated iron sheet', 'pcs', 'Corrugated iron sheet, any gauge'], ['Angle iron 40x40x4', 'pc', 'Angle iron, any size']].forEach(x => assert.strictEqual(one(lib, x[0], x[1]), 'check: ' + x[2], x[0]));
 /* another size, class or thing is another price */
 [['Deformed bar 18mm', 'kg'], ['Solar panel 400W', 'No'], ['MCB 63 A', 'No']].forEach(x => assert.strictEqual(one(lib, x[0], x[1]), 'new', x[0]));
 /* no two names of the starter list are taken for one, except the same thing sold in two units */
@@ -80,7 +80,7 @@ let chromium; try { chromium = require('playwright').chromium; } catch (e) { con
       /* the starter list does not add what is there under another wording */
       await pg.evaluate(l => { const s = JSON.parse(localStorage.getItem('cpm.data.v1')); s.settings.priceLib = l; localStorage.setItem('cpm.data.v1', JSON.stringify(s)); }, L.sanitizePriceLib({ materials: [{ id: 1, desc: 'OPC Cement', pUnit: 'qtl', price: 1300 }, { id: 2, desc: 'Re-bar 12mm', pUnit: 'kg', price: 95 }] })); await pg.reload();
       await press('Libraries'); await press('Setup'); await pg.locator('.dropitem:visible', { hasText: 'starter' }).click(); const w = await read();
-      assert.strictEqual(w.materials.length, 721); assert.ok(!w.materials.some(m => m.desc === 'Cement - OPC')); assert.strictEqual(L.libFind(w.materials, 'desc', 'Deformed bar dia 12 mm').price, 95);
+      assert.strictEqual(w.materials.length, 721); assert.ok(!w.materials.some(m => m.desc === 'Cement - OPC')); assert.strictEqual(L.libFind(w.materials, 'desc', 'Deformed bar 12 mm').price, 95);
       assert.deepStrictEqual(errors, []); await pg.close();
     }
     console.log('price match on the screens: OK');

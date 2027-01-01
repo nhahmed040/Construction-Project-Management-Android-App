@@ -68,26 +68,26 @@
     [/^NATIONAL PPC/, 'Cement - PPC', 'National'], [/^NATIONAL OPC/, 'Cement - OPC', 'National'], [/^TUREE OPC/, 'Cement - OPC', 'Turee'], [/^GIFT NAILS .*5 ?CM/, 'Nails 5-15 cm', 'Gift'],
     [/^WATER$/, 'Water'], [/^SAND from (.+)/i, 'Sand', function (m) { return m[1]; }], [/^SAND$/, 'Sand'], [/^RED ASH/, 'Red ash (pumice)', 'Matahara'], [/^TRACHYTIC STONE ?\(BLACK\) ?(.*)/i, 'Trachytic stone', function (m) { return 'black ' + m[1]; }], [/^TRACHYTIC STONE ?\(WHITE\)/, 'Trachytic stone', 'white'],
     [/^HARDCORE BLACK/, 'Basaltic stone'], [/^STONE WHITE FROM (.+)/, 'White stone', function (m) { return m[1]; }], [/^WHITE CEMENT/, 'White cement', '', null, '', true], [/^GYPSUM EXTRA/, 'Gypsum powder (chack)', 'Gypsum Extra'], [/^SELECTED MATERIAL/, 'Selected material'],
-    [/^AGGREGATE\b/, 'Aggregate size (00, 01, 02 & 03)'], [/TIMBER FORMWORK/, 'Timber formwork 25 mm'], [/DIA 6 MM PLAIN/, 'Plain bar dia 6 mm'],
-    [/DIA (8|10|12|14|16|20|24) MM DEFORMED/, function (m) { return 'Deformed bar dia ' + m[1] + ' mm'; }, '', function (m, u) { return u === 'berga' ? bar(+m[1]) : null; }, 'one bar (berga) = 12 m'],
+    [/^AGGREGATE\b/, 'Aggregate size (00, 01, 02 & 03)'], [/TIMBER FORMWORK/, 'Timber formwork 25 mm'], [/DIA 6 MM PLAIN/, 'Plain bar 6 mm'],
+    [/DIA (8|10|12|14|16|20|24) MM DEFORMED/, function (m) { return 'Deformed bar ' + m[1] + ' mm'; }, '', function (m, u) { return u === 'berga' ? bar(+m[1]) : null; }, 'one bar (berga) = 12 m'],
     [/^BLACK ANNEALED.*SIZE 1\.5 MM/, 'Binding wire, black annealed 1.5 mm'], [/^BLACK ANNEALED.*SIZE 2\.5 MM/, 'Black wire 2.5 mm'], [/ORDINARY BRICK/, 'Ordinary brick'],
-    [/HCB-SIZE 10X20X40 ?CM/, 'Hollow concrete block class C 10 cm'], [/HCB-SIZE 15X20X40 ?CM/, 'Hollow concrete block class C 15 cm'], [/HCB-SIZE 20X20X40 ?CM/, 'Hollow concrete block class C 20 cm'],
-    [/^G-? ?(28|30|32|35) -?C\.I\.SHEET ROOF COVE?R? ?(.*)/i, function (m) { return 'G-' + m[1] + ' CIS Roof Cover'; }, function (m) { return m[2]; }, 1.8, 'one sheet = 2.0 x 0.9 m'],
+    [/HCB-SIZE 10X20X40 ?CM/, 'HCB 10 cm, class C'], [/HCB-SIZE 15X20X40 ?CM/, 'HCB 15 cm, class C'], [/HCB-SIZE 20X20X40 ?CM/, 'HCB 20 cm, class C'],
+    [/^G-? ?(28|30|32|35) -?C\.I\.SHEET ROOF COVE?R? ?(.*)/i, function (m) { return 'Corrugated iron sheet G-' + m[1]; }, function (m) { return m[2]; }, 1.8, 'one sheet = 2.0 x 0.9 m'],
     [/^DOME HEADED/, 'Dome-headed roofing nails'], [/^METAL BONDA/, 'Metal bonda'], [/^PLASTIC WASHER/, 'Plastic washer (gomini)'],
     [/(0\.\d\d) MM THICK GALVANIZED EGA (300|400|500|600|700)/, function (m) { return 'EGA ' + m[2] + ' roof sheet ' + m[1] + ' mm'; }],
     [/^METAL BRACKETS for PVC DOWN PIPE.*110/, 'Metal bracket for 110 mm pipe'], [/^METAL BRACKETS for .*GUTTER/, 'Metal bracket'], [/^FIXERS?$/, 'Fixer'],
-    [/^PVC DOWN PIPE, DIAMETER 75/, 'PVC down pipe dia 75 mm', '', 6, 'one pipe = 6 m'], [/^PVC DOWN PIPE, DIAMETER 110/, 'PVC down pipe dia 110 mm', '', 6, 'one pipe = 6 m'], [/^PVC DOWN PIPE, DIAMETER 150/, 'PVC down pipe dia 150 mm', '', 6, 'one pipe = 6 m'],
-    [/^2?8 GALVANIZED STEEL ROOF RIDGE.*33/, 'G-28 ridge cover Dev. Length 0f 33cm'], [/^3?0 GALVANIZED STEEL ROOF RIDGE.*33/, 'G-30 ridge cover Dev. Length 0f 33cm'],
+    [/^PVC DOWN PIPE, DIAMETER 75/, 'PVC down pipe 75 mm', '', 6, 'one pipe = 6 m'], [/^PVC DOWN PIPE, DIAMETER 110/, 'PVC down pipe 110 mm', '', 6, 'one pipe = 6 m'], [/^PVC DOWN PIPE, DIAMETER 150/, 'PVC down pipe 150 mm', '', 6, 'one pipe = 6 m'],
+    [/^2?8 GALVANIZED STEEL ROOF RIDGE.*33/, 'Ridge cover G-28, 33 cm wide'], [/^3?0 GALVANIZED STEEL ROOF RIDGE.*33/, 'Ridge cover G-30, 33 cm wide'],
     [/LUMUX\) G-(28|32)/, function (m) { return 'Ribbed sheet soffit G-' + m[1]; }, 'Lumux', 1, 'one sheet = 1 x 1 m'],
-    [/^28 GALVANIZED STEEL FLASHING, DEVELOPMENT LENGTH 67/, 'G-28 galvanized flashing, dev. length 670 mm'], [/^30 GALVANIZED STEEL FLASHING, DEVELOPMENT LENGTH 50/, 'Galvanized flashing, dev. length 50 cm (30 ga, used for G-32 copping)'], [/^30 GALVANIZED STEEL FLASHING, DEVELOPMENT LENGTH 67/, 'Galvanized flashing, dev. length 67 cm (30 ga, used for G-32 gutter)'],
-    [/^(?:SQUARE|RECTANGULAR) HOLLOW SECTION.* SIZE (20 X 20 X 1\.5|30 X 30 X 2|30 X 30 X 2\.5|40 X 40 X 2|80 X 80 X 3) ?MM/, function (m) { return 'RHS ' + m[1].replace(/ /g, '').toLowerCase() + ' mm'; }, '', 6, 'one piece = 6 m'],
+    [/^28 GALVANIZED STEEL FLASHING, DEVELOPMENT LENGTH 67/, 'Flashing G-28, 67 cm wide'], [/^30 GALVANIZED STEEL FLASHING, DEVELOPMENT LENGTH 50/, 'Flashing G-30, 50 cm wide'], [/^30 GALVANIZED STEEL FLASHING, DEVELOPMENT LENGTH 67/, 'Flashing G-30, 67 cm wide'],
+    [/^(?:SQUARE|RECTANGULAR) HOLLOW SECTION.* SIZE (20 X 20 X 1\.5|30 X 30 X 2|30 X 30 X 2\.5|40 X 40 X 2|80 X 80 X 3) ?MM/, function (m) { return 'Square tube (RHS) ' + m[1].replace(/ /g, '').toLowerCase() + ' mm'; }, '', 6, 'one piece = 6 m'],
     [/^ANGEL IRON SIZE 30 X 30 X 3 ?MM/, 'Angle iron 30x30x3 mm', '', 6, 'one piece = 6 m'], [/L-PROFILE SIZE 38 X 38 X 1\.2/, 'LTZ L-section 38 mm', '1.2 mm thick', 6, 'one piece = 6 m'], [/T-PROFILE 38 X 38 X 1\.2/, 'LTZ T-section 38 mm', '1.2 mm thick', 6, 'one piece = 6 m'],
     [/BLACK IRON\).* SIZE 2000 X 1000 X 1\.0 MM/, 'Black iron sheet 1 mm', '', 2, 'one sheet = 2 x 1 m'], [/^BARBED WIRE.*ROLL-(\d+)M/, 'Barbed wire', function (m) { return m[1] + ' m roll'; }, function (m) { return +m[1]; }, 'length of the roll as written'],
     [/^HINGE \(TORNO\)/, 'Hinge', 'Torno'], [/^ELECTRODE ?\(2\.5\)/, 'Welding electrode 2.5 mm'], [/^CYLINDERICAL LOCK ?\(WITHOUT BOARD/, 'Cylindrical lock (without board)'], [/CYLINDERICAL WITH BOARD/, 'Cylindrical lock'], [/CYLINDERICAL LOCK \((\w+) BRAND/, 'Cylindrical lock', function (m) { return m[1]; }],
     [/^J-BOLT AND NUT/, 'J-bolt'], [/^WASHER$/, 'Washer'], [/^BOLT & NUTS SIZE DIA (12|16) ?MM/, function (m) { return 'Bolt M' + m[1] + ' with nut and washer (per piece)'; }],
-    [/^CHIP WOOD SIZE 8 MM/, 'Chipwood 8 mm', '', 0.36, 'one piece = 60 x 60 cm'], [/^PVC CEILING/, 'PVC ceiling'], [/^HARDBORD FISIT/, 'Fyzit', '', 2.98, 'one board = 1.22 x 2.44 m'], [/^MDF 18MM/, 'MDF board', '18 mm', 2.98, 'one board = 1.22 x 2.44 m'],
+    [/^CHIP WOOD SIZE 8 MM/, 'Chipwood 8 mm', '', 0.36, 'one piece = 60 x 60 cm'], [/^PVC CEILING/, 'PVC ceiling'], [/^HARDBORD FISIT/, 'Fyzit (hardboard)', '', 2.98, 'one board = 1.22 x 2.44 m'], [/^MDF 18MM/, 'MDF board', '18 mm', 2.98, 'one board = 1.22 x 2.44 m'],
     [/^ZIGBA PURLIN SIZE 4 X 5/, 'Zigba timber 4x5 cm'], [/SIZE 5 X 7CM ?\(MORALE/, 'Zigba timber 5x7 cm'], [/^CORNER LIST/, 'Corner list'], [/^CENTER LIST/, 'Centre list'],
-    [/^EUCALYPTUS WOOD SIZE DIA\. (6-8|8-10|10-12) ?CM/, function (m) { return 'Eucalyptus ' + m[1] + ' cm'; }, '', 6, 'one pole = 6 m'],
+    [/^EUCALYPTUS WOOD SIZE DIA\. (6-8|8-10|10-12) ?CM/, function (m) { return 'Eucalyptus pole ' + m[1] + ' cm'; }, '', 6, 'one pole = 6 m'],
     [/30X30CM TERRAZO TILES$/, 'Terrazzo tile', '30x30 cm'], [/^CERAMIC TILES SIZE 60X60CM$/, ['Ceramic tile 9 mm', 'Ceramic tile 10 mm'], '60x60 cm'], [/^CERAMIC TILES SIZE 30 X 30CM$/, ['Ceramic tile 7 mm', 'Ceramic tile 8 mm'], '30x30 cm'],
     [/SIZE (3|4|5|6) MM\. THICK CLEAR$/, function (m) { return 'Clear glass ' + m[1] + ' mm'; }], [/4 MM MIRROR/, 'Mirror 4 mm'], [/^PUTTY$/, ['Putty', 'Putty (glazing)']],
     [/^SUPPER PLASTIC PAINT ?\(WATER/, 'Plastic paint', 'Super', null, 'one gallon = 3.785 lit'], [/^SUPPER PAINTS ENAMEL/, 'Synthetic paint', 'Super', null, 'one gallon = 3.785 lit'],
@@ -137,6 +137,7 @@
     list.lines.forEach(function (ln) {
       var hit = null, m = null, got = 0;
       /* a file with a brand column is made for the app: its lines have the names of the library itself */
+      if (ln.brand !== undefined && L.nameNow('materials', ln.name) !== ln.name) ln = Object.assign({}, ln, { name: L.nameNow('materials', ln.name) });   // a file made before the names were cleared up
       var jn = ln.brand !== undefined && L.JOINED[ln.name]; if (jn && (jn[1] === 1 || jn[1] === 3.785)) ln = Object.assign({}, ln, { name: jn[0] });   // a name from before the repeated materials were joined
       var own = ln.brand === undefined ? null : lib.materials.filter(function (y) { return y.desc.toLowerCase() === ln.name.toLowerCase(); })[0];
       if (own || ln.brand !== undefined && starter(ln.name)) { put(ln.name, own || null, ln.brand || '', null, '', false); if (got) return; }
@@ -168,10 +169,11 @@
     /* several thicknesses: the 1.2 mm one first, as for the LTZ sections, so it is the one in use when there was no price */
     rows = rows.filter(function (r) { return !r.mk; }).concat(rows.filter(function (r) { return r.mk && /^1\.2 /.test(r.brand); }), rows.filter(function (r) { return r.mk && !/^1\.2 /.test(r.brand); }));
     var labour = list.labour.map(function (x) {
-      var r = TRADES.filter(function (z) { return z[0].test(x.name); })[0], n = r ? r[1] : null, e = n && lib.labour.filter(function (y) { return y.trade.toLowerCase() === n.toLowerCase(); })[0] || (n ? null : PM.findSame('labour', { trade: x.name }, lib.labour));
+      var r = TRADES.filter(function (z) { return z[0].test(x.name); })[0], n = r ? r[1] : L.nameNow('labour', x.name) !== x.name ? L.nameNow('labour', x.name) : null, e = n && lib.labour.filter(function (y) { return y.trade.toLowerCase() === n.toLowerCase(); })[0] || (n ? null : PM.findSame('labour', { trade: x.name }, lib.labour));
       return n || e ? { name: e ? e.trade : n, entry: e || null, wage: x.wage, from: x.name } : null;
     }).filter(Boolean);
     var equipment = (list.equipment || []).map(function (x) {
+      x = Object.assign({}, x, { name: L.nameNow('equipment', x.name) });
       var e = (lib.equipment || []).filter(function (y) { return y.name.toLowerCase() === x.name.toLowerCase(); })[0] || PM.findSame('equipment', { name: x.name }, lib.equipment || []);
       return { name: e ? e.name : x.name, entry: e || null, rental: x.rental, from: x.name };
     });

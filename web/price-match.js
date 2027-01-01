@@ -20,7 +20,7 @@
     [/\baluminum\b|\baluminium\b/g, 'aluminium'], [/\bcolor\b/g, 'colour'], [/\bgrey\b/g, 'gray'], [/\btiles?\b/g, 'tile'], [/\bply ?wood\b/g, 'plywood'], [/\bchip ?wood\b/g, 'chipwood'], [/\bmasonry\b|\bmasaonry\b/g, 'masonry'],
     [/\b(\d+)\s*(?:gauge|gage|ga)\b/g, 'g-$1'], [/\b(?:gauge|gage|ga)\s*-?\s*(\d+)\b/g, 'g-$1'], [/\bcategory\s*(\d)/g, 'cat $1']
   ];
-  var DROP = {}; ('a an and or of for the with in to as per by all dia diam diameter size sizes thick thickness thk length long wide width high height no nr supply only good best quality standard type local approved equivalent equal material bar').split(' ').forEach(function (w) { DROP[w] = 1; });
+  var DROP = {}; ('a an any gauge and or of for the with in to as per by all dia diam diameter size sizes thick thickness thk length long wide width high height no nr supply only good best quality standard type local approved equivalent equal material bar').split(' ').forEach(function (w) { DROP[w] = 1; });
   ['type', 'bar', 'local', 'only', 'best', 'quality'].forEach(function (w) { delete DROP[w]; });   // these can tell two prices apart
   var UNIT = { mm: 1, cm: 10, m: 1000, mtr: 1000, ml: 1000 };
   function stem(w) { return w.length > 4 && !/\d/.test(w) ? w.replace(/ies$/, 'y').replace(/(sses|shes|ches|xes)$/, function (x) { return x.slice(0, -2); }).replace(/([^su])s$/, '$1') : w; }

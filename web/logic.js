@@ -39,12 +39,12 @@
   function validId(v) { return typeof v === 'number' && isFinite(v) && v > 0; }
   function round3(n) { return Math.round(n * 1000) / 1000; }
   function round6(n) { return Math.round(n * 1e6) / 1e6; }
-  /* Units are written one way everywhere: M², M³, PCS, Nº, and other units in capitals (M, KG, SET ...). */
+  /* Units are written one way everywhere: M², M³, PCS, No, and other units in capitals (M, KG, SET ...). */
   var UNIT_MAP = {
     'M2': 'M²', 'M²': 'M²', 'M^2': 'M²', 'SQM': 'M²', 'SQ.M': 'M²', 'SQ M': 'M²', 'SQM.': 'M²', 'M.SQ': 'M²', 'M.SQ.': 'M²',
     'M3': 'M³', 'M³': 'M³', 'M^3': 'M³', 'CUM': 'M³', 'CU.M': 'M³', 'CU M': 'M³', 'M.CU': 'M³', 'M.CU.': 'M³',
     'PCS': 'PCS', 'PCS.': 'PCS', 'PC': 'PCS', 'PC.': 'PCS', 'PIECE': 'PCS', 'PIECES': 'PCS',
-    'NO': 'Nº', '\u2116': 'Nº', 'EA': 'Nº', 'EACH': 'Nº', 'NO.': 'Nº', 'NR': 'Nº', 'NR.': 'Nº', 'NUMBER': 'Nº', 'NOS': 'Nº', 'NOS.': 'Nº', 'N\u00BA': 'Nº', 'N°': 'Nº', 'NO\u00BA': 'Nº',
+    'NO': 'No', 'PT': 'No', 'POINT': 'No', '\u2116': 'No', 'EA': 'No', 'EACH': 'No', 'NO.': 'No', 'NR': 'No', 'NR.': 'No', 'NUMBER': 'No', 'NOS': 'No', 'NOS.': 'No', 'N\u00BA': 'No', 'N°': 'No', 'NO\u00BA': 'No',
     'LM': 'M', 'L.M': 'M', 'M.': 'M', 'MTR': 'M', 'ML': 'M', 'M1': 'M',
     'L.S': 'LS', 'L.S.': 'LS', 'LUMPSUM': 'LS', 'LUMP SUM': 'LS'
   };
@@ -635,7 +635,7 @@
     if (m && TGROUPS.indexOf(m.tg) >= 0) return m.tg;
     var n = String(m && m.desc || ''), g = String(m && m.group || '');
     if (/^(electric power|fabrication cost|punching cost|stone chiselling|transportation cost|polishing)/i.test(n)) return 'none';
-    if (/^(river |crushed |natural |washed )?sand$|^(river|crushed|natural|washed) sand|^(aggregate|gravel|basaltic|trachytic|white stone|stone chips|selected (material|fill)|red ash|pumice|scoria|murram|water$|cobble|clay soil|straw|mortar|(hollow|solid) concrete block|hcb|ribbed slab block|hydra ?form|ordinary brick|brick|eucalyptus)/i.test(n)) return 'local';
+    if (/^(river |crushed |natural |washed )?sand$|^(river|crushed|natural|washed) sand|^(aggregate|gravel|basaltic|trachytic|white stone|stone chips|selected (material|fill)|red ash|pumice|scoria|murram|water$|cobble|clay soil|straw|mortar|(hollow|solid) (concrete )?block|hcb|ribbed slab block|hydra ?form|ordinary brick|brick|eucalyptus)/i.test(n)) return 'local';
     if (/^(paint|electrical)/i.test(g)) return 'light';
     if (/^plumbing/i.test(g)) return /pipe|tank|basin|\bwc\b|tub|jacuzzi|shower (plate|unit|booth)|urinal|sink|trough|pump|heater|tray 7/i.test(n) ? 'heavy' : 'light';
     if (/^doors/i.test(g)) return /door|window|frame|gate|cabinet|cupboard/i.test(n) && !/lock|hinge|handle|closer/i.test(n) ? 'heavy' : 'light';
@@ -716,25 +716,158 @@
     "FRATER FITTING CLS-40-LSY410YB 40W": ["LED light fitting 40 W", "Frater CLS-40-LSY410YB"],
     "FRATER FITTING FRSP-LED 218-25W": ["LED light fitting 25 W", "Frater FRSP-LED 218"],
     "FRATER FITTING FRSP-LED 236-47W": ["LED light fitting 47 W", "Frater FRSP-LED 236"],
-    "2-LED panel light NPNLED 4514/43 W with lamp": ["2-LED panel light 43 W with lamp", "NPNLED 4514"],
-    "3-LED panel light NPNLED 4513/37 W with lamp": ["3-LED panel light 37 W with lamp", "NPNLED 4513"],
-    "4-Down light NLED 9188M 24 W with lamp": ["4-Down light 24 W with lamp", "NLED 9188M"],
-    "5-Down light NLED 9185M 18 W with lamp": ["5-Down light 18 W with lamp", "NLED 9185M"],
-    "Emergency light DISANO 612 with 1x18 W lamp and 3 h battery (Type E1)": ["Emergency light with 1x18 W lamp and 3 h battery (Type E1)", "Disano 612"],
+    "2-LED panel light NPNLED 4514/43 W with lamp": ["LED panel light 43 W", "NPNLED 4514"],
+    "3-LED panel light NPNLED 4513/37 W with lamp": ["LED panel light 37 W, 60x60 cm", "NPNLED 4513"],
+    "4-Down light NLED 9188M 24 W with lamp": ["LED down light 24 W", "NLED 9188M"],
+    "5-Down light NLED 9185M 18 W with lamp": ["LED down light 18 W", "NLED 9185M"],
+    "Emergency light DISANO 612 with 1x18 W lamp and 3 h battery (Type E1)": ["Emergency light 18 W, 3 h battery", "Disano 612"],
     "Acrylic emulsion paint (Perfex or equal)": ["Acrylic emulsion paint", "Perfex"],
     "Texture paint (Contextra or equal)": ["Texture paint", "Contextra"],
     "Bolt with plug (fischer)": ["Bolt with plug", "Fischer"],
     "Gypsum Extra (Chack)": ["Gypsum powder (chack)", "Gypsum Extra"],
-    "G-28 CIS Roof Cover, Horse": ["G-28 CIS Roof Cover", "Horse"],
-    "G-30 CIS Roof Cover, Horse": ["G-30 CIS Roof Cover", "Horse"],
-    "G-32 CIS Roof Cover, Horse": ["G-32 CIS Roof Cover", "Horse"],
-    "G-35 CIS Roof Cover, Horse": ["G-35 CIS Roof Cover", "Horse"],
+    "G-28 CIS Roof Cover, Horse": ["Corrugated iron sheet G-28", "Horse"],
+    "G-30 CIS Roof Cover, Horse": ["Corrugated iron sheet G-30", "Horse"],
+    "G-32 CIS Roof Cover, Horse": ["Corrugated iron sheet G-32", "Horse"],
+    "G-35 CIS Roof Cover, Horse": ["Corrugated iron sheet G-35", "Horse"],
     "Double gang switch (Legrand Suno or equivalent)": ["Double gang switch", "Legrand Suno"],
     "Intermediate switch (Legrand Suno or equivalent)": ["Intermediate switch", "Legrand Suno"],
     "Single switch (Legrand Suno or equivalent)": ["Single switch", "Legrand Suno"],
     "Two-way switch (Legrand Suno or equivalent)": ["Two-way switch", "Legrand Suno"],
-    "Socket outlet 16A/1P (Legrand Suno or equivalent)": ["Socket outlet 16A/1P", "Legrand Suno"]
+    "Socket outlet 16A/1P (Legrand Suno or equivalent)": ["Socket outlet 16 A, single", "Legrand Suno"],
+    /* one way of writing names (2.135): what it is, the size, the type */
+    "Corrugated iron sheet (CIS)": ["Corrugated iron sheet, any gauge", ""],
+    "G-28 G.I. sheet": ["Flat galvanized sheet G-28, 1 m wide", ""],
+    "G-30 G.I. sheet": ["Flat galvanized sheet G-30, 1 m wide", ""],
+    "G-28 galvanized flashing, dev. length 670 mm": ["Flashing G-28, 67 cm wide", ""],
+    "Galvanized flashing, dev. length 50 cm (30 ga, used for G-32 copping)": ["Flashing G-30, 50 cm wide", ""],
+    "Galvanized flashing, dev. length 67 cm (30 ga, used for G-32 gutter)": ["Flashing G-30, 67 cm wide", ""],
+    "Galvanized sheet flashing, dev. length 19 cm": ["Flashing, 19 cm wide", ""],
+    "Galvanized sheet flashing, dev. length 33 cm": ["Flashing, 33 cm wide", ""],
+    "Galvanized sheet gutter, dev. length 70 cm": ["Gutter sheet, 70 cm wide", ""],
+    "2-LED panel light 43 W with lamp": ["LED panel light 43 W", ""],
+    "3-LED panel light 37 W with lamp": ["LED panel light 37 W, 60x60 cm", ""],
+    "4-Down light 24 W with lamp": ["LED down light 24 W", ""],
+    "5-Down light 18 W with lamp": ["LED down light 18 W", ""],
+    "7-Wall/surface light NWM355R 18 W with lamp": ["LED wall light 18 W, outdoor", ""],
+    "Bathroom mirror light fitting (Type-5) with lamp": ["Bathroom mirror light", ""],
+    "Bedroom indoor light fitting (Type-6) with lamp": ["Bedroom light", ""],
+    "Living room indoor light fitting (Type-7) with lamp": ["Living room light", ""],
+    "LED chandelier 5x18 W, 7200 lm (Type-8) with lamps": ["LED chandelier 5x18 W", ""],
+    "Pendant light 250 W for building entrance (Type-9) with lamp": ["Pendant light 250 W", ""],
+    "Sauna light 70 W (Type-10) with lamp": ["Sauna light 70 W", ""],
+    "Emergency light with 1x18 W lamp and 3 h battery (Type E1)": ["Emergency light 18 W, 3 h battery", ""],
+    "RHS (various sizes)": ["Steel tube (RHS), any size", ""],
+    "Steel pipe CHS (various sizes)": ["Round steel pipe (CHS), any size", ""],
+    "Steel plate (various thicknesses)": ["Steel plate, any thickness", ""],
+    "Angle iron (various sizes)": ["Angle iron, any size", ""],
+    "Reinforcement steel (general)": ["Reinforcement steel, any size", ""],
+    "Antique built-in cupboard (best quality)": ["Built-in cupboard, antique finish", ""],
+    "Antique MDF board wooden door (best quality)": ["MDF door, antique finish", ""],
+    "MDF wooden door": ["MDF door", ""],
+    "Solid wooden door (best quality)": ["Solid wooden door", ""],
+    "Woyra plywood built-in cupboard (standard version)": ["Built-in cupboard, woyra plywood", ""],
+    "Tsid timber (door)": ["Tsid timber for door", ""],
+    "Abujedid": ["Abujedid (ceiling cloth)", ""],
+    "Fyzit": ["Fyzit (hardboard)", ""],
+    "1 mm metal sheet imitation profile door, SDI type (made)": ["Imitation profile door 1 mm, covered (made)", ""],
+    "DPC Asphalt paint": ["Bitumen paint for DPC", ""],
+    "Asphalt / bitumen paint (joint coating)": ["Bitumen paint", ""],
+    "Gallon (paint container)": ["Paint container", ""],
+    "Chrome flexible shut-up hose (shattaf) set": ["Shattaf hose set, chrome", ""],
+    "Insulating screw-cap connector": ["Wire connector, screw cap", ""],
+    "PVC insulated copper conductor 2.5 mm2": ["Electric wire 2.5 mm2", ""],
+    "PVC insulated copper conductor 6 mm2": ["Electric wire 6 mm2", ""],
+    "Copper conductor 1x10 mm2": ["Electric wire 10 mm2", ""],
+    "Copper conductor 1x120 mm2": ["Electric wire 120 mm2", ""],
+    "Power outlet 16A/1P+N+E with light indicator switch": ["Socket outlet 16 A, with switch and light", ""],
+    "Power outlet 20A/1P+N+E with light indicator switch": ["Socket outlet 20 A, with switch and light", ""],
+    "Power outlet 25A/1P+N+E with light indicator switch": ["Socket outlet 25 A, with switch and light", ""],
+    "Socket outlet 16A/1P": ["Socket outlet 16 A, single", ""],
+    "Socket outlet 16A/1P, waterproof (IP44)": ["Socket outlet 16 A, waterproof", ""],
+    "Twin socket outlet 16A/1P": ["Socket outlet 16 A, twin", ""],
+    "Deformed bar dia 12 mm, 100 mm long (J-bolt)": ["J-bolt 12 mm, 100 mm long", ""],
+    "Deformed bar dia 16 mm, 400 mm long (J-bolt)": ["J-bolt 16 mm, 400 mm long", ""],
+    "Deformed bar dia 20 mm, 400 mm long (anchor bolt)": ["Anchor bolt 20 mm, 400 mm long", ""],
+    "Steel plate 2x(250x250x5 mm)": ["Steel plate 250x250x5 mm, pair", ""],
+    "Surface metal enclosure for DB with lockable door, earthing lead, bus bar 63 A": ["Distribution board box 63 A, surface", ""],
+    "Floor standing main distribution board enclosure, lockable door, earthing lead, 630 A busbar": ["Main distribution board box 630 A, floor standing", ""],
+    "Surgeon's scrub-up trough 1200x400 stainless, knee mixer, soap dispenser, trap, brackets": ["Surgeon's scrub trough 1200x400 mm, with mixer", ""],
+    "Half-round concrete pipe dia 30 cm": ["Half-round concrete pipe 30 cm", ""],
+    "Half-round concrete pipe dia 40 cm": ["Half-round concrete pipe 40 cm", ""],
+    "Hollow concrete block class A 10 cm": ["HCB 10 cm, class A", ""],
+    "Hollow concrete block class A 15 cm": ["HCB 15 cm, class A", ""],
+    "Hollow concrete block class B 10 cm": ["HCB 10 cm, class B", ""],
+    "Hollow concrete block class B 15 cm": ["HCB 15 cm, class B", ""],
+    "Hollow concrete block class B 20 cm": ["HCB 20 cm, class B", ""],
+    "Hollow concrete block class C 10 cm": ["HCB 10 cm, class C", ""],
+    "Hollow concrete block class C 15 cm": ["HCB 15 cm, class C", ""],
+    "Hollow concrete block class C 20 cm": ["HCB 20 cm, class C", ""],
+    "Solid concrete block class A 10 cm": ["Solid block 10 cm, class A", ""],
+    "Solid concrete block class A 15 cm": ["Solid block 15 cm, class A", ""],
+    "Solid concrete block class B 15 cm": ["Solid block 15 cm, class B", ""],
+    "Solid concrete block class B 20 cm": ["Solid block 20 cm, class B", ""],
+    "Solid concrete block class C 10 cm": ["Solid block 10 cm, class C", ""],
+    "Solid concrete block class C 15 cm": ["Solid block 15 cm, class C", ""],
+    "Deformed bar dia 10 mm": ["Deformed bar 10 mm", ""],
+    "Deformed bar dia 12 mm": ["Deformed bar 12 mm", ""],
+    "Deformed bar dia 14 mm": ["Deformed bar 14 mm", ""],
+    "Deformed bar dia 16 mm": ["Deformed bar 16 mm", ""],
+    "Deformed bar dia 20 mm": ["Deformed bar 20 mm", ""],
+    "Deformed bar dia 24 mm": ["Deformed bar 24 mm", ""],
+    "Deformed bar dia 8 mm": ["Deformed bar 8 mm", ""],
+    "Plain bar dia 6 mm": ["Plain bar 6 mm", ""],
+    "Reinforcement bar dia 12-32 mm": ["Reinforcement bar 12-32 mm", ""],
+    "Reinforcement bar dia 6-10 mm": ["Reinforcement bar 6-10 mm", ""],
+    "RHS 20x20x1.5 mm": ["Square tube (RHS) 20x20x1.5 mm", ""],
+    "RHS 30x30x2 mm": ["Square tube (RHS) 30x30x2 mm", ""],
+    "RHS 30x30x2.5 mm": ["Square tube (RHS) 30x30x2.5 mm", ""],
+    "RHS 40x40x2 mm": ["Square tube (RHS) 40x40x2 mm", ""],
+    "RHS 80x80x3 mm": ["Square tube (RHS) 80x80x3 mm", ""],
+    "Strut dia 60 mm": ["Strut 60 mm", ""],
+    "Manhole cover, cast iron dia 600 mm with frame": ["Manhole cover, cast iron 600 mm with frame", ""],
+    "Eucalyptus 10-12 cm": ["Eucalyptus pole 10-12 cm", ""],
+    "Eucalyptus 6-8 cm": ["Eucalyptus pole 6-8 cm", ""],
+    "Eucalyptus 8-10 cm": ["Eucalyptus pole 8-10 cm", ""],
+    "G-28 CIS Roof Cover": ["Corrugated iron sheet G-28", ""],
+    "G-28 ridge cover Dev. Length 0f 33cm": ["Ridge cover G-28, 33 cm wide", ""],
+    "G-30 CIS Roof Cover": ["Corrugated iron sheet G-30", ""],
+    "G-30 ridge cover Dev. Length 0f 33cm": ["Ridge cover G-30, 33 cm wide", ""],
+    "G-32 CIS Roof Cover": ["Corrugated iron sheet G-32", ""],
+    "G-35 CIS Roof Cover": ["Corrugated iron sheet G-35", ""],
+    "G-32 ridge cover Dev. Length 0f 33cm": ["Ridge cover G-32, 33 cm wide", ""],
+    "Laminated kitchen cabinet, lower (best quality)": ["Kitchen cabinet, laminated, lower", ""],
+    "Laminated kitchen cabinet, upper (best quality)": ["Kitchen cabinet, laminated, upper", ""],
+    "PVC kitchen cabinet, lower (best quality)": ["Kitchen cabinet, PVC, lower", ""],
+    "PVC kitchen cabinet, upper (best quality)": ["Kitchen cabinet, PVC, upper", ""],
+    "Solid wood kitchen cabinet, lower (best quality)": ["Kitchen cabinet, solid wood, lower", ""],
+    "Solid wood kitchen cabinet, upper (best quality)": ["Kitchen cabinet, solid wood, upper", ""],
+    "Aluminium handrail grill dia 13 mm": ["Aluminium handrail grill 13 mm", ""],
+    "Aluminium handrail top pipe dia 50 mm": ["Aluminium handrail top pipe 50 mm", ""],
+    "PVC down pipe dia 110 mm": ["PVC down pipe 110 mm", ""],
+    "PVC down pipe dia 150 mm": ["PVC down pipe 150 mm", ""],
+    "PVC down pipe dia 75 mm": ["PVC down pipe 75 mm", ""],
+    "Copper earth rod dia 16 mm x 1500 mm with clamp": ["Copper earth rod 16 mm x 1500 mm with clamp", ""],
+    "NYY 0.6/1 kV cable 3x10 mm2": ["Copper cable NYY 3x10 mm2", ""],
+    "NYY 0.6/1 kV cable 5x10 mm2": ["Copper cable NYY 5x10 mm2", ""],
+    "NYY 0.6/1 kV cable 5x6 mm2": ["Copper cable NYY 5x6 mm2", ""],
+    "Copper earth rod dia 16 mm x 3000 mm with clamp": ["Copper earth rod 16 mm x 3000 mm with clamp", ""],
+    "Refrigerant copper pipe dia 6.4 mm with closed cell insulation": ["Refrigerant copper pipe 6.4 mm with closed cell insulation", ""],
+    "Refrigerant copper pipe dia 9.5 mm with closed cell insulation": ["Refrigerant copper pipe 9.5 mm with closed cell insulation", ""],
+    "Refrigerant copper pipe dia 12.7 mm with closed cell insulation": ["Refrigerant copper pipe 12.7 mm with closed cell insulation", ""],
+    "Refrigerant copper pipe dia 15.9 mm with closed cell insulation": ["Refrigerant copper pipe 15.9 mm with closed cell insulation", ""],
+    "Refrigerant copper pipe dia 19.1 mm with closed cell insulation": ["Refrigerant copper pipe 19.1 mm with closed cell insulation", ""],
+    "Refrigerant copper pipe dia 22.2 mm with closed cell insulation": ["Refrigerant copper pipe 22.2 mm with closed cell insulation", ""],
+    "Refrigerant copper pipe dia 28.6 mm with closed cell insulation": ["Refrigerant copper pipe 28.6 mm with closed cell insulation", ""],
+    "Refrigerant copper pipe dia 34.9 mm with closed cell insulation": ["Refrigerant copper pipe 34.9 mm with closed cell insulation", ""],
+    "Refrigerant copper pipe dia 41.3 mm with closed cell insulation": ["Refrigerant copper pipe 41.3 mm with closed cell insulation", ""],
+    "Insulated flexible duct dia 100 mm": ["Insulated flexible duct 100 mm", ""],
+    "Insulated flexible duct dia 150 mm": ["Insulated flexible duct 150 mm", ""],
+    "Insulated flexible duct dia 200 mm": ["Insulated flexible duct 200 mm", ""],
+    "Insulated flexible duct dia 250 mm": ["Insulated flexible duct 250 mm", ""],
+    "Volume damper dia 150 mm for exhaust grille": ["Volume damper 150 mm for exhaust grille", ""]
   };
+  /* trades and equipment that got a clearer name */
+  var RENAMED_TRADE = {"Proofer": "Waterproofing Worker", "Dozer Operator": "Bulldozer Operator"}, RENAMED_EQP = {"Driller": "Drilling Machine", "Pick Up Vehicle": "Pickup Truck", "Hoisting Equipment": "Winch / Hoist", "Concrete Mixer (350L)": "Concrete Mixer 350 L", "Air compressor with spray gun": "Air Compressor with Spray Gun"};
   /* the same material that the built-in list once had twice: [the name that stayed, how many of its analysis units are in one unit of the old line] */
   var JOINED = {
     "Plastic emulsion paint (per gallon)": ["Plastic paint", 3.785],
@@ -743,8 +876,8 @@
     "Nails 5-15 cm (per piece)": ["Nails 5-15 cm", 0.01],
     "Nails 10-12 cm": ["Nails 5-15 cm", 1],
     "Nails 6-8 cm": ["Nails 5-15 cm", 1],
-    "Hollow concrete block 15x20x40 cm": ["Hollow concrete block class C 15 cm", 1],
-    "Hollow concrete block 20x20x40 cm": ["Hollow concrete block class C 20 cm", 1],
+    "Hollow concrete block 15x20x40 cm": ["HCB 15 cm, class C", 1],
+    "Hollow concrete block 20x20x40 cm": ["HCB 20 cm, class C", 1],
     "Angle iron 30x30x3 mm (per kg)": ["Angle iron 30x30x3 mm", 0.735],
     "Wire mesh (per m)": ["Wire mesh", 1],
     "Metal bracket (gutter)": ["Metal bracket", 1],
@@ -816,11 +949,31 @@
     });
     return list;
   }
+  function clearNames(list, key, map) {
+    var have = {}; list.forEach(function (m) { have[m[key].toLowerCase()] = 1; });
+    list.forEach(function (m) {
+      var to = Object.prototype.hasOwnProperty.call(map, m[key]) ? map[m[key]] : ''; if (!to || have[to.toLowerCase()]) return;
+      var al = aliasList(m); if (al.indexOf(m[key]) < 0 && (m.alias + '; ' + m[key]).length <= 160) m.alias = al.concat(m[key]).join('; ');
+      have[to.toLowerCase()] = 1; m[key] = to;
+    });
+    return list;
+  }
+  /* today's name of something the built-in list once called another way; any other name comes back unchanged */
+  function nameNow(kind, name) {
+    var map = kind === 'labour' ? RENAMED_TRADE : kind === 'equipment' ? RENAMED_EQP : RENAMED, r = Object.prototype.hasOwnProperty.call(map, name) ? map[name] : null;
+    return !r ? name : Array.isArray(r) ? r[0] : r;
+  }
+  /* units of a price list: PCS for what is bought by the piece, No for what an analysis counts; "15 m3" and "4 ml" keep their number */
+  function priceUnit(u, count) {
+    var t = str(u, 20), m = /^(\d+(?:\.\d+)?)\s*(.+)$/.exec(t), n = normalizeUnit(m ? m[2] : t);
+    if (n === 'No' || n === 'PCS') n = count;
+    return ((m ? m[1] + ' ' : '') + n).slice(0, 20);
+  }
   function sanitizeMat(x) {
     if (!x || typeof x !== 'object' || !str(x.desc, 120)) return null;
     var conv = Number(x.conv);
-    return withPlace(withHist({ id: validId(x.id) ? x.id : newId(), code: str(x.code, 20), desc: str(x.desc, 120), pUnit: str(x.pUnit, 20), price: priceOrNull(x.price),
-      aUnit: str(x.aUnit, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, transport: transportPct(x.transport), vat: pct(x.vat), group: str(x.group, 30), date: isDate(x.date) ? x.date : '', qtr: str(x.qtr, 30),
+    return withPlace(withHist({ id: validId(x.id) ? x.id : newId(), code: str(x.code, 20), desc: str(x.desc, 120), pUnit: priceUnit(x.pUnit, 'PCS'), price: priceOrNull(x.price),
+      aUnit: priceUnit(x.aUnit, 'No').slice(0, 12), conv: isFinite(conv) && conv > 0 ? conv : 1, transport: transportPct(x.transport), vat: pct(x.vat), group: str(x.group, 30), date: isDate(x.date) ? x.date : '', qtr: str(x.qtr, 30),
       note: str(x.note, 200), sub: x.sub === true, alias: str(x.alias, 160), local: str(x.local, 80) }, x), x);
   }
   function withPlace(o, x) {
@@ -922,8 +1075,8 @@
     var mk = markupOf(x, [0.1, 0.1]);
     return {
       overhead: mk.overhead, profit: mk.profit, vatRate: x.vatRate == null || x.vatRate === '' ? 15 : pct(x.vatRate), zone: str(x.zone, 60), lastImport: sanitizeLastImport(x.lastImport), staleMonths: x.staleMonths == null ? 6 : Math.min(Math.max(Math.round(Number(x.staleMonths)) || 0, 0), 60),
-      materials: generalNames(mapList(x.materials, sanitizeMat, 2000)), labour: mapList(x.labour, sanitizeLab, 300),
-      equipment: mapList(x.equipment, sanitizeEqp, 300)
+      materials: generalNames(mapList(x.materials, sanitizeMat, 2000)), labour: clearNames(mapList(x.labour, sanitizeLab, 300), 'trade', RENAMED_TRADE),
+      equipment: clearNames(mapList(x.equipment, sanitizeEqp, 300), 'name', RENAMED_EQP)
     };
   }
   /* unit price of a material in the analysis unit (list price / conversion); 0 when the price is missing. haul = birr per analysis unit a project adds */
@@ -1314,7 +1467,7 @@
     var small = Math.min(ta.length, tb.length), contain = common / small;
     return Math.max(j, contain >= 1 && small >= 3 ? 0.85 : 0);
   }
-  /* units written in different ways that mean the same (PCS = Nº = no, sqm = m2, lm = m ...) */
+  /* units written in different ways that mean the same (PCS = No = no, sqm = m2, lm = m ...) */
   function unitKey(u) {
     var k = normUnit(u).replace(/^(sqm|squaremeters?|m2)$/, 'm2').replace(/^(cum|cubicmeters?|m3)$/, 'm3').replace(/^(lm|ml|mtr|rm|metre|meter|mt)$/, 'm');
     if (/^(n|no|nr|nos|pcs|pc|pce|piece|pieces|each|ea|unit|units|pt|pts|point|points|set|sets|nr)$/.test(k) || k === 'n' ) return 'no';
@@ -1323,7 +1476,7 @@
   var LSTOP = ('supply fix fixed fixing install installed installation apply applied provide provided construct constructed make made using use used thick thickness class ' +
     'including incl necessary accessories accessory according specified specification complete completed finished finish well mixed mix minimum min maximum max size type isolated pad position suitable approved existing ' +
     'each every total number the and for with per all any not than from that this are its shall only work works item items as per ' +
-    'cast casts fully ready required requirement additional extra wall walls').split(' ');
+    'dia diam diameter cast casts fully ready required requirement additional extra wall walls').split(' ');
   var LSTOPS = {}; LSTOP.forEach(function (w) { LSTOPS[w] = 1; });
   var LSYN = { demolition: 'demolish', demolishing: 'demolish', demolished: 'demolish', dismantle: 'demolish', dismantling: 'demolish', dismantled: 'demolish', remove: 'remov', removal: 'remov', clearance: 'clear', cartaway: 'haul', topsoil: 'topsoil', hardcore: 'hardcore', masaonry: 'masonry', masonery: 'masonry', masonary: 'masonry', peripherial: 'peripheral', peripheral: 'peripheral', gung: 'gang', gungs: 'gang', trachytic: 'stone', basaltic: 'stone', trachyte: 'stone', basalt: 'stone',
     porcyline: 'porcelain', porcelane: 'porcelain', terazzo: 'terrazzo', galvanised: 'galvanized', plastering: 'plaster', plastered: 'plaster', painting: 'paint', excavating: 'excavation', excavate: 'excavation', backfill: 'fill', filling: 'fill', cart: 'haul', carting: 'haul', haulage: 'haul', deformed: 'def', ecualyptus: 'eucalyptus', bars: 'bar', terazzo: 'terrazzo', terrazo: 'terrazzo', terrazzo: 'terrazzo', porcelain: 'ceramic', porcyline: 'ceramic', porcelane: 'ceramic', tick: 'thick', wooden: 'wood', timber: 'wood', damping: 'dump', dumping: 'dump', jb: 'box' };
@@ -1432,6 +1585,7 @@
     return Object.keys(x).some(function (k) { return y[k] !== undefined && y[k] !== x[k]; });
   }
   function libFind(list, key, name) {
+    if (key === 'trade' || key === 'name') name = nameNow(key === 'trade' ? 'labour' : 'equipment', String(name || '').trim());
     /* an old line of the built-in list that was joined with another one */
     var jn = key === 'desc' && JOINED_LC[String(name || '').toLowerCase().trim()];
     if (jn && !list.some(function (x) { return x.desc.toLowerCase() === String(name).toLowerCase().trim() || aliasList(x).some(function (a) { return a.toLowerCase() === String(name).toLowerCase().trim(); }); })) {
@@ -1529,13 +1683,15 @@
     var k = 1, dem = /demoli|dismantl|\bremov(e|ing|al)\b.{0,12}\b(existing|old)\b/i, mac = /\bby (machine|equipment|excavator|dozer|bulldozer)\b|\b(machine|mechanical) (excavation|digging)|\bexcavator\b/i;
     if (dem.test(a) !== dem.test(b)) k *= 0.4;
     if (/excavat|backfill/i.test(b) && mac.test(a) !== mac.test(b)) k *= 0.75;
+    if (/\bceilings?\b/i.test(a) && !/ceiling/i.test(b) && /\b(wall|partition|cladding)\b/i.test(b)) k *= 0.5;   // a ceiling is not a wall of the same board
+    if (/partition/i.test(b) && /\bglass\b/i.test(a) && !/glass|glaz/i.test(b)) k *= 0.5;
     if (/btu/i.test(b)) { var bt = /\b(\d{1,2})[,. ]?000\s*btu\b/i, p = bt.exec(a), q = bt.exec(b); if (p && q && p[1] !== q[1]) k *= 0.5; }   // another size of air conditioner
     if (/pointing/i.test(a) && /^(apply )?(cement )?pointing/i.test(b)) { var x = /\b1\s*:\s*(\d(?:\.\d)?)/.exec(a), y = /\b1\s*:\s*(\d(?:\.\d)?)/.exec(b); if (x ? y && x[1] !== y[1] : y && y[1] !== '3') k *= 0.8; }
     return k;
   }
   /* a stable key for a built-in analysis, worked out from its name and unit when read (nothing is stored on the template) */
-  function builtinKey(name, unit) {
-    var h = 5381, z = String(name || '').toLowerCase().replace(/\s+/g, ' ').trim() + '|' + normUnit(unit);
+  function builtinKey(name, unit, raw) {
+    var h = 5381, z = String(name || '').toLowerCase().replace(/\s+/g, ' ').trim() + '|' + (raw ? normUnit(unit) : normUnit(unit).replace(/^no$/, 'n'));   // "Nº" before 2.135: the keys saved in projects stay good
     for (var i = 0; i < z.length; i++) h = ((h * 33) ^ z.charCodeAt(i)) >>> 0;
     return 'b' + h.toString(36);
   }
@@ -1598,10 +1754,11 @@
         t.key = builtinKey(t.name, t.unit);
         t.builtin = true; t.extra = !!e.x; t.check = !!e.r; t.source = e.s || ''; t.level = e.l || 2;
         var seen = {}; seen[t.name] = 1; t.alts = []; t.oldKeys = [];
-        (e.a || []).forEach(function (a) {
+        (normUnit(t.unit) === 'no' ? [[t.name, 'No']] : []).concat(e.a || []).forEach(function (a) {
           var n = str(a[0], 300); if (!n) return;
           if (!seen[n]) { seen[n] = 1; t.alts.push(n); }
           var k = builtinKey(n, a[1]); if (k !== t.key && t.oldKeys.indexOf(k) < 0) t.oldKeys.push(k);
+          if (normUnit(a[1]) === 'no') { k = builtinKey(n, a[1], true); if (t.oldKeys.indexOf(k) < 0) t.oldKeys.push(k); }
         });
         t.parts = {}; tplNames(t).forEach(function (n) { var lp = libParts(n); if (lp) t.parts[n] = lp; });
         /* doors, windows and gates are kept per M² and can serve a BoQ that counts them, once the size of one is known */
@@ -3409,7 +3566,7 @@
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
     priceSnap: priceSnap, recordPriceHistory: recordPriceHistory, pushPreview: pushPreview, auditRates: auditRates, noteTotal: noteTotal,
     linePrice: linePrice, unitFactor: unitFactor, unitClashes: unitClashes, entryUnit: entryUnit, aliasList: aliasList, rememberName: rememberName, mergePriceLib: mergePriceLib, classDiffers: classDiffers,
-    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, rateState: rateState, pieceArea: pieceArea, sizeArea: sizeArea, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, builtinByKey: builtinByKey, tplNames: tplNames, workFactor: workFactor, TGROUPS: TGROUPS, transportGroup: transportGroup, matFor: matFor, projectLib: projectLib, sanitizeTrans: sanitizeTrans, sanitizeOffer: sanitizeOffer, useOffer: useOffer, pricePlaces: pricePlaces, samePlace: samePlace, RENAMED: RENAMED, JOINED: JOINED, repeats: repeats, joinRepeats: joinRepeats, sizeOf: sizeOf, sizeFamilies: sizeFamilies, catOrder: catOrder, builtinOrder: builtinOrder, libDivision: libDivision, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, nameNow: nameNow, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, rateState: rateState, pieceArea: pieceArea, sizeArea: sizeArea, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, builtinByKey: builtinByKey, tplNames: tplNames, workFactor: workFactor, TGROUPS: TGROUPS, transportGroup: transportGroup, matFor: matFor, projectLib: projectLib, sanitizeTrans: sanitizeTrans, sanitizeOffer: sanitizeOffer, useOffer: useOffer, pricePlaces: pricePlaces, samePlace: samePlace, RENAMED: RENAMED, JOINED: JOINED, repeats: repeats, joinRepeats: joinRepeats, sizeOf: sizeOf, sizeFamilies: sizeFamilies, catOrder: catOrder, builtinOrder: builtinOrder, libDivision: libDivision, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, projectPhotoIds: projectPhotoIds, storeWithRoom: storeWithRoom, trashRestoreItem: trashRestoreItem
   };
 });
