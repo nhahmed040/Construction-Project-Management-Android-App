@@ -9,8 +9,7 @@ const KEY = 'cpm.data.v1', NAME = 'G+2 WMO Mixed Use Building';
 const item = (id, no, qty, done) => ({ id, no, desc: 'Pit excavation in ordinary soil to depth of 2500mm from reduced level', unit: 'M3', qty, rate: 897.6, done });
 const project = role => ({ id: 1, name: NAME, startDate: '2026-10-01', contractSum: 38500000, currency: 'ETB',
   boq: [{ id: 9, kind: 'line', desc: '1. EXCAVATION' }, item(1, '1.01', 278.8425, 278.8425), item(2, '1.02', 207.99175, 0)],
-  bills: [{ id: 3, supplier: 'Derba Cement', date: '2026-10-02', due: '2026-10-10', amount: 485000, code: 'mat', payments: [] }],
-  certs: [{ id: 4, no: '1', date: '2026-11-01', gross: 11300000, sentDate: '2026-12-20' }],
+  certs: [{ id: 4, no: '1', date: '2026-11-01', gross: 11300000, status: 'submitted', sentDate: '2026-10-01' }],
   sched: { start: '2026-10-01', tasks: { 1: { dur: 5, mp: {}, eq: {} }, 2: { dur: 5, mp: {}, eq: {} } } },
   sync: role ? { id: 'sp1234567890', role } : undefined });
 
@@ -24,7 +23,7 @@ const project = role => ({ id: 1, name: NAME, startDate: '2026-10-01', contractS
       pg.on('pageerror', e => errors.push(e.message));
       await pg.route(/^https?:/, r => r.abort());
       await pg.goto('file://' + path.join(__dirname, '../web/index.html'));
-      const p = project(role); if (bare) { p.boq = []; p.certs = []; p.bills = []; }
+      const p = project(role); if (bare) { p.boq = []; p.certs = []; }
       await pg.evaluate(([k, s]) => { localStorage.clear(); localStorage.setItem(k, JSON.stringify(s)); }, [KEY, L.sanitizeState({ projects: [p] })]);
       await pg.reload();
       await press(pg, NAME);
@@ -44,7 +43,7 @@ const project = role => ({ id: 1, name: NAME, startDate: '2026-10-01', contractS
     assert.deepStrictEqual(await pg.evaluate(() => { const e = document.querySelector('#topTitle .tt'); return [e.textContent, e.scrollHeight <= e.clientHeight + 1]; }), [NAME + ' ▾', true], 'whole project name');
     assert.deepStrictEqual(await cut(pg, '.kfv, .kvrow b'), [], 'whole amounts');
     assert.ok((await lines(pg, '.kfv.amt1')).every(n => n <= 2), 'an amount is on one line');
-    assert.ok(/Overdue \d+ days/.test(await pg.evaluate(() => document.querySelector('.remrow .bdg.bad').parentElement.textContent + document.body.textContent)), 'the state is written in words');
+    assert.ok(/Overdue/.test(await pg.evaluate(() => document.querySelector('.remrow .bdg.bad').parentElement.textContent + document.body.textContent)), 'the state is written in words');
     await press(pg, 'Working'); await press(pg, 'Money'); await pg.evaluate(() => [...document.querySelectorAll('.subseg button')].find(b => b.textContent === 'BoQ').click());
     assert.deepStrictEqual(await pg.evaluate(() => [...document.querySelectorAll('.subseg button')].filter(e => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth - 50; }).length), 0, 'every section button is visible');
     assert.deepStrictEqual(await cut(pg, '.boqdone input'), [], 'whole quantities');

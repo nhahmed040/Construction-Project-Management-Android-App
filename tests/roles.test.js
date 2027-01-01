@@ -6,12 +6,12 @@ const L = require('../web/logic.js'), CS = require('../web/sync.js');
 /* who may write which record */
 const can = (r, k) => L.roleCanWrite(r, k);
 assert.ok(can('owner', 'info') && can('edit', 'c5') && can('edit', 'info'), 'owner and the older editor role write everything');
-assert.ok(can('engineer', 'b1') && can('engineer', 'g1') && can('engineer', 'info') && can('engineer', 'ord') && !can('engineer', 'c1') && !can('engineer', 'l1'), 'engineer: BoQ, schedule, progress; not payments');
+assert.ok(can('engineer', 'b1') && can('engineer', 'g1') && can('engineer', 'info') && can('engineer', 'ord') && !can('engineer', 'c1') && !can('engineer', 'd1'), 'engineer: BoQ, schedule, progress; not payments');
 ['supervisor', 'site'].forEach(r => {
-  assert.ok(can(r, 'g9') && can(r, 'd9') && can(r, 'w9') && can(r, 'a9'), r + ' enters progress, diary and labour');
-  assert.ok(!can(r, 'b9') && !can(r, 'info') && !can(r, 'ord') && !can(r, 'c9') && !can(r, 'l9'), r + ' cannot change the BoQ, schedule or payments');
+  assert.ok(can(r, 'g9') && can(r, 't9') && can(r, 'r9') && !can(r, 'd9') && !can(r, 'w9'), r + ' enters progress; there is no diary or labour');
+  assert.ok(!can(r, 'b9') && !can(r, 'info') && !can(r, 'ord') && !can(r, 'c9'), r + ' cannot change the BoQ, schedule or payments');
 });
-assert.ok(can('accountant', 'c1') && can('accountant', 'l1') && can('accountant', 'info') && !can('accountant', 'b1') && !can('accountant', 'd1'), 'accountant: certificates and bills');
+assert.ok(can('accountant', 'c1') && can('accountant', 'info') && !can('accountant', 'b1') && !can('accountant', 'l1'), 'accountant: certificates and project details');
 assert.ok(!['info', 'ord', 'b1', 'g1', 'c1', 'l1', 'w1', 'a1', 'd1'].some(k => can('view', k)) && !can('nonsense', 'g1'), 'view and unknown roles write nothing');
 assert.ok(L.roleSeesCosts('supervisor') && L.roleSeesCosts('accountant') && !L.roleSeesCosts('site'), 'only site staff have costs hidden');
 assert.ok(L.roleSections('site').indexOf('cashflow') < 0 && L.roleSections('site').indexOf('boq') >= 0 && L.roleSections('engineer') === null);
@@ -49,16 +49,16 @@ const rec = JSON.stringify(CS.RULES.rules.projects.$p.rec.$k);
 assert.ok(/engineer/.test(rec) && /supervisor/.test(rec) && /accountant/.test(rec) && /\[gqtr\]\[0-9\]/.test(rec) && /meta\/approve/.test(rec) && /contains\('g'\)/.test(rec), 'rules know roles, custom letters and the approval switch');
 
 /* ---- custom permissions, costs switch, approvers ---- */
-assert.strictEqual(L.roleLetters('site'), 'gdwa'); assert.strictEqual(L.roleLetters('accountant'), 'icl'); assert.strictEqual(L.roleLetters('edit'), 'ibgdwacl');
-assert.strictEqual(L.cleanW('lgx'), 'gl'); assert.strictEqual(L.cleanW(5), undefined);
+assert.strictEqual(L.roleLetters('site'), 'g'); assert.strictEqual(L.roleLetters('accountant'), 'ic'); assert.strictEqual(L.roleLetters('edit'), 'ibgc');
+assert.strictEqual(L.cleanW('cgx'), 'gc'); assert.strictEqual(L.cleanW(5), undefined);
 assert.ok(can('site', 'g1') && !L.roleCanWrite('site', 'c1') && L.roleCanWrite('site', 'c1', 'gc'), 'custom letters add rights');
 assert.ok(!L.roleCanWrite('engineer', 'b1', 'g') && L.roleCanWrite('engineer', 'g1', 'g') && L.roleCanWrite('site', 'q5', 'g') && !L.roleCanWrite('view', 'g1', ''), 'custom letters take rights away; view with letters can write them');
-assert.ok(L.roleCanWrite('view', 'd1', 'd') && L.roleCanWrite('view', 'ord', 'b') && L.roleCanWrite('view', 'info', 'i') && L.roleCanWrite('owner', 'c1', ''), 'ord follows b, info follows i, owner always');
+assert.ok(L.roleCanWrite('view', 'c1', 'c') && L.roleCanWrite('view', 'ord', 'b') && L.roleCanWrite('view', 'info', 'i') && L.roleCanWrite('owner', 'c1', ''), 'ord follows b, info follows i, owner always');
 assert.ok(L.roleSeesCosts('site', true) && !L.roleSeesCosts('engineer', false) && L.roleSeesCosts('owner', false) && L.roleSeesCosts('supervisor') && !L.roleSeesCosts('site'), 'costs switch');
 assert.ok(L.roleApproves('supervisor') && L.roleApproves('engineer') && !L.roleApproves('site') && !L.roleApproves('accountant') && L.roleApproves('site', true) && !L.roleApproves('engineer', false), 'approvers');
 assert.strictEqual(L.roleSections('site', 'gc'), null); assert.ok(L.roleSections('site'));
-const sp = L.sanitizeProject({ name: 'P', boqLines: 2, sync: { id: 'sp1234567890', role: 'site', w: 'gxa', cost: true, ap: false, approve: true } }, 1).sync;
-assert.ok(sp.w === 'ga' && sp.cost === true && sp.ap === false && sp.approve === true, 'rights are kept in the project link');
+const sp = L.sanitizeProject({ name: 'P', boqLines: 2, sync: { id: 'sp1234567890', role: 'site', w: 'gxc', cost: true, ap: false, approve: true } }, 1).sync;
+assert.ok(sp.w === 'gc' && sp.cost === true && sp.ap === false && sp.approve === true, 'rights are kept in the project link');
 
 /* invite messages: the code is found inside a pasted message */
 const msg = 'Join my project “Badesa Corridor” in Construction PM as Site.\n2. paste this:\nsp8k3m2q9x7a4b.F7K2M9QX\nValid until 30/11/2026.';

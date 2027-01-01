@@ -30,9 +30,9 @@ assert.strictEqual(back.skipped, 0);
 back = L.boqFromCsv('No,Description,Unit,Qty,Rate\n1,Concrete,M3,2,5\n2,TOTAL,LS,1,9\n');
 assert.deepStrictEqual(back.items.map(i => i.desc), ['Concrete', 'TOTAL']);
 
-/* the photos of a project include the site diary, also for a project already in the trash */
-const ph = { photos: [1], bills: [{ photos: [2] }], diary: [{ photos: [3, 1] }, {}] };
-assert.deepStrictEqual(L.projectPhotoIds(ph), [1, 2, 3]);
+/* the photos of a project */
+const ph = { photos: [1, 3, 1] };
+assert.deepStrictEqual(L.projectPhotoIds(ph), [1, 3]);
 assert.ok(L.trashPhotoIds([{ kind: 'project', photos: [1, 2], payload: ph }]).includes(3));
 
 /* full storage: automatic restore points give way, oldest first; those made by hand stay; false when it still does not fit */

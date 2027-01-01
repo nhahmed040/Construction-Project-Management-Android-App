@@ -4,9 +4,8 @@ const assert = require('assert'), path = require('path'), fs = require('fs');
 let chromium;
 try { chromium = require('playwright').chromium; } catch (e) { console.log('SKIPPED: Playwright is not installed'); process.exit(0); }
 const L = require('../web/logic.js');
-const KEY = 'cpm.data.v1', IMG = 'data:image/png;base64,iVBORw0KGgo=';
-const project = { id: 'p1', name: 'Site A', startDate: '2026-10-01', boqLines: 2, boq: [{ id: 1, no: '1', desc: 'Bulk excavation', unit: 'M3', qty: 100, rate: 50, done: 0 }],
-  diary: [{ id: 5, date: '2026-12-20', work: 'Digging', photos: [777, 778] }, { id: 6, date: '2026-12-19', work: 'Survey', photos: [778] }] };
+const KEY = 'cpm.data.v1';
+const project = { id: 'p1', name: 'Site A', startDate: '2026-10-01', boqLines: 2, boq: [{ id: 1, no: '1', desc: 'Bulk excavation', unit: 'M3', qty: 100, rate: 50, done: 5 }] };
 
 (async () => {
   const b = await chromium.launch();
@@ -40,17 +39,6 @@ const project = { id: 'p1', name: 'Site A', startDate: '2026-10-01', boqLines: 2
     const undone = (await saved()).projects[0];
     assert.deepStrictEqual([undone.sched.start, undone.startDate], ['', '2026-10-01'], 'undo');
 
-    /* diary photos: in the backup file; removed with the entry unless another entry uses them */
-    await start();
-    await pg.evaluate(img => Promise.all([777, 778].map(i => window.CBPhotos.put(i, img))), IMG);
-    const [file] = await Promise.all([pg.waitForEvent('download'), pg.evaluate(() => document.querySelector('#backupBtn').click())]);
-    assert.deepStrictEqual(Object.keys(JSON.parse(fs.readFileSync(await file.path(), 'utf8')).photos).sort(), ['777', '778'], 'backup holds the diary photos');
-    await press('Site A'); await press('Working', true); await press('Site', true); await press('Diary'); await press('Edit');
-    await pg.click('#formDelete');
-    await pg.waitForFunction(() => window.CBPhotos.get(777).then(d => !d));
-    assert.strictEqual(await pg.evaluate(() => window.CBPhotos.get(778)), IMG, 'a photo still in use stays');
-    assert.strictEqual((await saved()).projects[0].diary.length, 1);
-
     /* full storage: a warning stays on the screen, and goes away once saving works again */
     await start();
     await pg.evaluate(() => { for (let n = 1 << 20, text = ''; n >= 1;) { try { localStorage.setItem('fill', text + 'x'.repeat(n)); text += 'x'.repeat(n); } catch (e) { n >>= 1; } } });
@@ -71,6 +59,6 @@ const project = { id: 'p1', name: 'Site A', startDate: '2026-10-01', boqLines: 2
     assert.strictEqual((await saved()).settings.currency, 'USD');
 
     assert.deepStrictEqual(errors, [], 'no script errors');
-    console.log('ok   bug fixes on the screens: schedule settings, diary photos, full storage');
+    console.log('ok   bug fixes on the screens: schedule settings, full storage');
   } finally { await b.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -18,7 +18,7 @@ window.CBPhotos = (function () {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise(function (resolve, reject) {
       try {
-        var r = indexedDB.open('cashbook-photos', 1);
+        var r = indexedDB.open('constructionpm-photos', 1);
         r.onupgradeneeded = function () { r.result.createObjectStore('p'); };
         r.onsuccess = function () { resolve(r.result); };
         r.onerror = function () { reject(r.error); };

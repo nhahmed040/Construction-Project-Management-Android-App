@@ -198,7 +198,7 @@
     return page(t('ret_cert_title'), d.lang, h);
   }
 
-  /* d: { t, money, lang, project, summary, codes:[...], codeLabel(c), suppliers:[{supplier,balance}], date, certCalcs:[{cert,calc}], wages } */
+  /* d: { t, money, lang, project, summary, date, certCalcs:[{cert,calc}] } */
   function statementHtml(d) {
     var p = d.project, s = d.summary, t = d.t, m = d.money; setDec(d.project);
     var fd = d.fmt || function (x) { return x; };
@@ -230,31 +230,12 @@
       h += '</table>';
     }
 
-    h += '<h2>' + esc(t('cost_section')) + '</h2><table><tr><th>' + esc(t('cost_code')) + '</th><th class="n">' + esc(t('budget')) +
-      '</th><th class="n">' + esc(t('actual_cost')) + '</th><th class="n">' + esc(t('remaining')) + '</th></tr>';
-    d.codes.forEach(function (c) {
-      var b = p.budgets[c] || 0, a = s.costByCode[c];
-      if (!b && !a) return;
-      h += '<tr><td>' + esc(d.codeLabel(c)) + '</td><td class="n">' + esc(b ? m(b) : '') + '</td><td class="n">' + esc(m(a)) + '</td><td class="n">' +
-        esc(b ? m(Math.round((b - a) * 100) / 100) : '') + '</td></tr>';
-    });
-    var hasBudget = s.budgetTotal > 0;
-    h += '<tr class="total"><td>' + esc(hasBudget ? t('budget_total') : t('actual_cost')) + '</td><td class="n">' + esc(hasBudget ? m(s.budgetTotal) : '') +
-      '</td><td class="n">' + esc(m(s.costTotal)) + '</td><td class="n">' + esc(hasBudget ? m(s.budgetRemaining) : '') + '</td></tr></table>';
-
-    h += '<h2>' + esc(t('owed')) + '</h2><table>';
-    if (!d.suppliers.length && !(s.wagesUnpaid > 0)) h += '<tr><td>' + esc(t('no_data')) + '</td><td></td></tr>';
-    d.suppliers.forEach(function (x) { h += row(x.supplier || t('uncategorized'), m(x.balance)); });
-    if (s.wagesUnpaid > 0) h += row(t('unpaid_wages'), m(s.wagesUnpaid));
-    h += row(t('owed'), m(s.owed), 'total');
-    h += '</table>';
-    h += '<p class="note">' + esc(t('margin')) + ': ' + esc(m(s.margin)) + '</p>';
     h += signatures(d);
     return page(title, d.lang, h);
   }
 
 
-  /* generic printable table: statements and diary reports */
+  /* generic printable table: statements */
   /* a print of several pages: the title and the project information come back at the top of every page, the signature line at the foot */
   function everyPage(top, body, sign) {
     var g = ['Prepared', 'Checked', 'Approved'].map(function (x) { return '<span>' + x + ' By :- _____________ Signature :- ______ Date :- ___</span>'; }).join('');

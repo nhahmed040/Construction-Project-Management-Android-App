@@ -1,4 +1,4 @@
-/* Pure data logic for CashBook: no DOM access, so it can be unit-tested in Node. */
+/* Pure data logic for Construction PM: no DOM access, so it can be unit-tested in Node. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.CBLogic = factory();
@@ -9,7 +9,6 @@
   var CURRENCIES = ['ETB', 'USD', 'EUR', 'GBP', 'KES', 'SAR', 'AED', 'none'];
   var THEMES = ['system', 'light', 'dark'];
   var CALENDARS = ['gregorian', 'ethiopian'];
-  var CODES = ['materials', 'labour', 'equipment', 'subcontract', 'transport', 'fuel', 'permits', 'overhead', 'bid', 'other'];   // bid = what it cost to prepare a bid
 
   /* Always larger than the id before it, so a big import never gives two rows the same id, however many are made in one millisecond.
      The random part keeps two phones that add something in the same millisecond apart. */
@@ -108,23 +107,6 @@
     };
   }
 
-  function sanitizeBill(b) {
-    if (!b || typeof b !== 'object') return null;
-    var a = Number(b.amount);
-    if (!isFinite(a) || a <= 0) return null;
-    return {
-      id: validId(b.id) ? b.id : newId(),
-      date: isDate(b.date) ? b.date : todayStr(),
-      supplier: str(b.supplier, 60),
-      code: CODES.indexOf(b.code) >= 0 ? b.code : 'other',
-      desc: str(b.desc, 80),
-      due: isDate(b.due) ? b.due : '',
-      sec: validId(b.sec) ? b.sec : 0,
-      amount: round2(a),
-      payments: mapList(b.payments, sanitizePayment, 500),
-      photos: photoIds(b.photos)
-    };
-  }
 
   /* BoQ quantities done at the time a certificate was made: { itemId: qty }. */
   function sanitizeSnap(m) {
@@ -244,26 +226,7 @@
     return Math.floor((new Date(today + 'T00:00:00Z').getTime() - new Date(date + 'T00:00:00Z').getTime()) / 86400000);
   }
 
-  function sanitizeWorker(w) {
-    if (!w || typeof w !== 'object') return null;
-    var name = str(w.name, 60);
-    if (!name) return null;
-    return { id: validId(w.id) ? w.id : newId(), name: name, role: str(w.role, 40), rate: num(w.rate, 0) };
-  }
 
-  /* Site diary: one entry per day (several allowed). Photos stay on the phone. */
-  var WEATHER = ['sunny', 'cloudy', 'rain', 'windy', 'hot'];
-  function sanitizeDiary(d) {
-    if (!d || typeof d !== 'object' || !isDate(d.date)) return null;
-    var out = {
-      id: validId(d.id) ? d.id : newId(), date: d.date,
-      weather: WEATHER.indexOf(d.weather) >= 0 ? d.weather : '',
-      workers: Math.round(num(d.workers, 0, 100000)),
-      work: str(d.work, 1000), problems: str(d.problems, 600), visitors: str(d.visitors, 200),
-      photos: photoIds(d.photos)
-    };
-    return out.work || out.problems || out.visitors || out.photos.length || out.workers ? out : null;
-  }
 
   /* Take-off line: one measurement of a BoQ item, dated and signed, shared with the team (key t<id>).  'applied' = the day it was added to progress. */
   var TAKE_TYPES = ['Length', 'Area', 'Volume', 'Weight', 'Pieces', 'Number', 'Ref'];   // Ref = a share of another BoQ item's take-off total (cartaway = clearing + excavations)
@@ -301,17 +264,6 @@
     return out;
   }
 
-  function sanitizeAttendance(a) {
-    if (!a || typeof a !== 'object' || !isDate(a.date) || !validId(a.workerId)) return null;
-    return {
-      id: validId(a.id) ? a.id : newId(),
-      date: a.date,
-      workerId: a.workerId,
-      days: num(a.days, 0, 3),
-      rate: num(a.rate, 0),
-      paid: !!a.paid
-    };
-  }
 
   function sanitizeBoqItem(i) {
     if (!i || typeof i !== 'object') return null;
@@ -2172,7 +2124,6 @@
     var r = p.deal && p.deal.sub && p.deal.sub.rates || {};
     return (p.boq || []).filter(function (i) { return isItemRow(i) && r[i.id] !== undefined && Math.abs(r[i.id] - i.rate) > 1e-9; }).map(function (i) { return { item: i, was: r[i.id] }; });
   }
-  function bidCosts(p) { return sum((p.bills || []).filter(function (b) { return b.code === 'bid'; }), function (b) { return b.amount; }); }
   /* the client sent a new BoQ while bidding: match it with the one we have. A matched item keeps its id, so its rate analysis, take-off, schedule and
      (keepRates: least bidder) its rate stay. Returns { rows, added, removed, changed, same }; rows is the new BoQ, ready to be put in. */
   function compareBoq(oldRows, newRows, keepRates) {
@@ -2211,10 +2162,10 @@
     oldRows.forEach(function (o) { if (!used[o.id] && kind(o) === 'item') out.removed.push(o); });
     return out;
   }
-  /* a lost (or any) bid as the start of a new one: BoQ, rate analyses, take-off and plan; no bills, certificates, people or progress */
+  /* a lost (or any) bid as the start of a new one: BoQ, rate analyses, take-off and plan; no certificates or progress */
   function copyAsBid(p, name) {
     var c = JSON.parse(JSON.stringify(p));
-    ['sync', 'pend', 'deal', 'bills', 'certs', 'diary', 'photos', 'attendance', 'workers', 'advRecv', 'retRecv', 'nosync', 'edited', 'completionDate', 'defectsEnd', 'design', 'docOnly', 'contractSum', 'startDate', 'endDate', 'variation', 'supplementary'].forEach(function (k) { delete c[k]; });
+    ['sync', 'pend', 'deal', 'certs', 'photos', 'advRecv', 'retRecv', 'nosync', 'edited', 'completionDate', 'defectsEnd', 'design', 'docOnly', 'contractSum', 'startDate', 'endDate', 'variation', 'supplementary'].forEach(function (k) { delete c[k]; });
     c.id = 'p' + newId(); c.name = name; c.status = 'active'; c.advance = 0;
     if (c.bid && c.bid.docs) c.bid.docs.forEach(function (d) { delete d.ok; });   // each bid collects its papers again
     (c.boq || []).forEach(function (i) { i.done = 0; delete i.hist; });
@@ -2255,21 +2206,6 @@
   }
   function sanitizeProject(p, n) {
     p = p && typeof p === 'object' ? p : {};
-    var budgets = {};
-    if (p.budgets && typeof p.budgets === 'object') {
-      CODES.forEach(function (c) {
-        var v = num(p.budgets[c], 0);
-        if (v > 0) budgets[c] = v;
-      });
-    }
-    var workers = mapList(p.workers, sanitizeWorker, 500);
-    var wIds = {};
-    workers.forEach(function (w) { wIds[w.id] = true; });
-    // one attendance row per worker per day (the last one wins)
-    var attMap = {};
-    mapList(p.attendance, sanitizeAttendance, 50000).forEach(function (a) {
-      if (wIds[a.workerId]) attMap[a.date + '|' + a.workerId] = a;
-    });
     var adv = advanceOf(p);
     var out = {
       id: str(p.id, 40) || ('p' + newId()),
@@ -2300,14 +2236,9 @@
       supplementary: num(p.supplementary, 0),   // supplementary contract amount before VAT: shown beside the variation orders, not added to any total
       rebate: num(p.rebate, 0, 100),
       contractor: str(p.contractor, 60),
-      budgets: budgets,
-      bills: mapList(p.bills, sanitizeBill, 5000),
       certs: mapList(p.certs, sanitizeCert, 1000),
-      workers: workers,
-      diary: mapList(p.diary, sanitizeDiary, 3000),
       takeoff: mapList(p.takeoff, sanitizeTake, 20000),
       bars: mapList(p.bars, sanitizeBar, 20000),
-      attendance: Object.keys(attMap).map(function (k) { return attMap[k]; }),
       boq: p.boqLines >= 2 ? mapList(p.boq, sanitizeBoqItem, 3000) : migrateBoq(mapList(p.boq, sanitizeBoqItem, 3000), p.boqLines ? 1 : 0),
       boqLines: 2,
       blocks: mapList(p.blocks, sanitizeBlock, 60),
@@ -2361,19 +2292,18 @@
       st: typeof x.st === 'number' && isFinite(x.st) ? x.st : 0
     };
   }
-  var REC_LISTS = { b: 'boq', c: 'certs', l: 'bills', w: 'workers', a: 'attendance', d: 'diary', t: 'takeoff', r: 'bars' };
+  var REC_LISTS = { b: 'boq', c: 'certs', t: 'takeoff', r: 'bars' };
 
   /* ---------- roles of the people a project is shared with ----------
-     Records: info (project details and schedule), ord (BoQ order), b = BoQ row, g = progress of a BoQ row, c = certificate,
-     l = bill, w = worker, a = attendance, d = site diary.  'edit' is the older "can edit" role and keeps full write access. */
+     Records: info (project details and schedule), ord (BoQ order), b = BoQ row, g = progress of a BoQ row, c = certificate.  'edit' is the older "can edit" role and keeps full write access. */
   var ROLES = ['owner', 'edit', 'engineer', 'supervisor', 'site', 'accountant', 'view'];
-  var ROLE_WRITE = { owner: '*', edit: '*', engineer: ['info', 'ord', 'b', 'g', 'q', 't', 'r', 'd', 'w', 'a'], supervisor: ['g', 'q', 't', 'r', 'd', 'w', 'a'], site: ['g', 'q', 't', 'r', 'd', 'w', 'a'], accountant: ['info', 'c', 'l'], view: [] };
-  var ROLE_SECTIONS = { site: ['boq', 'progress', 'labour', 'diary', 'schedule', 'gantt', 'manpower', 'equipment', 'method'] };   // other roles see every section
+  var ROLE_WRITE = { owner: '*', edit: '*', engineer: ['info', 'ord', 'b', 'g', 'q', 't', 'r'], supervisor: ['g', 'q', 't', 'r'], site: ['g', 'q', 't', 'r'], accountant: ['info', 'c'], view: [] };
+  var ROLE_SECTIONS = { site: ['boq', 'progress', 'schedule', 'gantt', 'manpower', 'equipment', 'method'] };   // other roles see every section
   var APPROVER_ROLES = ['owner', 'edit', 'engineer', 'supervisor'];                                         // may approve progress entered by others
   /* custom permissions: a string of letters, one per area. i = project details & schedule, b = BoQ (and its order), g = progress,
-     d = diary, w = workers, a = attendance, c = certificates, l = bills.  A person without letters (undefined) simply gets the role's own rights. */
-  var W_LETTERS = 'ibgdwacl';
-  var KIND_LETTER = { info: 'i', ord: 'b', b: 'b', g: 'g', q: 'g', t: 'g', r: 'g', d: 'd', w: 'w', a: 'a', c: 'c', l: 'l' };
+     c = certificates.  A person without letters (undefined) simply gets the role's own rights. */
+  var W_LETTERS = 'ibgc';
+  var KIND_LETTER = { info: 'i', ord: 'b', b: 'b', g: 'g', q: 'g', t: 'g', r: 'g', c: 'c' };
   function normRole(r) { return ROLES.indexOf(r) >= 0 ? r : 'view'; }
   function recKind(key) { key = String(key); return key === 'info' || key === 'ord' ? key : key.charAt(0); }
   function cleanW(w) {
@@ -2394,8 +2324,8 @@
     var rw = ROLE_WRITE[role];
     return rw === '*' || (Array.isArray(rw) && rw.indexOf(recKind(key)) >= 0);
   }
-  /* may this role change this area?  boq, progress, schedule, diary, labour, payments, info */
-  var AREA_KEYS = { boq: 'b', progress: 'g', schedule: 'info', info: 'info', diary: 'd', labour: 'w', payments: 'c', bills: 'l' };
+  /* may this role change this area?  boq, progress, schedule, payments, info */
+  var AREA_KEYS = { boq: 'b', progress: 'g', schedule: 'info', info: 'info', payments: 'c' };
   function roleCan(role, area, w) { return roleCanWrite(role, AREA_KEYS[area] || area, w); }
   /* costs: the role decides unless the owner set the switch for this person (true / false) */
   function roleSeesCosts(role, cost) {
@@ -2457,11 +2387,8 @@
   }
   /* put merged records back into p (in place). Returns p. */
   function applyProjectRecords(p, merged, me) {
-    var lists = { boq: [], certs: [], bills: [], workers: [], attendance: [], diary: [], takeoff: [], bars: [] }, ord = (merged.ord && merged.ord.ids) || [], pos = {};
+    var lists = { boq: [], certs: [], takeoff: [], bars: [] }, ord = (merged.ord && merged.ord.ids) || [], pos = {};
     ord.forEach(function (id, i) { pos[id] = i; });
-    var localBills = {}, localDiary = {};
-    p.bills.forEach(function (b) { localBills[b.id] = b; });
-    (p.diary || []).forEach(function (d) { localDiary[d.id] = d; });
     var prog = {}, hist = {};
     Object.keys(merged).forEach(function (k) { if (/^g\d+$/.test(k) && merged[k] && typeof merged[k] === 'object') { prog[merged[k].id] = Number(merged[k].done) || 0; var hw = histFromWire(merged[k].h); if (hw) hist[merged[k].id] = hw; } });
     var pend = {};
@@ -2472,12 +2399,10 @@
     });
     Object.keys(merged).forEach(function (k) {
       var pre = k.charAt(0), list = REC_LISTS[pre];
-      if (!list || k === 'info' || k === 'ord' || !/^[bclwadtr]\d+$/.test(k)) return;
+      if (!list || k === 'info' || k === 'ord' || !/^[bctr]\d+$/.test(k)) return;
       var rec = JSON.parse(JSON.stringify(merged[k]));
       if (pre === 'b' && hist[rec.id]) rec.hist = hist[rec.id];
       if (pre === 'b') rec.done = prog[rec.id] !== undefined ? prog[rec.id] : (Object.prototype.hasOwnProperty.call(merged, 'g' + rec.id) ? 0 : Number(rec.done) || 0);
-      if (pre === 'l' && localBills[rec.id]) rec.photos = localBills[rec.id].photos;
-      if (pre === 'd' && localDiary[rec.id]) rec.photos = localDiary[rec.id].photos;
       lists[list].push(rec);
     });
     lists.boq.sort(function (x, y) {
@@ -2485,7 +2410,7 @@
       return px - py || x.id - y.id;
     });
     function at(x) { return x.seq != null ? x.seq : x.id; }
-    ['certs', 'bills', 'workers', 'attendance', 'diary', 'takeoff', 'bars'].forEach(function (l) { lists[l].sort(function (x, y) { return at(x) - at(y) || x.id - y.id; }); });
+    ['certs', 'takeoff', 'bars'].forEach(function (l) { lists[l].sort(function (x, y) { return at(x) - at(y) || x.id - y.id; }); });
     var inf = Object.assign({}, merged.info || {}), xl = null;
     if (p.deal && (!inf.deal || (Number(inf.deal.n) || 0) < (p.deal.n || 0))) inf.deal = p.deal;   // an older app dropped it, or an older step came back: the newest step stays
     try { xl = typeof inf.xl === 'string' ? JSON.parse(inf.xl) : null; } catch (e) { xl = null; }
@@ -2515,7 +2440,7 @@
 
   /* ---------- Recently deleted: removed items stay recoverable for 30 days ---------- */
   var TRASH_DAYS = 30, TRASH_MAX = 200;
-  var TRASH_KINDS = ['boqrow', 'bill', 'cert', 'project'];
+  var TRASH_KINDS = ['boqrow', 'cert', 'project'];
   function sanitizeTrash(list, now) {
     var out = [], seen = {};
     now = now || Date.now();
@@ -2536,16 +2461,13 @@
     out.sort(function (a, b) { return b.deletedAt - a.deletedAt; });
     return out.slice(0, TRASH_MAX);
   }
-  /* Every photo of a project: its own, those of the bills and those of the site diary. */
+  /* Every photo of a project. */
   function projectPhotoIds(p) {
-    var ids = (p.photos || []).slice();
-    [p.bills, p.diary].forEach(function (list) {
-      (Array.isArray(list) ? list : []).forEach(function (x) { if (x && Array.isArray(x.photos)) ids = ids.concat(x.photos); });
-    });
+    var ids = p.photos || [];
     return ids.filter(function (id, i) { return validId(id) && ids.indexOf(id) === i; });
   }
   /* Photos still needed by items in the trash (so they are not removed early).
-     For a project they are also read from the project itself: older trash records do not list the diary photos. */
+     For a project they are also read from the project itself. */
   function trashPhotoIds(trash) {
     var ids = [];
     (trash || []).forEach(function (r) {
@@ -2575,7 +2497,6 @@
     var x = rec.payload;
     switch (rec.kind) {
       case 'boqrow': return sanitizeBoqItem(x);
-      case 'bill': return sanitizeBill(x);
       case 'cert': return sanitizeCert(x);
       case 'project': return sanitizeProject(x, 1);
     }
@@ -2691,8 +2612,8 @@
 
 
 
-  /* Unpaid supplier bills and unpaid certificates, most urgent first.
-     due: bill.due when set. level: overdue | soon (within `days`) | later | none. */
+  /* Unpaid certificates, retention and advance, most urgent first.
+     level: overdue | soon (within `days`) | later | none. */
   function reminders(state, today, days) {
     var out = [];
     var soon = new Date(today + 'T00:00:00Z').getTime() + (days == null ? 7 : days) * 86400000;
@@ -2704,16 +2625,6 @@
           level: p.defectsEnd < today ? 'overdue' : rt <= new Date(today + 'T00:00:00Z').getTime() + 14 * 86400000 ? 'soon' : 'later' });
       }
       if (p.status === 'completed') return;   // a completed project only keeps the retention reminder
-      p.bills.forEach(function (b) {
-        var bal = billBalance(b);
-        if (bal <= 0) return;
-        var level = 'none';
-        if (b.due) {
-          var t = new Date(b.due + 'T00:00:00Z').getTime();
-          level = b.due < today ? 'overdue' : t <= soon ? 'soon' : 'later';
-        }
-        out.push({ kind: 'bill', projectId: p.id, project: p.name, id: b.id, who: b.supplier, desc: b.desc, due: b.due, amount: bal, level: level });
-      });
       p.certs.forEach(function (c) {
         var cc = certCalc(p, c), bal = cc.balance, st = certStatus(c, cc);
         if (bal > 0 && st !== 'paid') {
@@ -2726,11 +2637,6 @@
       });
       var adc = advanceCalc(p);
       if (adc.balance > 0 && !(p.deal && !workOpen(p))) out.push({ kind: 'advance', projectId: p.id, project: p.name, id: 0, who: '', desc: '', note: 'advance', due: '', amount: adc.balance, level: p.startDate && p.startDate < today && daysSince(p.startDate, today) >= 14 ? 'overdue' : 'later' });
-      var un = p.attendance.filter(function (a) { return !a.paid; });
-      if (un.length) {
-        var oldest = un.reduce(function (m, a) { return a.date < m ? a.date : m; }, un[0].date), dw = daysSince(oldest, today);
-        out.push({ kind: 'wages', projectId: p.id, project: p.name, id: 0, who: '', desc: '', note: 'wages:' + dw, due: '', amount: round2(sum(un, function (a) { return a.days * a.rate; })), level: dw >= 7 ? 'overdue' : 'later' });
-      }
     });
     var rank = { overdue: 0, soon: 1, later: 2, none: 3 };
     return out.sort(function (a, b) {
@@ -2745,8 +2651,6 @@
     return round2(t);
   }
 
-  function billPaid(bill) { return sum(bill.payments, function (p) { return p.amount; }); }
-  function billBalance(bill) { return round2(bill.amount - billPaid(bill)); }
   function certReceived(cert) { return sum(cert.receipts, function (p) { return p.amount; }); }
 
   /* Certificate arithmetic, shown to the user so they can check it against the contract:
@@ -2806,20 +2710,11 @@
   }
 
 
-  /* Cost = all supplier bills. */
   function projectSummary(state, projectId) {
     var p = null;
     state.projects.forEach(function (x) { if (x.id === projectId) p = x; });
     if (!p) return null;
 
-    var costByCode = {};
-    CODES.forEach(function (c) { costByCode[c] = 0; });
-    p.bills.forEach(function (b) { costByCode[b.code] = round2(costByCode[b.code] + b.amount); });
-
-    var costTotal = sum(CODES, function (c) { return costByCode[c]; });
-    var budgetTotal = sum(CODES, function (c) { return p.budgets[c] || 0; });
-    var billsTotal = sum(p.bills, function (b) { return b.amount; });
-    var billsPaid = sum(p.bills, function (b) { return billPaid(b); });
     var calcs = p.certs.map(function (c) { return certCalc(p, c); });
     var certified = sum(calcs, function (c) { return c.gross; });
     var payableTotal = sum(calcs, function (c) { return c.payable; });
@@ -2827,7 +2722,6 @@
     var advanceRecovered = sum(calcs, function (c) { return c.advanceRecovery; });
     var ac = advanceCalc(p);
     var rt = retentionCalc(p), rtOn = rt.received > 0 ? 1 : 0;   // the release counts in the totals once it has been received
-    var wagesUnpaid = sum(p.attendance, function (a) { return a.paid ? 0 : a.days * a.rate; });
     var bq = boqSummary(p);
 
     return {
@@ -2844,87 +2738,27 @@
       variationTotal: variationTotal(p),
       taxWithheld: round2(sum(calcs, function (c) { return c.wht + c.vatWht; }) + ac.wht + ac.vatWht + rtOn * (rt.wht + rt.vatWht)),
       clientOutstanding: round2(sum(calcs, function (c) { return c.balance; }) + ac.balance),
-      costByCode: costByCode, costTotal: costTotal,
-      budgetTotal: budgetTotal, budgetRemaining: round2(budgetTotal - costTotal),
-      billsTotal: billsTotal, billsPaid: billsPaid, billsOutstanding: round2(billsTotal - billsPaid),
-      wagesUnpaid: wagesUnpaid,
-      boqTotal: bq.total, boqEarned: bq.earned, physicalPct: bq.pct,
-      owed: round2(billsTotal - billsPaid + wagesUnpaid),
-      margin: round2(certified - costTotal)
+      boqTotal: bq.total, boqEarned: bq.earned, physicalPct: bq.pct
     };
   }
 
-  /* Outstanding amount per supplier across a project's bills (largest first). */
-  function supplierBalances(project) {
-    var map = {};
-    project.bills.forEach(function (b) {
-      var key = b.supplier || '';
-      map[key] = round2((map[key] || 0) + billBalance(b));
-    });
-    return Object.keys(map).map(function (k) { return { supplier: k, balance: map[k] }; })
-      .filter(function (x) { return x.balance > 0; })
-      .sort(function (a, b) { return b.balance - a.balance; });
-  }
 
-  /* Unpaid attendance in [from, to], grouped by worker. */
-  function payroll(project, from, to) {
-    var byWorker = {};
-    project.attendance.forEach(function (a) {
-      if (a.paid || a.days <= 0 || a.date < from || a.date > to) return;
-      var r = byWorker[a.workerId] || (byWorker[a.workerId] = { workerId: a.workerId, days: 0, amount: 0 });
-      r.days = round2(r.days + a.days);
-      r.amount = round2(r.amount + a.days * a.rate);
-    });
-    var rows = [];
-    project.workers.forEach(function (w) {
-      var r = byWorker[w.id];
-      if (r) rows.push({ workerId: w.id, name: w.name, days: r.days, amount: r.amount });
-    });
-    return { rows: rows, total: sum(rows, function (r) { return r.amount; }) };
-  }
 
-  function markPaid(project, from, to) {
-    var n = 0;
-    project.attendance.forEach(function (a) {
-      if (!a.paid && a.days > 0 && a.date >= from && a.date <= to) { a.paid = true; n++; }
-    });
-    return n;
-  }
 
-  /* Monday..Sunday week containing the given date. */
-  function weekRange(dateStr) {
-    var d = new Date(dateStr + 'T00:00:00Z');
-    var dow = (d.getUTCDay() + 6) % 7; // Monday = 0
-    var start = new Date(d.getTime() - dow * 86400000);
-    var end = new Date(start.getTime() + 6 * 86400000);
-    return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
-  }
+
 
   function projectReportCsv(state, projectId) {
     var p = null;
     state.projects.forEach(function (x) { if (x.id === projectId) p = x; });
     var s = projectSummary(state, projectId);
     if (!p || !s) return '';
-    var rows = [['Cost code', 'Budget', 'Actual', 'Remaining']];
-    CODES.forEach(function (c) {
-      var b = p.budgets[c] || 0;
-      rows.push([c, b.toFixed(2), s.costByCode[c].toFixed(2), round2(b - s.costByCode[c]).toFixed(2)]);
-    });
-    rows.push(['TOTAL', s.budgetTotal.toFixed(2), s.costTotal.toFixed(2), s.budgetRemaining.toFixed(2)]);
-    rows.push([]);
-    rows.push(['Contract sum', p.contractSum.toFixed(2)]);
-    rows.push(['Certified (gross)', s.certified.toFixed(2)]);
-    rows.push(['Received (Net Payments + Advance)', s.received.toFixed(2)]);
-    rows.push(['Due from client', s.clientOutstanding.toFixed(2)]);
-    rows.push(['Retention held', s.retentionHeld.toFixed(2)]);
-    rows.push(['Owed to suppliers and workers', s.owed.toFixed(2)]);
-    rows.push(['Certified minus cost', s.margin.toFixed(2)]);
-    if (s.boqTotal > 0) {
-      rows.push(['BoQ total', s.boqTotal.toFixed(2)]);
-      rows.push(['Value of work done (BoQ)', s.boqEarned.toFixed(2)]);
-      rows.push(['Physical progress %', String(s.physicalPct)]);
-    }
-    return rowsToCsv(rows);
+    return rowsToCsv([
+      ['Contract sum', p.contractSum.toFixed(2)],
+      ['Certified (gross)', s.certified.toFixed(2)],
+      ['Received (Net Payments + Advance)', s.received.toFixed(2)],
+      ['Due from client', s.clientOutstanding.toFixed(2)],
+      ['Retention held', s.retentionHeld.toFixed(2)]
+    ]);
   }
 
   /* ---------- bill of quantities ---------- */
@@ -3386,98 +3220,9 @@
     return Math.round(out * 1e8) / 1e8;
   }
 
-  /* Profit so far and where the project is heading.
-     now = work certified (gross, before VAT) - all costs; the forecast scales costs by the share of the BoQ done. */
-  function profitOutlook(state, projectId) {
-    var s = projectSummary(state, projectId), p = null;
-    if (!s) return null;
-    state.projects.forEach(function (x) { if (x.id === projectId) p = x; });
-    var value = round2(s.contractSum + (s.supplementary || 0) + (s.variationTotal || 0));
-    var out = {
-      value: value, certified: s.certified, cost: s.costTotal,
-      profitNow: round2(s.certified - s.costTotal),
-      marginNow: s.certified > 0 ? round2((s.certified - s.costTotal) / s.certified * 100) : 0,
-      physicalPct: s.physicalPct, spentPct: value > 0 ? round2(s.costTotal / value * 100) : 0,
-      forecastCost: null, forecastProfit: null, forecastMargin: null, budgetProfit: null, warn: '', shares: []
-    };
-    if (s.boqTotal > 0 && s.physicalPct >= 10 && s.costTotal > 0) {
-      out.forecastCost = round2(s.costTotal / (s.physicalPct / 100));
-      out.forecastProfit = round2(value - out.forecastCost);
-      out.forecastMargin = value > 0 ? round2(out.forecastProfit / value * 100) : 0;
-    }
-    if (s.budgetTotal > 0 && value > 0) out.budgetProfit = round2(value - s.budgetTotal);
-    if (s.physicalPct > 0 && out.spentPct > s.physicalPct + 10) out.warn = 'spend';
-    else if (out.forecastProfit !== null && out.forecastProfit < 0) out.warn = 'loss';
-    CODES.forEach(function (c) {
-      var v = s.costByCode[c] || 0;
-      if (v > 0) out.shares.push({ code: c, amount: v, pct: s.costTotal > 0 ? round2(v / s.costTotal * 100) : 0, budget: p.budgets[c] || 0, over: (p.budgets[c] || 0) > 0 && v > p.budgets[c] });
-    });
-    out.shares.sort(function (a, b) { return b.amount - a.amount; });
-    return out;
-  }
 
   /* ---------- cost control per BoQ section ---------- */
-  /* A section starts at a summary line (or, with none, a group heading) and runs to the next one.
-     Its budget is the contract value of the items under it. */
-  function costSections(project) {
-    var kind = project.boq.some(function (i) { return i.kind === 'line'; }) ? 'line' : 'group';
-    var out = [], cur = null;
-    project.boq.forEach(function (i) {
-      if (i.kind === kind) { cur = { id: i.id, label: ((i.no ? i.no + ' ' : '') + i.desc).trim(), budget: 0 }; out.push(cur); }
-      else if (cur && !isHeading(i) && !isSumRow(i)) cur.budget = round2(cur.budget + i.qty * i.rate);
-    });
-    return out;
-  }
-  /* Cost booked against each section (supplier bills). */
-  function costBySection(state, projectId) {
-    var p = null;
-    state.projects.forEach(function (x) { if (x.id === projectId) p = x; });
-    if (!p) return null;
-    var secs = costSections(p), map = {}, untagged = 0;
-    secs.forEach(function (s) { s.cost = 0; map[s.id] = s; });
-    function add(sec, amount) { if (map[sec]) map[sec].cost = round2(map[sec].cost + amount); else untagged = round2(untagged + amount); }
-    p.bills.forEach(function (b) { add(b.sec, b.amount); });
-    secs.forEach(function (s) { s.pct = s.budget > 0 ? round2(s.cost / s.budget * 100) : 0; s.over = s.budget > 0 && s.cost > s.budget; });
-    return { sections: secs.filter(function (s) { return s.cost > 0 || s.budget > 0; }), untagged: untagged };
-  }
 
-  /* ---------- statements ---------- */
-  /* All bills and payments of one supplier, oldest first, with a running balance (what you owe). */
-  function supplierStatement(project, supplier) {
-    var ev = [];
-    project.bills.forEach(function (b) {
-      if ((b.supplier || '') !== (supplier || '')) return;
-      ev.push({ date: b.date, kind: 'bill', text: b.desc || '', amount: b.amount, order: b.id });
-      b.payments.forEach(function (p) { ev.push({ date: p.date, kind: 'pay', text: b.desc || '', amount: p.amount, order: p.id }); });
-    });
-    ev.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.kind === 'bill' ? -1 : 1) - (b.kind === 'bill' ? -1 : 1) || a.order - b.order; });
-    var bal = 0, billed = 0, paid = 0;
-    ev.forEach(function (e) {
-      if (e.kind === 'bill') { bal = round2(bal + e.amount); billed = round2(billed + e.amount); } else { bal = round2(bal - e.amount); paid = round2(paid + e.amount); }
-      e.balance = bal;
-    });
-    return { rows: ev, billed: billed, paid: paid, balance: bal };
-  }
-  function supplierNames(project) {
-    var seen = {}, out = [];
-    project.bills.forEach(function (b) { var k = b.supplier || ''; if (!seen[k]) { seen[k] = 1; out.push(k); } });
-    return out.sort();
-  }
-  /* A worker's days and wages between two dates (all dates when empty). */
-  function workerStatement(project, workerId, from, to) {
-    var rows = project.attendance.filter(function (a) {
-      return a.workerId === workerId && (!from || a.date >= from) && (!to || a.date <= to);
-    }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; }).map(function (a) {
-      return { date: a.date, days: a.days, rate: a.rate, amount: round2(a.days * a.rate), paid: a.paid };
-    });
-    return { rows: rows, days: sum(rows, function (r) { return r.days; }), earned: round2(sum(rows, function (r) { return r.amount; })),
-      paid: round2(sum(rows, function (r) { return r.paid ? r.amount : 0; })), unpaid: round2(sum(rows, function (r) { return r.paid ? 0 : r.amount; })) };
-  }
-  /* Diary entries between two dates, oldest first. */
-  function diaryRange(project, from, to) {
-    return (project.diary || []).filter(function (d) { return (!from || d.date >= from) && (!to || d.date <= to); })
-      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; });
-  }
 
   /* ---------- reminders: snooze / hide, and the phone notification plan ---------- */
   function reminderKey(r) { return r.kind + ':' + r.projectId + ':' + r.id; }
@@ -3505,14 +3250,12 @@
 
   /* ---------- search ---------- */
   function searchAll(state, query, limit) {
-    var q = String(query || '').trim().toLowerCase(), max = limit || 8, out = { bills: [], certs: [], boq: [], diary: [] };
+    var q = String(query || '').trim().toLowerCase(), max = limit || 8, out = { certs: [], boq: [] };
     if (q.length < 2) return out;
     function has() { for (var i = 0; i < arguments.length; i++) if (String(arguments[i] == null ? '' : arguments[i]).toLowerCase().indexOf(q) >= 0) return true; return false; }
     state.projects.forEach(function (p) {
-      p.bills.forEach(function (b) { if (out.bills.length < max && has(b.supplier, b.desc, b.amount)) out.bills.push({ projectId: p.id, project: p.name, bill: b }); });
       p.certs.forEach(function (c) { if (out.certs.length < max && has(c.no, c.title, c.date, c.gross)) out.certs.push({ projectId: p.id, project: p.name, cert: c }); });
       p.boq.forEach(function (i) { if (out.boq.length < max && has(i.no, i.desc)) out.boq.push({ projectId: p.id, project: p.name, item: i }); });
-      (p.diary || []).forEach(function (d) { if (out.diary.length < max && has(d.work, d.problems, d.visitors, d.date)) out.diary.push({ projectId: p.id, project: p.name, entry: d }); });
     });
     return out;
   }
@@ -3529,11 +3272,11 @@
     d.setUTCDate(d.getUTCDate() + n);
     return d.toISOString().slice(0, 10);
   }
-  /* Money expected in and owed out. Certificates: expected = approval date + payment days (submitted: + approval days too).
-     Bills: the due date. Workers' unpaid wages are owed now. `horizon` = days ahead that count as "coming". */
+  /* Money expected from clients. Certificates: expected = approval date + payment days (submitted: + approval days too).
+     `horizon` = days ahead that count as "coming". */
   function cashForecast(state, today, horizon) {
     horizon = horizon || 30;
-    var end = addDaysStr(today, horizon), inc = [], out = [];
+    var end = addDaysStr(today, horizon), inc = [];
     state.projects.forEach(function (p) {
       p.certs.forEach(function (c) {
         var cc = certCalc(p, c), st = certStatus(c, cc);
@@ -3543,47 +3286,36 @@
         else if (st === 'submitted' && c.sentDate) exp = addDaysStr(c.sentDate, (p.approveDays || CERT_APPROVE_DAYS) + (p.payDays || CERT_PAY_DAYS));
         inc.push({ projectId: p.id, project: p.name, id: c.id, who: c.no, status: st, amount: cc.balance, date: exp, overdue: !!exp && exp < today, soon: !!exp && exp >= today && exp <= end });
       });
-      p.bills.forEach(function (b) {
-        var bal = billBalance(b);
-        if (bal <= 0) return;
-        out.push({ projectId: p.id, project: p.name, id: b.id, who: b.supplier, desc: b.desc, amount: bal, date: b.due || '', overdue: !!b.due && b.due < today, soon: !!b.due && b.due >= today && b.due <= end });
-      });
-      var wages = sum(p.attendance, function (a) { return a.paid ? 0 : a.days * a.rate; });
-      if (wages > 0) out.push({ projectId: p.id, project: p.name, id: 0, who: '', desc: 'wages', wages: true, amount: round2(wages), date: today, overdue: false, soon: true });
     });
     function by(a, b) { return (a.date || '9999') < (b.date || '9999') ? -1 : (a.date || '9999') > (b.date || '9999') ? 1 : b.amount - a.amount; }
-    inc.sort(by); out.sort(by);
+    inc.sort(by);
     function tot(list, f) { return round2(sum(list.filter(f), function (x) { return x.amount; })); }
     var t = {
       inOverdue: tot(inc, function (x) { return x.overdue; }), inSoon: tot(inc, function (x) { return x.soon; }),
-      inLater: tot(inc, function (x) { return !x.overdue && !x.soon && x.date; }), inUnknown: tot(inc, function (x) { return !x.date; }),
-      outOverdue: tot(out, function (x) { return x.overdue; }), outSoon: tot(out, function (x) { return x.soon; }),
-      outLater: tot(out, function (x) { return !x.overdue && !x.soon && x.date; }), outUnknown: tot(out, function (x) { return !x.date; })
+      inLater: tot(inc, function (x) { return !x.overdue && !x.soon && x.date; }), inUnknown: tot(inc, function (x) { return !x.date; })
     };
     t.inAll = round2(t.inOverdue + t.inSoon + t.inLater + t.inUnknown);
-    t.outAll = round2(t.outOverdue + t.outSoon + t.outLater + t.outUnknown);
-    t.net = round2(t.inOverdue + t.inSoon - t.outOverdue - t.outSoon);
-    return { incoming: inc, outgoing: out, totals: t, horizon: horizon };
+    return { incoming: inc, totals: t, horizon: horizon };
   }
 
   return {
-    addDaysStr: addDaysStr, addMonthsStr: addMonthsStr, reminderKey: reminderKey, reminderHidden: reminderHidden, notifyPlan: notifyPlan, costSections: costSections, costBySection: costBySection, rowsToCsv: rowsToCsv, supplierStatement: supplierStatement, supplierNames: supplierNames, workerStatement: workerStatement, diaryRange: diaryRange, searchAll: searchAll, sanitizeDiary: sanitizeDiary, sanitizeTake: sanitizeTake, sanitizeBar: sanitizeBar, WEATHER: WEATHER,
-    cashForecast: cashForecast, profitOutlook: profitOutlook, splitMarkup: splitMarkup, markupOf: markupOf,
+    addDaysStr: addDaysStr, addMonthsStr: addMonthsStr, reminderKey: reminderKey, reminderHidden: reminderHidden, notifyPlan: notifyPlan, rowsToCsv: rowsToCsv, searchAll: searchAll, sanitizeTake: sanitizeTake, sanitizeBar: sanitizeBar, 
+    cashForecast: cashForecast, splitMarkup: splitMarkup, markupOf: markupOf,
     calcEval: calcEval,
     reminders: reminders,
-    LANGS: LANGS, CURRENCIES: CURRENCIES, THEMES: THEMES, CALENDARS: CALENDARS, CODES: CODES,
+    LANGS: LANGS, CURRENCIES: CURRENCIES, THEMES: THEMES, CALENDARS: CALENDARS, 
     cleanHist: cleanHist, trackHist: trackHist, histToWire: histToWire, histFromWire: histFromWire,
     newId: newId, todayStr: todayStr, isDate: isDate, round2: round2,
     sanitizeState: sanitizeState, defaultState: defaultState,
-    sanitizeSched: sanitizeSched, sanitizeProd: sanitizeProd, sanitizePreset: sanitizePreset, sanitizePresetList: sanitizePresetList, SCHED_OFF: SCHED_OFF, sanitizeProject: sanitizeProject, sanitizeBill: sanitizeBill, sanitizeCert: sanitizeCert,
-    sanitizeWorker: sanitizeWorker, sanitizeAttendance: sanitizeAttendance, sanitizePayment: sanitizePayment,
+    sanitizeSched: sanitizeSched, sanitizeProd: sanitizeProd, sanitizePreset: sanitizePreset, sanitizePresetList: sanitizePresetList, SCHED_OFF: SCHED_OFF, sanitizeProject: sanitizeProject, sanitizeCert: sanitizeCert,
+    sanitizePayment: sanitizePayment,
     hashPin: hashPin, newSalt: newSalt, validPin: validPin,
     parseCsv: parseCsv,
-    billPaid: billPaid, billBalance: billBalance, certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
-    projectSummary: projectSummary, supplierBalances: supplierBalances,
-    payroll: payroll, markPaid: markPaid, weekRange: weekRange, projectReportCsv: projectReportCsv,
+    certReceived: certReceived, certCalc: certCalc, advanceCalc: advanceCalc, normalizeUnit: normalizeUnit, certLabel: certLabel, retentionCalc: retentionCalc,
+    projectSummary: projectSummary, projectReportCsv: projectReportCsv, 
+    
     suppBlocks: suppBlocks, suppDraft: suppDraft, suppCounts: suppCounts, suppBlockValue: suppBlockValue, suppBlockAdvance: suppBlockAdvance, suppAdvance: suppAdvance, suppDays: suppDays, revisedEnd: revisedEnd, suppLayout: suppLayout, certSupp: certSupp, extraItems: extraItems, extrasToSupp: extrasToSupp, keptNewer: keptNewer, qtySnap: qtySnap, qtyChecks: qtyChecks, settleQty: settleQty, mayUnlock: mayUnlock, sanitizeSupp: sanitizeSupp, sanitizeBid: sanitizeBid, sanitizeMethodTpl: sanitizeMethodTpl,
-    daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck, notUsed: notUsed, rateChanges: rateChanges, bidCosts: bidCosts, compareBoq: compareBoq, copyAsBid: copyAsBid,
+    daysSince: daysSince, sanitizeDeal: sanitizeDeal, dealStage: dealStage, dealType: dealType, dealOpen: dealOpen, itemsOpen: itemsOpen, ratesOpen: ratesOpen, workOpen: workOpen, certOpen: certOpen, suppOf: suppOf, rowOpen: rowOpen, dealAsk: dealAsk, dealStep: dealStep, boqCheck: boqCheck, notUsed: notUsed, rateChanges: rateChanges, compareBoq: compareBoq, copyAsBid: copyAsBid,
     sanitizeBoqItem: sanitizeBoqItem, contractWithVat: contractWithVat, itemAmount: itemAmount, rateStr: rateStr, rawSum: rawSum, itemEarned: itemEarned, boqVariation: boqVariation, variationOrderNo: variationOrderNo, migrateBoq: migrateBoq, boqLineTotals: boqLineTotals, SUM_DEFAULT: SUM_DEFAULT, isLineRow: isLineRow, isItemRow: isItemRow, isGroupRow: isGroupRow, sanitizeVariation: sanitizeVariation, certVariation: certVariation, variationTotal: variationTotal, isHeading: isHeading, isSumRow: isSumRow, boqSubtotals: boqSubtotals, sanitizeBlock: sanitizeBlock, supplementaryValue: supplementaryValue, templateBlocks: templateBlocks, mergeBlocks: mergeBlocks, newBlockId: newBlockId, boqBlocks: boqBlocks,
     suggestAdvanceRecovery: suggestAdvanceRecovery, boqSummary: boqSummary, proposeCertGross: proposeCertGross, certifiedWork: certifiedWork, certCumulative: certCumulative,
     certsNewestFirst: certsNewestFirst, stampNewCert: stampNewCert, certIncludes: certIncludes, certValid: certValid, certLocked: certLocked, draftCert: draftCert, lockedSnap: lockedSnap, snapDiffers: snapDiffers, refreshDraft: refreshDraft,

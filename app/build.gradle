@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace 'com.nhahmed.cashbook'
+    namespace 'com.nhahmed.constructionpm'
     compileSdk 34
 
     defaultConfig {
@@ -20,10 +20,10 @@ android {
     // build, not for publishing to an app store.
     signingConfigs {
         sideload {
-            storeFile file('cashbook.keystore')
-            storePassword 'cashbook-sideload'
-            keyAlias 'cashbook'
-            keyPassword 'cashbook-sideload'
+            storeFile file('constructionpm.keystore')
+            storePassword 'constructionpm-sideload'
+            keyAlias 'constructionpm'
+            keyPassword 'constructionpm-sideload'
         }
     }
 

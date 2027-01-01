@@ -40,7 +40,7 @@ const share = role => ({ id: 'sp1234567890', role });
       assert.ok(await top(() => /BoQ/.test(document.querySelector('.subseg .active').textContent)), 'a project opens in its part');
       /* its information is a pop-up, from its name or from the i on the card; forms open in front of it, and Back closes it */
       const pop = () => top(() => { const e = document.querySelector('.projpop'); return e ? e.textContent : ''; });
-      await pg.click('#topTitle'); assert.ok(/Offer total/.test(await pop()) && /Edit project/.test(await pop()) && /Site photos/.test(await pop()));
+      await pg.click('#topTitle'); assert.ok(/Offer total/.test(await pop()) && /Edit project/.test(await pop()) && /Project photos/.test(await pop()));
       await press('Edit project'); assert.ok(await top(() => { const b = document.querySelector('#formBody input').getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!e && !!e.closest('#formModal'); }), 'the form is in front');
       await pg.fill('#formBody input', 'Site A2'); await pg.click('#formSubmit'); assert.ok(/Site A2/.test(await pop()), 'drawn again');
       await top(() => window.cbBack()); assert.strictEqual(await pop(), ''); await top(() => window.cbBack()); assert.ok(await top(() => !!document.querySelector('.pcard').offsetParent), 'Back goes to the list');
@@ -50,7 +50,7 @@ const share = role => ({ id: 'sp1234567890', role });
       await press('Working', true);
       assert.ok(await top(() => /Working opens with the contract/.test(document.querySelector('#projDetail').textContent) && !document.querySelector('.progRow')), 'closed until the contract');
       await press('Go to Bidding', true); assert.deepStrictEqual(await top(() => [...document.querySelectorAll('.partseg button')].map(e => e.textContent)), ['Price', '🔒 Plan', '🔒 Offer']);
-      assert.deepStrictEqual(await top(() => [...document.querySelectorAll('.subseg button')].map(e => e.textContent)), ['BoQ', 'Rates', 'Bid costs']);
+      assert.deepStrictEqual(await top(() => [...document.querySelectorAll('.subseg button')].map(e => e.textContent)), ['BoQ', 'Rates']);
 
       /* a missing unit, rate or number is corrected on the lock page itself */
       await start(proj({ boq: [item(1, { unit: '' }), item(2, { no: '1.01', rate: 0 })] })); await press('Bidding', true); await press('BoQ is correct');
@@ -165,10 +165,9 @@ const share = role => ({ id: 'sp1234567890', role });
       await press('Accept the new BoQ');
       p = await saved(); assert.deepStrictEqual(p.boq.filter(i => i.qty).map(i => [i.qty, i.rate]), [[150, 50], [100, 50], [30, 0]]);
       await press('Projects', true); assert.ok(await top(() => document.querySelector('.pcard').offsetParent), 'Projects is the list');
-      await start(proj({ deal: { type: 'fixed', stage: 'bid', n: 2, sub: { date: '2026-12-01', sum: 10000, rates: {} } }, bills: [{ id: 4, date: '2026-12-01', supplier: 'Bank', code: 'bid', amount: 700 }] }));
+      await start(proj({ deal: { type: 'fixed', stage: 'bid', n: 2, sub: { date: '2026-12-01', sum: 10000, rates: {} } } }));
       await press('Lost', true); await pg.click('#formSubmit');
       assert.strictEqual((await saved()).deal.stage, 'lost');
-      await press('Bidding', true); await press('Bid costs', true); await press('Edit'); assert.strictEqual(await top(() => document.querySelector('#formModal').classList.contains('open')), false, 'a lost bid is read only');
       await pg.click('#topTitle'); await press('Copy to new bid'); await pg.fill('#formBody input', 'Site C'); await pg.click('#formSubmit');
       const all = (await pg.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY)).projects; assert.deepStrictEqual(all.map(x => x.name), ['Site A', 'Site C']);
 
@@ -185,18 +184,14 @@ const share = role => ({ id: 'sp1234567890', role });
 
       /* two parts: after the contract Bidding is there to read, Working is where things change; both show the same schedule */
       const segs = q => pg.evaluate(k => [...document.querySelectorAll(k)].map(e => e.textContent), q);
-      await start(proj({ deal: { type: 'fixed', stage: 'contract', n: 2 }, sched: { tasks: { 1: { dur: 3 } } }, bills: [{ id: 4, date: '2026-12-01', supplier: 'Bank', code: 'bid', amount: 700 }, { id: 5, date: '2026-12-02', supplier: 'Derba', code: 'materials', amount: 900 }] }));
-      await press('Working', true); assert.deepStrictEqual(await segs('.partseg button'), ['Money', 'Site', 'Plan']);
-      await press('Money', true); assert.deepStrictEqual(await segs('.subseg button'), ['BoQ', 'Progress', 'Client', 'Bills', 'Budget']);
-      await press('Bills', true); assert.ok(await top(() => /Derba/.test(document.querySelector('main').textContent) && /Bank/.test(document.querySelector('main').textContent)));
-      await press('Bidding', true); await press('Bid costs', true); assert.ok(await top(() => { const x = document.querySelector('#projDetail').textContent; return /Bank/.test(x) && !/Derba/.test(x) && /to read here/.test(x) && !document.querySelector('.subplus'); }));
-      await press('Edit'); assert.strictEqual(await top(() => document.querySelector('#formModal').classList.contains('open')), false, 'read only');
-      await press('Open in Working', true); await press('Edit'); assert.strictEqual(await top(() => document.querySelector('#formModal').classList.contains('open')), true); await press('Cancel', true);
+      await start(proj({ deal: { type: 'fixed', stage: 'contract', n: 2 }, sched: { tasks: { 1: { dur: 3 } } } }));
+      await press('Working', true); assert.deepStrictEqual(await segs('.partseg button'), ['Money', 'Plan']);
+      await press('Money', true); assert.deepStrictEqual(await segs('.subseg button'), ['BoQ', 'Progress', 'Client']);
       await press('Bidding', true); await press('Offer', true); for (const x of ['Documents', 'Submit', 'Result', 'Method']) await press(x, true);
       await press('Plan', true); for (const x of ['Gantt', 'Manpower', 'Equipment', 'Cash flow', 'Schedule']) await press(x, true);
       await press('Price', true); await press('Rates', true);
       /* a project from before the stages, with work in it, is not closed */
-      await start(proj({ bills: [{ id: 5, date: '2026-12-02', supplier: 'Derba', code: 'materials', amount: 900 }] })); await press('Working', true); assert.strictEqual((await segs('.partseg button')).length, 3);
+      await start(proj({ boq: [item(1, { done: 5 }), item(2)] })); await press('Working', true); assert.strictEqual((await segs('.partseg button')).length, 2);
       /* a contract with a design document shows the rates of the design */
       const dg = L.newDesign([item(7, { desc: 'Design item seven' })], []); await start(proj({ design: dg })); await press('Bidding', true); await press('Rates', true);
       assert.ok(await top(() => /in the design document/.test(document.querySelector('main').textContent) && /Design item seven/.test(document.querySelector('main').textContent)));
