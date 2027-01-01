@@ -127,7 +127,7 @@ console.log('analysis library look-alikes ok');
   ST.materials.forEach(function (r) { assert.ok(used[r[0]], 'starter material no analysis uses: ' + r[0]); assert.ok(GROUPS.indexOf(r[5]) >= 0, 'starter group of ' + r[0] + ': ' + r[5]); assert.ok(r[3] > 0, 'conversion of ' + r[0]); });
   /* a starter trade or equipment is used by an analysis or by the productivity norms (plant operators, road and specialist trades) */
   var NORMS = require('fs').readFileSync(__dirname + '/../web/norms.js', 'utf8') + require('fs').readFileSync(__dirname + '/../web/norms-national.js', 'utf8');
-  ST.labour.forEach(function (n) { assert.ok(lab[n] || NORMS.indexOf('"' + n + '"') >= 0, 'starter trade nobody uses: ' + n); });
+  ST.labour.forEach(function (n) { assert.ok(lab[n] || n === 'Equipment Operator II' /* a row of the price lists, for own analyses */ || NORMS.indexOf('"' + n + '"') >= 0, 'starter trade nobody uses: ' + n); });
   ST.equipment.forEach(function (n) { assert.ok(eq[n] || NORMS.indexOf('"' + n + '"') >= 0, 'starter equipment nobody uses: ' + n); });
   Object.keys(lab).forEach(function (n) { assert.ok(ST.labour.indexOf(n) >= 0, 'trade of an analysis missing in the starter list: ' + n); });
   Object.keys(eq).forEach(function (n) { assert.ok(ST.equipment.indexOf(n) >= 0, 'equipment of an analysis missing in the starter list: ' + n); });

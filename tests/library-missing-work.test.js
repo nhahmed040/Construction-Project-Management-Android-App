@@ -7,7 +7,7 @@ const dem = T.filter(t => t.cat === 'Demolition' && !t.second); assert.strictEqu
 assert.ok(dem.every(t => t.labs.length > 1 && t.output > 0 && !t.mats.length));
 near(get('Demolishing 10 cm thick HCB wall, floors 8 to 12').output, 72); near(get('Demolishing 25 cm thick hardcore', 'M³').output, 12);
 near(get('Demolishing marble stair tread 30x120x3 cm, up to floor 3', 'M').output, 14.4);
-const mac = T.filter(t => /by machine/.test(t.name)); assert.strictEqual(mac.length, 28); assert.ok(mac.every(t => (t.unit === "M³" || /clearing/.test(t.name)) && t.eqps.length));
+const mac = T.filter(t => /by machine/.test(t.name)); assert.strictEqual(mac.length, 28); assert.ok(mac.every(t => (t.unit === "M³" || /clearing/.test(t.name)) && t.eqps.length)); assert.ok(!T.some(t => t.labs.some(c => / Operator/.test(c.trade) && !/^(Equipment Operator I|Mixer Operator|Vibrator Operator)$/.test(c.trade))), 'one trade for the machine operators');
 near(get('Bulk excavation in ordinary soil by machine (excavator), not exceeding 1.5 m deep').output, 258.6);
 [32, 40, 50, 63].forEach(d => assert.ok(T.some(t => t.name.indexOf('PPR pipe PN20 ' + d + ' mm') === 0))); [25, 32, 40, 50, 63].forEach(d => assert.ok(T.some(t => t.name.indexOf('HDPE pipe ' + d + ' mm') === 0)));
 assert.strictEqual(T.filter(t => /split air conditioner/.test(t.name)).length, 4);
