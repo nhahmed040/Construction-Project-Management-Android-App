@@ -28,7 +28,7 @@ const state = L.sanitizeState({ settings: { lang: 'en', priceLib }, projects: [{
         const e = [...root.querySelectorAll('button,[role=button]'), ...document.querySelectorAll('button,[role=button]')].find(q => q.textContent.includes(x));
         if (!e) throw new Error('no button: ' + x); e.click();
       }, text);
-      await press('Libraries'); await press('Setup');
+      await press('Libraries');
       const fc = pg.waitForEvent('filechooser'); await press('Import price list'); await (await fc).setFiles(file(info));
       await pg.waitForFunction(x => [...document.querySelectorAll('button')].some(e => e.textContent.includes(x)), how);
       await press(how);

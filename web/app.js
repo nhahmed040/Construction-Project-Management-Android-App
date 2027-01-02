@@ -196,7 +196,7 @@
     function away(e) { if (!wrap.contains(e.target)) close(); }
     function fill() {
       menu.textContent = '';
-      (typeof items === 'function' ? items() : items).forEach(function (it) { var ib = btn(it.label, 'dropitem' + (it.danger ? ' danger' : ''), function () { close(); it.run(); }); if (it.ro) ib.setAttribute('data-ro', '1'); if (it.disabled) ib.disabled = true; menu.appendChild(ib); });
+      (typeof items === 'function' ? items() : items).forEach(function (it) { if (it.head) { menu.appendChild(el('div', 'drophead', it.head)); return; } var ib = btn(it.label, 'dropitem' + (it.danger ? ' danger' : ''), function () { close(); it.run(); }); if (it.ro) ib.setAttribute('data-ro', '1'); if (it.disabled) ib.disabled = true; menu.appendChild(ib); });
     }
     b = btn(label + ' ▾', cls, function () {
       if (!menu.hidden) { close(); return; }
@@ -709,18 +709,22 @@
 
   /* opts: { title, fields:[{key,label,type,value,options,required,min,max,step,ph,text}], submitLabel,
              onSubmit(values) -> error string | null, onDelete() } */
+  var formGone = null;   // what a form wants to do when it is closed without saving
+  function cancelForm() { rollbackForm(); closeModal('formModal'); var f = formGone; formGone = null; if (f) f(); }
   function openForm(opts) {
-    rollbackForm();
+    rollbackForm(); formGone = opts.onCancel || null;
     $('formTitle').textContent = opts.title;
     $('formErr').textContent = '';
     $('formSubmit').textContent = opts.submitLabel || t('save');
     var body = $('formBody');
     body.textContent = '';
-    var inputs = {}, toggles = [], lives = [];
+    var inputs = {}, toggles = [], lives = [], whole = body;
     function getVal(k) { return inputs[k] ? inputs[k].input.value : ''; }
     function setVal(k, v) { if (inputs[k]) { inputs[k].input.value = v; inputs[k].input.dispatchEvent(new Event('input')); } }
     function refresh() { lives.forEach(function (x) { x.node.textContent = ''; x.f.render(x.node, getVal, setVal); }); }
     (opts.fields || []).forEach(function (f) {
+      /* every field after this one is folded away until it is tapped */
+      if (f.type === 'more') { body = document.createElement('details'); body.className = 'formmore'; body.appendChild(el('summary', null, f.label)); whole.appendChild(body); return; }
       if (f.type === 'note') { var np = el('p', 'note', f.text); if (f.total) np.setAttribute('data-total', '1'); body.appendChild(np); if (f.showFor) toggles.push({ node: np, f: f }); return; }
       if (f.type === 'action') {
         var awrap = el('div', 'field');
@@ -772,6 +776,7 @@
       if (f.type === 'date') makeDate(input, !f.required);
       body.appendChild(label);
     });
+    body = whole;
     function applyShow() {
       toggles.forEach(function (x) {
         var src = inputs[x.f.showFor.key];
@@ -799,6 +804,7 @@
           var n = parseFloat(v);
           if (!isFinite(n)) n = NaN;
           if (f.required && !(n > 0) && !inputs[k].label.hidden) missing = true;
+          if (f.filled && !isFinite(n)) missing = true;   // 0 is an answer here, an empty box is not
           values[k] = isFinite(n) ? n : 0;
         } else {
           v = v.trim();
@@ -810,18 +816,18 @@
       var err = opts.onSubmit(values);
       if (err) { $('formErr').textContent = err; return; }
       formStates.forEach(commitPhotos);
-      formStates = [];
+      formStates = []; formGone = null;
       closeModal('formModal');
     };
     $('formDelete').onclick = function () {
-      if (opts.onDelete && opts.onDelete() !== false) { rollbackForm(); closeModal('formModal'); }
+      if (opts.onDelete && opts.onDelete() !== false) { formGone = null; rollbackForm(); closeModal('formModal'); }
     };
     openModal('formModal');
     var first = body.querySelector('input,select');
     if (first && opts.focus !== false) setTimeout(function () { first.focus(); }, 60);
   }
-  $('formCancel').addEventListener('click', function () { rollbackForm(); closeModal('formModal'); });
-  $('formModal').addEventListener('click', function (ev) { if (ev.target === this) { rollbackForm(); closeModal('formModal'); } });
+  $('formCancel').addEventListener('click', cancelForm);
+  $('formModal').addEventListener('click', function (ev) { if (ev.target === this) cancelForm(); });
 
   function renderSettings() {
     lastScreenKey = screenKey();
@@ -879,7 +885,7 @@
   if (window.ResizeObserver) { try { new ResizeObserver(syncTopH).observe(document.querySelector('.top')); } catch (e) {} }
   function updateTitle() {
     var h = $('topTitle'), p = ui.view === 'projects' && ui.projectId && currentProject();
-    var tl = p ? p.name + ' ▾' : ui.space === 'design' && ui.view !== 'settings' ? t('sp_design') : 'Construction PM';
+    var tl = p ? p.name + ' ▾' : ui.view === 'space' && ui.spacePage === 'libs' ? t('sp_libs') : ui.space === 'design' && ui.view !== 'settings' ? t('sp_design') : 'Construction PM';
     h.textContent = ''; h.appendChild(el('span', 'tt', tl)); h.title = p ? p.name : '';
     h.classList.toggle('pick', !!p);
     $('topShare').hidden = !p || listMode(); $('topBack').hidden = !p || listMode();
@@ -3304,7 +3310,7 @@
 
   function designHelpers() {
     return {
-      print: printDoc, lang: function () { return state.settings.lang; }, closeForm: function () { rollbackForm(); closeModal('formModal'); }, t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
+      print: printDoc, lang: function () { return state.settings.lang; }, closeForm: function () { formGone = null; rollbackForm(); closeModal('formModal'); }, t: t, el: el, btn: btn, kv: kv, panel: panel, money: money, fmtDate: fmtDate, toast: toast, openForm: openForm, save: save, renderAll: renderAll,
       actionSheet: actionSheet, rowKind: rowKind, canEdit: canDesign, lockPanel: designLockPanel, sharePanel: function (p) { return window.__projectSharePanel ? window.__projectSharePanel(p.real || p) : null; }, checkpoint: function (p, label) { return rpTake(p, label, 'auto'); }, restoreMenu: rpMenu, fold: foldRow, dropBtn: dropBtn, dropItems: dropItems, moreBar: moreBar,
       canPrice: function (p) { return L.canEditPrices(p ? curRole(p) : '', state.projects.map(curRole)); },
       projects: function () { return state.projects; },
@@ -4396,7 +4402,7 @@
   /* the arrow in a project and in the full-screen windows is the same as the Back button of the phone */
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#topBack, .winback')) { buzz(); window.cbBack(); } });
 
-  var APP_VERSION = '2.139.0', APP_BUILD = 205;
+  var APP_VERSION = '2.140.0', APP_BUILD = 206;
   $('topAbout').addEventListener('click', function () { $('aboutBtn').click(); });
   $('topSettings').addEventListener('click', function () { buzz(); if (ui.view === 'settings') leaveSettings(); else showView('settings'); });
   $('settingsBack').addEventListener('click', leaveSettings);
@@ -4948,8 +4954,9 @@
     var libAsked = false;
     function libPack() { return { price: JSON.stringify(state.settings.priceLib || null), tpls: JSON.stringify(state.settings.analysisLib || []) }; }
     function libHasData() { var pl = state.settings.priceLib; return !!((pl && (pl.materials.length || pl.labour.length || pl.equipment.length)) || (state.settings.analysisLib || []).length); }
-    function libUp(pk) {
-      var at = Date.now();
+    /* the time is only a mark of this copy: always later than the copy it replaces, also when the clocks of two devices differ */
+    function libUp(pk, seen) {
+      var at = Math.max(Date.now(), (seen || 0) + 1);
       return cloud.libPut({ price: pk.price, tpls: pk.tpls, at: at, by: String(navigator.userAgent || '').slice(0, 60) }).then(function () {
         state.settings.libSync = { at: at, h: CS.rsig(pk) }; saveRaw(); return false;
       });
@@ -4999,18 +5006,22 @@
         plibInfo[p.sync.id] = at; toast(t('plib_published')); renderAll();
       }, fail);
     }
+    function priceBox() { var e = document.activeElement; return e && e.closest && e.closest('.pucell') ? e : null; }
+    function libInUse() { return !!(document.querySelector('.overlay.open') || priceBox()); }
     function libSyncRun(manual) {
-      var ls = state.settings.libSync || { at: 0, h: '' }, pk = libPack(), changedHere = ls.at ? CS.rsig(pk) !== ls.h : libHasData();
       return cloud.libGet().then(function (c) {
+        /* looked at after the answer came: a price typed while waiting counts as changed here */
+        var ls = state.settings.libSync || { at: 0, h: '' }, pk = libPack(), changedHere = ls.at ? CS.rsig(pk) !== ls.h : libHasData();
         if (!c || !c.price) return libHasData() ? libUp(pk) : false;
-        if (!(c.at > ls.at)) return changedHere ? libUp(pk) : false;
+        if (c.at === ls.at) return changedHere ? libUp(pk, c.at) : false;
+        if (!manual && libInUse()) return false;   // never under an open window or a price being typed: the next sync takes it
         if (!changedHere) return libDown(c);
         if (libAsked && !manual) return false;
         libAsked = true;
         return new Promise(function (res) {
           actionSheet(t('lib_conflict'), [
             { label: t('lib_use_online'), run: function () { res(libDown(c)); } },
-            { label: t('lib_keep_mine'), run: function () { libUp(libPack()).then(function () { toast(t('lib_up')); res(false); }, function () { res(false); }); } },
+            { label: t('lib_keep_mine'), run: function () { libUp(libPack(), c.at).then(function () { toast(t('lib_up')); res(false); }, function () { res(false); }); } },
             { label: t('lib_later'), run: function () { res(false); } }
           ]);
         });
@@ -5048,7 +5059,7 @@
       }).then(function () {
         busy = false; status = projFail || t('synced'); syncBad = !!projFail; if (!projFail) syncedAt = Date.now(); dot(projFail ? 'err' : 'ok');
         saveRaw();
-        if (changed) renderAll(); else renderCloud();
+        if (changed) { var pb = priceBox(); if (pb) pb.blur(); renderAll(); } else renderCloud();   // a half-typed price is saved before the page is drawn again
         if (manual) toast(t('synced'));
         if (again) { again = false; schedule(300); }
         askClash();
