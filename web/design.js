@@ -201,8 +201,7 @@
     facts.appendChild(A.kv(t('dz_lib_profit'), (Math.round(lib.profit * 10000) / 100) + ' %'));
     facts.appendChild(A.kv(t('dz_lib_vat'), lib.vatRate + ' %' + ' · ' + t('dz_vat_count', { n: lib.materials.filter(function (m) { return m.vat > 0; }).length, m: lib.materials.length })));
     facts.appendChild(A.kv(t('dz_lib_zone'), lib.zone || '–'));
-    var miss = 0, need = 0; ['materials', 'labour', 'equipment'].forEach(function (k) { lib[k].forEach(function (x) { if (!isBasicLine(k, x)) return; need++; if (!x[PU_F[k][1]]) miss++; }); });
-    if (miss) pn.appendChild(A.el('div', 'warn', t('dz_pu_missb', { n: miss, m: need })));
+    var miss = {}, nMiss = 0; ['materials', 'labour', 'equipment'].forEach(function (k) { miss[k] = lib[k].filter(function (x) { return isBasicLine(k, x) && !x[PU_F[k][1]]; }).length; nMiss += miss[k]; });
     var today = L.todayStr(), sp = L.stalePrices(lib, today);
     facts.appendChild(A.kv(t('dz_stale_after'), lib.staleMonths > 0 ? lib.staleMonths + ' ' + t('dz_months') : t('dz_off')));
     if (sp.stale.length) pn.appendChild(A.el('div', 'warn', t('dz_stale_warn', { n: sp.stale.length, m: lib.staleMonths })));
@@ -218,24 +217,25 @@
     if (!A.canPrice(p)) pn.appendChild(A.el('div', 'muted small', t('dz_price_roles')));
     if (edit) {
       var row = A.el('div', 'btnrow');
-      row.appendChild(A.btn('📥 ' + t('dz_lib_import'), 'primary', function () { importLib(A); }));
       row.appendChild(A.btn(t('dz_lib_profit_edit'), '', function () {
         A.openForm({ title: t('dz_lib_profit_edit'), fields: [
-          { key: 'oh', label: t('dz_lib_overhead') + ' (%)', type: 'number', min: 0, max: 100, value: Math.round(lib.overhead * 10000) / 100 },
-          { key: 'pct', label: t('dz_lib_profit') + ' (%)', type: 'number', min: 0, max: 100, value: Math.round(lib.profit * 10000) / 100 }],
-          onSubmit: function (v) { lib.overhead = Math.min(1, Math.max(0, v.oh / 100)); lib.profit = Math.min(1, Math.max(0, v.pct / 100)); A.save(); A.renderAll(); return null; } });
+          { key: 'oh', label: t('dz_lib_overhead') + ' (%)', type: 'number', min: 0, max: 100, filled: true, value: Math.round(lib.overhead * 10000) / 100 },
+          { key: 'pct', label: t('dz_lib_profit') + ' (%)', type: 'number', min: 0, max: 100, filled: true, value: Math.round(lib.profit * 10000) / 100 }],
+          onSubmit: function (v) { var lib = A.lib(); lib.overhead = Math.min(1, Math.max(0, v.oh / 100)); lib.profit = Math.min(1, Math.max(0, v.pct / 100)); A.save(); A.renderAll(); return null; } });
       }));
       row.appendChild(A.btn(t('dz_vat_edit'), '', function () {
         A.openForm({ title: t('dz_vat_edit'), fields: [
-          { key: 'rate', label: t('dz_lib_vat') + ' (%)', type: 'number', min: 0, max: 100, value: lib.vatRate },
+          { key: 'rate', label: t('dz_lib_vat') + ' (%)', type: 'number', min: 0, max: 100, filled: true, value: lib.vatRate },
           { key: 'all', label: t('dz_vat_all'), type: 'select', value: 'keep', options: [{ value: 'keep', label: t('dz_vat_keep') }, { value: 'yes', label: t('dz_vat_all_yes') }, { value: 'no', label: t('dz_vat_all_no') }] }],
           onSubmit: function (v) {
-            lib.vatRate = Math.min(100, Math.max(0, Math.round((Number(v.rate) || 0) * 100) / 100));
+            var lib = A.lib(); lib.vatRate = Math.min(100, Math.max(0, Math.round((Number(v.rate) || 0) * 100) / 100));
             var changed = [];
             lib.materials.forEach(function (m) {
-              var was = L.matUnitPrice(m);
-              if (v.all === 'yes') m.vat = lib.vatRate; else if (v.all === 'no') m.vat = 0; else if (m.vat > 0) m.vat = lib.vatRate;
-              if (L.matUnitPrice(m) !== was) changed.push({ kind: 'materials', entry: m });
+              var was = L.matUnitPrice(m), moved = false;
+              function rate(vat) { return v.all === 'yes' ? lib.vatRate : v.all === 'no' ? 0 : vat > 0 ? lib.vatRate : 0; }
+              m.vat = rate(m.vat);
+              (m.offers || []).forEach(function (o) { var r = rate(o.vat); if (r !== (o.vat || 0)) { o.vat = r; moved = true; } });   // the prices by brand and place follow: a project may use one of them
+              if (moved || L.matUnitPrice(m) !== was) changed.push({ kind: 'materials', entry: m });
             });
             A.save();
             if (changed.length) pushPrices(A, changed, 'vat');
@@ -246,13 +246,13 @@
       row.appendChild(A.btn(t('dz_of_place_all'), '', function () { placeAll(A); }));
       row.appendChild(A.btn(t('dz_lib_zone_edit'), '', function () {
         A.openForm({ title: t('dz_lib_zone'), fields: [{ key: 'zone', label: t('dz_lib_zone'), type: 'text', value: lib.zone || '', max: 60 }],
-          onSubmit: function (v) { lib.zone = v.zone.trim(); A.save(); A.renderAll(); return null; } });
+          onSubmit: function (v) { var lib = A.lib(); lib.zone = v.zone.trim(); A.save(); A.renderAll(); return null; } });
       }));
       row.appendChild(A.btn(t('dz_starter'), '', function () { addStarter(A); }));
       row.appendChild(A.btn(t('dz_clean'), '', function () { cleanLibrary(A); }));
       row.appendChild(A.btn(t('dz_stale_edit'), '', function () {
-        A.openForm({ title: t('dz_stale_after'), fields: [{ key: 'm', label: t('dz_stale_after') + ' (' + t('dz_months') + ', 0 = ' + t('dz_off') + ')', type: 'number', min: 0, max: 60, value: lib.staleMonths }],
-          onSubmit: function (v) { lib.staleMonths = Math.min(60, Math.max(0, Math.round(v.m) || 0)); A.save(); A.renderAll(); return null; } });
+        A.openForm({ title: t('dz_stale_after'), fields: [{ key: 'm', label: t('dz_stale_after') + ' (' + t('dz_months') + ', 0 = ' + t('dz_off') + ')', type: 'number', min: 0, max: 60, filled: true, value: lib.staleMonths }],
+          onSubmit: function (v) { var lib = A.lib(); lib.staleMonths = Math.min(60, Math.max(0, Math.round(v.m) || 0)); A.save(); A.renderAll(); return null; } });
       }));
       row.appendChild(A.btn(t('dz_checked_today'), '', function () {
         if (!window.confirm(t('dz_checked_confirm'))) return;
@@ -260,13 +260,24 @@
         A.save(); A.renderAll(); A.toast(t('dz_checked_done', { n: n }));
       }));
       /* all the setup actions sit behind one button at the right corner of the panel */
-      var bar = A.el('div', 'setupbar'), sb = A.dropBtn('⚙ ' + t('dz_setup'), '', A.dropItems([].slice.call(row.children)), true);
+      var all = A.dropItems([].slice.call(row.children));
+      function part(head, keys) { return [{ head: t(head) }].concat(keys.map(function (k) { return all.filter(function (i) { return i.label === t(k); })[0]; })); }
+      var bar = A.el('div', 'setupbar'), sb = A.dropBtn('⚙ ' + t('dz_setup'), '', part('dz_set_prices', ['dz_of_place_all', 'dz_lib_zone_edit', 'dz_stale_edit', 'dz_checked_today']).concat(part('dz_set_pct', ['dz_lib_profit_edit', 'dz_vat_edit']), part('dz_set_lines', ['dz_starter', 'dz_clean'])), true);
       bar.appendChild(sb); pn.style.position = 'relative'; pn.appendChild(bar);
     }
     body.appendChild(pn);
+    var top = A.el('div', 'libtop');
+    if (edit) top.appendChild(A.btn('📥 ' + t('dz_lib_import'), '', function () { importLib(A); }));
+    if (nMiss) {
+      var mb = A.btn('⚠ ' + t('dz_pu_missn', { n: nMiss }), 'libmiss', function () {   // the lines without a price, and nothing else
+        if (!miss[libTab]) libTab = ['materials', 'labour', 'equipment'].filter(function (k) { return miss[k]; })[0];
+        pu.view = 'basic'; pu.miss = true; pu.q = ''; A.renderAll(); var s = document.querySelector('.putools'); if (s) s.scrollIntoView();
+      });
+      mb.setAttribute('data-ro', '1'); top.appendChild(mb);
+    }
+    if (top.firstChild) pn.appendChild(top);
     pn.appendChild(facts);
     if (edit) {
-      pn.appendChild(A.btn('📥 ' + t('dz_lib_import'), 'block', function () { importLib(A); }));
       var rp = L.repeats(lib);
       if (rp.length) pn.appendChild(A.btn('🔗 ' + t('dz_pu_join', { n: rp.length }), 'primary block', function () { joinAll(A); }));
     }
@@ -308,7 +319,7 @@
     function all() { return A.lib()[kind]; }
     function isBasic(x) { return isBasicLine(kind, x); }
     function inView(x, v) { return v === 'all' || (v === 'mine' ? used[x.id] : isBasic(x)); }
-    var tabs = A.el('div', 'seg subseg');
+    var tabs = A.el('div', 'seg subseg pufit');
     [['materials', 'dz_lib_materials'], ['labour', 'dz_lib_labour'], ['equipment', 'dz_lib_equipment']].forEach(function (x) {
       var b = A.btn(t(x[1]) + ' (' + A.lib()[x[0]].length + ')', kind === x[0] ? 'active' : '', function () { libTab = x[0]; A.renderAll(); });
       b.setAttribute('data-ro', '1'); tabs.appendChild(b);
@@ -316,7 +327,7 @@
     body.appendChild(tabs);
     var find = document.createElement('input'); find.type = 'search'; find.className = 'pufind'; find.placeholder = t('dz_pu_find'); find.setAttribute('aria-label', t('dz_pu_find')); find.value = pu.q; find.setAttribute('data-ro', '1');
     find.addEventListener('input', function () { pu.q = find.value; draw(); });
-    var tools = A.el('div', 'putools'); tools.appendChild(find); var seg = A.el('div', 'seg puviews'); tools.appendChild(seg); body.appendChild(tools);
+    var tools = A.el('div', 'putools'); tools.appendChild(find); var seg = A.el('div', 'seg puviews pufit'); tools.appendChild(seg); body.appendChild(tools);
     body.appendChild(box);
     if (edit) body.appendChild(A.btn('＋ ' + t('add_row'), 'block', function () { editLib(A, kind, null); }));
     var bar = A.el('div', 'pubar'); body.appendChild(bar);
@@ -383,7 +394,7 @@
       var mb = A.btn('⚠ ' + t('dz_pu_miss'), pu.miss ? 'active' : '', function () { pu.miss = !pu.miss; draw(); }); mb.setAttribute('data-ro', '1'); mb.setAttribute('aria-pressed', pu.miss ? 'true' : 'false'); seg.appendChild(mb);
       /* a search looks in the whole list, whatever view is open */
       var look = L.finder(q.join(' ')), list = all().filter(function (x) {
-        if (q.length) return look([x[nm], x.alias, x.local, x.brand, x.code].join(' '));
+        if (q.length) return look([x[nm], x.alias, x.local, x.brand, x.code, x.place].concat((x.offers || []).map(function (o) { return [o.brand, o.place].join(' '); })).join(' '));
         return inView(x, pu.view) && (!pu.miss || !x[pf]);
       });
       if (!all().length) { box.appendChild(A.el('p', 'empty', t('dz_lib_empty'))); if (edit) box.appendChild(A.btn(t('dz_starter'), 'primary block', function () { addStarter(A); })); return drawBar(); }
@@ -672,9 +683,9 @@
   }
   var tq = { q: '', cat: '', lev: '', open: {} };
   function tplPage(body, p, A) {
-    var t = A.t, tp = A.tpls(), lib = libOf(p, A), edit = A.canEdit(p);
+    var t = A.t, tp = A.tpls(), lib = libOf(p, A), edit = p ? A.canEdit(p) : true;
     var use = L.apuUsage(A.projects(), tp);
-    var pn = A.panel(t('dz_tpl_tab'));
+    var pn = A.panel(t(p ? 'dz_tpl_tab' : 'dz_libs_an'));
     pn.appendChild(A.el('p', 'muted small', t('dz_tpl_note')));
     pn.appendChild(A.kv(t('dz_tpl_count'), String(tp.length)));
     pn.appendChild(A.kv(t('dz_builtin_count'), String(builtinLib().filter(function (x) { return !x.second; }).length)));
@@ -754,6 +765,7 @@
         acts.push({ label: t('dz_tpl_edit'), run: function () {
           A.openForm({ title: t('dz_tpl_edit'), fields: [{ key: 'title', label: t('dz_f_short'), type: 'text', value: x.title || '', max: 60 }, { key: 'code', label: t('dz_f_code'), type: 'text', value: x.code || '', max: 20 }, { key: 'cat', label: t('dz_f_cat'), type: 'text', value: x.cat || '', max: 40 }],
             onSubmit: function (v) {
+              x = byId(A.tpls(), x.id) || x;   // a sync may have brought a new copy of the list
               var dup = A.tpls().some(function (z) { return z !== x && v.code && z.code === v.code; });
               if (dup) return t('dz_code_used');
               if (String(v.title || '').trim()) x.title = v.title.trim(); else delete x.title;
@@ -764,7 +776,7 @@
         } });
         acts.push({ label: t('delete'), run: function () {
           if (!window.confirm(t('dz_tpl_delete'))) return;
-          var all = A.tpls(); all.splice(all.indexOf(x), 1); A.save(); A.renderAll();
+          var all = A.tpls(), at = all.indexOf(byId(all, x.id)); if (at >= 0) all.splice(at, 1); A.save(); A.renderAll();   // by its id: a sync may have brought a new copy of the list
         } });
       }
       A.actionSheet(L.tplTitle(x).slice(0, 80), acts);
@@ -793,9 +805,10 @@
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); A.renderAll(); }
     md.appendChild(A.el('h2', null, (x.code ? x.code + '  ' : '') + L.tplTitle(x).slice(0, 100)));
     md.appendChild(A.el('p', 'muted small', t('dz_update_note', { r: x.rev || 1 })));
-    var box = A.el('div', 'importlist'), canEdit = A.canEdit(p) && !x.builtin;
+    var box = A.el('div', 'importlist'), canEdit = (p ? A.canEdit(p) : true) && !x.builtin;
     uses.forEach(function (u) {
       var row = A.el('div', 'improw col'), cb = document.createElement('input'), pv = u.behind && !u.locked ? L.analysisUpdated(JSON.parse(JSON.stringify(u.an)), x, lib) : null;
+      if (!p && !A.canEdit(u.p)) pv = null;
       cb.type = 'checkbox'; cb.disabled = !pv || !canEdit; cb.checked = false;
       if (pv) picks.push({ cb: cb, u: u });
       var ttl = A.el('div', 'title'); ttl.appendChild(cb); ttl.appendChild(document.createTextNode(' ' + u.p.name + ' · ' + (u.item.no ? u.item.no + ' ' : '') + u.item.desc.slice(0, 100)));
@@ -900,7 +913,7 @@
         window.CBXlsxRead.read(rd.result).then(function (all) {
           var blocks = L.analysisBlocks(all);
           if (!blocks.length) { A.toast(t('dz_no_blocks')); return; }
-          var ms = L.matchBlocks(blocks, p.design.boq), s = itemsWithout(p), lib = libOf(p, A);
+          var ms = L.matchBlocks(blocks, p ? p.design.boq : []), s = p ? itemsWithout(p) : { done: {} }, lib = libOf(p, A);
           var fit = ms.filter(function (m) { return m.item && !s.done[m.item.id]; }), n = blocks.length, a = fit.length;
           function tplOf(m) {
             var b = m.block, nm = m.item ? m.item.desc : b.desc.replace(/^\d+\.\s*[A-Z][A-Z &,\/\-]*?\s-\s/, '');
@@ -1082,16 +1095,17 @@
   function tgOpts(t) { return L.TGROUPS.map(function (g) { return { value: g, label: t('dz_tg_' + g) }; }); }
   var LIB_FIELDS = {
     materials: function (t, x) { return [
-      { key: 'code', label: t('dz_f_code'), type: 'text', value: x.code, max: 20 },
       { key: 'desc', label: t('item_desc'), type: 'text', value: x.desc, max: 120, required: true },
-      { key: 'local', label: t('dz_f_local'), type: 'text', value: x.local || '', max: 80, ph: localHint(t, x.desc) },
-      { key: 'brand', label: t('dz_f_brand'), type: 'text', value: x.brand || '', max: 60 },
-      { key: 'place', label: t('dz_f_place'), type: 'text', value: x.place || '', max: 40 },
       { key: 'pUnit', label: t('dz_f_price_unit'), type: 'text', value: x.pUnit, max: 20 },
       { key: 'price', label: t('dz_f_list_price'), type: 'number', min: 0, value: x.price || '' },
+      { key: 'place', label: t('dz_f_place'), type: 'text', value: x.place || '', max: 40 },
+      { key: 'vatIn', label: t('dz_f_vat'), type: 'select', value: x.vat > 0 ? 'yes' : 'no', options: [{ value: 'no', label: t('dz_vat_no') }, { value: 'yes', label: t('dz_vat_yes') }] },
+      { type: 'more', label: t('dz_form_more') },
+      { key: 'local', label: t('dz_f_local'), type: 'text', value: x.local || '', max: 80, ph: localHint(t, x.desc) },
+      { key: 'brand', label: t('dz_f_brand'), type: 'text', value: x.brand || '', max: 60 },
+      { key: 'code', label: t('dz_f_code'), type: 'text', value: x.code, max: 20 },
       { key: 'aUnit', label: t('dz_f_analysis_unit'), type: 'text', value: x.aUnit, max: 12 },
       { key: 'conv', label: t('dz_f_conversion'), type: 'number', min: 0, value: x.conv || 1 },
-      { key: 'vatIn', label: t('dz_f_vat'), type: 'select', value: x.vat > 0 ? 'yes' : 'no', options: [{ value: 'no', label: t('dz_vat_no') }, { value: 'yes', label: t('dz_vat_yes') }] },
       { key: 'transport', label: t('dz_f_transport'), type: 'number', min: 0, max: 1000, value: x.transport || '' },
       { key: 'tg', label: t('dz_f_tg'), type: 'select', value: x.tg || '', options: [{ value: '', label: t('dz_tg_auto', { g: t('dz_tg_' + L.transportGroup({ desc: x.desc, group: x.group })) }) }].concat(tgOpts(t)) },
       { key: 'alias', label: t('dz_f_alias'), type: 'text', value: x.alias || '', max: 160 },
@@ -1101,11 +1115,13 @@
     labour: function (t, x) { return [
       { key: 'trade', label: t('dz_f_trade'), type: 'text', value: x.trade, max: 60, required: true },
       { key: 'wage', label: t('dz_f_wage'), type: 'number', min: 0, value: x.wage || '' },
+      { type: 'more', label: t('dz_form_more') },
       { key: 'alias', label: t('dz_f_alias'), type: 'text', value: x.alias || '', max: 160 },
       { key: 'date', label: t('dz_f_date'), type: 'date', value: x.date || '' }]; },
     equipment: function (t, x) { return [
       { key: 'name', label: t('dz_f_equipment'), type: 'text', value: x.name, max: 80, required: true },
       { key: 'rental', label: t('dz_f_rental'), type: 'number', min: 0, value: x.rental || '' },
+      { type: 'more', label: t('dz_form_more') },
       { key: 'alias', label: t('dz_f_alias'), type: 'text', value: x.alias || '', max: 160 },
       { key: 'date', label: t('dz_f_date'), type: 'date', value: x.date || '' },
       { key: 'note', label: t('dz_remarks'), type: 'text', value: x.note, max: 200 }]; }
@@ -1133,10 +1149,12 @@
     var t = A.t, lib = A.lib(), ov = A.el('div', 'overlay open sheetov'), md = A.el('div', 'modal importmodal');
     function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); A.renderAll(); }
     function changed() { A.save(); pushPrices(A, [{ kind: 'materials', entry: m }], 'price'); A.save(); draw(); }
+    /* a sync may have brought a new copy of the list: always the material that is in it now */
+    function fresh() { var n = byId(A.lib().materials, m.id); if (n) m = n; }
     function edit(o, first) {
       var x = o || { place: suggest || '', date: L.todayStr(), vat: 0 };
       if (ov.parentNode) ov.parentNode.removeChild(ov);   // one window at a time: the sheet comes back after Save
-      A.openForm({ title: m.desc, fields: [
+      A.openForm({ title: m.desc, onCancel: function () { document.body.appendChild(ov); }, fields: [
         { key: 'price', label: t('dz_f_list_price') + (m.pUnit ? ' / ' + m.pUnit : ''), type: 'number', min: 0, value: x.price || '', required: true },
         { key: 'place', label: t('dz_f_place'), type: 'text', value: x.place || '', max: 40 },
         { key: 'brand', label: t('dz_f_brand'), type: 'text', value: x.brand || '', max: 60 },
@@ -1145,19 +1163,20 @@
         onSubmit: function (v) {
           var n = L.sanitizeOffer({ id: o && o.id, price: v.price, place: v.place, brand: v.brand, date: v.date, vat: v.vatIn === 'yes' ? lib.vatRate : 0 });
           if (!n || !(n.price > 0)) return t('required');
+          fresh();
           if (first || (!o && !(m.price > 0))) { m.price = n.price; m.vat = n.vat; m.date = n.date; m.brand = n.brand; m.place = n.place; }
-          else { if (!m.offers) m.offers = []; if (o) m.offers[m.offers.indexOf(o)] = n; else m.offers.push(n); }
+          else { if (!m.offers) m.offers = []; var at = o ? m.offers.indexOf(byId(m.offers, o.id)) : -1; if (at >= 0) m.offers[at] = n; else m.offers.push(n); }
           setTimeout(function () { document.body.appendChild(ov); changed(); }, 0); return null;
         } });
     }
     function line(o, on) {
       var r = A.el('div', 'improw col'), top = A.el('div', 'offline'), rb = document.createElement('input'); rb.type = 'radio'; rb.name = 'offer'; rb.checked = on; rb.setAttribute('aria-label', t('dz_of_use'));
-      rb.addEventListener('change', function () { if (!on && L.useOffer(m, o.id)) changed(); });
+      rb.addEventListener('change', function () { fresh(); if (!on && L.useOffer(m, o.id)) changed(); });
       top.appendChild(rb); top.appendChild(A.el('div', 'title', fnum(o.price) + (m.pUnit ? ' / ' + m.pUnit : '')));
       r.appendChild(top);
       r.appendChild(A.el('div', 'detail', [o.place || t('dz_of_noplace'), o.brand, o.date, o.vat > 0 ? t('dz_vat_incl', { v: fnum(o.vat) }) : ''].filter(Boolean).join(' · ') + (on ? ' · ✔ ' + t('dz_of_inuse') : '')));
       var br = A.el('div', 'btnrow'); br.appendChild(A.btn(t('dz_tpl_edit_short'), '', function () { edit(o, on); }));
-      if (!on) br.appendChild(A.btn(t('delete'), '', function () { if (!window.confirm(t('dz_of_delete'))) return; m.offers.splice(m.offers.indexOf(o), 1); changed(); }));
+      if (!on) br.appendChild(A.btn(t('delete'), '', function () { if (!window.confirm(t('dz_of_delete'))) return; fresh(); m.offers = (m.offers || []).filter(function (y) { return y.id !== o.id; }); changed(); }));
       r.appendChild(br); return r;
     }
     function draw() {
@@ -1260,16 +1279,33 @@
     body.appendChild(mp);
   }
   var LIB_SAN = { materials: 'sanitizeMat', labour: 'sanitizeLab', equipment: 'sanitizeEqp' };
+  /* the BoQ items whose analysis uses a line of the price library, and the names of their projects */
+  function libUses(A, kind, id) {
+    var o = { n: 0, names: [] }, f = { materials: 'mats', labour: 'labs', equipment: 'eqps' }[kind];
+    A.projects().forEach(function (q) {
+      var n = 0; [q.design && q.design.analyses, q.analyses].forEach(function (list) { (Array.isArray(list) ? list : []).forEach(function (an) { if ((an[f] || []).some(function (m) { return m.ref === id; })) n++; }); });
+      if (n) { o.n += n; o.names.push(q.name); }
+    });
+    return o;
+  }
   function editLib(A, kind, it) {
-    var t = A.t, lib = A.lib();
+    var t = A.t, lib = A.lib(), nk = PU_F[kind][0], fields = LIB_FIELDS[kind](t, it || {});
+    function low(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
     A.openForm({
       title: t('dz_lib_' + kind),
-      fields: (kind === 'materials' && it ? [{ type: 'action', label: '🏷 ' + t('dz_of_btn', { n: (it.offers || []).length }), cls: 'block', run: function () { A.closeForm(); pricesSheet(A, it); } }] : []).concat(LIB_FIELDS[kind](t, it || {})),
+      fields: (kind === 'materials' && it ? [{ type: 'action', label: '🏷 ' + t('dz_of_btn', { n: (it.offers || []).length }), cls: 'block', run: function () { A.closeForm(); pricesSheet(A, it); } }] : []).concat(fields),
       onSubmit: function (v) {
+        lib = A.lib();
+        var now = it && byId(lib[kind], it.id);
+        if ((!it || low(v[nk]) !== low(it[nk])) && lib[kind].some(function (y) { return y !== now && low(y[nk]) === low(v[nk]); })) return t('dz_lib_dup');
+        /* the list came anew from another device while the form was open: only what was changed in the form is put into it */
+        if (now && now !== it) { var was = it; fields.forEach(function (f) { if (f.key && f.key !== 'vatIn' && String(v[f.key] || '') === String(f.value || '')) v[f.key] = now[f.key]; }); if (kind === 'materials' && v.vatIn === (was.vat > 0 ? 'yes' : 'no')) v.vatIn = now.vat > 0 ? 'yes' : 'no'; }
+        if (now) it = now;
         if (kind === 'materials') v = Object.assign({}, v, { vat: v.vatIn === 'yes' ? lib.vatRate : 0 });
         var ni = L[LIB_SAN[kind]](Object.assign({}, it || {}, v, { id: it ? it.id : 0 }));
         if (!ni) return t('required');
-        if (it) lib[kind][lib[kind].indexOf(it)] = ni; else lib[kind].push(ni);
+        if (now) lib[kind][lib[kind].indexOf(now)] = ni;
+        else { var one = {}; one[kind] = 1; if (L.libFull(lib, one)) return t('dz_lib_full', { n: L.LIB_MAX[kind] }); lib[kind].push(ni); }
         var pf = kind === 'materials' ? 'price' : kind === 'labour' ? 'wage' : 'rental';
         if ((!it || ni[pf] !== it[pf]) && ni[pf] > 0 && (!ni.date || (it && ni.date === it.date))) ni.date = L.todayStr();   // a new or changed price gets today's date unless you set another
         A.save();   // records the old price in the entry's history
@@ -1278,8 +1314,9 @@
         return null;
       },
       onDelete: it ? function () {
-        if (!window.confirm(t('dz_lib_delete'))) return false;
-        lib[kind] = lib[kind].filter(function (x) { return x !== it; }); A.save(); A.renderAll(); return true;
+        var u = libUses(A, kind, it.id);
+        if (!window.confirm((u.n ? t('dz_lib_used', { n: u.n, p: u.names.slice(0, 3).join(', ') + (u.names.length > 3 ? ' …' : '') }) + '\n\n' : '') + t('dz_lib_delete'))) return false;
+        lib = A.lib(); lib[kind] = lib[kind].filter(function (x) { return x.id !== it.id; }); A.save(); A.renderAll(); return true;
       } : null
     });
   }
@@ -1290,6 +1327,7 @@
     /* only the lines you already had count as "same" (exact name, or 90% alike); lines of the starter list itself are never dropped against each other (class B and class A blocks, T- and L-sections are different materials) */
     function snap(list, key) { return list.map(function (x) { return String(x[key]).toLowerCase().trim(); }); }
     function has(own, added, name) { var n = String(name).toLowerCase().trim(); return added.indexOf(n) >= 0 || own.some(function (k) { return k === n || (!L.classDiffers(k, n) && L.descSimilarity(k, n) >= 0.9); }); }
+    if (L.libFull(lib, { materials: S.materials.length, labour: S.labour.length, equipment: S.equipment.length })) { A.toast(t('dz_lib_full', { n: L.LIB_MAX.materials })); return; }
     var n = 0, ownM = snap(lib.materials, 'desc'), ownL = snap(lib.labour, 'trade'), ownE = snap(lib.equipment, 'name'), addM = [], addL = [], addE = [];
     /* the same thing written another way: your line stays, and it answers to the starter name too, so the built-in analyses find it */
     var mine = { materials: lib.materials.slice(), labour: lib.labour.slice(), equipment: lib.equipment.slice() };
@@ -1307,8 +1345,14 @@
       x.mats.forEach(function (m) { keep.materials.push(m.lib || m.desc); }); x.labs.forEach(function (m) { keep.labour.push(m.lib || m.trade); }); x.eqps.forEach(function (m) { keep.equipment.push(m.lib || m.name); });
     });
     function used(list, name) { var n = String(name).toLowerCase().trim(); return list.some(function (k) { var q = String(k).toLowerCase().trim(); return q === n || L.descSimilarity(q, n) >= 0.8; }); }
+    /* what the projects use stays too: tied to a line, or only the same name */
+    A.projects().forEach(function (q) { [q.design && q.design.analyses, q.analyses].forEach(function (list) { (Array.isArray(list) ? list : []).forEach(function (an) {
+      (an.mats || []).forEach(function (m) { keep.materials.push(m.desc); }); (an.labs || []).forEach(function (m) { keep.labour.push(m.trade); }); (an.eqps || []).forEach(function (m) { keep.equipment.push(m.name); });
+    }); }); });
+    ['materials', 'labour', 'equipment'].forEach(function (k) { var s = {}; keep[k] = keep[k].filter(function (n) { n = String(n); if (s[n]) return false; return (s[n] = true); }); });
+    var tied = usedIds(A);
     function any(list, x, nm) { return [nm].concat(L.aliasList(x)).some(function (n) { return used(list, n); }); }
-    var gone = { materials: lib.materials.filter(function (x) { return !any(keep.materials, x, x.desc); }), labour: lib.labour.filter(function (x) { return !any(keep.labour, x, x.trade); }), equipment: lib.equipment.filter(function (x) { return !any(keep.equipment, x, x.name); }) };
+    var gone = { materials: lib.materials.filter(function (x) { return !tied.materials[x.id] && !any(keep.materials, x, x.desc); }), labour: lib.labour.filter(function (x) { return !tied.labour[x.id] && !any(keep.labour, x, x.trade); }), equipment: lib.equipment.filter(function (x) { return !tied.equipment[x.id] && !any(keep.equipment, x, x.name); }) };
     var n = gone.materials.length + gone.labour.length + gone.equipment.length;
     if (!n) { A.toast(t('dz_clean_none')); return; }
     var withPrice = gone.materials.filter(function (x) { return x.price; }).length + gone.labour.filter(function (x) { return x.wage; }).length + gone.equipment.filter(function (x) { return x.rental; }).length;
@@ -1428,6 +1472,7 @@
     var foot = A.el('div', 'pmfoot');
     foot.appendChild(A.btn(t('dz_al_go'), 'block primary', function () {
       var place = pi.value.trim(); if (!place) { A.toast(t('dz_al_place_need')); pi.focus(); return; }
+      if (L.libFull(lib, { materials: pl.rows.filter(function (r) { return !r.entry; }).length + (extra.checked ? pl.rest.length : 0), labour: pl.labour.length, equipment: pl.equipment.length })) { A.toast(t('dz_lib_full', { n: L.LIB_MAX.materials })); return; }
       var res = AL.apply(lib, pl, { place: place, date: di.value || L.todayStr(), tick: !beside.checked, extra: extra.checked, asked: asked });
       close(); A.save(); A.renderAll(); A.toast(t('dz_al_done', { n: res.prices, p: place, w: res.wages }) + (res.rents ? ' ' + t('dz_al_rents', { n: res.rents }) : '') + (res.kept ? ' ' + t('dz_al_kept', { n: res.kept }) : ''));
       if (res.changed.length) setTimeout(function () { pushPrices(A, res.changed.map(function (e) { return { kind: e.trade !== undefined ? 'labour' : e.rental !== undefined ? 'equipment' : 'materials', entry: e }; }), 'price'); A.renderAll(); }, 50);
@@ -1449,15 +1494,17 @@
           if (!n) { A.toast(t('dz_lib_none')); return; }
           var lib = A.lib();
           function apply(replace, got) {
+            var add = {}; ['materials', 'labour', 'equipment'].forEach(function (k) { var nm = PU_F[k][0], have = {}; if (!replace) lib[k].forEach(function (y) { have[y[nm].toLowerCase()] = 1; }); add[k] = got[k].filter(function (x) { return !have[x[nm].toLowerCase()]; }).length; });
+            if (L.libFull(replace ? { materials: [], labour: [], equipment: [] } : lib, add)) { window.alert(t('dz_lib_full', { n: L.LIB_MAX.materials })); return; }
             var pc = L.priceChanges(lib, got);   // against the list as it was, before anything is replaced
             L.mergePriceLib(lib, got, replace, L.todayStr());
             if (got.info) lib.lastImport = L.sanitizeLastImport({ label: got.info.label, date: got.info.date || L.todayStr(), count: pc.count, added: pc.added, up: pc.up, down: pc.down, same: pc.same, avg: pc.avg, top: pc.top });
             A.save(); A.renderAll(); A.toast(t('dz_lib_imported', { n: got.materials.length + got.labour.length + got.equipment.length }));
             var un = 0, uc = 0; A.projects().forEach(function (q) { if (q.design) { var mm = L.missingPrices(q.design.boq, q.design.analyses, lib); un += mm.length; uc += L.bulkLinks(mm, lib, 0.8).length; } });
             if (un) setTimeout(function () { A.toast(t('dz_import_unmatched', { n: un, m: uc })); }, 2500);
-            if (pc.changes.length) {
+            if (pc.changes.length || pc.fresh.length) {
               var changed = [];
-              pc.changes.forEach(function (c) { var e = lib[c.kind].filter(function (y) { return String(y[{ materials: 'desc', labour: 'trade', equipment: 'name' }[c.kind]]).toLowerCase().trim() === String(c.name).toLowerCase().trim(); })[0]; if (e) changed.push({ kind: c.kind, entry: e }); });
+              pc.changes.concat(pc.fresh).forEach(function (c) { var e = lib[c.kind].filter(function (y) { return String(y[{ materials: 'desc', labour: 'trade', equipment: 'name' }[c.kind]]).toLowerCase().trim() === String(c.name).toLowerCase().trim(); })[0]; if (e) changed.push({ kind: c.kind, entry: e }); });
               if (changed.length) setTimeout(function () { pushPrices(A, changed, got.info ? 'quarter' : 'price'); A.renderAll(); }, 50);
             }
           }
@@ -1779,7 +1826,14 @@
   }
 
   /* the spaces: price library page, the list of all documents, and opening a step directly */
-  function library(body, A) { libPage(body, null, A); }
+  /* Libraries: the prices and the analyses, also when there is no project yet */
+  var libSec = 'prices';
+  function library(body, A) {
+    var seg = A.el('div', 'seg pufit libsec');
+    [['prices', 'dz_lib_title'], ['an', 'dz_libs_an']].forEach(function (x) { var b = A.btn(A.t(x[1]), libSec === x[0] ? 'active' : '', function () { libSec = x[0]; A.renderAll(); window.scrollTo(0, 0); }); b.setAttribute('data-ro', '1'); seg.appendChild(b); });
+    body.appendChild(seg);
+    if (libSec === 'an') tplPage(body, null, A); else libPage(body, null, A);
+  }
   function documents(body, A, projects, openDoc) {
     var t = A.t, any = false, NAME = { boq: t('dz_step_boq'), takeoff: t('dz_step_takeoff'), bars: t('dz_step_bars') };
     var rows = [];

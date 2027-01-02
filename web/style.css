@@ -1509,6 +1509,13 @@ body.dragon { cursor: grabbing; }
 .putools { position: sticky; top: 58px; z-index: 6; margin: 0 -14px 10px; padding: 8px 14px 4px; background: var(--bg); }
 .pufind { width: 100%; margin: 0 0 8px; }
 .puviews { margin-bottom: 0; }
+.pufit { overflow: visible; gap: 6px; }
+.pufit button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px 6px; font-size: .8rem; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
+.libsec { margin-bottom: 10px; } .libsec button { font-size: .9rem; }
+.libtop { display: flex; gap: 8px; margin: 10px 0 0; } .libtop button { flex: 1 1 0; min-width: 0; margin: 0; padding: 6px 8px; font-size: .85rem; line-height: 1.25; white-space: normal; }
+.libtop .libmiss { border-color: #d97706; }
+.drophead { padding: 10px 14px 2px; font-size: .78rem; font-weight: 700; color: var(--muted); } .drophead:not(:first-child) { border-top: 1px solid var(--border); margin-top: 4px; }
+.formmore { margin: 4px 0 12px; } .formmore summary { cursor: pointer; padding: 12px 0; min-height: 44px; font-weight: 600; color: var(--accent); }
 .puhead { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent; box-shadow: none; padding: 12px 0; min-height: 44px; color: var(--text); }
 .puhead b { flex: 1; } .puarrow { width: 1em; color: var(--muted); }
 .pugroup + .pugroup, .pufam, .purow { border-top: 1px solid var(--border); }

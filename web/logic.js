@@ -1014,7 +1014,7 @@
   /* how a newly read list differs from the library: matched by name, the price against the price. `got` is what priceLibFromSheets returned */
   var NAME_KEY = { materials: 'desc', labour: 'trade', equipment: 'name' };
   function priceChanges(lib, got) {
-    var out = { changes: [], added: 0, same: 0, up: 0, down: 0, avg: 0, top: [], count: 0 }, sum = 0;
+    var out = { changes: [], fresh: [], added: 0, same: 0, up: 0, down: 0, avg: 0, top: [], count: 0 }, sum = 0;
     ['materials', 'labour', 'equipment'].forEach(function (k) {
       var nk = NAME_KEY[k], pf = PRICE_FIELD[k], idx = {};
       (lib[k] || []).forEach(function (y) { idx[String(y[nk]).toLowerCase().trim()] = y; });
@@ -1022,7 +1022,7 @@
         if (!(x[pf] > 0)) return;
         out.count++;
         var y = idx[String(x[nk]).toLowerCase().trim()];
-        if (!y || !(y[pf] > 0)) { out.added++; return; }
+        if (!y || !(y[pf] > 0)) { out.added++; out.fresh.push({ kind: k, name: x[nk] }); return; }   // its first price: projects may already be waiting for it
         /* the file gives the price for another unit (sand per m3, before per truck of 15 m3): both are compared per unit of use */
         var nw = x[pf], od = y[pf];
         if (k === 'materials' && x.pUnit && y.pUnit && unitCanon(x.pUnit) !== unitCanon(y.pUnit) && unitCanon(entryUnit(x)) === unitCanon(entryUnit(y))) { nw = x.price / (x.conv || 1); od = y.price / (y.conv || 1); }
@@ -1071,13 +1071,17 @@
     var m = monthsSince(li.date, today), lim = months || 3;
     return m != null && m >= lim ? { months: m, label: li.label, date: li.date } : null;
   }
+  /* the most lines a library keeps. Whoever adds lines asks libFull() first, so nothing is cut off without a word */
+  var LIB_MAX = { materials: 5000, labour: 1000, equipment: 1000 };
+  function libFull(lib, more) { return NAME_KINDS.some(function (k) { return lib[k].length + (more[k] || 0) > LIB_MAX[k]; }); }
+  var NAME_KINDS = ['materials', 'labour', 'equipment'];
   function sanitizePriceLib(x) {
     x = x && typeof x === 'object' ? x : {};
     var mk = markupOf(x, [0.1, 0.1]);
     return {
       overhead: mk.overhead, profit: mk.profit, vatRate: x.vatRate == null || x.vatRate === '' ? 15 : pct(x.vatRate), zone: str(x.zone, 60), lastImport: sanitizeLastImport(x.lastImport), staleMonths: x.staleMonths == null ? 6 : Math.min(Math.max(Math.round(Number(x.staleMonths)) || 0, 0), 60),
-      materials: generalNames(mapList(x.materials, sanitizeMat, 2000)), labour: clearNames(mapList(x.labour, sanitizeLab, 300), 'trade', RENAMED_TRADE),
-      equipment: clearNames(mapList(x.equipment, sanitizeEqp, 300), 'name', RENAMED_EQP)
+      materials: generalNames(mapList(x.materials, sanitizeMat, LIB_MAX.materials)), labour: clearNames(mapList(x.labour, sanitizeLab, LIB_MAX.labour), 'trade', RENAMED_TRADE),
+      equipment: clearNames(mapList(x.equipment, sanitizeEqp, LIB_MAX.equipment), 'name', RENAMED_EQP)
     };
   }
   /* unit price of a material in the analysis unit (list price / conversion); 0 when the price is missing. haul = birr per analysis unit a project adds */
@@ -1124,33 +1128,72 @@
   function lcase(v) { return String(v == null ? '' : v).trim().toLowerCase(); }
   /* what the file does not say (no such column, or an empty cell) is noted, so that an update leaves your own transport % and VAT alone */
   function keepUnsaid(m, transport, vat) { var u = []; if (transport == null) u.push('transport'); if (vat == null) u.push('vat'); if (u.length) m.unsaid = u; }
+  /* rows below an empty row that are not part of the table: markup, totals, the quarter of the list */
+  var NOT_LINE = /profit|^overhead$|^quarter$|^price date$|^source$|^(grand |sub-?)?total\b|^vat\b|^notes?\b/i;
+  /* the rows of a two-column table (name, price) under its heading. Empty rows do not end it; below one, a row counts only when it has a price */
+  function tableRows(rows, head, isHead, fn) {
+    for (var i = head + 1, gap = false; i < rows.length; i++) {
+      var r = rows[i] || [], n = String(r[0] == null ? '' : r[0]).trim();
+      if (!n) { gap = true; continue; }
+      if (gap && (NOT_LINE.test(n) || isHead(r.map(lcase)))) return;
+      if (gap && !(cellNum(r[1]) > 0)) continue;
+      fn(r);
+    }
+  }
+  /* other usual headings ("Material / Unit / Unit price (Birr)") are turned into the ones the reader knows. A BoQ or a rate analysis (they have quantities, utilization, markup) is not a price list, and a price "with VAT" is left alone: nobody says how much */
+  function knownHeads(sheets) {
+    var out = [];
+    function norm(c) { return lcase(c).replace(/\([^)]*\)/g, ' ').replace(/\b(birr|etb)\b/g, ' ').replace(/[.:*]/g, ' ').replace(/\s+/g, ' ').trim(); }
+    function at(h, list) { for (var i = 0; i < list.length; i++) for (var j = 0; j < h.length; j++) if (list[i].test(h[j])) return j; return -1; }
+    sheets.forEach(function (sh) {
+      var rows = sh.rows || [];
+      for (var i = 0; i < Math.min(rows.length, 40); i++) {
+        var raw = (rows[i] || []).map(lcase), h = raw.map(norm);
+        if (h.some(function (c) { return /^(qty|quantity|amount|total|total (price|cost|amount)|uf|utili[sz]ation( factor)?|output|consumption)$/.test(c); })) continue;
+        var n = at(h, [/^(item |material )?description( of (item|material)s?)?$/, /^materials?( name| type)?$/, /^(item|name|particulars?)$/]), p = at(h, [/^(list|unit|market|current) price$/, /^price( per unit)?$/, /^(unit|market) (cost|rate)$/]);
+        if (n >= 0 && p >= 0 && !/vat/.test(raw[p])) {
+          var u = at(h, [/^price unit$/, /^unit( of measure(ment)?)?$/, /^uom$/]), top = raw.slice(); top[n] = 'description'; top[p] = 'list price'; if (u >= 0) top[u] = 'price unit';
+          out.push({ name: sh.name, rows: [top].concat(rows.slice(i + 1)) }); return;
+        }
+        var w = h.findIndex(function (c, k) { return /day|daily|wage|rental/.test(raw[k]) && !/hour|month|vat/.test(raw[k]); }), tr = at(h, [/^(trade|labou?r|labou?r type|type of labou?r|job title|profession)$/]), eq = at(h, [/^(equipment|machine|machinery)( name| type)?$/]);
+        if (w >= 0 && (tr >= 0 || eq >= 0)) {
+          var c = tr >= 0 ? tr : eq;
+          out.push({ name: sh.name, rows: [tr >= 0 ? ['trade', 'daily wage'] : ['equipment', 'daily rental']].concat(rows.slice(i + 1).map(function (r) { return [(r || [])[c], (r || [])[w]]; })) }); return;
+        }
+      }
+    });
+    return out;
+  }
   /* read a price library from workbook sheets laid out like the Materials and Rates sheets of the rate-analysis workbook */
-  function priceLibFromSheets(sheets) {
+  function priceLibFromSheets(sheets, again) {
     var out = { materials: [], labour: [], equipment: [], profit: null, markup: null, info: null };
     function findHead(rows, test) { for (var i = 0; i < rows.length; i++) { var r = (rows[i] || []).map(lcase); if (test(r)) return i; } return -1; }
     sheets.forEach(function (sh) {
       var rows = sh.rows || [];
       var hm = findHead(rows, function (r) { return r.indexOf('description') >= 0 && r.indexOf('list price') >= 0; });
       if (hm >= 0) {
-        var h = rows[hm].map(lcase), col = function (n) { return h.indexOf(n); };
-        for (var i = hm + 1; i < rows.length; i++) {
+        var h = rows[hm].map(lcase), col = function (n) { return h.indexOf(n); }, unitAt = col('price unit') >= 0 ? col('price unit') : col('unit');
+        for (var i = hm + 1, gap = false; i < rows.length; i++) {
           var r = rows[i] || [], d = String(r[col('description')] || '').trim();
-          if (!d) { if (i > hm + 1 && !r.some(function (c) { return String(c).trim(); })) break; continue; }
-          var m = sanitizeMat({ code: r[col('code')], desc: d, pUnit: r[col('price unit')], price: cellNum(r[col('list price')]), aUnit: r[col('analysis unit')],
+          if (!d) { if (i > hm + 1 && !r.some(function (c) { return String(c == null ? '' : c).trim(); })) gap = true; continue; }   // an empty row does not end the list
+          if (lcase(d) === 'description' || r.filter(function (c) { return String(c == null ? '' : c).trim(); }).length < 2) continue;   // the headings again, or a title above a group
+          if (gap && (NOT_LINE.test(d) || !(cellNum(r[col('list price')]) > 0) && !String(r[unitAt] || '').trim())) continue;
+          var m = sanitizeMat({ code: r[col('code')], desc: d, pUnit: r[unitAt], price: cellNum(r[col('list price')]), aUnit: r[col('analysis unit')],
             conv: cellNum(r[col('conversion')]) || 1, transport: col('transport %') >= 0 ? cellNum(r[col('transport %')]) : 0, vat: col('vat incl. %') >= 0 ? cellNum(r[col('vat incl. %')]) : 0, group: col('group') >= 0 ? r[col('group')] : '', note: r[col('note')], local: col('local name / brand') >= 0 ? r[col('local name / brand')] : (col('local name') >= 0 ? r[col('local name')] : ''), brand: col('brand') >= 0 ? r[col('brand')] : '', place: col('price place') >= 0 ? r[col('price place')] : '', tg: col('transport group') >= 0 ? lcase(r[col('transport group')]) : '', sub: /substitute|placeholder/i.test(String(r[col('status')] || '')) });
           if (m) { keepUnsaid(m, col('transport %') >= 0 ? cellNum(r[col('transport %')]) : null, col('vat incl. %') >= 0 ? cellNum(r[col('vat incl. %')]) : null); out.materials.push(m); }
         }
       }
-      var hl = findHead(rows, function (r) { return r[0] === 'trade' && /daily/.test(r[1] || ''); });
-      if (hl >= 0) for (var a = hl + 1; a < rows.length; a++) {
-        var ra = rows[a] || []; if (!String(ra[0] || '').trim()) break;
+      function isTrade(r) { return r[0] === 'trade' && /daily/.test(r[1] || ''); }
+      function isEqp(r) { return r[0] === 'equipment' && /daily|rental/.test(r[1] || ''); }
+      function isHead(r) { return isTrade(r) || isEqp(r); }
+      var hl = findHead(rows, isTrade);
+      if (hl >= 0) tableRows(rows, hl, isHead, function (ra) {
         var lb = sanitizeLab({ trade: ra[0], wage: cellNum(ra[1]) }); if (lb) out.labour.push(lb);
-      }
-      var he = findHead(rows, function (r) { return r[0] === 'equipment' && /daily|rental/.test(r[1] || ''); });
-      if (he >= 0) for (var b = he + 1; b < rows.length; b++) {
-        var rb = rows[b] || []; if (!String(rb[0] || '').trim()) break;
+      });
+      var he = findHead(rows, isEqp);
+      if (he >= 0) tableRows(rows, he, isHead, function (rb) {
         var eq = sanitizeEqp({ name: rb[0], rental: cellNum(rb[1]), note: /placeholder/i.test(String(rb[2] || '')) ? String(rb[3] || 'Placeholder: replace with your rental rate') : '' }); if (eq) out.equipment.push(eq);
-      }
+      });
       /* the Finance Store price sheets: "Material Cost" (supply price + loading and transport) and "Labor rate" (daily wages and equipment rent) */
       var hf = findHead(rows, function (r) { return r.some(function (c) { return /^material cost at supply/.test(c); }) && r.indexOf('material') >= 0; });
       if (hf >= 0) {
@@ -1191,6 +1234,7 @@
         }
       });
     });
+    if (!again && out.profit == null && !out.materials.length && !out.labour.length && !out.equipment.length) { var kh = knownHeads(sheets); if (kh.length) return priceLibFromSheets(kh, true); }
     if (out.info && (out.info.date || out.info.label)) ['materials', 'labour', 'equipment'].forEach(function (k) { out[k].forEach(function (x) { if (out.info.date) x.date = out.info.date; if (out.info.label) x.qtr = out.info.label; }); });
     return out;
   }
@@ -3593,7 +3637,7 @@
     round6: round6, boqSnapshot: boqSnapshot, sortedCerts: sortedCerts, boqProgress: boqProgress, boqSections: boqSections, amountWords: amountWords,
     priceSnap: priceSnap, recordPriceHistory: recordPriceHistory, pushPreview: pushPreview, auditRates: auditRates, noteTotal: noteTotal,
     linePrice: linePrice, unitFactor: unitFactor, unitClashes: unitClashes, entryUnit: entryUnit, aliasList: aliasList, rememberName: rememberName, mergePriceLib: mergePriceLib, classDiffers: classDiffers,
-    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, nameNow: nameNow, tplTitle: tplTitle, tplSearch: tplSearch, finder: W.finder, localOf: W.localOf, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, rateState: rateState, pieceArea: pieceArea, sizeArea: sizeArea, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, builtinByKey: builtinByKey, tplNames: tplNames, workFactor: workFactor, TGROUPS: TGROUPS, transportGroup: transportGroup, matFor: matFor, projectLib: projectLib, sanitizeTrans: sanitizeTrans, sanitizeOffer: sanitizeOffer, useOffer: useOffer, pricePlaces: pricePlaces, samePlace: samePlace, RENAMED: RENAMED, JOINED: JOINED, repeats: repeats, joinRepeats: joinRepeats, sizeOf: sizeOf, sizeFamilies: sizeFamilies, catOrder: catOrder, builtinGroups: builtinGroups, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
+    boqCsv: boqCsv, sanitizeUserTemplate: sanitizeUserTemplate, nameNow: nameNow, tplTitle: tplTitle, tplSearch: tplSearch, finder: W.finder, localOf: W.localOf, userTemplateFromBoq: userTemplateFromBoq, boqFromCsv: boqFromCsv, boqFromRows: boqFromRows, projectRecords: projectRecords, ROLES: ROLES, roleCanWrite: roleCanWrite, roleCan: roleCan, roleSeesCosts: roleSeesCosts, roleApproves: roleApproves, roleLetters: roleLetters, cleanW: cleanW, W_LETTERS: W_LETTERS, pendFromLocal: pendFromLocal, resolvePend: resolvePend, sanitizePend: sanitizePend, roleSections: roleSections, sanitizeDesign: sanitizeDesign, sanitizeAnalysis: sanitizeAnalysis, sanitizeTemplate: sanitizeTemplate, templateFromAnalysis: templateFromAnalysis, analysisFromTemplate: analysisFromTemplate, rateState: rateState, pieceArea: pieceArea, sizeArea: sizeArea, matchTemplates: matchTemplates, builtinTemplates: builtinTemplates, builtinByKey: builtinByKey, tplNames: tplNames, workFactor: workFactor, TGROUPS: TGROUPS, transportGroup: transportGroup, matFor: matFor, projectLib: projectLib, sanitizeTrans: sanitizeTrans, sanitizeOffer: sanitizeOffer, useOffer: useOffer, pricePlaces: pricePlaces, samePlace: samePlace, RENAMED: RENAMED, JOINED: JOINED, repeats: repeats, joinRepeats: joinRepeats, sizeOf: sizeOf, sizeFamilies: sizeFamilies, catOrder: catOrder, builtinGroups: builtinGroups, builtinKey: builtinKey, apuUsage: apuUsage, analysisUpdated: analysisUpdated, stampTemplate: stampTemplate, nextTemplateCode: nextTemplateCode, normUnit: normUnit, unitKey: unitKey, libSimilarity: libSimilarity, libTokens: libTokens, libWeights: libWeights, descSimilarity: descSimilarity, analysisBlocks: analysisBlocks, boqParents: boqParents, ratesOverview: ratesOverview, boqFromTemplate: boqFromTemplate, templatePicks: templatePicks, fillReferenceRates: fillReferenceRates, monthsSince: monthsSince, stalePrices: stalePrices, staleInAnalyses: staleInAnalyses, canEditPrices: canEditPrices, propagatePrice: propagatePrice, missingPrices: missingPrices, libFind: libFind, suggestLib: suggestLib, linkLines: linkLines, bulkLinks: bulkLinks, unitFit: unitFit, unitCanon: unitCanon, refreshAnalyses: refreshAnalyses, matchBlocks: matchBlocks, evalFormula: evalFormula, analysisCalc: analysisCalc, sanitizePriceLib: sanitizePriceLib, LIB_MAX: LIB_MAX, libFull: libFull, priceLibFromSheets: priceLibFromSheets, priceChanges: priceChanges, quarterDue: quarterDue, sanitizeLastImport: sanitizeLastImport, matUnitPrice: matUnitPrice, sanitizeMat: sanitizeMat, sanitizeLab: sanitizeLab, sanitizeEqp: sanitizeEqp, newDesign: newDesign, designSteps: designSteps, designProblems: designProblems, designLocked: designLocked, nextRev: nextRev, DOC_KEYS: DOC_KEYS, normRole: normRole, applyProjectRecords: applyProjectRecords, sanitizeProjSync: sanitizeProjSync, CERT_STATUSES: CERT_STATUSES, certStatus: certStatus, photoIds: photoIds,
     TRASH_DAYS: TRASH_DAYS, sanitizeTrash: sanitizeTrash, trashPhotoIds: trashPhotoIds, projectPhotoIds: projectPhotoIds, storeWithRoom: storeWithRoom, trashRestoreItem: trashRestoreItem
   };
 });
